@@ -29,7 +29,7 @@ export function patchPanel(s){
  s=once(s,"if(choose)showChooser(panel,kind);const frame=","if(choose&&kind!=='gallery')showChooser(panel,kind);const frame=");
  s=once(s,"open(kind,true,true);return}","if(kind==='gallery'&&location.pathname==='/photographer/gallery'&&galleryReady(document)){if(selected)close();return}open(kind,true,kind!=='gallery');return}");
  // Scope loading overlay so button/label don't occupy separate grid tracks.
- s=once(s,"\ndocument.head.append(style);","\nstyle.textContent+=' .pb1106ContentPanel#pb2119GalleryPanel .pb1106ContentLoading:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}.pb1106ContentPanel#pb2119GalleryPanel .pb1106ContentLoading button{padding:10px 18px;border:1px solid #ccd9ed;border-radius:10px;background:white;color:#315efb;font:inherit;cursor:pointer}';document.head.append(style);");
+ s=once(s,"\ndocument.head.append(style);","\nstyle.textContent+=' html[data-pb2099-panel=gallery] body>#pbR99LabChooser,html[data-pb2099-panel=gallery] body>#pbR100F18RouteCover{display:none!important;visibility:hidden!important;pointer-events:none!important} .pb1106ContentPanel#pb2119GalleryPanel .pb1106ContentLoading:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}.pb1106ContentPanel#pb2119GalleryPanel .pb1106ContentLoading button{padding:10px 18px;border:1px solid #ccd9ed;border-radius:10px;background:white;color:#315efb;font:inherit;cursor:pointer}';document.head.append(style);");
  return s;
 }
 export function patchTabs(s){

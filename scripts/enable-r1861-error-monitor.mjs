@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const serverFile='dist/api/server.js';
 const routeAnchor="    if(url.pathname==='/api/admin/error-incidents' && req.method==='GET'){";
-const importLine="import {sendErrorResolution} from './r1863-error-actions.mjs';\nimport {getDailyErrorReport} from './error-dashboard-data.mjs';\n";
+const importLine="import {sendErrorResolution} from './r1863-error-actions.mjs';\nimport {getDailyErrorReport,getOrderTransferTimeline} from './error-dashboard-data.mjs';\n";
 fs.copyFileSync('scripts/r1863-error-actions.mjs','dist/api/r1863-error-actions.mjs');
 fs.copyFileSync('scripts/r1861-error-dashboard-data.mjs','dist/api/error-dashboard-data.mjs');
 fs.copyFileSync('scripts/r1861-error-admin.html','dist/api/error-monitor.html');
@@ -17,6 +17,18 @@ if(!server.includes("url.pathname==='/api/admin/error-daily'")){
       res.setHeader('cache-control','no-store');
       try{return sendJson(res,200,await sendErrorResolution({pool,sendSms,normalizeMobile,actorId:actor.userId,input:await bodyJson(req)}));}
       catch(error){return sendJson(res,error.status||500,{error:error.status?error.message:'followup_unavailable'});}
+    }
+    if(url.pathname==='/api/admin/order-transfer-timeline' && req.method==='GET'){
+      res.setHeader('cache-control','no-store');
+      const actor=await auth(req);
+      if(!requireRole(actor,'platform_admin'))return sendJson(res,403,{error:'forbidden'});
+      try {
+        const report=await getOrderTransferTimeline(pool,url.searchParams.get('orderId'));
+        return sendJson(res,200,report);
+      }catch(error){
+        if(error?.status===400 || error?.status===404)return sendJson(res,error.status,{error:error.message});
+        throw error;
+      }
     }
     // R1861: read-only aggregated telemetry, only for the existing platform_admin role.
     if(url.pathname==='/api/admin/error-daily' && req.method==='GET'){

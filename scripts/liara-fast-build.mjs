@@ -1642,3 +1642,7 @@ runR1314(process.execPath,['--test','scripts/test-r2114-mobile-directory-speed.m
 // R2116: unified mobile handoff and less expensive admin-number navigation.
 await deployStep('./enable-r2116-mobile-role-handoff.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2116-mobile-role-handoff.mjs'],{stdio:'inherit'});
+
+// R2117: prevent duplicate photographer selection after the first verified login.
+await deployStep('./enable-r2117-photographer-single-entry.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2117-photographer-single-entry.mjs'],{stdio:'inherit'});

@@ -44,6 +44,8 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 .incident-detail p{margin:3px 0;word-break:break-word}.incident-detail code{direction:ltr;unicode-bidi:plaintext;display:inline-block;max-width:100%;overflow-wrap:anywhere}
 #incident-note{margin:0 0 10px;color:#6b7480;font-size:12.6px}
 .warn{color:#94600e}
+.diagnostics-guide{padding-inline-start:1.4rem;line-height:1.85}
+.diagnostics-guide li+li{margin-block-start:.5rem}
 @media(max-width:900px){.shell{padding:13px}.head{display:block}.links{margin-top:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:13px}.toolbar label{flex:1 1 140px}.toolbar input,.toolbar select{width:100%;min-width:0}}
 @media(max-width:520px){.head h1{font-size:21px}.metric strong{font-size:23px}.metrics{gap:7px}.metric{padding:10px;min-height:82px}.toolbar .btn{width:100%}}
 </style>
@@ -55,6 +57,18 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <p class="muted">گزارش روزانهٔ لابراتوار، عکاسی و جزئیات خطاها — زمان‌ها بر اساس تهران</p></div>
 <div class="links"><a href="/admin">پنل مدیریت</a><a href="/admin/upload-health">سلامت ارسال عکس‌ها</a></div>
 </header>
+<details class="panel technical" id="diagnosticsGuide">
+<summary>چه چیزهایی برای عیب‌یابی ارسال عکس اضافه شده؟</summary>
+<section>
+<ol class="diagnostics-guide">
+<li><a href="#transferTimeline">خط زمانی سفارش</a> — از ردیف سفارش یا با شناسهٔ آن، زمان ایجاد و ثبت ارسال، مراحل ثبت‌شدهٔ آپلود، خطاهای دانلودی که به فایل سفارش وصل شده‌اند و زمان دانلود ثبت‌شده در سفارش را ببینید. اگر مرحله‌ای ثبت نشده باشد، وضعیت آن «نامشخص» است.</li>
+<li><a href="#uploadFailureDetails">جزئیات توقف یا شکست آپلود</a> — مرحله، کد خطا، وضعیت HTTP، حجم منتقل‌شده و وضعیت اتصال مرورگر را بررسی کنید. برای انتقال‌هایی که پیشرفتشان اندازه‌گیری می‌شود، ۴۵ ثانیه بی‌پیشرفتی به‌عنوان توقف ثبت می‌شود و نتیجهٔ انتقال همچنان نامشخص می‌ماند.</li>
+<li><a href="#applicationIncidentDetails">جزئیات خطای مرورگر</a> — برای خطاهای جدید جاوااسکریپت، در صورت ثبت، نوع خطا، نام فایل کد و شمارهٔ خط و ستون را ببینید. خطایی که پیش از ایجاد سفارش ثبت شده باشد، ممکن است فقط در همین بخش پیدا شود.</li>
+<li><strong>حفظ شواهد و بازیابی ارسال</strong> — اگر مسیر ذخیرهٔ گزارش پیدا نشود، سیستم ذخیره را دوباره امتحان می‌کند. ارسال فعال می‌تواند از پیش‌نویس قدیمیِ بدون سفارش عبور کند؛ سفارشی که قبلاً شناسه گرفته از همان شناسه پیگیری می‌شود.</li>
+</ol>
+<p class="hint">برای شروع، اگر شناسهٔ سفارش ندارید، تاریخ، لابراتوار و عکاسی را در گزارش روزانه انتخاب کنید. اگر مرورگر فرصت ارسال گزارش را پیدا نکرده باشد، آخرین رویداد ثبت‌شده تنها سرنخ موجود است.</p>
+</section>
+</details>
 <section class="panel">
 <div class="toolbar">
 <label>تاریخ میلادی <input id="day" type="date" autocomplete="off"></label>
@@ -96,7 +110,7 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <div class="panel-head"><h2>گزارش روزانه به تفکیک لابراتوار و عکاسی</h2><p>برای مشاهدهٔ عکاسی‌های هر لابراتوار، نام لابراتوار را باز کنید.</p></div>
 <div id="groups"><div class="empty">در حال دریافت اطلاعات…</div></div>
 </section>
-<details class="panel technical"><summary>جزئیات فنی تلاش‌های ناموفق (اختیاری)</summary><section>
+<details class="panel technical" id="uploadFailureDetails"><summary>جزئیات فنی تلاش‌های ناموفق (اختیاری)</summary><section>
 <div class="panel-head"><h2>جزئیات خطاهای ارسال عکس</h2><p id="eventsMeta">—</p></div>
 <div class="scroll"><table>
 <thead><tr><th>زمان وقوع (تهران)</th><th>لابراتوار</th><th>عکاسی</th><th>سفارش</th><th>مبلغ سفارش</th><th>منبع</th><th>مرحله</th><th>نوع خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th><th>مدت</th><th>اتصال</th></tr></thead>
@@ -112,7 +126,7 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <button id="moreSuccesses" class="btn secondary" type="button" hidden>نمایش ارسال‌های موفق بیشتر</button>
 <p class="hint">«موفق» یعنی سفارش چاپ در سرور وارد وضعیت «ارسال‌شده» شده است؛ این شاخص به‌تنهایی تأیید دانلود در لابراتوار نیست. برای سفارش‌های قدیمی که اطلاعاتشان پاک شده است، نام عکاسی، شماره و مبلغ ممکن است نامشخص باشد.</p>
 </section>
-<details class="panel technical"><summary>جزئیات سایر خطاهای برنامه و سرویس</summary><section>
+<details class="panel technical" id="applicationIncidentDetails"><summary>جزئیات سایر خطاهای برنامه و سرویس</summary><section>
 <div class="panel-head"><h2>خطاهای عمومی برنامه و سرویس</h2><p id="incidentsMeta">—</p></div>
 <p id="incident-note">تعداد تکرار این بخش از زمان ایجاد نمونهٔ خطا محاسبه شده، نه فقط برای روز انتخاب‌شده. تاریخ نشان‌دهندهٔ آخرین وقوع نمونه در آن روز است.</p>
 <div class="scroll"><table>
@@ -125,6 +139,12 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 (function(){
 'use strict';
 const el=id=>document.getElementById(id);
+document.querySelectorAll('#diagnosticsGuide a').forEach(link=>{
+ link.addEventListener('click',()=>{
+  const target=el(link.hash.slice(1));
+  if(target instanceof HTMLDetailsElement)target.open=true;
+ });
+});
 const state={batches:[],batchesTotal:0,summary:[],successSummary:[],events:[],incidents:[],successes:[],eventsTotal:0,incidentsTotal:0,successesTotal:0,pageSize:200,loading:false};
 const timeFmt=new Intl.DateTimeFormat('fa-IR-u-ca-gregory',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const nf=new Intl.NumberFormat('fa-IR'), money=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});

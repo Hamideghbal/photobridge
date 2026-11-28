@@ -8,7 +8,7 @@ function failure(error){
  const code=String(error?.data?.error||error?.code||error?.message||'upload_failed');
  const status=Number(error?.status||0);
  const temporary=error?.data?.retryable!==false&&!['needs_reselection','identity_mismatch','local_checkpoint_failed','selection_locked','session_changed_in_another_tab','file_read_failed'].includes(code)&&(error?.data?.retryable===true||!status||[408,425,429,500,502,503,504].includes(status));
- const reasons={finalization_pending:'نتیجهٔ ثبت نهایی این سفارش هنوز قطعی نیست. ابتدا «تلاش مجدد» را بزنید تا وضعیت همان سفارش مشخص شود.',local_restore_failed:'خواندن ارسال ذخیره‌شده ممکن نشد؛ اطلاعات پاک نشده است. برای بازیابی دوباره تلاش کنید و داده‌های مرورگر را پاک نکنید.',preview_unavailable:'پیش‌نمایش این عکس آماده نشد؛ فایل حفظ شده و می‌توانید دوباره تلاش کنید یا آن را از ارسال حذف کنید.',upload_already_verified:'این عکس قبلاً تأیید شده و از بخش فایل‌های ناموفق حذف نمی‌شود.',upload_open_in_other_tab:'این ارسال در صفحهٔ دیگری فعال است؛ ابتدا آن صفحه را متوقف کنید.',order_no_longer_uploading:'این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.',storage_capacity_exceeded:'ظرفیت سرویس ذخیره‌سازی کافی نیست. عکس‌های تأییدشده حفظ شده‌اند؛ فضای سرویس باید بررسی شود.',upload_url_rejected:'سرویس ذخیره‌سازی لینک ارسال را نپذیرفت؛ لینک تازه دریافت می‌شود. اگر ادامه داشت، مجوز ذخیره‌سازی باید بررسی شود.',file_read_failed:'خواندن اصل این عکس از مرورگر انجام نشد؛ همان عکس را دوباره انتخاب کنید.',storage_access_denied:'سرویس ذخیره‌سازی اجازهٔ دسترسی به عکس را نداد. فایل‌ها حفظ شده‌اند؛ پشتیبانی باید دسترسی سرویس را بررسی کند.',storage_temporarily_unavailable:'سرویس ذخیره‌سازی موقتاً پاسخ نمی‌دهد. فایل‌های تأییدشده حفظ شده‌اند.',upload_missing:'این عکس هنوز به‌طور کامل در ذخیره‌سازی دریافت نشده است.',size_mismatch:'اندازهٔ فایل دریافت‌شده با عکس اصلی یکسان نیست؛ فقط همین عکس دوباره ارسال می‌شود.',file_too_large:'حجم این عکس از حد مجاز ارسال بیشتر است.',upload_not_configured:'سرویس ارسال فایل در دسترس نیست.',needs_reselection:'دسترسی مرورگر به اصل عکس از بین رفته است؛ همان عکس را دوباره انتخاب کنید.',identity_mismatch:'عکس انتخاب‌شده با اصل عکس ذخیره‌شده یکسان نیست.',local_checkpoint_failed:'ذخیرهٔ وضعیت ارسال در مرورگر ممکن نشد. این صفحه را باز نگه دارید.',session_changed_in_another_tab:'وضعیت این ارسال در صفحهٔ دیگری تغییر کرده است. همین صفحه را تازه‌سازی کنید؛ فایل‌های تأییدشده محفوظ‌اند.',selection_locked:'این انتخاب به پیش‌نویس ارسال متصل است؛ ابتدا ارسال باقی‌مانده را ادامه دهید.'};
+ const reasons={finalization_pending:'نتیجهٔ ثبت نهایی این سفارش هنوز قطعی نیست. ابتدا «تلاش مجدد» را بزنید تا وضعیت همان سفارش مشخص شود.',local_restore_failed:'خواندن ارسال ذخیره‌شده ممکن نشد؛ اطلاعات پاک نشده است. برای بازیابی دوباره تلاش کنید و داده‌های مرورگر را پاک نکنید.',preview_unavailable:'پیش‌نمایش این عکس آماده نشد؛ فایل حفظ شده و می‌توانید دوباره تلاش کنید یا آن را از ارسال حذف کنید.',upload_already_verified:'این عکس قبلاً تأیید شده و از بخش فایل‌های ناموفق حذف نمی‌شود.',upload_open_in_other_tab:'این ارسال در صفحهٔ دیگری فعال است؛ ابتدا آن صفحه را متوقف کنید.',upload_request_timeout:'پاسخ سرور در مهلت مشخص دریافت نشد. برای ادامهٔ همین ارسال دوباره تلاش کنید.',order_no_longer_uploading:'این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.',storage_capacity_exceeded:'ظرفیت سرویس ذخیره‌سازی کافی نیست. عکس‌های تأییدشده حفظ شده‌اند؛ فضای سرویس باید بررسی شود.',upload_url_rejected:'سرویس ذخیره‌سازی لینک ارسال را نپذیرفت؛ لینک تازه دریافت می‌شود. اگر ادامه داشت، مجوز ذخیره‌سازی باید بررسی شود.',file_read_failed:'خواندن اصل این عکس از مرورگر انجام نشد؛ همان عکس را دوباره انتخاب کنید.',storage_access_denied:'سرویس ذخیره‌سازی اجازهٔ دسترسی به عکس را نداد. فایل‌ها حفظ شده‌اند؛ پشتیبانی باید دسترسی سرویس را بررسی کند.',storage_temporarily_unavailable:'سرویس ذخیره‌سازی موقتاً پاسخ نمی‌دهد. فایل‌های تأییدشده حفظ شده‌اند.',upload_missing:'این عکس هنوز به‌طور کامل در ذخیره‌سازی دریافت نشده است.',size_mismatch:'اندازهٔ فایل دریافت‌شده با عکس اصلی یکسان نیست؛ فقط همین عکس دوباره ارسال می‌شود.',file_too_large:'حجم این عکس از حد مجاز ارسال بیشتر است.',upload_not_configured:'سرویس ارسال فایل در دسترس نیست.',needs_reselection:'دسترسی مرورگر به اصل عکس از بین رفته است؛ همان عکس را دوباره انتخاب کنید.',identity_mismatch:'عکس انتخاب‌شده با اصل عکس ذخیره‌شده یکسان نیست.',local_checkpoint_failed:'ذخیرهٔ وضعیت ارسال در مرورگر ممکن نشد. این صفحه را باز نگه دارید.',session_changed_in_another_tab:'وضعیت این ارسال در صفحهٔ دیگری تغییر کرده است. همین صفحه را تازه‌سازی کنید؛ فایل‌های تأییدشده محفوظ‌اند.',selection_locked:'این انتخاب به پیش‌نویس ارسال متصل است؛ ابتدا ارسال باقی‌مانده را ادامه دهید.'};
  return {code,status,retryable:temporary&&code!=='storage_access_denied',reason:reasons[code]||error?.data?.reason||error?.data?.message||(status===401?'برای ادامهٔ همین ارسال دوباره وارد حساب شوید.':status===403?'اجازهٔ دسترسی به این ارسال تأیید نشد.':temporary?'ارتباط قطع شد یا سرور پاسخ نداد. عکس‌های تأییدشده محفوظ‌اند.':'ارسال این عکس کامل نشد؛ دوباره تلاش کنید.'),reference:error?.data?.correlationId||uuid()};
 }
 function browserStore(scope){
@@ -72,7 +72,36 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
  const checksum=blob=>{const task=hashTail.catch(()=>{}).then(()=>hash(blob)).catch(()=>{throw Error('file_read_failed')});hashTail=task;return task};
  const assertActive=signal=>{if(signal?.aborted)throw Object.assign(Error('upload_paused'),{name:'AbortError'})};
  async function original(file){let blob=bytes.get(file.id);if(!(blob instanceof root.Blob)){try{blob=await store.getFile(file.id)}catch{}}if(!(blob instanceof root.Blob))throw Error('needs_reselection');bytes.set(file.id,blob);return blob}
- async function reconcileOrder(){if(!session.orderId)return null;try{const r=await request('/api/customer/orders/'+session.orderId,{method:'GET'});if(r.order?.status&&r.order.status!=='uploading'){if(['cancelled','deleted'].includes(r.order.status))throw Object.assign(Error('order_no_longer_uploading'),{status:409});session.state='submitted';session.result={order:r.order,invoice:r.order.invoice_id?{id:r.order.invoice_id,total:r.order.invoice_total}:null,paymentRequired:r.order.settlement_mode==='prepaid',paymentSettings:r.paymentSettings};await save();return session.result}return r}catch(e){if(e.status===404&&!session.orderCreated)return null;throw e}}
+ async function confirmed(result){
+  session.state='submitted';session.result=result;session.error=null;
+  try{await save()}catch(error){
+   if(!['session_changed_in_another_tab','upload_open_in_other_tab','local_checkpoint_failed'].includes(error?.message))throw error;
+   // The server has confirmed the order. Leave recoverable bytes intact if the checkpoint could not be written.
+   return result;
+  }
+  for(const f of all())await store.deleteFile(f.id).catch(()=>{});
+  return result;
+ }
+ function confirmedOrder(result){
+  return result?.order?.id===session.orderId && !!result.order.status &&
+    !['uploading','cancelled','deleted'].includes(result.order.status);
+ }
+ async function reconcileOrder(signal){
+  if(!session.orderId)return null;
+  let result;
+  try{result=await request('/api/customer/orders/'+session.orderId,{method:'GET',signal})}
+  catch(error){if(error.status===404&&!session.orderCreated)return null;throw error}
+  // Some older deployments returned an empty order for an ID that did not yet exist.
+  if(!result?.order&&!session.orderCreated)return null;
+  if(result?.order?.id!==session.orderId||!result.order.status)throw Error('draft_identity_mismatch');
+  if(confirmedOrder(result)){
+   const {order,paymentSettings}=result;
+   await confirmed({order,invoice:order.invoice_id?{id:order.invoice_id,total:order.invoice_total}:null,paymentRequired:order.settlement_mode==='prepaid',paymentSettings});
+   return result;
+  }
+  if(result.order.status!=='uploading')throw Object.assign(Error('order_no_longer_uploading'),{status:409});
+  return result;
+ }
  const api={
   subscribe(fn){listeners.add(fn);fn(session?clone(session):null);return()=>listeners.delete(fn)},
   snapshot:()=>session?clone(session):null,
@@ -116,10 +145,10 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
    const execute=async()=>{
     if(prepare){assertActive(signal);await prepare()}
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
-    session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder();if(session.state==='submitted')return session.result;
+    session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
     if(!session.orderCreated){const r=await request('/api/customer/recovery-orders',{method:'POST',body:JSON.stringify({mode:'print',...session.settings,recoveryId:session.orderId}),signal});if(r.order?.id!==session.orderId)throw Error('draft_identity_mismatch');session.orderCreated=true;await save()}
-    session.state='uploading';await save();const remote=(previous||await reconcileOrder())?.files||[];
+    session.state='uploading';await save();const remote=(previous||await reconcileOrder(signal))?.files||[];if(session.state==='submitted')return session.result;
     for(const f of all()){const found=remote.find(r=>r.id===f.serverId);if(found?.original_state==='active'){f.state='done';f.progress=100;f.error=null;onProgress(f.id,100)}else if(f.state==='done'){f.state='paused';f.progress=0}}
     await save();let next=0;const jobs=session.groups.flatMap(g=>g.files.map(f=>({g,f}))).filter(({f})=>f.state!=='done'&&(!fileIds||fileIds.includes(f.id)));
     const worker=async()=>{while(next<jobs.length&&!signal?.aborted){const {g,f}=jobs[next++];let attempt=0;while(attempt++<3){try{
@@ -129,6 +158,8 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
       f.state='uploading';f.error=null;f.attempts=(f.attempts||0)+1;await save();
       f.stage='presign';const registered=await request('/api/customer/uploads/recovery-presign',{method:'POST',body:JSON.stringify({...f.payload,orderId:session.orderId,clientFileId:f.serverId,checksum:f.checksum}),signal});if(registered.fileId!==f.serverId)throw Error('file_identity_mismatch');
       f.registered=true;f.stage='transfer';const probe=await request('/api/customer/uploads/'+f.serverId+'/retry',{method:'POST',signal});
+      if(probe?.fileId!==f.serverId||typeof probe.uploaded!=='boolean'||!probe.uploaded&&typeof probe.uploadUrl!=='string')
+       throw Error('upload_probe_invalid');
       if(!probe.uploaded){const blob=await original(f);if(await checksum(blob)!==f.checksum)throw Error('needs_reselection');await transfer(probe.uploadUrl,blob,n=>onProgress(f.id,Math.min(94,Math.round(n*.94))),signal)}
       f.stage='complete';f.state='verifying';onProgress(f.id,95);await save();
       const confirmation=verifyTail.catch(()=>{}).then(()=>verify(f.serverId,bytes.get(f.id),signal));verifyTail=confirmation;await confirmation;
@@ -139,8 +170,16 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
     if(signal?.aborted){session.state='paused';await save();return null}
     if(all().some(f=>f.state!=='done')){session.state='needs_attention';await save();return null}
     session.state='verifying';session.finalizationAttempted=true;await save();
-    let result;try{result=await request('/api/customer/orders/'+session.orderId+'/submit',{method:'POST',headers:{'x-photobridge-upload-count':String(all().length)},signal})}catch(error){const replay=await reconcileOrder();if(session.state!=='submitted'){session.error=failure(error);session.state='needs_attention';await save();throw error}result=session.result}
-    session.state='submitted';session.result=result;await save();for(const f of all())await store.deleteFile(f.id).catch(()=>{});return result;
+    let result;
+    try{
+     result=await request('/api/customer/orders/'+session.orderId+'/submit',{method:'POST',headers:{'x-photobridge-upload-count':String(all().length)},signal});
+     if(!confirmedOrder(result))throw Error('finalization_pending');
+    }catch(error){
+     await reconcileOrder();
+     if(session.state==='submitted')return session.result;
+     throw error;
+    }
+    return confirmed(result);
    };
    const locked=()=>locks?.request?locks.request('pb1854:'+session?.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return execute()}):execute();
    busy=Promise.resolve().then(()=>store.runExclusive?store.runExclusive(locked):locked()).catch(async error=>{if(session){session.error=failure(error);session.state=signal?.aborted?'paused':'needs_attention';try{await save()}catch{}}throw error}).finally(()=>{externalSignal?.removeEventListener('abort',forwardAbort);if(activeController===controller)activeController=null;busy=null;emit()});return busy;

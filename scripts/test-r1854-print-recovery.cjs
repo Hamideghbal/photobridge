@@ -2,23 +2,23 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {createManager,digest}=require('./r1854-print-recovery.cjs');
 const copy=v=>structuredClone(v);
 function fixture(){
- let record=null,offline=false,fail=null,lostCreate=false,lostPresign=false,lostSubmit=false;
+ let record=null,offline=false,fail=null,lostCreate=false,lostPresign=false,lostSubmit=false,emptySubmit=false,emptyProbe=false;
  const blobs=new Map(),rows=new Map(),puts=new Map(),orders=new Map();let submitCount=0;
  const store={load:async()=>copy(record),save:async s=>{record=copy(s)},putFile:async(id,b)=>blobs.set(id,b),getFile:async id=>blobs.get(id),deleteFile:async id=>blobs.delete(id)};
  const request=async(path,options={})=>{
   const body=options.body?JSON.parse(options.body):{};
   if(path==='/api/customer/recovery-orders'){if(!orders.has(body.recoveryId))orders.set(body.recoveryId,{id:body.recoveryId,status:'uploading'});if(lostCreate){lostCreate=false;throw Object.assign(Error('lost'),{status:504})}return {order:copy(orders.get(body.recoveryId))}}
-  if(path.endsWith('/submit')){if(fail==='submit')throw Object.assign(Error('submit_unavailable'),{status:503});const order=orders.get(path.split('/')[4]);assert([...rows.values()].filter(row=>row.state!=='deleted').every(row=>row.state==='active'));if(order.status==='uploading'){order.status='sent';submitCount++}if(lostSubmit){lostSubmit=false;throw Object.assign(Error('lost'),{status:504})}return{order:copy(order)}}
+  if(path.endsWith('/submit')){if(fail==='submit')throw Object.assign(Error('submit_unavailable'),{status:503});const order=orders.get(path.split('/')[4]);assert([...rows.values()].filter(row=>row.state!=='deleted').every(row=>row.state==='active'));if(order.status==='uploading'){order.status='sent';submitCount++}if(lostSubmit){lostSubmit=false;throw Object.assign(Error('lost'),{status:504})}return emptySubmit?{}:{order:copy(order)}}
   if(path.startsWith('/api/customer/orders/'))return {order:copy(orders.get(path.split('/')[4])),files:[...rows.values()].map(row=>({id:row.id,original_state:row.state}))};
   if(path==='/api/customer/uploads/recovery-presign'){if(!rows.has(body.clientFileId))rows.set(body.clientFileId,{id:body.clientFileId,name:body.name,body,state:'pending',stored:false});if(lostPresign){lostPresign=false;throw Object.assign(Error('lost'),{status:504})}return{fileId:body.clientFileId}}
   if(path.endsWith('/exclude')){const row=rows.get(path.split('/')[4]);if(row?.state==='active')throw Object.assign(Error('verified'),{status:409,data:{error:'upload_already_verified'}});if(row)row.state='deleted';return{excluded:true}}
-  if(path.endsWith('/retry')){const row=rows.get(path.split('/')[4]);return{fileId:row.id,uploaded:row.stored,uploadUrl:row.id}}
+  if(path.endsWith('/retry')){const row=rows.get(path.split('/')[4]);return emptyProbe?{}:{fileId:row.id,uploaded:row.stored,uploadUrl:row.id}}
   throw Error('Unexpected API '+path);
  };
  const manager=()=>createManager({store,request,hash:digest,online:()=>!offline,sleep:async()=>{},locks:null,transfer:async(id,file)=>{const row=rows.get(id);puts.set(row.name,(puts.get(row.name)||0)+1);if(fail===row.name)throw Object.assign(Error('temporary'),{status:503});row.stored=true;if(fail==='ack:'+row.name)throw Object.assign(Error('lost_put_ack'),{status:504})},verify:async id=>{assert(rows.get(id).stored);rows.get(id).state='active';return{ok:true}}});
  const groups=n=>[{id:'group',label:'۱۰×۱۵',paperType:'luster',sizeId:'size',files:Array.from({length:n},(_,i)=>({id:'local-'+i,file:new File(['original-photo-'+i],'photo-'+i+'.jpg',{type:'image/jpeg',lastModified:1}),width:100,height:150,printCopies:2}))}];
  const payload=(g,f)=>({name:f.name,bytes:f.size,printCopies:f.printCopies,printSizeId:g.sizeId,printType:g.paperType});
- return {manager,groups,payload,store,blobs,rows,puts,orders,get record(){return record},get submits(){return submitCount},fail:v=>fail=v,offline:v=>offline=v,lostCreate:()=>lostCreate=true,lostPresign:()=>lostPresign=true,lostSubmit:()=>lostSubmit=true};
+ return {manager,groups,payload,store,blobs,rows,puts,orders,get record(){return record},get submits(){return submitCount},fail:v=>fail=v,offline:v=>offline=v,lostCreate:()=>lostCreate=true,lostPresign:()=>lostPresign=true,lostSubmit:()=>lostSubmit=true,emptySubmit:()=>emptySubmit=true,emptyProbe:value=>emptyProbe=value};
 }
 for(const count of [1,5,9])test(`failed file after ${count} successful photos is retried without reuploading the others`,async()=>{
  const f=fixture(),m=f.manager();await m.selection(f.groups(10),{delivery:'pickup',priority:'normal'});f.fail('photo-'+count+'.jpg');assert.equal(await m.run(f.payload),null);assert.equal(m.snapshot().groups[0].files.filter(x=>x.state==='done').length,9);assert.equal(f.submits,0);f.fail(null);await m.run(f.payload);assert.equal(f.submits,1);assert.equal(f.rows.size,10);for(const [name,n]of f.puts)assert.equal(n,name===`photo-${count}.jpg`?4:1);
@@ -106,3 +106,31 @@ test('explicit discard is durable, preserves stored originals and permits a fres
 test('failed discard checkpoint leaves the recoverable queue intact',async()=>{const f=fixture(),m=f.manager();await m.selection(f.groups(2),{});f.fail('photo-1.jpg');await m.run(f.payload);f.store.save=async()=>{throw Error('checkpoint_failed')};await assert.rejects(m.discard(),/checkpoint_failed/);assert.equal(m.snapshot().state,'needs_attention');assert.equal(m.snapshot().groups[0].files.length,2);assert.equal(f.record.state,'needs_attention');assert.equal(f.submits,0)});
 
 test('ambiguous finalization cannot be discarded into a fresh duplicate order',async()=>{const f=fixture(),m=f.manager();await m.selection(f.groups(1),{});f.fail('submit');await assert.rejects(m.run(f.payload),/submit_unavailable/);const id=m.snapshot().orderId;assert.equal(m.snapshot().finalizationAttempted,true);await assert.rejects(m.discard(),/finalization_pending/);assert.equal(m.snapshot().orderId,id);assert.equal(m.snapshot().groups[0].files[0].state,'done');f.fail(null);await m.run(f.payload);assert.equal(f.orders.size,1);assert.equal(f.submits,1);assert.equal(f.puts.get('photo-0.jpg'),1)});
+
+test('empty submit acknowledgement is reconciled with the same order before showing success',async()=>{
+ const f=fixture(),m=f.manager();await m.selection(f.groups(1),{});f.emptySubmit();
+ const result=await m.run(f.payload);
+ assert.equal(result.order.status,'sent');assert.equal(result.order.id,m.snapshot().orderId);
+ assert.equal(f.submits,1);assert.equal(f.orders.size,1);
+});
+test('a local checkpoint conflict after server confirmation keeps success and photo bytes',async()=>{
+ const f=fixture(),m=f.manager(),save=f.store.save;
+ f.store.save=async snapshot=>{
+  if(snapshot.state==='submitted')throw Error('session_changed_in_another_tab');
+  await save(snapshot);
+ };
+ await m.selection(f.groups(1),{});
+ const result=await m.run(f.payload);
+ assert.equal(result.order.status,'sent');assert.equal(f.submits,1);
+ assert.equal(m.snapshot().state,'submitted');assert.equal(f.blobs.size,1);
+ assert.equal(f.record.orderId,result.order.id);
+});
+
+test('an incomplete storage probe never uploads bytes through an unknown URL',async()=>{
+ const f=fixture(),m=f.manager();await m.selection(f.groups(1),{});f.emptyProbe(true);
+ assert.equal(await m.run(f.payload),null);
+ assert.equal(m.snapshot().groups[0].files[0].error.code,'upload_probe_invalid');
+ assert.equal(f.puts.size,0);assert.equal(f.submits,0);
+ f.emptyProbe(false);await m.run(f.payload);
+ assert.equal(f.orders.size,1);assert.equal(f.submits,1);
+});

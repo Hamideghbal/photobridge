@@ -33,7 +33,7 @@ test('R1714 worker uses cross-instance advisory lock and activates only after co
 test('R1714 browser polls processing and treats gateway timeouts as unknown, not lost uploads', async () => {
     const code = fs.readFileSync('scripts/r1714-web-upload-helper.js.txt','utf8');
     const create = new Function('setTimeout',code+';return pb1714AwaitUploadReady;');
-    const wait = create(callback => callback());
+    const wait = create((callback,ms) => ms===1600 ? callback() : setTimeout(callback,ms));
     let pollCount = 0;
     const result = await wait(async (url) => {
         if (url === '/api/customer/uploads/complete') throw Object.assign(new Error('Bad Gateway'), {status:502});
@@ -45,7 +45,10 @@ test('R1714 browser polls processing and treats gateway timeouts as unknown, not
     for (const dir of ['dist/web','dist/web/lab-desktop-ui']) {
         const js = fs.readFileSync(dir+'/assets/index-UIRefine-v655-r84.js','utf8');
         assert(js.includes('await pb1714AwaitUploadReady(Me,An.fileId,ht.signal,Un.file)'));
-        if (js.includes('const PB1588verifyUpload=')) {
+        if (js.includes('verify:(id,file,signal)=>pb1714AwaitUploadReady(request,id,signal,file)')) {
+            assert(js.includes('request:(path,options)=>pb1714UploadRequest(request,path,options)'),
+                'print recovery has a bounded request path');
+        } else if (js.includes('const PB1588verifyUpload=')) {
             assert(js.includes('complete:(fileId,file)=>pb1714AwaitUploadReady(Me,fileId,ue.signal,file)'));
             assert(js.includes('await PB1588verifyUpload(Gt.fileId,tt.file)') || js.includes('await PB1850stage(PB1588verifyUpload(Gt.fileId,tt.file),"complete",tt.file)'),
                 'preserve R1588 serialized completion queue');
@@ -60,7 +63,7 @@ test('R1714 browser polls processing and treats gateway timeouts as unknown, not
 
 test('R1715 lost gateway reply for JPEG retries same fileId instead of dropping uploaded original', async () => {
     const code = fs.readFileSync('scripts/r1714-web-upload-helper.js.txt', 'utf8');
-    const wait = new Function('setTimeout',code+';return pb1714AwaitUploadReady;')(callback => callback());
+    const wait = new Function('setTimeout',code+';return pb1714AwaitUploadReady;')((callback,ms) => ms===1600 ? callback() : setTimeout(callback,ms));
     let complete = 0, status = 0;
     const id = 'a0da61bb-67ac-4b07-989a-c045a40b3720';
     const result = await wait(async (url, options) => {
@@ -86,7 +89,7 @@ test('R1715 installer recognizes R1588 queued confirmation before legacy print p
 
 test('R1716 recovers a verified HEIC file from browser using same file id after S3 GET read failure', async () => {
     const code = fs.readFileSync('scripts/r1714-web-upload-helper.js.txt', 'utf8');
-    const wait = new Function('setTimeout',code+';return pb1714AwaitUploadReady;')(done => done());
+    const wait = new Function('setTimeout',code+';return pb1714AwaitUploadReady;')((done,ms) => ms===1600 ? done() : setTimeout(done,ms));
     const original = {name:'IMG_1004.HEIC',size:305000,type:'image/heic'};
     const id = 'e5d19ccc-67ac-4b07-989a-c045a40b3749';
     let statusCalls=0,directCalls=0;
@@ -138,4 +141,34 @@ test('R1716 uses bounded GET attempts and keeps HEIC conversions serialized acro
     assert(worker.includes("phase + ':'"),'persist source-read phase');
     const queue=fs.readFileSync('scripts/r1588-completion-queue.cjs','utf8');
     assert(queue.includes('complete(fileId, file)'),'keep original File available for direct recovery');
+});
+
+test('upload requests time out and preserve the difference between timeout and user cancellation',async()=>{
+    const code=fs.readFileSync('scripts/r1714-web-upload-helper.js.txt','utf8');
+    const request=new Function(code+';return pb1714UploadRequest;')();
+    const stall=(_, {signal}) => new Promise((resolve,reject)=>{
+        const rejectAbort=()=>reject(new DOMException('Aborted','AbortError'));
+        if(signal.aborted)rejectAbort();else signal.addEventListener('abort',rejectAbort,{once:true});
+    });
+    await assert.rejects(request(stall,'/pending',{},5),{message:'upload_request_timeout',status:408});
+    await assert.rejects(request((_, {signal})=>new Promise(resolve=>{
+        signal.addEventListener('abort',()=>resolve({}),{once:true});
+    }),'/incomplete-body',{},5),{message:'upload_request_timeout',status:408});
+    const user=new AbortController();
+    const result=request(stall,'/pending',{signal:user.signal},5000);
+    user.abort();
+    await assert.rejects(result,{name:'AbortError'});
+});
+test('an empty successful HTTP response cannot confirm a photo',async()=>{
+    const code=fs.readFileSync('scripts/r1714-web-upload-helper.js.txt','utf8');
+    const wait=new Function('setTimeout',code+';return pb1714AwaitUploadReady;')(
+        (fn,ms)=>ms===1600?fn():setTimeout(fn,ms)
+    );
+    const paths=[];
+    const result=await wait(async path=>{
+        paths.push(path);
+        return paths.length===1?{}:{ok:true,state:'ready'};
+    },'same-file');
+    assert.deepEqual(paths,['/api/customer/uploads/complete','/api/customer/uploads/status/same-file']);
+    assert.equal(result.state,'ready');
 });

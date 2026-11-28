@@ -230,7 +230,7 @@ function drawEvents(){
   const tr=document.createElement('tr');td(tr,ts(e.received_at),'number');td(tr,e.lab_name);td(tr,e.photographer_name);
   td(tr,e.order_number==null?'—':'#'+n(e.order_number),'number');td(tr,cash(e.order_total),'number');
   td(tr,client[e.client]||e.client);td(tr,stage[e.stage]||e.stage);
-  const type=td(tr,category[e.category]||e.category);const code=document.createElement('div');code.className='dim';code.textContent=safe(e.error_code);type.append(code);
+  const type=td(tr,e.state==='unknown'&&e.error_code==='no_progress_45s'?'توقف پیشرفت؛ نتیجه هنوز نامشخص':category[e.category]||e.category);const code=document.createElement('div');code.className='dim';code.textContent=safe(e.error_code);type.append(code);
   td(tr,e.http_status??'—','ltr');td(tr,byte(e.sent_bytes)+' / '+byte(e.total_bytes),'number');td(tr,ms(e.duration_ms),'number');
   td(tr,e.online===false?'آفلاین':e.online===true?'آنلاین':'نامشخص');body.append(tr);
  }
@@ -261,6 +261,11 @@ function detailsForIncident(row,anchor){
   'اولین ثبت نمونه: '+ts(item.firstAt),
   'آخرین ثبت نمونه: '+ts(item.lastAt),
   'مسیر: '+safe(item.route),
+  'نوع خطای مرورگر: '+safe(item.reason),
+  'فایل و موقعیت کد: '+safe(item.asset)+(item.line?' : '+item.line+':'+(item.column||0):''),
+  'نسخه سرور: '+safe(item.revision),
+  'نسخه ابزار گزارش مرورگر: '+safe(item.clientRevision),
+  'وضعیت آنلاین مرورگر: '+(item.online===true?'آنلاین':item.online===false?'آفلاین':'نامشخص'),
   'شماره درخواست سرویس: '+safe(item.providerRequestId),
   'شناسه فایل (اگر ثبت شده): '+safe(item.fileId),
   'وضعیت هشدار پیامکی: '+safe(item.alertState),

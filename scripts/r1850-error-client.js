@@ -2,6 +2,7 @@
   if (window.PB1850) return;
   var portal=/^\/photographer(?:\/|$)/.test(location.pathname)?'photographer':/^\/lab(?:\/|$)/.test(location.pathname)?'lab':/^\/admin(?:\/|$)/.test(location.pathname)?'admin':/^\/(?:rental|equipment-rental)(?:\/|$)/.test(location.pathname)?'rental':'default';
   var originalFetch = window.fetch.bind(window), queue = [], busy = false, references = {};
+  var clientRevision='';try{clientRevision=new URL(document.currentScript?.src||'',location.href).searchParams.get('rev')||'';}catch(_){}
   var labels = { upload: 'انتقال فایل به فضای ذخیره‌سازی', presign: 'آماده‌سازی ارسال فایل', complete: 'تأیید دریافت فایل', submit: 'ثبت نهایی سفارش', api: 'ارتباط با سرور' };
   function safeRoute(value) { try { return new URL(value, location.href).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, ':id'); } catch (_) { return '/'; } }
   function stage(url) { return /presign/.test(url) ? 'presign' : /uploads\/complete|uploads\/status/.test(url) ? 'complete' : /\/submit/.test(url) ? 'submit' : 'api'; }
@@ -39,7 +40,7 @@
   }
   function report(item) {
     // Only deliberately selected fields leave this browser. No file names or response bodies.
-    var row = { source: item.source || 'browser', stage: item.stage || 'api', code: String(item.code || 'request_failed').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0,80), status: Number(item.status) || 0, route: safeRoute(item.route || location.pathname), reference: String(item.reference||'').replace(/[^A-Z0-9-]/g,'').slice(0,40), providerRequestId: String(item.providerRequestId || '').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0,120), reason: item.reason||'', asset:item.asset||'', line:item.line||0,column:item.column||0,online:typeof item.online==='boolean'?item.online:navigator.onLine!==false };
+    var row = { source: item.source || 'browser', stage: item.stage || 'api', code: String(item.code || 'request_failed').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0,80), status: Number(item.status) || 0, route: safeRoute(item.route || location.pathname), reference: String(item.reference||'').replace(/[^A-Z0-9-]/g,'').slice(0,40), providerRequestId: String(item.providerRequestId || '').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0,120), clientRevision:clientRevision, reason: item.reason||'', asset:item.asset||'', line:item.line||0,column:item.column||0,online:typeof item.online==='boolean'?item.online:navigator.onLine!==false };
     var last = queue[queue.length-1]; if (!last || JSON.stringify(last) !== JSON.stringify(row)) queue.push(row);
     queue = queue.slice(-20); save(); void flush();
   }

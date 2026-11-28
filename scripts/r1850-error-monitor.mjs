@@ -26,7 +26,7 @@ export function cleanIncident(raw = {}) {
     dependency: raw.dependency==='database'?'database':'', providerRequestId: token(raw.providerRequestId, 120), userId: token(raw.userId),
     labId:scopeUuid(raw.labId),photographerId:scopeUuid(raw.photographerId),
     fileId:scopeUuid(raw.fileId),
-    reference: token(raw.reference, 40), revision: token(raw.revision, 100),
+    reference: token(raw.reference, 40), revision: token(raw.revision, 100), clientRevision: token(raw.clientRevision,100),
     reason:['unexpected_html','unexpected_end','invalid_json','unexpected_token','invalid_character','syntax_unknown'].includes(raw.reason)?raw.reason:'',
     asset:/^(?:index-[A-Za-z0-9_.-]+|photobridge-[A-Za-z0-9_.-]+)\.js$/.test(String(raw.asset||''))?token(raw.asset,140):'',
     line:Number.isSafeInteger(raw.line)&&raw.line>=0&&raw.line<=10000000?raw.line:0,

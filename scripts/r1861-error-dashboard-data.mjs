@@ -83,7 +83,7 @@ LEFT JOIN labs l ON l.id=s.lab_id
 LEFT JOIN users u ON u.id=s.photographer_id
 LEFT JOIN photographer_profiles pp ON pp.user_id=u.id
 LEFT JOIN orders o ON o.id=s.order_id AND o.lab_id=s.lab_id
-WHERE e.state='failed' AND e.received_at>=${dayStart}
+WHERE (e.state='failed' OR (e.state='unknown' AND e.error_code='no_progress_45s')) AND e.received_at>=${dayStart}
   AND e.received_at<${dayEnd}
   AND ($2::text IS NULL OR s.lab_id::text=$2)
   AND ($3::text IS NULL OR s.photographer_id::text=$3)

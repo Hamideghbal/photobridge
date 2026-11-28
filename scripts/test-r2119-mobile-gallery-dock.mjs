@@ -26,7 +26,7 @@ test('R2119 final mobile panel intercepts Gallery without replacing the parent p
  assert.match(panel,/\['store','print','gallery'\].includes\(key\)/);
  assert.match(panel,/kind==='gallery'\?'pb2119GalleryPanel'/);
  assert.match(panel,/pbMobileGallery=1&pbEntryDone=gallery/);
- assert.match(panel,/if\(kind==='gallery'\)\{waitGallery\(frame,loading/);
+ assert.match(panel,/if\(kind==='gallery'\)\{(?:cancelGallery=)?waitGallery\(frame,loading/);
  assert.match(panel,/if\(kind!=='gallery'\)installEarlyDirectory/);
  assert.match(panel,/open\(kind,true,kind!=='gallery'\);return/);
  assert.match(panel,/let panel=panels.get\(kind\);\s*if\(!panel\)/);

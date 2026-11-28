@@ -1652,3 +1652,7 @@ runR1314(process.execPath,['--test','scripts/test-r2118-mobile-session-transitio
 // R2119: persistent mobile Gallery content and dock.
 await deployStep('./enable-r2119-mobile-gallery-dock.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2119-mobile-gallery-dock.mjs'],{stdio:'inherit'});
+
+// R2126: retry timed-out photographer tab loads and align the desktop Gallery guide.
+await deployStep('./enable-r2126-photographer-tab-readiness.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2126-photographer-tab-readiness.mjs'],{stdio:'inherit'});

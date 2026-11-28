@@ -28,6 +28,8 @@ part=once(part,"            await audit(a.userId, labId, 'order.create_draft'",`
                 return sendJson(res,200,{order:saved,replay:true});
             }
             await audit(a.userId, labId, 'order.create_draft'`);
+part=once(part,'return sendJson(res, 201, { order: q.rows[0] });',
+    'return sendJson(res, 201, { order: q.rows[0], ...(recoveryId ? { fresh: true } : {}) });');
 api=api.slice(0,start)+part+api.slice(end);api=once(api,create,orderAlias+create);
 const presign="        if (req.method === 'POST' && url.pathname === '/api/customer/uploads/presign') {";
 api=once(api,presign,fs.readFileSync('scripts/r1855-exclude-route.js.txt','utf8')+fs.readFileSync('scripts/r1854-retry-route.js.txt','utf8')+"        if(req.method==='POST'&&url.pathname==='/api/customer/uploads/recovery-presign'){req.PB1854recoveryOnly='file';url.pathname='/api/customer/uploads/presign';}\n"+presign);
@@ -40,9 +42,19 @@ part=once(part,'            const id = crypto.randomUUID();',`            if(req
             }
             const id = b.clientFileId||crypto.randomUUID();`);
 part=once(part,'            await pool.query(`INSERT INTO order_files',`            if(b.clientFileId)pb1779AddonSelection={...pb1779AddonSelection,_uploadRecovery:{identity:pb1854Identity(b)}};
-            await pool.query(\`INSERT INTO order_files`);
-part=once(part,"$19::jsonb,'pending')`", "$19::jsonb,'pending') ON CONFLICT(id) DO NOTHING`");
-part=once(part,'            return sendJson(res, 201, { fileId: id, key, uploadUrl,',`            if(b.clientFileId){try{if(!await pb1854ExistingFile(id,orderId,labId,a.userId,b))return sendJson(res,409,{error:'upload_identity_conflict'});}catch(error){return sendJson(res,error.status||409,{error:error.message});}}
+            const pb1854Inserted=await pool.query(\`INSERT INTO order_files`);
+part=once(part,"$19::jsonb,'pending')`", "$19::jsonb,'pending') ON CONFLICT(id) DO NOTHING RETURNING id`");
+part=once(part,'            return sendJson(res, 201, { fileId: id, key, uploadUrl,',`            if(b.clientFileId){
+                if(pb1854Inserted.rows.length===1){
+                    const scopedUrl=storageConfigured?uploadUrl:uploadUrl+'?_lab='+encodeURIComponent(labId);
+                    return sendJson(res,201,{fileId:id,uploadUrl:scopedUrl,fresh:true,expiresIn:900,storageMode:storageConfigured?'object':'local'});
+                }
+                try{
+                    const saved=await pb1854ExistingFile(id,orderId,labId,a.userId,b);
+                    if(!saved)return sendJson(res,409,{error:'upload_identity_conflict'});
+                    return sendJson(res,200,{fileId:saved.id,replay:true,state:saved.original_state});
+                }catch(error){return sendJson(res,error.status||409,{error:error.message});}
+            }
             return sendJson(res, 201, { fileId: id, key, uploadUrl,`);
 api=api.slice(0,start)+part+api.slice(end);
 // The existing submit transaction keeps all pricing/payment logic. Guard the new

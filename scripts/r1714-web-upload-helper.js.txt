@@ -1,20 +1,46 @@
+// Bound each request independently so a stalled connection cannot freeze the upload UI.
+async function pb1714UploadRequest(request, path, options = {}, timeout = 30000) {
+    const parent = options.signal;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (parent?.aborted) cancel();
+    else parent?.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+        const response = await request(path, { ...options, signal: controller.signal });
+        // The shared HTTP client can return an empty object if reading the response body was aborted.
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        return response;
+    } catch (error) {
+        if (controller.signal.aborted && !parent?.aborted) {
+            throw Object.assign(new Error('upload_request_timeout'), { status: 408, data: { error: 'upload_request_timeout' } });
+        }
+        throw error;
+    } finally {
+        clearTimeout(timer);
+        parent?.removeEventListener('abort', cancel);
+    }
+}
 // R1714: finalize print uploads with bounded polling; retry lost gateway acknowledgements.
 async function pb1714AwaitUploadReady(request, fileId, signal, originalFile) {
+    const isUncertain = error => [408, 502, 503, 504].includes(Number(error?.status));
+    const completePath = '/api/customer/uploads/complete';
+    const statusPath = '/api/customer/uploads/status/' + encodeURIComponent(fileId);
+    const completeOptions = { method: 'POST', body: JSON.stringify({ fileId }), signal };
+    const isReady = result => result?.ok === true && !result.processing;
+    const reconfirm = () => pb1714UploadRequest(request, completePath, completeOptions);
     let response;
     try {
-        response = await request('/api/customer/uploads/complete', { method: 'POST', body: JSON.stringify({ fileId }), signal });
+        response = await reconfirm();
     } catch (error) {
         // A 502/504 after the PUT does not prove the uploaded original is missing.
-        if (![502, 503, 504].includes(Number(error?.status))) throw error;
+        if (!isUncertain(error)) throw error;
         response = { processing: true };
     }
-    if (!response?.processing) return response;
+    if (isReady(response)) return response;
     let deadline = Date.now() + 240000;
     let directRecoveryAttempted = false;
     let jpegReconfirmAttempts = 0;
-    const reconfirm = () => request('/api/customer/uploads/complete', {
-        method: 'POST', body: JSON.stringify({ fileId }), signal
-    });
     while (Date.now() < deadline) {
         if (signal?.aborted) {
             const error = new Error('upload_aborted');
@@ -23,8 +49,8 @@ async function pb1714AwaitUploadReady(request, fileId, signal, originalFile) {
         }
         await new Promise(resolve => setTimeout(resolve, 1600));
         try {
-            const status = await request('/api/customer/uploads/status/' + encodeURIComponent(fileId), { method: 'GET', signal });
-            if (status?.ok && !status.processing) return status;
+            const status = await pb1714UploadRequest(request, statusPath, { method: 'GET', signal });
+            if (isReady(status)) return status;
         } catch (error) {
             if (!directRecoveryAttempted && originalFile &&
                 Number(error?.status) === 422 &&
@@ -34,14 +60,14 @@ async function pb1714AwaitUploadReady(request, fileId, signal, originalFile) {
                 // Original file still lives in this browser. Retry directly to
                 // the authenticated app only after the S3 GET read has failed.
                 try {
-                    const fallback = await request('/api/customer/uploads/' + encodeURIComponent(fileId) + '/direct-heic', {
+                    const fallback = await pb1714UploadRequest(request, '/api/customer/uploads/' + encodeURIComponent(fileId) + '/direct-heic', {
                         method: 'PUT', body: originalFile, signal,
                         headers: { 'content-type': 'application/octet-stream' }
-                    });
-                    if (fallback?.ok && !fallback?.processing) return fallback;
+                    }, 120000);
+                    if (isReady(fallback)) return fallback;
                 } catch (fallbackError) {
                     // A 502 after this PUT is ambiguous; poll the SAME fileId.
-                    if (![502, 503, 504].includes(Number(fallbackError?.status))) throw fallbackError;
+                    if (!isUncertain(fallbackError)) throw fallbackError;
                 }
                 deadline = Date.now() + 240000;
                 continue;
@@ -54,17 +80,44 @@ async function pb1714AwaitUploadReady(request, fileId, signal, originalFile) {
                 jpegReconfirmAttempts++;
                 try {
                     const renewed = await reconfirm();
-                    if (renewed?.ok && !renewed?.processing) return renewed;
+                    if (isReady(renewed)) return renewed;
                 } catch (e) {
-                    if (![502, 503, 504].includes(Number(e?.status))) throw e;
+                    if (!isUncertain(e)) throw e;
                 }
                 continue;
             }
-            if ([502, 503, 504].includes(Number(error?.status))) continue;
+            if (isUncertain(error)) continue;
             throw error;
         }
     }
     throw Object.assign(new Error('print_jpeg_conversion_timeout'), {
         data: { error: 'print_jpeg_conversion_failed', reason: 'تبدیل عکس بیش از حد طول کشید. فایل اصلی حفظ شده است و می‌توان دوباره تلاش کرد.' }
     });
+}
+
+function pb1714AlbumOrderIsSubmitted(order, orderId) {
+    return order?.id === orderId && !!order.status &&
+        !['uploading', 'cancelled', 'deleted'].includes(order.status);
+}
+async function pb1714ReadSubmittedAlbum(request, orderId, signal) {
+    const path = '/api/customer/orders/' + encodeURIComponent(orderId);
+    const result = await pb1714UploadRequest(request, path, { method: 'GET', signal });
+    if (!pb1714AlbumOrderIsSubmitted(result?.order, orderId)) return null;
+    const { order } = result;
+    return { ...result, paymentRequired: order.settlement_mode === 'prepaid',
+        pricingRequired: order.payment_status === 'pricing_required' };
+}
+// A missing submit acknowledgement must never clear the album draft or repeat submission.
+async function pb1714SubmitAlbum(request, orderId, signal) {
+    const path = '/api/customer/orders/' + encodeURIComponent(orderId);
+    try {
+        const result = await pb1714UploadRequest(request, path + '/submit', { method: 'POST', signal });
+        if (pb1714AlbumOrderIsSubmitted(result?.order, orderId)) return result;
+        throw Object.assign(new Error('album_submission_unconfirmed'), { data: { error: 'album_submission_unconfirmed' } });
+    } catch (error) {
+        // A cancelled or timed-out POST can still commit on the server. Read the same order.
+        const result = await pb1714ReadSubmittedAlbum(request, orderId).catch(() => null);
+        if (!result) throw error;
+        return result;
+    }
 }

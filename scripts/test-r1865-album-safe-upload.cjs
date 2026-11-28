@@ -41,9 +41,13 @@ test('R1865: only server-active originals survive refresh as 100% with a valid f
   assert(s.includes('"/draft",{method:"PATCH"'));
   assert(s.includes('keepFileIds:pb1865Keep'));
   assert(s.includes('confirmExcludeStale:true'));
-  assert(s.indexOf('album/reconcile')<s.indexOf('/submit'));
+  assert(s.includes('pb1714ReadSubmittedAlbum(Me,String(sn.id),ht.signal)'));
+  assert(s.includes('if(!pb1865Result){let ta=await Bt('));
+  assert(s.indexOf('album/reconcile')<s.indexOf('pb1714SubmitAlbum(Me,sn.id,ht.signal)'));
   const html=read(root+'/index.html');
-  assert(html.includes('photobridge-r1865-album-upload.css?v=r1865'));
+  const bundled=html.match(/href="(?:\.\/|\/)?(assets\/photobridge-boot-[a-f0-9]+\.css)"/)?.[1];
+  assert(html.includes('photobridge-r1865-album-upload.css?v=r1865')||
+    bundled&&read(root+'/'+bundled).includes('.pb1865AlbumFileStatus'));
   assert(html.includes('albumUpload=r1865'));
  }
 });
@@ -112,4 +116,18 @@ test('R1865: strict owner/status guards in server and matching Windows hot-updat
  }
  assert.equal(m.build,hash(JSON.stringify(m.files)));
  assert.equal(read('dist/web/photobridge-r1865-album-upload.css'),read('dist/web/lab-desktop-ui/photobridge-r1865-album-upload.css'));
+});
+
+test('album submit checks the same order after an empty acknowledgement and never posts twice',async()=>{
+ const code=fs.readFileSync('scripts/r1714-web-upload-helper.js.txt','utf8');
+ const submit=new Function(code+';return pb1714SubmitAlbum;')();
+ const id='11111111-1111-4111-8111-111111111111';
+ const calls=[];
+ const request=async(path,{method})=>{
+  calls.push([path,method]);
+  return method==='POST'?{}:{order:{id,status:'awaiting_payment',settlement_mode:'prepaid'}};
+ };
+ assert.equal((await submit(request,id)).paymentRequired,true);
+ assert.deepEqual(calls,[['/api/customer/orders/'+id+'/submit','POST'],['/api/customer/orders/'+id,'GET']]);
+ await assert.rejects(submit(async()=>({order:{id,status:'uploading'}}),id),/album_submission_unconfirmed/);
 });

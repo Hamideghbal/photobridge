@@ -57,11 +57,16 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
    'ce.current=ce.current.map(fn=>fn.id===Yn.id?{...fn,progress:100}:fn),pt(ce.current)',
    'ce.current=ce.current.map(fn=>fn.id===Yn.id?{...fn,progress:100,serverFileId:String(An.fileId)}:fn),pt(ce.current)',
    root+' verified upload id');
+ kv=once(kv,'let sn=he.current;',
+   'const pb1865Resuming=!!he.current;let sn=he.current;',root+' track album resume');
+ kv=once(kv,'let ta=await Bt(String(sn.id),$e),',
+   'let pb1865Result=pb1865Resuming?await pb1714ReadSubmittedAlbum(Me,String(sn.id),ht.signal):null;if(!pb1865Result){let ta=await Bt(String(sn.id),$e),',
+   root+' skip uploading already submitted order');
  const submit='const $n=await Me('+bt+'/api/customer/orders/$'+'{sn.id}/submit'+bt+',{method:"POST"});';
- kv=once(kv,submit,fs.readFileSync('scripts/r1865-album-before-submit.js.txt','utf8')+submit,root+' safe submit');
+ kv=once(kv,submit,fs.readFileSync('scripts/r1865-album-before-submit.js.txt','utf8')+'pb1865Result=await pb1714SubmitAlbum(Me,sn.id,ht.signal);}const $n=pb1865Result;',root+' safe submit');
  kv=once(kv,
    'Ln==="album_file_count_mismatch"?"تعداد فایل‌های سفارش با تعداد صفحات آلبوم هماهنگ نیست."',
-   'Ln==="album_file_count_mismatch"?"تعداد برگه‌های آلبوم با فایل‌های تأییدشده هماهنگ نیست (انتظار: "+String(sn?.data?.expected??"؟")+"، موجود: "+String(sn?.data?.actual??"؟")+").":Ln==="album_stale_files_need_review"?"برگه‌های اضافه از ارسال قبلی بررسی نشدند؛ سفارش و فایل‌های موفق حفظ شده‌اند.":Ln==="album_reconcile_missing_uploads"||Ln==="album_server_file_id_missing"?"برخی برگه‌ها هنوز روی سرور تأیید نشده‌اند؛ آن‌ها را دوباره ارسال کنید."',
+   'Ln==="album_file_count_mismatch"?"تعداد برگه‌های آلبوم با فایل‌های تأییدشده هماهنگ نیست (انتظار: "+String(sn?.data?.expected??"؟")+"، موجود: "+String(sn?.data?.actual??"؟")+").":Ln==="album_submission_unconfirmed"?"نتیجهٔ ثبت سفارش هنوز تأیید نشده است؛ برای پیگیری همان سفارش دوباره تلاش کنید.":Ln==="upload_request_timeout"?"پاسخ سرور در مهلت مشخص دریافت نشد.":Ln==="album_stale_files_need_review"?"برگه‌های اضافه از ارسال قبلی بررسی نشدند؛ سفارش و فایل‌های موفق حفظ شده‌اند.":Ln==="album_reconcile_missing_uploads"||Ln==="album_server_file_id_missing"?"برخی برگه‌ها هنوز روی سرور تأیید نشده‌اند؛ آن‌ها را دوباره ارسال کنید."',
    root+' actionable mismatch');
  kv=once(kv,
    'e.jsx("button",{className:"primary",disabled:je,onClick:xe,children:je?',

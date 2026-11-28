@@ -13,19 +13,47 @@ function failure(error){
 }
 function browserStore(scope){
  const fallback='pb1854:'+scope;
- let opening;
+ const activeLock='pb1854-active:'+scope;
+ let opening,ownsActiveLock=false;
  const db=()=>opening||(opening=new Promise((resolve,reject)=>{const q=root.indexedDB.open('photobridge-print-recovery-v1',1);q.onupgradeneeded=()=>{q.result.createObjectStore('sessions');q.result.createObjectStore('bytes')};q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();resolve(q.result)};q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('indexeddb_blocked'))}));
  async function tx(store,mode,operation){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction(store,mode),q=operation(t.objectStore(store));let result;q.onsuccess=()=>result=q.result;t.oncomplete=()=>resolve(result);t.onerror=t.onabort=()=>reject(t.error||q.error||Error('checkpoint_failed'))})}
  return {
   async load(){let a=null,b=null,unreadable=false;try{a=await tx('sessions','readonly',s=>s.get(scope))}catch{unreadable=!!root.indexedDB}try{b=JSON.parse(root.localStorage.getItem(fallback)||'null')}catch{unreadable=true}if(!a&&!b&&unreadable)throw Error('local_restore_failed');return !a?b:!b?a:(a.updatedAt||0)>(b.updatedAt||0)?a:b},
-  async save(session){
+  // Prefer explicit sends over background checkpoints for this photographer and lab.
+  runExclusive(run){
+   const locks=root.navigator?.locks;
+   return locks?.request?locks.request('pb1854-send:'+scope,{ifAvailable:true},lock=>{
+    if(!lock)throw Error('upload_open_in_other_tab');
+    return locks.request(activeLock,async()=>{
+     ownsActiveLock=true;
+     try{return await run()}finally{ownsActiveLock=false}
+    });
+   }):run();
+  },
+  async save(session,{claim=false}={}){
+   if(claim&&(session.orderId||!session.groups.some(group=>group.files.length)))throw Error('session_changed_in_another_tab');
    const changed=old=>old&&((old.id===session.id&&(old.version||0)>session.version-1)||(old.id!==session.id&&old.state!=='submitted'&&old.groups?.some(g=>g.files?.length)));
-   const write=async()=>{
-    let local=false,indexed=false,old=null;try{old=JSON.parse(root.localStorage.getItem(fallback)||'null')}catch{}if(changed(old))throw Error('session_changed_in_another_tab');
-    try{const d=await db();await new Promise((resolve,reject)=>{const t=d.transaction('sessions','readwrite'),store=t.objectStore('sessions'),q=store.get(scope);let conflict=false;q.onsuccess=()=>{if(changed(q.result)){conflict=true;t.abort()}else store.put(session,scope)};t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(Error(conflict?'session_changed_in_another_tab':'indexeddb_checkpoint_failed'))});indexed=true}catch(error){if(error.message==='session_changed_in_another_tab')throw error}
-    try{root.localStorage.setItem(fallback,JSON.stringify(session));local=true}catch{}if(!local&&!indexed)throw Error('local_checkpoint_failed');
+   // A claim can rebase local selections, but it cannot take over a live server order.
+   const check=old=>{
+    if(!claim){if(changed(old))throw Error('session_changed_in_another_tab');return}
+    if(old?.orderId&&old.state!=='submitted')throw Error('session_changed_in_another_tab');
+    if(old?.id===session.id&&old.orderId)throw Error('session_changed_in_another_tab');
+    if(old?.id===session.id)session.version=Math.max(session.version,(old.version||0)+1);
+    if(old)session.updatedAt=Math.max(session.updatedAt,(old.updatedAt||0)+1);
    };
-   return root.navigator?.locks?.request?root.navigator.locks.request('pb1854-checkpoint:'+scope,write):write();
+   const write=async()=>{
+    let local=false,indexed=false,old=null;try{old=JSON.parse(root.localStorage.getItem(fallback)||'null')}catch{}check(old);
+    try{const d=await db();await new Promise((resolve,reject)=>{const t=d.transaction('sessions','readwrite'),store=t.objectStore('sessions'),q=store.get(scope);let conflict=false;q.onsuccess=()=>{try{check(q.result)}catch{conflict=true;t.abort();return}store.put(session,scope)};t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(Error(conflict?'session_changed_in_another_tab':'indexeddb_checkpoint_failed'))});indexed=true}catch(error){if(error.message==='session_changed_in_another_tab')throw error}
+    try{root.localStorage.setItem(fallback,JSON.stringify(session));local=true}catch{}if(!local&&!indexed)throw Error('local_checkpoint_failed');return session;
+   };
+   const locks=root.navigator?.locks;
+   if(!locks?.request)return write();
+   const checkpoint=()=>locks.request('pb1854-checkpoint:'+scope,write);
+   if(ownsActiveLock)return checkpoint();
+   return locks.request(activeLock,{mode:'shared',ifAvailable:true},lock=>{
+    if(!lock)throw Error('upload_open_in_other_tab');
+    return checkpoint();
+   });
   },
   getFile(id){return tx('bytes','readonly',s=>s.get(scope+':'+id))},
   putFile(id,file){return tx('bytes','readwrite',s=>s.put(file,scope+':'+id))},
@@ -36,7 +64,10 @@ async function digest(file){return Array.from(new Uint8Array(await root.crypto.s
 function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onChange=()=>{},recordFailure=async()=>{},online=()=>root.navigator?.onLine!==false,locks=root.navigator?.locks}){
  let session=null,bytes=new Map(),busy=null,saves=Promise.resolve(),selectionTail=Promise.resolve(),verifyTail=Promise.resolve(),hashTail=Promise.resolve(),lastUpdated=0,savingSelection=0,activeController=null;const listeners=new Set();
  const emit=()=>{const value=session?clone(session):null;onChange(value);listeners.forEach(fn=>fn(value))};
- const save=()=>{session.version=(session.version||0)+1;session.updatedAt=lastUpdated=Math.max(Date.now(),lastUpdated+1);const value=clone(session);saves=saves.catch(()=>{}).then(()=>store.save(value));emit();return saves};
+ const save=(options)=>{session.version=(session.version||0)+1;session.updatedAt=lastUpdated=Math.max(Date.now(),lastUpdated+1);const value=clone(session);saves=saves.catch(()=>{}).then(async()=>{
+  const stored=await store.save(value,options);
+  if(options?.claim&&stored){session.version=stored.version;session.updatedAt=lastUpdated=stored.updatedAt;emit()}
+ });emit();return saves};
  const all=()=>session.groups.flatMap(g=>g.files);
  const checksum=blob=>{const task=hashTail.catch(()=>{}).then(()=>hash(blob)).catch(()=>{throw Error('file_read_failed')});hashTail=task;return task};
  const assertActive=signal=>{if(signal?.aborted)throw Object.assign(Error('upload_paused'),{name:'AbortError'})};
@@ -69,20 +100,21 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
   },
   async discard(){await api.pause();await selectionTail;if(!session)return;const discard=async()=>{if(session.orderId&&(session.finalizationAttempted||session.finalizationAttempted===undefined&&all().every(file=>file.state==='done'))){await reconcileOrder();if(session.state!=='submitted')throw Error('finalization_pending')}if(session.state==='submitted')throw Error('order_no_longer_uploading');const previous=clone(session);session.discarded={at:Date.now(),orderId:session.orderId||null,groups:clone(session.groups)};session.state='empty';session.groups=[];session.orderId=null;session.orderCreated=false;session.finalizationAttempted=false;session.error=null;try{await save()}catch(error){session=previous;emit();throw error}bytes.clear();emit()};return locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return discard()}):discard()},
   async restore(){session=await store.load();if(!session)return null;lastUpdated=Number(session.updatedAt||0);bytes=new Map();if(session.state!=='submitted')for(const f of all()){if(['uploading','verifying'].includes(f.state))f.state='paused';try{await original(f);f.missing=false}catch{f.missing=true;f.persisted=false;if(f.state!=='done'){f.state='needs_attention';f.error=failure(Error('needs_reselection'))}}}emit();return session},
-  async selection(groups,settings){
+  async selection(groups,settings,options){
    if(session?.orderId){if(JSON.stringify(groups.map(g=>[g.id,g.files.map(f=>f.id)]))!==JSON.stringify(session.groups.map(g=>[g.id,g.files.map(f=>f.id)])))throw Error('selection_locked');return}
    const previous=new Map(session?all().map(f=>[f.id,f]):[]);
-   session=session||{id:uuid(),state:'queued',groups:[],version:0,finalizationAttempted:false};session.settings=clone(settings);session.groups=groups.map(g=>{const copy={...g,files:g.files.map(f=>{const {file,previewUrl,thumbUrl,...meta}=f;const cached=bytes.get(f.id),replaced=cached&&file instanceof root.Blob&&cached!==file,old=replaced?null:previous.get(f.id);return {...old,...meta,id:f.id,name:file.name,size:file.size,type:file.type,lastModified:file.lastModified,serverId:old?.serverId||uuid(),checksum:old?.checksum||null,persisted:old?.persisted||false,missing:old?.missing||false,state:old?.state||'queued',error:old?.error||null,progress:old?.state==='done'?100:0}})};return copy});for(const group of groups)for(const item of group.files)if(item.file instanceof root.Blob)bytes.set(item.id,item.file);await save();
+   session=session||{id:uuid(),state:'queued',groups:[],version:0,finalizationAttempted:false};session.settings=clone(settings);session.groups=groups.map(g=>{const copy={...g,files:g.files.map(f=>{const {file,previewUrl,thumbUrl,...meta}=f;const cached=bytes.get(f.id),replaced=cached&&file instanceof root.Blob&&cached!==file,old=replaced?null:previous.get(f.id);return {...old,...meta,id:f.id,name:file.name,size:file.size,type:file.type,lastModified:file.lastModified,serverId:old?.serverId||uuid(),checksum:old?.checksum||null,persisted:old?.persisted||false,missing:old?.missing||false,state:old?.state||'queued',error:old?.error||null,progress:old?.state==='done'?100:0}})};return copy});for(const group of groups)for(const item of group.files)if(item.file instanceof root.Blob)bytes.set(item.id,item.file);await save(options);
    for(const g of groups)for(const item of g.files){const f=all().find(f=>f.id===item.id);if(!(item.file instanceof root.Blob)){f.missing=true;f.persisted=false;f.state='needs_attention';f.error=failure(Error('needs_reselection'));continue}bytes.set(f.id,item.file);let changed=false;if(!f.persisted){try{await store.putFile(f.id,item.file);changed=true;f.persisted=true;f.missing=false}catch{f.persisted=false;session.warning='فضای مرورگر برای نگهداری همهٔ عکس‌ها کافی نیست. این صفحه را باز نگه دارید؛ پس از بازکردن دوباره ممکن است انتخاب همان عکس لازم باشد.'}}if(!f.checksum){try{f.checksum=await checksum(item.file);changed=true}catch{f.state='needs_attention';f.missing=true;f.error=failure(Error('file_read_failed'))}}if(changed)await save();}
    await save();const current=new Set(all().map(f=>f.id));for(const id of previous.keys())if(!current.has(id)){bytes.delete(id);await store.deleteFile(id).catch(()=>{})}
   },
   async restoredGroups(){if(!session||session.state==='submitted')return [];const out=[];for(const g of session.groups){const files=[];for(const f of g.files){let file;try{const blob=await original(f);file=blob instanceof root.File&&blob.name===f.name?blob:new root.File([blob],f.name,{type:f.type,lastModified:f.lastModified});bytes.set(f.id,file)}catch{file={name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}}files.push({...f,file,previewUrl:file instanceof root.Blob?root.URL.createObjectURL(file):'',thumbUrl:'',progress:f.state==='done'?100:0})}out.push({...g,files})}return out},
   async reselect(files){if(!session)return;for(const blob of files){const matches=all().filter(f=>f.missing&&f.name===blob.name&&f.size===blob.size);if(!matches.length)continue;const checksum=await hash(blob);for(const f of matches){if(!f.checksum||f.checksum!==checksum){f.error=failure(Error('identity_mismatch'));continue}bytes.set(f.id,blob);try{await store.putFile(f.id,blob);f.persisted=true}catch{f.persisted=false}f.missing=false;f.error=null;f.state=f.state==='done'?'done':'queued'}}await save();return api.restoredGroups()},
-  run(makePayload,{signal,fileIds,onProgress=()=>{}}={}){
+  run(makePayload,{signal,fileIds,prepare,onProgress=()=>{}}={}){
    if(busy)return busy;
    const externalSignal=signal,controller=new root.AbortController(),forwardAbort=()=>controller.abort();
    activeController=controller;if(externalSignal?.aborted)controller.abort();else externalSignal?.addEventListener('abort',forwardAbort,{once:true});signal=controller.signal;
    const execute=async()=>{
+    if(prepare){assertActive(signal);await prepare()}
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
     session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder();if(session.state==='submitted')return session.result;
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
@@ -111,7 +143,7 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
     session.state='submitted';session.result=result;await save();for(const f of all())await store.deleteFile(f.id).catch(()=>{});return result;
    };
    const locked=()=>locks?.request?locks.request('pb1854:'+session?.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return execute()}):execute();
-   busy=Promise.resolve().then(locked).catch(async error=>{if(session){session.error=failure(error);session.state=signal?.aborted?'paused':'needs_attention';try{await save()}catch{}}throw error}).finally(()=>{externalSignal?.removeEventListener('abort',forwardAbort);if(activeController===controller)activeController=null;busy=null;emit()});return busy;
+   busy=Promise.resolve().then(()=>store.runExclusive?store.runExclusive(locked):locked()).catch(async error=>{if(session){session.error=failure(error);session.state=signal?.aborted?'paused':'needs_attention';try{await save()}catch{}}throw error}).finally(()=>{externalSignal?.removeEventListener('abort',forwardAbort);if(activeController===controller)activeController=null;busy=null;emit()});return busy;
   }
  };
  const select=api.selection;api.selection=(...args)=>{savingSelection++;return selectionTail=selectionTail.catch(()=>{}).then(()=>select(...args)).finally(()=>savingSelection--)};

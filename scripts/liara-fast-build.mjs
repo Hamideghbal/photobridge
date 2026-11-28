@@ -1638,3 +1638,7 @@ runR1314(process.execPath,['--test','scripts/test-r2113-mobile-store-entry.mjs']
 // R2114: final mobile directory speed while retaining R2112/R2113.
 await deployStep('./enable-r2114-mobile-directory-speed.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2114-mobile-directory-speed.mjs'],{stdio:'inherit'});
+
+// R2116: unified mobile handoff and less expensive admin-number navigation.
+await deployStep('./enable-r2116-mobile-role-handoff.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2116-mobile-role-handoff.mjs'],{stdio:'inherit'});

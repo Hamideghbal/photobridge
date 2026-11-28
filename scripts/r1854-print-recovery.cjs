@@ -69,7 +69,15 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
   if(options?.claim&&stored){session.version=stored.version;session.updatedAt=lastUpdated=stored.updatedAt;emit()}
  });emit();return saves};
  const all=()=>session.groups.flatMap(g=>g.files);
- const checksum=blob=>{const task=hashTail.catch(()=>{}).then(()=>hash(blob)).catch(()=>{throw Error('file_read_failed')});hashTail=task;return task};
+ const digests=new WeakMap();
+ const checksum=blob=>{
+  const cached=digests.get(blob);
+  if(cached)return cached;
+  const task=hashTail.catch(()=>{}).then(()=>hash(blob)).catch(()=>{
+   digests.delete(blob);throw Error('file_read_failed');
+  });
+  digests.set(blob,task);hashTail=task;return task;
+ };
  const assertActive=signal=>{if(signal?.aborted)throw Object.assign(Error('upload_paused'),{name:'AbortError'})};
  async function original(file){let blob=bytes.get(file.id);if(!(blob instanceof root.Blob)){try{blob=await store.getFile(file.id)}catch{}}if(!(blob instanceof root.Blob))throw Error('needs_reselection');bytes.set(file.id,blob);return blob}
  async function confirmed(result){
@@ -137,7 +145,7 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
    await save();const current=new Set(all().map(f=>f.id));for(const id of previous.keys())if(!current.has(id)){bytes.delete(id);await store.deleteFile(id).catch(()=>{})}
   },
   async restoredGroups(){if(!session||session.state==='submitted')return [];const out=[];for(const g of session.groups){const files=[];for(const f of g.files){let file;try{const blob=await original(f);file=blob instanceof root.File&&blob.name===f.name?blob:new root.File([blob],f.name,{type:f.type,lastModified:f.lastModified});bytes.set(f.id,file)}catch{file={name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}}files.push({...f,file,previewUrl:file instanceof root.Blob?root.URL.createObjectURL(file):'',thumbUrl:'',progress:f.state==='done'?100:0})}out.push({...g,files})}return out},
-  async reselect(files){if(!session)return;for(const blob of files){const matches=all().filter(f=>f.missing&&f.name===blob.name&&f.size===blob.size);if(!matches.length)continue;const checksum=await hash(blob);for(const f of matches){if(!f.checksum||f.checksum!==checksum){f.error=failure(Error('identity_mismatch'));continue}bytes.set(f.id,blob);try{await store.putFile(f.id,blob);f.persisted=true}catch{f.persisted=false}f.missing=false;f.error=null;f.state=f.state==='done'?'done':'queued'}}await save();return api.restoredGroups()},
+  async reselect(files){if(!session)return;for(const blob of files){const matches=all().filter(f=>f.missing&&f.name===blob.name&&f.size===blob.size);if(!matches.length)continue;const digest=await checksum(blob);for(const f of matches){if(!f.checksum||f.checksum!==digest){f.error=failure(Error('identity_mismatch'));continue}bytes.set(f.id,blob);try{await store.putFile(f.id,blob);f.persisted=true}catch{f.persisted=false}f.missing=false;f.error=null;f.state=f.state==='done'?'done':'queued'}}await save();return api.restoredGroups()},
   run(makePayload,{signal,fileIds,prepare,onProgress=()=>{}}={}){
    if(busy)return busy;
    const externalSignal=signal,controller=new root.AbortController(),forwardAbort=()=>controller.abort();
@@ -147,18 +155,29 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
     session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
-    if(!session.orderCreated){const r=await request('/api/customer/recovery-orders',{method:'POST',body:JSON.stringify({mode:'print',...session.settings,recoveryId:session.orderId}),signal});if(r.order?.id!==session.orderId)throw Error('draft_identity_mismatch');session.orderCreated=true;await save()}
-    session.state='uploading';await save();const remote=(previous||await reconcileOrder(signal))?.files||[];if(session.state==='submitted')return session.result;
+    let freshOrder=false;
+    if(!session.orderCreated){
+     const r=await request('/api/customer/recovery-orders',{method:'POST',body:JSON.stringify({mode:'print',...session.settings,recoveryId:session.orderId}),signal});
+     if(r.order?.id!==session.orderId)throw Error('draft_identity_mismatch');
+     freshOrder=r.fresh===true&&r.order.status==='uploading';
+     session.orderCreated=true;
+    }
+    session.state='uploading';await save();
+    const remote=freshOrder?[]:(previous||await reconcileOrder(signal))?.files||[];
+    if(session.state==='submitted')return session.result;
     for(const f of all()){const found=remote.find(r=>r.id===f.serverId);if(found?.original_state==='active'){f.state='done';f.progress=100;f.error=null;onProgress(f.id,100)}else if(f.state==='done'){f.state='paused';f.progress=0}}
     await save();let next=0;const jobs=session.groups.flatMap(g=>g.files.map(f=>({g,f}))).filter(({f})=>f.state!=='done'&&(!fileIds||fileIds.includes(f.id)));
     const worker=async()=>{while(next<jobs.length&&!signal?.aborted){const {g,f}=jobs[next++];let attempt=0;while(attempt++<3){try{
       assertActive(signal);if(!online())throw Error('network_offline');
       if(!f.checksum){const blob=await original(f);f.checksum=await checksum(blob);await save()}
-      if(!f.payload){f.payload=makePayload(g,f);await save()}
+      if(!f.payload)f.payload=makePayload(g,f);
       f.state='uploading';f.error=null;f.attempts=(f.attempts||0)+1;await save();
       f.stage='presign';const registered=await request('/api/customer/uploads/recovery-presign',{method:'POST',body:JSON.stringify({...f.payload,orderId:session.orderId,clientFileId:f.serverId,checksum:f.checksum}),signal});if(registered.fileId!==f.serverId)throw Error('file_identity_mismatch');
-      f.registered=true;f.stage='transfer';const probe=await request('/api/customer/uploads/'+f.serverId+'/retry',{method:'POST',signal});
-      if(probe?.fileId!==f.serverId||typeof probe.uploaded!=='boolean'||!probe.uploaded&&typeof probe.uploadUrl!=='string')
+      f.registered=true;f.stage='transfer';
+      const probe=registered.fresh===true&&registered.uploadUrl
+       ? {fileId:f.serverId,uploaded:false,uploadUrl:registered.uploadUrl}
+       : await request('/api/customer/uploads/'+f.serverId+'/retry',{method:'POST',signal});
+      if(probe?.fileId!==f.serverId||typeof probe.uploaded!=='boolean'||!probe.uploaded&&(typeof probe.uploadUrl!=='string'||!probe.uploadUrl))
        throw Error('upload_probe_invalid');
       if(!probe.uploaded){const blob=await original(f);if(await checksum(blob)!==f.checksum)throw Error('needs_reselection');await transfer(probe.uploadUrl,blob,n=>onProgress(f.id,Math.min(94,Math.round(n*.94))),signal)}
       f.stage='complete';f.state='verifying';onProgress(f.id,95);await save();

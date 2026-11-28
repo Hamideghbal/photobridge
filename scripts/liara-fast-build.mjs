@@ -1646,3 +1646,6 @@ runR1314(process.execPath,['--test','scripts/test-r2116-mobile-role-handoff.mjs'
 // R2117: prevent duplicate photographer selection after the first verified login.
 await deployStep('./enable-r2117-photographer-single-entry.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2117-photographer-single-entry.mjs'],{stdio:'inherit'});
+// R2118: single account selection and isolated Store logout transport.
+await deployStep('./enable-r2118-mobile-session-transition.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2118-mobile-session-transition.mjs'],{stdio:'inherit'});

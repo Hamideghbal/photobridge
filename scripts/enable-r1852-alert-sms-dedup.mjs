@@ -55,7 +55,7 @@ if(!server.includes('R1852: durable administrator SMS guard')){
   // Scope error reports to the authenticated principal (never to client data).
   const reporter="userId:actor.userId,revision:process.env.DEPLOY_REVISION||'r1850'";
   server=once(server,reporter,
-    "userId:actor.userId,labId:actor.labId||null,photographerId:requestPortal(req)==='photographer'?actor.userId:null,revision:process.env.DEPLOY_REVISION||'r1850'");
+    "userId:actor.userId,labId:actor.labId||null,photographerId:requestPortal(req)==='photographer'?actor.userId:null,revision:process.env.DEPLOY_REVISION||"+JSON.stringify(fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim())+"");
   const stage="stage:/presign/.test(req.url||'')?'presign':/uploads/.test(req.url||'')?'complete':/submit/.test(req.url||'')?'submit':'api'";
   server=once(server,stage,"stage:stageFromErrorPath(req.url)");
   const context="route:req.url,reference:PB1850reference";

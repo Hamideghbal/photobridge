@@ -51,3 +51,19 @@ test('retains unsaved reports after write failure and persists them on retry', a
   assert(saved.some(row=>row.code==='first_unwritten'));
   assert(saved.some(row=>row.code==='second_written'));
 });
+
+test('syntax reports separate causes and locations, without retaining raw messages',async t=>{
+ const {monitor}=await setup(t);
+ await monitor.record({stage:'browser',code:'SyntaxError',reason:'unexpected_html',asset:'index-test.js',line:12,column:4,online:true,message:'private'});
+ await monitor.record({stage:'browser',code:'SyntaxError',reason:'invalid_json',asset:'index-test.js',line:13,column:4,online:true});
+ const rows=await monitor.list();assert.equal(rows.length,2);assert(rows.some(x=>x.reason==='unexpected_html'&&x.line===12));
+ assert.doesNotMatch(JSON.stringify(rows),/private/);
+ const clean=cleanIncident({reason:'private',asset:'https://example.test/secret.js',line:-1,column:99999999});
+ assert.equal(clean.reason,'');assert.equal(clean.asset,'');assert.equal(clean.line,0);assert.equal(clean.column,0);
+});
+test('reference correlation cannot combine two authenticated users',async t=>{
+ const {monitor}=await setup(t);
+ await monitor.record({source:'server',code:'http_500',userId:'one',reference:'PB-123'});
+ await monitor.record({source:'api',code:'http_500',userId:'two',reference:'PB-123'});
+ assert.equal((await monitor.list()).length,2);
+});

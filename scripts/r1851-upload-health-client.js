@@ -45,7 +45,7 @@
           method:'POST',credentials:'same-origin',
           headers:{'content-type':'application/json','x-photobridge-portal':'photographer'},
           body:JSON.stringify({events:batch}),signal:AbortSignal.timeout(8000)});
-        if(response.status===404||response.status===503){disabled=true;break;}
+        if(response.status===404){disabled=true;break;} // 503 is temporary: preserve queued events and retry.
         if(response.status===400||response.status===403||response.status===409){
           // Stale reports (e.g. a deliberately deleted draft) cannot block uploads.
           queue.splice(0,batch.length);store(eventKey,queue);
@@ -186,28 +186,39 @@
   XMLHttpRequest.prototype.send=function(){
     var meta=this.__pb1851;
     if(!meta)return nativeSend.apply(this,arguments);
-    var xhr=this,attemptId=uuid(),begin=performance.now(),lastQuarter=0,finished=false;
+    var xhr=this,attemptId=uuid(),begin=performance.now(),lastQuarter=-1,finished=false,lastBytes=0,lastTotal=meta.bytes,lastProgress=begin,stallReported=false,terminalCode='';
     active=meta;
     show('در حال انتقال فایل به لابراتوار… ۰٪',0,false);
     emit('transfer','started',{...meta,attemptId,totalBytes:meta.bytes});
     xhr.upload.addEventListener('progress',function(event){
       if(!event.lengthComputable||!event.total)return;
+      lastBytes=event.loaded;lastTotal=event.total;lastProgress=performance.now();stallReported=false;
       var percent=Math.floor(100*event.loaded/event.total);
       if(active===meta)show('در حال انتقال فایل به لابراتوار… '+percent+'٪',percent,false);
       var quarter=Math.floor(percent/25);
       if(quarter>lastQuarter){lastQuarter=quarter;emit('transfer','progress',{...meta,attemptId,
         sentBytes:event.loaded,totalBytes:event.total});}
     });
+    // Passive watchdog: diagnose a stall without aborting or duplicating an upload.
+    var watchdog=setInterval(function(){
+      if(finished||stallReported||performance.now()-lastProgress<45000)return;
+      stallReported=true;
+      emit('transfer','unknown',{...meta,attemptId,sentBytes:lastBytes,totalBytes:lastTotal,
+        durationMs:Math.round(performance.now()-begin),errorCode:'no_progress_45s'});
+    },5000);
+    xhr.addEventListener('timeout',function(){terminalCode='timeout';});
+    xhr.addEventListener('abort',function(){terminalCode='aborted';});
+    xhr.addEventListener('error',function(){terminalCode='network_error';});
     xhr.addEventListener('loadend',function(){
-      if(finished)return;finished=true;
+      if(finished)return;finished=true;clearInterval(watchdog);
       var ok=xhr.status>=200&&xhr.status<300;
-      emit('transfer',ok?'ok':'failed',{...meta,attemptId,httpStatus:xhr.status,
-        durationMs:Math.round(performance.now()-begin),totalBytes:meta.bytes,
-        sentBytes:ok?meta.bytes:null,errorCode:ok?null:(xhr.status?'http_'+xhr.status:'network_error')});
+      emit('transfer',ok?'ok':terminalCode==='aborted'?'aborted':'failed',{...meta,attemptId,httpStatus:xhr.status,
+        durationMs:Math.round(performance.now()-begin),totalBytes:lastTotal,
+        sentBytes:ok?(lastTotal||meta.bytes):lastBytes,errorCode:ok?null:(xhr.status?'http_'+xhr.status:terminalCode||'network_error')});
       if(ok){if(active===meta)show('فایل منتقل شد؛ در حال تأیید دریافت…',100,false);}
       else show(failText(xhr.status,online()),NaN,true);
     });
-    return nativeSend.apply(this,arguments);
+    try{return nativeSend.apply(this,arguments);}catch(error){finished=true;clearInterval(watchdog);throw error;}
   };
   window.PB1851={sessionId:session.id,exportDiagnostics:exportDiagnostics};
   addEventListener('online',function(){void flush();});

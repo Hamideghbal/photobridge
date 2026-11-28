@@ -30,6 +30,18 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.evaluate(async()=>{
    const library=window.PB1854PrintRecovery,scope='concurrent-fixture-'+crypto.randomUUID(),a=library.browserStore(scope),b=library.browserStore(scope),first={id:crypto.randomUUID(),version:1,updatedAt:1,state:'queued',groups:[{files:[{id:'photo'}]}]};
    await a.save(first);const results=await Promise.allSettled([a.save({...first,version:2,updatedAt:2}),b.save({...first,version:2,updatedAt:3})]);if(results.filter(r=>r.status==='fulfilled').length!==1)throw Error('Cross-tab checkpoint conflict was not rejected');
+   await a.runExclusive(async()=>{
+    await b.save({...first,version:3}).then(()=>{throw Error('Background tab overwrote active send')},error=>assertCode(error,'upload_open_in_other_tab'));
+    await b.runExclusive(()=>{}).then(()=>{throw Error('Two sends acquired the same scope')},error=>assertCode(error,'upload_open_in_other_tab'));
+    const active={...first,id:crypto.randomUUID(),version:1};
+    await a.save(active,{claim:true});
+    if((await a.load()).id!==active.id)throw Error('Active send failed to supersede unbound draft');
+    const bound={...active,version:2,orderId:crypto.randomUUID(),state:'uploading'};
+    await a.save(bound);
+    await a.save({...first,id:crypto.randomUUID()},{claim:true}).then(()=>{throw Error('Claim overwrote a bound order')},error=>assertCode(error,'session_changed_in_another_tab'));
+    if((await a.load()).orderId!==bound.orderId)throw Error('Bound order did not survive');
+   });
+   function assertCode(error,code){if(error.message!==code)throw error}
    const descriptor=Object.getOwnPropertyDescriptor(window,'indexedDB');Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined});try{const fallback=library.browserStore('metadata-fallback-'+crypto.randomUUID());await fallback.save({...first,version:1});if(!(await fallback.load()))throw Error('Metadata fallback lost queue');await fallback.putFile('photo',new Blob(['test'])).then(()=>{throw Error('Unavailable bytes store accepted data')},()=>{})}finally{if(descriptor)Object.defineProperty(window,'indexedDB',descriptor);else delete window.indexedDB}
   });
 
@@ -42,6 +54,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   signedUser='33333333-3333-4333-8333-333333333333';await page.evaluate(()=>dispatchEvent(new Event('photobridge-auth-session-changed')));await page.waitForFunction(()=>__print.ready&&__print.rows[0]?.files?.length===5);
 
 
+  await page.evaluate(async()=>{
+   const scope='33333333-3333-4333-8333-333333333333:11111111-1111-4111-8111-111111111111';
+   const store=window.PB1854PrintRecovery.browserStore(scope);
+   await store.runExclusive(async()=>{
+    const draft=await store.load();
+    if(!draft||draft.orderId)throw Error('Expected an unbound draft before send');
+    await store.save({...draft,version:draft.version+10,updatedAt:draft.updatedAt+1});
+   });
+  });
   await page.evaluate(()=>{window.__send=__print.send()});
   await page.waitForFunction(()=>[...document.querySelectorAll('[role=progressbar]')].some(bar=>Number(bar.getAttribute('aria-valuenow'))>0&&Number(bar.getAttribute('aria-valuenow'))<100));
   const during=await page.locator('.simplePrintPilotOverall[role=progressbar]').first().getAttribute('aria-valuenow');assert(Number(during)>0&&Number(during)<100,'overall bar must advance before send resolves');

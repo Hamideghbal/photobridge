@@ -66,6 +66,18 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <p id="state" role="status">در حال دریافت گزارش…</p>
 <p class="hint">اطلاعات مربوط به خطاهای ثبت‌شده است؛ نرسیدن گزارش به سرور به معنای نبود خطا نیست. نام فایل‌ها، محتوای عکس و لینک‌های خصوصی ذخیره‌سازی نمایش داده نمی‌شود.</p>
 </section>
+<section class="panel" id="transferTimeline">
+<div class="panel-head"><h2>خط زمانی ارسال و دانلود سفارش</h2></div>
+<form class="toolbar" id="timelineForm">
+<label>شناسهٔ سفارش <input id="timelineOrder" dir="ltr" required maxlength="36" autocomplete="off"></label>
+<button class="btn" type="submit">پیگیری سفارش</button>
+</form>
+<p id="timelineStatus" role="status"></p>
+<div id="timelineResult" hidden>
+<p id="timelineMilestones"></p>
+<div class="scroll"><table><thead><tr><th>زمان ثبت (تهران)</th><th>منبع</th><th>مرحله</th><th>وضعیت</th><th>کد خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th></tr></thead><tbody id="timelineEvents"></tbody></table></div>
+</div>
+</section>
 <div class="metrics">
 <div class="metric"><span>نوبت‌های ارسال دارای خطا در روز</span><strong id="metricErrors">—</strong></div>
 <div class="metric"><span>لابراتوارهای درگیر</span><strong id="metricLabs">—</strong></div>
@@ -218,9 +230,60 @@ function drawMetrics(){
  el('metricSuccessBytes').textContent=byte(filtered.reduce((a,x)=>a+x.successful_bytes,0));
  el('metricSuccessAmount').textContent=cash(filtered.reduce((a,x)=>a+x.order_total_amount,0));
 }
+let timelineRequest;
+const transferState={started:'شروع شد',progress:'در حال انتقال',ok:'موفق',failed:'ناموفق',aborted:'لغو شد',unknown:'نتیجه نامشخص'};
+async function loadTimeline(orderId){
+ timelineRequest?.abort();
+ const request=new AbortController();timelineRequest=request;
+ const status=el('timelineStatus'),result=el('timelineResult'),body=el('timelineEvents');
+ status.textContent='در حال دریافت خط زمانی…';result.hidden=true;clear(body);
+ try{
+  const params=new URLSearchParams({orderId});
+  const response=await fetch('/api/admin/order-transfer-timeline?'+params,{signal:request.signal,credentials:'same-origin',headers:{'x-photobridge-portal':'admin'}});
+  if(request.signal.aborted)return;
+  if(!response.ok){
+   status.textContent=({400:'شناسهٔ سفارش معتبر نیست.',403:'دسترسی به گزارش مجاز نیست.',404:'سفارش پیدا نشد.'})[response.status]||'دریافت خط زمانی ممکن نشد.';
+   return;
+  }
+  const report=await response.json();
+  if(request.signal.aborted)return;
+  el('timelineMilestones').textContent=[
+   'ایجاد سفارش '+ts(report.created_at),
+   'ثبت ارسال '+(report.sent_at?ts(report.sent_at):'نامشخص'),
+   'ثبت تکمیل دانلود '+(report.downloaded_at?ts(report.downloaded_at):'نامشخص')
+  ].join(' · ');
+  for(const event of [...report.events].reverse()){
+   const row=document.createElement('tr');
+   td(row,ts(event.at));td(row,event.source==='server'?'سرور':(client[event.client]||event.client));
+   td(row,stage[event.stage]||event.stage);td(row,transferState[event.state]||event.state);
+   td(row,event.code);td(row,event.http_status);td(row,byte(event.sent_bytes));body.append(row);
+  }
+  if(!report.events.length)noRows(body,7,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
+  status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۱۰۰ رویداد اخیر':'');
+  result.hidden=false;
+ }catch{
+  if(!request.signal.aborted)status.textContent='دریافت خط زمانی ممکن نشد.';
+ }
+}
+el('timelineForm').addEventListener('submit',event=>{
+ event.preventDefault();void loadTimeline(el('timelineOrder').value.trim());
+});
+function orderCell(row,number,id,label){
+ const name=label??(number==null?'—':'#'+n(number));
+ const cell=td(row,id?'':name,'number');
+ if(!id)return;
+ const button=document.createElement('button');
+ button.type='button';button.className='minibtn';button.textContent=name==='—'?'پیگیری':name;
+ button.addEventListener('click',()=>{
+  el('timelineOrder').value=id;
+  el('timelineOrder').focus();
+  void loadTimeline(id);
+ });
+ cell.append(button);
+}
 function drawBatches(){
  const body=el('batches');clear(body);
- for(const b of state.batches){const tr=document.createElement('tr');td(tr,ts(b.last_at));td(tr,b.lab_name);td(tr,b.photographer_name);td(tr,b.order_number==null?'نوبت '+String(b.batch_key).slice(-8):'#'+n(b.order_number));td(tr,n(b.recorded_files));td(tr,n(b.verified_files));td(tr,n(Math.max(0,b.recorded_files-b.verified_files)));
+ for(const b of state.batches){const tr=document.createElement('tr');td(tr,ts(b.last_at));td(tr,b.lab_name);td(tr,b.photographer_name);orderCell(tr,b.order_number,b.order_id,b.order_number==null?'نوبت '+String(b.batch_key).slice(-8):undefined);td(tr,n(b.recorded_files));td(tr,n(b.verified_files));td(tr,n(Math.max(0,b.recorded_files-b.verified_files)));
  td(tr,b.order_status==='sent'?'ارسال سفارش موفق':b.recorded_files>0&&b.recorded_files===b.verified_files?'اصل عکس‌ها تأیید شد؛ ثبت سفارش را بررسی کنید':'نیازمند ادامه یا بررسی');td(tr,(b.categories||[]).map(x=>category[x]||x).join('، '));body.append(tr)}
  if(!state.batches.length)noRows(body,9,'نوبت ارسال دارای خطا برای این فیلتر ثبت نشده است.');el('batchesMeta').textContent=n(state.batches.length)+' مورد از '+n(state.batchesTotal);el('moreBatches').hidden=state.batches.length>=state.batchesTotal;
 }
@@ -228,7 +291,7 @@ function drawEvents(){
  const body=el('events');clear(body);
  for(const e of state.events){
   const tr=document.createElement('tr');td(tr,ts(e.received_at),'number');td(tr,e.lab_name);td(tr,e.photographer_name);
-  td(tr,e.order_number==null?'—':'#'+n(e.order_number),'number');td(tr,cash(e.order_total),'number');
+  orderCell(tr,e.order_number,e.order_id);td(tr,cash(e.order_total),'number');
   td(tr,client[e.client]||e.client);td(tr,stage[e.stage]||e.stage);
   const type=td(tr,e.state==='unknown'&&e.error_code==='no_progress_45s'?'توقف پیشرفت؛ نتیجه هنوز نامشخص':category[e.category]||e.category);const code=document.createElement('div');code.className='dim';code.textContent=safe(e.error_code);type.append(code);
   td(tr,e.http_status??'—','ltr');td(tr,byte(e.sent_bytes)+' / '+byte(e.total_bytes),'number');td(tr,ms(e.duration_ms),'number');
@@ -243,7 +306,7 @@ function drawSuccesses(){
  for(const e of state.successes){
   const tr=document.createElement('tr');
   td(tr,ts(e.sent_at),'number');td(tr,e.lab_name);td(tr,e.photographer_name);
-  td(tr,e.order_number==null?'—':'#'+n(e.order_number),'number');
+  orderCell(tr,e.order_number,e.order_id);
   td(tr,cash(e.order_total),'number');td(tr,n(e.file_count),'number');
   td(tr,byte(e.original_bytes),'number');td(tr,n(e.unknown_size_files),'number');
   td(tr,e.historical_snapshot?'بازسازی تاریخی':'ثبت قطعی سفارش');body.append(tr);

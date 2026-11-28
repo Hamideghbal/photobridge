@@ -179,3 +179,47 @@ export async function getDailyErrorReport(pool,input={},now=new Date()){
     incidentCountNote:'Incident count is a lifetime fingerprint total, not the selected-day count; last_at falls in the selected day.'
   };
 }
+
+// Use stored order milestones and attributed events. A blank milestone remains unknown.
+export async function getOrderTransferTimeline(pool, orderId) {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId || '')) {
+    throw Object.assign(new Error('invalid_order_id'), { status: 400 });
+  }
+  const { rows } = await pool.query(`
+    WITH target AS (
+      SELECT id, number, lab_id, customer_id, created_at, downloaded_at
+      FROM orders WHERE id=$1::uuid
+    ), files AS (
+      SELECT f.id FROM order_files f JOIN target o
+        ON o.id=f.order_id AND o.lab_id=f.lab_id AND o.customer_id=f.customer_id
+    ), events AS (
+      SELECT e.id::text AS id, e.received_at AS at, 'upload' AS source, e.stage, e.state,
+             e.error_code AS code, e.http_status, e.sent_bytes::text AS sent_bytes, s.client_kind AS client
+      FROM target o
+      JOIN upload_health_sessions s ON s.lab_id=o.lab_id AND s.photographer_id=o.customer_id
+      JOIN upload_health_timeline_events e ON e.session_id=s.id
+      LEFT JOIN upload_health_files hf ON hf.session_id=s.id AND hf.id=e.file_id
+      LEFT JOIN files f ON f.id=hf.server_file_id
+      WHERE f.id IS NOT NULL OR (s.order_id=o.id AND hf.server_file_id IS NULL)
+      UNION ALL
+      SELECT i.id, i.last_at, 'server', 'download', 'failed', i.payload->>'code',
+             NULL, NULL, NULL
+      FROM target o
+      JOIN application_error_incidents i ON i.last_at>=o.created_at
+      JOIN files f ON f.id::text=i.payload->>'fileId'
+      WHERE i.payload->>'source'='server'
+        AND i.payload->>'labId'=o.lab_id::text
+        AND i.payload->>'route'='/api/lab/order-files/:id/download'
+    )
+    SELECT o.number, o.created_at, COALESCE(
+             (SELECT min(h.created_at) FROM order_status_events h WHERE h.order_id=o.id AND h.status='sent'),
+             CASE WHEN NOT m.historical_snapshot THEN m.sent_at END
+           ) AS sent_at, o.downloaded_at,
+           (SELECT COALESCE(jsonb_agg(to_jsonb(recent) ORDER BY at DESC,id DESC),'[]'::jsonb)
+            FROM (SELECT * FROM events ORDER BY at DESC,id DESC LIMIT 101) recent) AS events
+    FROM target o LEFT JOIN upload_success_metrics m ON m.order_id=o.id AND m.lab_id=o.lab_id
+  `, [orderId]);
+  const order = rows[0];
+  if (!order) throw Object.assign(new Error('order_not_found'), { status: 404 });
+  return { ...order, events: order.events.slice(0, 100), truncated: order.events.length > 100 };
+}

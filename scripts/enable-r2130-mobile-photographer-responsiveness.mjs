@@ -65,11 +65,19 @@ export function relevantDock(records,dock){
 }
 export function patchPanel(s){
  if(s.includes('PB2130 scoped dock observer'))return s;
- s=once(s,'let dock,dockObserver,selected=null','let dock,dockObserver,resizeObserver,selected=null');
+ if(s.includes('/* PB2107 relevant dock mutations */')){
+  s=s.replaceAll('pb2107ResizeObserver','resizeObserver');
+  const start=s.indexOf('new MutationObserver(records=>{ /* PB2107 relevant dock mutations */');
+  const end=s.indexOf('.observe(document.body,{childList:true,subtree:true})',start);
+  if(end<start)throw Error('R2130 dock observer boundary missing');
+  s=s.slice(0,start)+'new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()})'+s.slice(end);
+ }else{
+  s=once(s,'let dock,dockObserver,selected=null','let dock,dockObserver,resizeObserver,selected=null');
+  s=once(s,'dockObserver?.disconnect();dock=nav;new ResizeObserver(size).observe(nav);','dockObserver?.disconnect();resizeObserver?.disconnect();dock=nav;resizeObserver=new ResizeObserver(size);resizeObserver.observe(nav);');
+  s=once(s,'dockObserver?.disconnect();dock=null;','dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;');
+  s=once(s,'new MutationObserver(pb2103QueueSync).observe(document.body,{childList:true,subtree:true})','new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()}).observe(document.body,{childList:true,subtree:true})');
+ }
  s=once(s,"const nav=document.querySelector('.photographerBottomAppNav');if(!nav)return;","const nav=[...document.querySelectorAll('#root .photographerBottomAppNav:not(.labBottomAppNav):not([data-pb1318-stale])')].at(-1)||document.querySelector('.photographerBottomAppNav:not(.labBottomAppNav):not([data-pb1318-stale])');if(!nav){dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;return;}");
- s=once(s,'dockObserver?.disconnect();dock=nav;new ResizeObserver(size).observe(nav);','dockObserver?.disconnect();resizeObserver?.disconnect();dock=nav;resizeObserver=new ResizeObserver(size);resizeObserver.observe(nav);');
- s=once(s,'dockObserver?.disconnect();dock=null;','dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;');
- s=once(s,'new MutationObserver(pb2103QueueSync).observe(document.body,{childList:true,subtree:true})','new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()}).observe(document.body,{childList:true,subtree:true})');
  s=once(s,'function sync(){','/* PB2130 scoped dock observer */\n'+relevantDock.toString()+'\nfunction sync(){');
  return s;
 }
@@ -78,7 +86,7 @@ export function patchBook(s){
  const a='function refreshVisibleStoreData(force=false){';
  return once(s,a,a+'/* PB2130 inactive Store polling */try{if(window.frameElement?.closest("[hidden]"))return}catch{}');
 }
-const css='@media(max-width:820px){html:not(.pb2087AccountPending):not([data-pb1106-embedded]).pbR1877DockPending body.pbAuthenticatedPhotographerPortal #root .photographerBottomAppNav:not([data-pb1318-stale]){visibility:visible!important;opacity:1!important;pointer-events:auto!important}html.pbR1877DockPending:not(.pbR1877DockReady) #root .photographerBottomAppNav button:has(.photographerBottomNavIcon.ai,.photographerBottomNavIcon.album,.photographerBottomNavIcon.instagram){visibility:hidden!important;pointer-events:none!important}html:not(.pb2087AccountPending):not([data-pb1106-embedded]) #root .pb2130PendingDock:not([data-pb1318-stale]){visibility:visible!important;opacity:1!important;pointer-events:auto!important;display:block!important;position:fixed!important;bottom:0;left:0;right:0;z-index:2147483100!important;background:white}#root .pb2130PendingDock .photographerBottomAppNavGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}#root .pb2130PendingHeader{display:flex;align-items:center;justify-content:space-between;padding:12px;gap:12px}#root .pb2130PendingHeader details{position:relative}#root .pb2130PendingHeader details[open]{z-index:10}#root .pb2130PendingHeader details button{display:block;margin:8px 0}#root .pb2130HomeStatus{text-align:center;padding:32px 12px}html.pb2130LogoutPending body::after{content:"در حال خروج…";position:fixed;inset:0;display:grid;place-items:center;z-index:2147483647;background:#f5f8ff;color:#315efb;font:700 15px Vazirmatn,Tahoma,sans-serif}}';
+const css='@media(max-width:820px){#root .pb2130PendingDock{visibility:hidden!important}html[data-pb1606-store="available"]:not(.pb2087AccountPending):not([data-pb1106-embedded]) #root .pb2130PendingDock:not([data-pb1318-stale]){visibility:visible!important;opacity:1!important;pointer-events:auto!important;display:block!important;position:fixed!important;bottom:0;left:0;right:0;z-index:2147483100!important;background:white}#root .pb2130PendingDock .photographerBottomAppNavGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}#root .pb2130PendingHeader{display:flex;align-items:center;justify-content:space-between;padding:12px;gap:12px}#root .pb2130PendingHeader details{position:relative}#root .pb2130PendingHeader details[open]{z-index:10}#root .pb2130PendingHeader details button{display:block;margin:8px 0}#root .pb2130HomeStatus{text-align:center;padding:32px 12px}html.pb2130LogoutPending body::after{content:"در حال خروج…";position:fixed;inset:0;display:grid;place-items:center;z-index:2147483647;background:#f5f8ff;color:#315efb;font:700 15px Vazirmatn,Tahoma,sans-serif}}';
 export function patchHtml(s){
  if(s.includes('id="pb2130MobileResponsiveness"'))return s;
  const vp=/<meta\b[^>]*\bname=["']viewport["'][^>]*>/i;

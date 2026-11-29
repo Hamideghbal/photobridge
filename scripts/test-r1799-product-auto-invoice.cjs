@@ -60,6 +60,8 @@ test('R1799 real native polling picks up goods when auto-download is disabled',a
 });
 test('R1799 lab local intake invoices goods on submit and does not mark the job card as photo-downloaded',async()=>{
  const source=fs.readFileSync('dist/api/server.js','utf8'),a=source.indexOf("        if (req.method === 'POST' && submitDelegatedOrder)"),b=source.indexOf("        if (req.method === 'POST' && url.pathname === '/api/lab/push/subscribe')",a);
+ const localPhotoInvoiceEnabled=source.includes('/* R2131 local photo invoice */');
+ const {invoiceAfterVerifiedDownload}=await import('../dist/api/verified-download-invoice.js');
  assert(a>=0&&b>a);const hs=source.indexOf('async function pb1799ProductInvoice('),he=source.indexOf('async function financeDocumentsForCustomer(',hs);
  for(const product of [true,false]){
   let response,saved,invoiceCount=0,primaryChecks=0;const queries=[],order={id:'order',status:'uploading',mode:'print',customer_id:'customer',settlement_mode:'ledger'};
@@ -69,14 +71,19 @@ test('R1799 lab local intake invoices goods on submit and does not mark the job 
    if(sql.startsWith('SELECT id,print_size_id'))return {rows:[{id:'file',original_state:'active',object_key:'client-local-recovery/file'}],rowCount:1};
    if(sql.includes('GROUP BY print_size_id'))return {rows:[],rowCount:0};
    if(sql.startsWith('UPDATE orders SET status=')){saved={...order,status:args[1],payment_status:args[2],downloaded_at:args[3]?'verified':null};return {rows:[saved]}}
+   if(sql==='SELECT * FROM orders WHERE id=$1 AND lab_id=$2')return {rows:[saved]};
+   if(['SAVEPOINT verified_download_invoice','RELEASE SAVEPOINT verified_download_invoice'].includes(sql))return {rows:[]};
    throw Error('unexpected delegated query: '+sql);
   },release(){}};
   const ctx={req:{method:'POST'},res:{},submitDelegatedOrder:['','order'],bodyJson:async()=>({}),pool:{connect:async()=>c},labId:'lab',a:{userId:'admin'},
-   productInvoiceRequired:()=>true,isNoPrintOrder:async()=>product,orderInvoicePriceRequirements:async()=>[],createOrGetInvoice:async()=>{invoiceCount++;return {id:'invoice'}},
+   invoiceAfterVerifiedDownload,productInvoiceRequired:()=>true,isNoPrintOrder:async()=>product,orderInvoicePriceRequirements:async()=>[],createOrGetInvoice:async()=>{invoiceCount++;return {id:'invoice'}},
    requireLocalIntakePrimary:async()=>{primaryChecks++;return true},statusEvent:async()=>{},recordIntakeInvoiceSms:async()=>{},audit:async()=>{},publishLabEvent:()=>{},notifyLabCustomerForStatus:async()=>{},
    dispatchIntakeInvoiceSms:async()=>({}),sendSms:async()=>{},normalizeMobile:x=>x,sendJson:(_,status,body)=>response={status,body}};
   ctx.pb1799ProductInvoice=vm.runInNewContext('('+source.slice(hs,he)+')',ctx);await vm.runInNewContext('(async()=>{'+source.slice(a,b)+'})()',ctx);
-  assert.equal(response.status,200);assert.equal(primaryChecks,1);assert.equal(invoiceCount,product?1:0);assert.equal(saved.status,product?'sent':'downloaded');assert.equal(saved.downloaded_at,product?null:'verified');
+  const expectInvoice=product||localPhotoInvoiceEnabled;
+  assert.equal(response.status,200);assert.equal(primaryChecks,1);
+  assert.equal(invoiceCount,Number(expectInvoice));
+  assert.equal(response.body.invoice?.id,expectInvoice?'invoice':undefined);assert.equal(saved.status,product?'sent':'downloaded');assert.equal(saved.downloaded_at,product?null:'verified');
   assert(queries.includes('COMMIT'));
  }
 });

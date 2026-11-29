@@ -1671,3 +1671,7 @@ runR1314(process.execPath,['--test','scripts/test-r2129-mobile-order-invoice.mjs
 // R2130 final mobile Photographer responsiveness.
 await deployStep('./enable-r2130-mobile-photographer-responsiveness.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2130-mobile-photographer-responsiveness.mjs'],{stdio:'inherit'});
+
+// R2131: issue local photo invoices after verified storage and publish shared intake status.
+await deployStep('./enable-r2131-walkin-invoice.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2131-walkin-invoice.mjs'],{stdio:'inherit'});

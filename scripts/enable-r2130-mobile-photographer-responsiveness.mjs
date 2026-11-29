@@ -65,11 +65,19 @@ export function relevantDock(records,dock){
 }
 export function patchPanel(s){
  if(s.includes('PB2130 scoped dock observer'))return s;
- s=once(s,'let dock,dockObserver,selected=null','let dock,dockObserver,resizeObserver,selected=null');
+ if(s.includes('/* PB2107 relevant dock mutations */')){
+  s=s.replaceAll('pb2107ResizeObserver','resizeObserver');
+  const start=s.indexOf('new MutationObserver(records=>{ /* PB2107 relevant dock mutations */');
+  const end=s.indexOf('.observe(document.body,{childList:true,subtree:true})',start);
+  if(end<start)throw Error('R2130 dock observer boundary missing');
+  s=s.slice(0,start)+'new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()})'+s.slice(end);
+ }else{
+  s=once(s,'let dock,dockObserver,selected=null','let dock,dockObserver,resizeObserver,selected=null');
+  s=once(s,'dockObserver?.disconnect();dock=nav;new ResizeObserver(size).observe(nav);','dockObserver?.disconnect();resizeObserver?.disconnect();dock=nav;resizeObserver=new ResizeObserver(size);resizeObserver.observe(nav);');
+  s=once(s,'dockObserver?.disconnect();dock=null;','dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;');
+  s=once(s,'new MutationObserver(pb2103QueueSync).observe(document.body,{childList:true,subtree:true})','new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()}).observe(document.body,{childList:true,subtree:true})');
+ }
  s=once(s,"const nav=document.querySelector('.photographerBottomAppNav');if(!nav)return;","const nav=[...document.querySelectorAll('#root .photographerBottomAppNav:not(.labBottomAppNav):not([data-pb1318-stale])')].at(-1)||document.querySelector('.photographerBottomAppNav:not(.labBottomAppNav):not([data-pb1318-stale])');if(!nav){dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;return;}");
- s=once(s,'dockObserver?.disconnect();dock=nav;new ResizeObserver(size).observe(nav);','dockObserver?.disconnect();resizeObserver?.disconnect();dock=nav;resizeObserver=new ResizeObserver(size);resizeObserver.observe(nav);');
- s=once(s,'dockObserver?.disconnect();dock=null;','dockObserver?.disconnect();resizeObserver?.disconnect();dock=null;');
- s=once(s,'new MutationObserver(pb2103QueueSync).observe(document.body,{childList:true,subtree:true})','new MutationObserver(records=>{if(relevantDock(records,dock))pb2103QueueSync()}).observe(document.body,{childList:true,subtree:true})');
  s=once(s,'function sync(){','/* PB2130 scoped dock observer */\n'+relevantDock.toString()+'\nfunction sync(){');
  return s;
 }

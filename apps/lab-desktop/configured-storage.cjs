@@ -76,10 +76,9 @@ async function savePrivateBackup(io,location,value,proof,stillCurrent){
   return JSON.stringify(await readPrivateBackup(io,location))===JSON.stringify(value);
  }finally{await handle?.close().catch(()=>{});await io.unlink(temp).catch(()=>{});}
 }
-function hideMarker(file){
- // Cosmetic only. Never fail storage because the share disallows attributes.
- if(process.platform==='win32')try{require('node:child_process').execFile('attrib.exe',['+h',file],{windowsHide:true,timeout:3000},()=>{});}catch{}
-}
+// R2133B: do not change attributes of the shared primary marker.
+// Windows refuses truncation of hidden files with EPERM. Only the backup
+// needs to be out of sight (in LocalAppData), and no async attrib can race recovery.
 async function recoverPairedMarker(storage,saved,target,stillCurrent,account,offline=false){
  const io=storage.fs,root=saved.path;
  if(!saved.id||!stillCurrent()||(!offline&&(!validId(target?.folderId)||!target.revision)))return false;
@@ -93,7 +92,7 @@ async function recoverPairedMarker(storage,saved,target,stillCurrent,account,off
   if(saved.configurationBlocked||!trusted||!stillCurrent())return false;
   if(mainValue.kind==='valid')return mainValue.id===previous.folderId;
   if(mainValue.kind!=='missing'||!sameRootProof(proof,await rootIdentity(io,root))||!stillCurrent())return false;
-  const recovered=await exclusiveIdentity(io,main,previous.folderId);if(recovered)hideMarker(main);return recovered;
+  return exclusiveIdentity(io,main,previous.folderId);
  }
  if(mainValue.kind==='valid'&&mainValue.id!==target.folderId||mainValue.kind==='invalid')return false;
  const legacyValue=await readIdentity(io,legacy).catch(()=>({kind:'unavailable'}));
@@ -113,7 +112,6 @@ async function recoverPairedMarker(storage,saved,target,stillCurrent,account,off
    if(check.kind!=='valid'||check.id!==target.folderId)return false;
   }
   if(!stillCurrent()||!await exclusiveIdentity(io,main,target.folderId))return false;
-  hideMarker(main);
  }
  // Existing valid root remains usable even if AppData is temporarily unwritable.
  const verified=await readIdentity(io,main);
@@ -122,7 +120,6 @@ async function recoverPairedMarker(storage,saved,target,stillCurrent,account,off
  let persisted=false;
  try{persisted=await savePrivateBackup(io,location,value,proof,stillCurrent);}catch{}
  if(persisted&&stillCurrent()){
-  if(!previous||mainValue.kind==='missing')hideMarker(main);
   // Remove ONLY the matching legacy marker, and only after verified AppData
   // backup. A mismatched or damaged file is left untouched for the admin.
   if(legacyMatches){

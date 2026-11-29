@@ -1679,3 +1679,7 @@ runR1314(process.execPath,['--test','scripts/test-r2131-walkin-invoice.mjs'],{st
 // R2132: recover paired storage identity without changing existing registrations.
 await deployStep('./enable-r2132-storage-identity-recovery.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2132-storage-identity-recovery.cjs'],{stdio:'inherit'});
+
+// R2135: supply confirmed manual order stages to web and Windows alerts.
+await deployStep('./enable-r2135-lab-walkin-online.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2135-lab-walkin-online.mjs'],{stdio:'inherit'});

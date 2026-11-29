@@ -1667,3 +1667,7 @@ await deployStep('./enable-r2128-photographer-gallery-navigation.mjs', true);
 // R2129: mobile order invoice and photographer lab first paint after final writers.
 await deployStep('./enable-r2129-mobile-order-invoice.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2129-mobile-order-invoice.mjs'],{stdio:'inherit'});
+
+// R2130 final mobile Photographer responsiveness.
+await deployStep('./enable-r2130-mobile-photographer-responsiveness.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2130-mobile-photographer-responsiveness.mjs'],{stdio:'inherit'});

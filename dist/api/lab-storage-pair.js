@@ -19,6 +19,10 @@ export async function selectStoragePair({pool,labId,deviceId,user,body}) {
   await c.query('BEGIN');const row=(await c.query('SELECT ui_preferences,primary_download_device_id,primary_download_device_label FROM labs WHERE id=$1 FOR UPDATE',[labId])).rows[0];
   if(!row)throw Object.assign(Error('lab_not_found'),{status:404,display:'لابراتوار پیدا نشد.'});
   const old=pairFor(row),same=old?.folderId===body.pairFolderId;
+  if(body.expectedPairRevision!==undefined||body.expectedPairFolderId!==undefined){
+   if(!same||old.revision!==body.expectedPairRevision||old.folderId!==body.expectedPairFolderId||!storageDeviceAllowed(row,deviceId))throw Object.assign(Error('storage_pair_changed'),{status:409,display:'مسیر مشترک یا دستگاه ثبت‌شده تغییر کرده است؛ بازیابی انجام نشد.'});
+   await c.query('COMMIT');return pairedTarget(row,deviceId);
+  }
   const devices=same?{...old.devices}:{};
   if(!devices[deviceId]&&Object.keys(devices).length>=16)throw Object.assign(Error('folder_device_limit'),{status:409,display:'تعداد اتصال‌های این پوشه بیش از حد است.'});
   devices[deviceId]={folderId:body.pairFolderId,kind:body.kind==='native'?'native':'browser'};

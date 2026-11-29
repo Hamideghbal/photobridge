@@ -1,0 +1,83 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),os=require('node:os'),path=require('node:path');
+const id=crypto.randomUUID(),other=crypto.randomUUID(),marker='.photobridge-folder-id.json',backup='.photobridge-folder-id.backup.json';
+const source=fs.readFileSync('scripts/r2132-storage-identity-recovery.js','utf8');
+const pair={paired:true,isThisDevice:true,folderId:id,revision:'rev'};
+function fixture(initial={},options={}){
+ const disk=new Map(Object.entries(initial)),writes=[],state={target:pair,confirm:true,denied:false};
+ const root={queryPermission:async()=>state.denied?'denied':'granted',async getFileHandle(name,opt={}){
+  if(!disk.has(name)){if(!opt.create)throw Object.assign(Error('missing'),{name:'NotFoundError'});disk.set(name,'');}
+  return {getFile:async()=>({size:Buffer.byteLength(disk.get(name)),text:async()=>disk.get(name)}),createWritable:async()=>({write:async v=>{writes.push(name);disk.set(name,v)},close:async()=>{},abort:async()=>{}})};
+ }};
+ const ctx={PB1395Marker:marker,crypto,DOMException,window:{confirm:()=>state.confirm},Me:async()=>state.target,qs:async()=>root,Uc(){},...options};
+ vm.createContext(ctx);vm.runInContext(source,ctx);
+ return {ctx,root,disk,writes,state};
+}
+const json=id=>JSON.stringify({version:1,id});
+test('verified marker seeds backup then a deleted marker is restored with the same id',async()=>{
+ const f=fixture({[marker]:json(id)});
+ assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'valid');
+ assert.equal(f.disk.get(backup),json(id));f.disk.delete(marker);
+ assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'restored');assert.equal(f.disk.get(marker),json(id));
+});
+test('missing both files never guesses; explicit confirmation restores existing pairing',async()=>{
+ const f=fixture();assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'missing');assert.equal(f.writes.length,0);
+ f.state.confirm=false;await assert.rejects(f.ctx.pb2132SelectIdentity(f.root,pair),{name:'AbortError'});
+ f.state.confirm=true;const identity=await f.ctx.pb2132SelectIdentity(f.root,pair);
+ assert.equal(identity.id,id);assert.equal(identity.expectedPairRevision,'rev');assert.equal(f.disk.get(marker),json(id));
+});
+test('different marker, damaged marker, permission failure and revision change never silently overwrite',async()=>{
+ const f=fixture({[marker]:json(other),[backup]:json(id)});assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'different');assert.equal(f.writes.length,0);
+ f.disk.set(marker,'{}');assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'invalid');assert.equal(f.writes.length,0);
+ f.state.confirm=false;await assert.rejects(f.ctx.pb2132SelectIdentity(f.root,pair),{name:'AbortError'});
+ f.disk.delete(marker);f.state.denied=true;await assert.rejects(f.ctx.pb2132Check(f.root,pair));assert.equal(f.writes.length,0);
+ f.state.denied=false;f.state.target={...pair,revision:'new'};await assert.rejects(f.ctx.pb2132Check(f.root,pair));assert.equal(f.writes.length,0);
+});
+test('invalid JSON can be restored only with explicit confirmation',async()=>{
+ const f=fixture({[marker]:'{bad json',[backup]:json(id)});
+ const result=await f.ctx.pb2132SelectIdentity(f.root,pair);assert.equal(result.id,id);assert.equal(f.disk.get(marker),json(id));
+});
+test('server recovery is a compare-and-swap no-op preserving every paired device',async()=>{
+ const {selectStoragePair}=await import('../dist/api/lab-storage-pair.js');
+ const device='pblab-12345678901234567890',peer='browser-12345678901234567890';
+ const row={ui_preferences:{storageFolderPair:{folderId:id,revision:'rev',name:'Photos',devices:{[device]:{folderId:id},[peer]:{folderId:id}}}}};
+ const calls=[];const c={query:async(sql)=>{calls.push(sql);return {rows:[row]}},release(){}};
+ const args={pool:{connect:async()=>c},labId:'lab',deviceId:device,user:{labRole:'lab_admin'},body:{pairFolderId:id,expectedPairRevision:'rev',expectedPairFolderId:id}};
+ assert.equal((await selectStoragePair(args)).folderId,id);assert(!calls.some(s=>s.startsWith('UPDATE')));
+ await assert.rejects(selectStoragePair({...args,body:{...args.body,expectedPairRevision:'stale'}}),{status:409});
+});
+test('native filesystem restores missing marker exclusively, preserves mismatch and unavailable directory',async()=>{
+ const {installConfiguredStorage}=require('../apps/lab-desktop/configured-storage.cjs');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'pb2132-'));let saved={id:'root',path:root};
+ const storage=installConfiguredStorage({account:()=> 'lab',checkAccount(){},key:()=> 'key',store:{get:()=>saved,set:(_,v)=>{saved=v}},fs:fs.promises,record:async()=>saved,status:async()=>({root:saved,permission:'granted'}),descriptor:x=>x,request:async()=>({ok:true,json:async()=>pair}),writers:new Map()});
+ try{
+  fs.writeFileSync(path.join(root,marker),json(id));assert.equal((await storage.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,backup),'utf8'),json(id));
+  fs.unlinkSync(path.join(root,marker));assert.equal((await storage.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
+  fs.writeFileSync(path.join(root,marker),json(other));assert.equal((await storage.status()).permission,'denied');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(other));
+  fs.rmSync(root,{recursive:true,force:true});assert.equal((await storage.status()).permission,'denied');assert.equal(saved.path,root);assert(!fs.existsSync(root));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('final web and native payload carry recovery code and correct hashes',()=>{
+ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
+  const asset='assets/index-UIRefine-v655-r84.js',text=fs.readFileSync(root+'/'+asset,'utf8');
+  assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('return await pb2132GuardIdentity(root,target)'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));
+  if(root.endsWith('lab-desktop-ui')){const m=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));const hash=v=>crypto.createHash('sha256').update(v).digest('hex');for(const name of [asset,'index.html'])assert.equal(m.files.find(f=>f.name===name).sha256,hash(fs.readFileSync(root+'/'+name)));assert.equal(m.build,hash(JSON.stringify(m.files)));}
+ }
+});
+
+test('a genuinely new empty folder requires a separate explicit confirmation',async()=>{
+ const f=fixture();let prompts=0;
+ f.ctx.window.confirm=()=>++prompts===2;
+ f.ctx.pb1395FolderId=async(root,create)=>{assert.equal(create,true);return other;};
+ const selected=await f.ctx.pb2132SelectIdentity(f.root,pair);
+ assert.equal(selected.id,other);assert.equal(prompts,2);assert.equal(selected.expectedPairRevision,undefined);
+});
+
+test('browser root guard recovers before hiding the verified shared folder',async()=>{
+ const f=fixture({[backup]:json(id)});
+ assert.equal(await f.ctx.pb2132GuardIdentity(f.root,pair),f.root);
+ assert.equal(f.disk.get(marker),json(id));
+ f.disk.set(marker,json(other));
+ assert.equal(await f.ctx.pb2132GuardIdentity(f.root,pair),null);
+ assert.equal(f.disk.get(marker),json(other));
+});

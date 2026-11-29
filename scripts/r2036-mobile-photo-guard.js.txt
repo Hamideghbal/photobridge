@@ -35,7 +35,9 @@ function pb2036MobilePhoto(w){
 }
 function pb2042PhotoWorkspace(){
  // Read current mounted main on every call; no cached reference across tabs.
- const current=document.querySelector?.('#root main.photographerMain:has(.simplePrintPilot)')||document.querySelector?.('.photographerMain');
+ const mounted=Array.from(document.querySelectorAll('#root main.photographerMain'))
+  .find(main=>main.querySelector('.simplePrintPilot'));
+ const current=mounted||document.querySelector('.photographerMain');
  if(pb2036MobilePhoto(current))return current;
  const w=document.querySelector?.('.photographerMain.photographerPrintWorkspace');
  return pb2036MobilePhoto(w)?w:null;

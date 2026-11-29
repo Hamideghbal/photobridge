@@ -8,11 +8,23 @@ export function installNavRead(w){
  w.addEventListener('photobridge-auth-session-changed',reset);
  w.pb2109NavRead=(path,opt={})=>{
   const headers=new Headers(opt.headers||{}),portal=headers.get('x-photobridge-portal');
-  if(!matchMedia('(max-width:820px)').matches||portal!=='photographer'||headers.has('authorization')||headers.has('x-photobridge-impersonation')||path!=='/api/photographer/navigation-tabs'||(opt.method&&opt.method!=='GET'))return w.fetch(path,opt);
+  if(path!=='/api/photographer/navigation-tabs'||(opt.method&&opt.method!=='GET'))return w.fetch(path,opt);
+  const read=async()=>{
+    const controller=new AbortController(),parent=opt.signal;
+    const cancel=()=>controller.abort();
+    if(parent?.aborted)cancel();else parent?.addEventListener('abort',cancel,{once:true});
+    const timer=setTimeout(cancel,8000);
+    try{
+      const response=await w.fetch(path,{...opt,signal:controller.signal});
+      await response.clone().arrayBuffer();
+      return response;
+    }finally{clearTimeout(timer);parent?.removeEventListener('abort',cancel)}
+  };
+  if(!matchMedia('(max-width:820px)').matches||portal!=='photographer'||opt.signal||headers.has('authorization')||headers.has('x-photobridge-impersonation'))return read();
   const key='photographer',now=Date.now(),old=cache.get(key);
   if(old&&(old.pending||now-old.at<5000))return old.promise.then(r=>r.clone());
   const current=epoch,entry={pending:true,at:0,promise:null};
-  entry.promise=Promise.resolve().then(()=>w.fetch(path,opt)).then(r=>{
+  entry.promise=Promise.resolve().then(read).then(r=>{
     entry.pending=false;entry.at=Date.now();
     if(!r.ok||current!==epoch){if(cache.get(key)===entry)cache.delete(key)}
     return r;

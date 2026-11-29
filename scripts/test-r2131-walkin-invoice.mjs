@@ -128,18 +128,32 @@ test('Windows 1.0.168 exact compatibility hooks remain executable in the final h
   assert.throws(()=>assertNativeIntakeCompatibility(source.replace(
     'const moveResult=await window.pb1466IntakeMove.finish(targets);',
     'const moveResult=await window.pb1466IntakeMove.finish(verifiedTargets);')),/offline_intake_ui_incompatible/);
-  const aliasStart=source.indexOf('const targets=verifiedTargets;');
-  const finishEnd=source.indexOf('const moveResult=await window.pb1466IntakeMove.finish(targets);',aliasStart)+'const moveResult=await window.pb1466IntakeMove.finish(targets);'.length;
-  const code=source.slice(aliasStart,finishEnd);
+  const declaration='const targets=[],names=new Set();';
+  assert.equal((source.match(/\b(?:const|let|var)\s+targets\s*=/g)||[]).length,1);
+  assert.throws(()=>assertNativeIntakeCompatibility(source.replace(
+    'const moveResult=await window.pb1466IntakeMove.finish(targets);',
+    'const targets=verifiedTargets;\n   const moveResult=await window.pb1466IntakeMove.finish(targets);')),/single initialized scope/);
+  const branchAnchor=declaration+'\n   if(albumMode||!verifiedTargets){';
+  const storageBranch=source.indexOf(branchAnchor);
+  const checkpoint=source.indexOf('verifiedTargets=targets;',storageBranch);
+  const reuseEnd=source.indexOf('\n   }',source.indexOf('for(const target of verifiedTargets)targets.push(target);',checkpoint))+5;
+  assert(storageBranch>=0&&checkpoint>storageBranch&&reuseEnd>checkpoint);
+  const branch=source.slice(storageBranch,storageBranch+branchAnchor.length);
+  const tail=source.slice(checkpoint,reuseEnd);
+  const finish='const moveResult=await window.pb1466IntakeMove.finish(targets);';
   const report='window.pb1466IntakeMove.report(form,targets,moveResult);';
-  assert(source.includes(report));
-  const execute=new Function('verifiedTargets','window','form','return (async()=>{'+code+'\n'+report+'\nreturn moveResult;})();');
-  const verified=[{item:{saved:true},file:{id:'file'},target:{dir:'saved'}}];
+  // Emulate native adapter reading targets before the submit/finish hook.
+  const execute=new Function('verifiedTargets','albumMode','window','form','photo','failSubmit','return (async()=>{'+branch+'\n targets.push(photo);\n'+tail+'\n window.probe(targets); if(failSubmit)return {verifiedTargets}; '+finish+'\n'+report+'\nreturn {verifiedTargets,moveResult};})();');
+  const photo={item:{saved:true},file:{id:'file'},target:{dir:'saved'}};
   const form={};
-  let calls=0;
-  const window={pb1466IntakeMove:{finish:async targets=>{assert.equal(targets,verified);calls++;return {verified:true};},report:(actualForm,targets,result)=>{assert.equal(actualForm,form);assert.equal(targets,verified);assert.equal(result.verified,true);}}};
-  assert.deepEqual(await execute(verified,window,form),{verified:true});
-  assert.equal(calls,1);
+  let calls=0,probes=0;
+  const window={probe:targets=>{assert.deepEqual(targets,[photo]);probes++;},pb1466IntakeMove:{finish:async targets=>{assert.deepEqual(targets,[photo]);calls++;return {verified:true};},report:(actualForm,targets,result)=>{assert.equal(actualForm,form);assert.equal(targets[0],photo);assert.equal(result.verified,true);}}};
+  const first=await execute(null,false,window,form,photo,true);
+  assert.equal(first.verifiedTargets[0],photo);
+  const retried=await execute(first.verifiedTargets,false,window,form,photo,false);
+  assert.deepEqual(retried.moveResult,{verified:true});
+  assert.equal(retried.verifiedTargets,first.verifiedTargets);
+  assert.equal(calls,1);assert.equal(probes,2);
   assert.match(source,/if\(albumMode\|\|!verifiedTargets\)/);
   assert.match(source,/await labOutboxSave\(bootstrap,clientOrderId/);
 });

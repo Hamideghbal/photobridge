@@ -73,6 +73,7 @@ test('a stalled feature settings request releases the shared flight', async () =
 test('the generated Windows bundle uses the measured Gallery header and verified asset hashes', () => {
     const root = 'dist/web/lab-desktop-ui/';
     const manifest = JSON.parse(fs.readFileSync(root + 'manifest.json', 'utf8'));
+    assert.equal(manifest.build, crypto.createHash('sha256').update(JSON.stringify(manifest.files)).digest('hex'));
     for (const name of ['index.html', 'photobridge-r1310-layout.js', 'photobridge-r1310-layout.css', 'photobridge-r1126-desktop-navigation.js']) {
         const bytes = fs.readFileSync(root + name);
         assert.equal(manifest.files.find(file => file.name === name)?.sha256, crypto.createHash('sha256').update(bytes).digest('hex'));

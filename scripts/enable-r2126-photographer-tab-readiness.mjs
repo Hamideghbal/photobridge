@@ -168,7 +168,14 @@ export function run() {
                 if (!entry) throw Error('R2126 native manifest missing ' + name);
                 const bytes = fs.readFileSync(root + '/' + name);
                 entry.sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+                for (const suffix of ['.br', '.gz']) {
+                    const compressed = manifest.files.find(file => file.name === name + suffix);
+                    if (compressed) compressed.sha256 = crypto.createHash('sha256')
+                        .update(fs.readFileSync(root + '/' + name + suffix)).digest('hex');
+                }
             }
+            manifest.build = crypto.createHash('sha256').update(JSON.stringify(manifest.files)).digest('hex');
+            manifest.generatedAt = new Date().toISOString();
             fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
         }
     }

@@ -133,7 +133,7 @@ test('Windows 1.0.168 exact compatibility hooks remain executable in the final h
   const code=source.slice(aliasStart,finishEnd);
   const report='window.pb1466IntakeMove.report(form,targets,moveResult);';
   assert(source.includes(report));
-  const execute=new Function('verifiedTargets','window','form','return (async()=>{'+code+'\\n'+report+'\\nreturn moveResult;})();');
+  const execute=new Function('verifiedTargets','window','form','return (async()=>{'+code+'\n'+report+'\nreturn moveResult;})();');
   const verified=[{item:{saved:true},file:{id:'file'},target:{dir:'saved'}}];
   const form={};
   let calls=0;

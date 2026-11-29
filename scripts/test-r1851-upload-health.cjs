@@ -36,7 +36,7 @@ test('R1851 blocks forged IDs, oversized fields and invalid progress',()=>{
 });
 test('R1851 persists authorized events within a single transaction',async()=>{
   const statements=[];let released=false;
-  const conn={async query(sql,params){statements.push({sql,params});return {rowCount:1,rows:[{id:A}]};},release(){released=true;}};
+  const conn={async query(sql,params){statements.push({sql,params});return {rowCount:sql.startsWith('SELECT id FROM upload_health_timeline_events')?0:1,rows:[{id:A}]};},release(){released=true;}};
   const result=await helpers.recordUploadHealthEvents({async connect(){return conn;}},{
     photographerId:A,labId:B,events:[event()]});
   assert.deepEqual(result,{accepted:1,duplicates:0});
@@ -50,7 +50,7 @@ test('R1851 scrubs an unverified file ID but retains failure diagnostics',async(
   const statements=[];let released=false;
   const conn={async query(sql,params){
     statements.push(sql);
-    if(sql.startsWith('SELECT 1 FROM order_files'))return {rowCount:0};
+    if(sql.startsWith('SELECT 1 FROM order_files')||sql.startsWith('SELECT id FROM upload_health_timeline_events'))return {rowCount:0};
     return {rowCount:1};
   },release(){released=true;}};
   const result=await helpers.recordUploadHealthEvents({async connect(){return conn;}},{
@@ -74,4 +74,36 @@ test('R1851 wiring is present in the final generated server and browser shell',(
   assert.ok(server.includes("requireRole(actor,'platform_admin')"));
   assert.ok(html.includes('photobridge-upload-health-r1851.js'));
   assert.ok(fs.readFileSync(path.join(root,'dist/web/photobridge-upload-health-r1851.js'),'utf8').includes('XMLHttpRequest.prototype.send'));
+});
+
+test('attempt evidence fields are validated and sensitive fields are excluded',()=>{
+ const data=helpers.normalizeUploadHealthEvent(event({observedAt:1795968000000,lastProgressAt:1795967999000,endEvent:'error',providerCode:'ExpiredToken',providerRequestId:'REQ123',signedUrl:'https://secret.invalid',verifiedBytes:100}));
+ assert.equal(data.endEvent,'error');assert.equal(data.providerCode,'ExpiredToken');assert.equal(data.lastProgressAt,1795967999000);
+ assert.equal(data.verifiedBytes,undefined);assert.doesNotMatch(JSON.stringify(data),/secret.invalid/);
+});
+test('operator evidence does not infer internet, timeout or storage from HTTP zero',async()=>{
+ const {diagnoseTransferEvent}=await import('./r1861-error-dashboard-data.mjs');
+ const failure={stage:'transfer',state:'failed',http_status:0};
+ assert.match(diagnoseTransferEvent(failure),/منشأ اختلال مشخص نیست/);
+ assert.match(diagnoseTransferEvent({...failure,end_event:'timeout'}),/timeout/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:403,provider_code:'ExpiredToken'}),/منقضی/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:403,provider_code:'AccessDenied'}),/رد شد/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:503,provider_code:'SlowDown'}),/SlowDown/);
+ assert.match(diagnoseTransferEvent({...failure,stage:'complete',http_status:409}),/نیازمند شاهد مستقل/);
+ assert.match(diagnoseTransferEvent({source:'server',stage:'complete',state:'ok'}),/موفق/);
+});
+
+test('failed transfer and later verified retry remain separate attempts for one file',async()=>{
+ const {summarizeTransferAttempts}=await import('./r1861-error-dashboard-data.mjs');
+ const event=(attempt_id,stage,state,observed_ms,extras={})=>({file_id:C,attempt_id,stage,state,observed_ms,source:'browser',...extras});
+ const rows=[event(D,'presign','ok',1000),event(D,'transfer','failed',2000,{http_status:0,sent_bytes:'30',last_progress_ms:1900}),event(E,'presign','ok',3000),event(E,'transfer','ok',4000,{sent_bytes:'120'}),event(E,'complete','ok',5000,{source:'server',verified_bytes:'120',verification:'found'})];
+ const [failed,recovered]=summarizeTransferAttempts(rows);
+ assert.equal(failed.attemptId,D);assert.equal(failed.lastConfirmedStage,'presign');assert.equal(failed.browserBytes,30);
+ assert.equal(failed.verifiedBytes,null);assert.equal(failed.laterAttemptId,E);
+ assert.equal(recovered.attemptId,E);assert.equal(recovered.state,'confirmed');assert.equal(recovered.verifiedBytes,'120');
+});
+test('same HTTP event replay never mutates metadata or creates another timeline row',async()=>{
+ const statements=[];const conn={async query(sql){statements.push(sql);return {rowCount:1,rows:[{id:A}]};},release(){}};
+ const result=await helpers.recordUploadHealthEvents({async connect(){return conn;}},{photographerId:A,labId:B,events:[event()]});
+ assert.deepEqual(result,{accepted:0,duplicates:1});assert.ok(!statements.some(s=>s.includes('INSERT INTO upload_health_sessions')));
 });

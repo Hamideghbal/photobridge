@@ -8,6 +8,7 @@ WITH failed AS (
  SELECT s.lab_id,s.photographer_id,COALESCE(orig.order_id::text,s.order_id::text,'session:'||s.id::text) AS batch_key,
  min(e.received_at) AS first_at,max(e.received_at) AS last_at,count(*)::int AS error_events,
  count(DISTINCT e.file_id)::int AS affected_files,array_agg(DISTINCT e.category) AS categories,
+ jsonb_agg(DISTINCT jsonb_build_object('stage',e.stage,'state',e.state,'source',e.source,'error_code',e.error_code,'http_status',e.http_status,'end_event',e.end_event,'provider_code',e.provider_code,'provider_http_status',e.provider_http_status,'verification',e.verification)) AS error_evidence,
  array_agg(DISTINCT s.id) AS session_ids,max(COALESCE(orig.order_id::text,s.order_id::text)) AS order_id
  FROM upload_health_timeline_events e JOIN upload_health_sessions s ON s.id=e.session_id
  LEFT JOIN upload_health_files hf ON hf.id=e.file_id AND hf.session_id=s.id
@@ -17,7 +18,7 @@ WITH failed AS (
  AND ($2::text IS NULL OR s.lab_id::text=$2) AND ($3::text IS NULL OR s.photographer_id::text=$3)
  GROUP BY s.lab_id,s.photographer_id,COALESCE(orig.order_id::text,s.order_id::text,'session:'||s.id::text)
 )
-SELECT b.batch_key,b.first_at,b.last_at,b.error_events,b.affected_files,b.categories,
+SELECT b.batch_key,b.first_at,b.last_at,b.error_events,b.affected_files,b.categories,b.error_evidence,
  b.lab_id::text AS lab_id,l.name AS lab_name,b.photographer_id::text AS photographer_id,
  COALESCE(NULLIF(pp.studio_name,''),u.name,'نامشخص') AS photographer_name,
  b.order_id,o.number AS order_number,o.status AS order_status,

@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 // R1851 upload health: limited, authenticated, idempotent diagnostic events.
 // No filenames, object keys, signed URLs, image data, cookies or request bodies.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +19,7 @@ function quantity(value,max){
 }
 export function classifyUploadHealth(e){
   if(e.state!=='failed')return 'none';
-  if(e.online===false)return 'offline';
+  if(e.online===false)return 'offline'; // browser-reported state, not proof of internet failure
   const code=String(e.errorCode||'').toLowerCase();
   if(/abort|cancel/.test(code))return 'cancelled';
   if(/timeout|timedout/.test(code)||[408,504].includes(e.httpStatus))return 'timeout';
@@ -46,20 +47,28 @@ export function normalizeUploadHealthEvent(raw){
   const durationMs=quantity(raw.durationMs,86400000);
   if(sentBytes!==null&&totalBytes!==null&&sentBytes>totalBytes)throw bad('invalid_byte_progress');
   const online=typeof raw.online==='boolean'?raw.online:null;
-  const event={eventId,sessionId,fileId,attemptId,serverFileId,orderId,stage,state,client,
+  const observedAt=quantity(raw.observedAt,8640000000000000),lastProgressAt=quantity(raw.lastProgressAt,8640000000000000);
+  const endEvent=['load','error','timeout','abort','fetch_resolved','fetch_rejected','server_response'].includes(raw.endEvent)?raw.endEvent:null;
+  const providerCode=['ExpiredToken','RequestExpired','AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','SlowDown','ServiceUnavailable','InternalError','RequestTimeout','NoSuchBucket','NoSuchKey','NotFound','InsufficientStorage','QuotaExceeded'].includes(raw.providerCode)?raw.providerCode:null;
+  const providerRequestId=typeof raw.providerRequestId==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(raw.providerRequestId)?raw.providerRequestId:null;
+  const event={eventId,sessionId,fileId,attemptId,serverFileId,orderId,stage,state,client,observedAt,lastProgressAt,endEvent,providerCode,providerRequestId,
     errorCode,httpStatus,sentBytes,totalBytes,durationMs,online};
   event.category=classifyUploadHealth(event);
   return event;
 }
-export async function recordUploadHealthEvents(pool,{photographerId,labId,events}){
+export async function recordUploadHealthEvents(pool,{photographerId,labId,events,source='browser'}){
   if(!Array.isArray(events)||events.length<1||events.length>16)throw bad('invalid_event_batch');
   const rows=events.map(normalizeUploadHealthEvent);
   const client=await pool.connect();
   let inserted=0;
   try{
     await client.query('BEGIN');
-    const orders=new Set(),fileIds=new Set();
+    const orders=new Set();
+    const sorted=[...rows].sort((a,b)=>a.eventId.localeCompare(b.eventId));
+    for(const e of sorted)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[e.eventId]);
     for(const e of rows){
+      const prior=await client.query('SELECT id FROM upload_health_timeline_events WHERE id=$1',[e.eventId]);
+      if(prior.rowCount)continue;
       if(e.orderId&&!orders.has(e.orderId)){
         const result=await client.query('SELECT 1 FROM orders WHERE id=$1 AND customer_id=$2 AND lab_id=$3',[e.orderId,photographerId,labId]);
         // A failed upload can delete its draft before queued telemetry arrives.
@@ -67,11 +76,11 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
         if(!result.rowCount)e.orderId=null;
         else orders.add(e.orderId);
       }
-      if(e.serverFileId&&!fileIds.has(e.serverFileId)){
-        const result=await client.query('SELECT 1 FROM order_files WHERE id=$1 AND customer_id=$2 AND lab_id=$3',[e.serverFileId,photographerId,labId]);
+      if(e.serverFileId){
+        const result=await client.query('SELECT 1 FROM order_files WHERE id=$1 AND customer_id=$2 AND lab_id=$3 AND ($4::uuid IS NULL OR order_id=$4)',[e.serverFileId,photographerId,labId,e.orderId]);
         // A deleted pending file must not erase the failure event.
         if(!result.rowCount)e.serverFileId=null;
-        else fileIds.add(e.serverFileId);
+        // The server file is checked against the actor, lab and order on every event.
       }
       const session=await client.query(
         `INSERT INTO upload_health_sessions(id,photographer_id,lab_id,order_id,client_kind)
@@ -93,9 +102,7 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
             total_bytes=COALESCE(EXCLUDED.total_bytes,upload_health_files.total_bytes),
             updated_at=now()
            WHERE upload_health_files.session_id=EXCLUDED.session_id
-             AND (upload_health_files.server_file_id IS NULL OR
-                  EXCLUDED.server_file_id IS NULL OR
-                  upload_health_files.server_file_id=EXCLUDED.server_file_id)
+             -- Individual server file IDs remain attached to each timeline event.
            RETURNING id`,
           [e.fileId,e.sessionId,e.serverFileId,e.totalBytes]);
         if(!file.rowCount)throw bad('upload_file_collision',409);
@@ -119,11 +126,11 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
       const result=await client.query(
         `INSERT INTO upload_health_timeline_events
           (id,session_id,file_id,attempt_id,stage,state,category,error_code,http_status,
-           sent_bytes,total_bytes,duration_ms,online)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           sent_bytes,total_bytes,duration_ms,online,order_id,server_file_id,source,observed_ms,last_progress_ms,end_event,provider_code,provider_request_id,verified_bytes,verification,provider_http_status)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
          ON CONFLICT(id) DO NOTHING RETURNING id`,
         [e.eventId,e.sessionId,e.fileId,e.attemptId,e.stage,e.state,e.category,e.errorCode,
-          e.httpStatus,e.sentBytes,e.totalBytes,e.durationMs,e.online]);
+          e.httpStatus,e.sentBytes,e.totalBytes,e.durationMs,e.online,e.orderId,e.serverFileId,source==='server'?'server':'browser',e.observedAt,e.lastProgressAt,e.endEvent,e.providerCode,e.providerRequestId,source==='server'?quantity(events[rows.indexOf(e)]?.verifiedBytes,MAX_BYTES):null,source==='server'&&['found','size_mismatch','missing','provider_error','local_received'].includes(events[rows.indexOf(e)]?.verification)?events[rows.indexOf(e)].verification:null,source==='server'?quantity(events[rows.indexOf(e)]?.providerHttpStatus,599):null]);
       inserted+=result.rowCount;
     }
     await client.query('COMMIT');
@@ -157,3 +164,82 @@ SELECT e.category,e.stage,COALESCE(e.error_code,'unknown') AS error_code,
 FROM upload_health_timeline_events e
 WHERE e.received_at>=now()-interval '14 days' AND e.state='failed'
 GROUP BY 1,2,3,4 ORDER BY events DESC,last_at DESC LIMIT 50`;
+
+
+// Observe only authenticated customer upload API responses with correlation headers.
+// Never alter the response, read request bodies, or await telemetry in the upload path.
+export function observeUploadRequest(req,res,url,pool,auth){
+  try{
+    const p=url.pathname;
+    const stage=req.method==='PUT'&&/^\/api\/customer\/uploads\/local\/[0-9a-f-]+$/i.test(p)?'transfer':
+      req.method==='POST'&&(p==='/api/customer/uploads/presign'||p==='/api/customer/uploads/recovery-presign'||/^\/api\/customer\/uploads\/[0-9a-f-]+\/retry$/i.test(p))?'presign':
+      req.method==='POST'&&p==='/api/customer/uploads/complete'?'complete':
+      req.method==='GET'&&/^\/api\/customer\/uploads\/status\/[0-9a-f-]+$/i.test(p)?'complete':
+      req.method==='POST'&&/^\/api\/customer\/orders\/[0-9a-f-]+\/submit$/i.test(p)?'submit':null;
+    if(!stage)return;
+    const head=k=>{try{return uid(req.headers['x-pb-upload-'+k]);}catch{return null;}};
+    const sessionId=head('session'),attemptId=head('attempt'),fileId=head('file'),orderId=head('order'),serverFileId=head('server-file');
+    if(!sessionId||!attemptId||(!fileId&&stage!=='submit'))return;
+    const originalEnd=res.end;
+    let evidence={};
+    const trace={};verificationByRequest.set(req,trace);
+    res.end=function(chunk){
+      try{
+        if((typeof chunk==='string'||Buffer.isBuffer(chunk))&&Buffer.byteLength(chunk)<65536){
+          const body=JSON.parse(chunk.toString());
+          evidence={serverFileId:stage==='presign'?(uid(body.fileId)||serverFileId):serverFileId,
+            ready:body.ok===true&&!body.processing,
+            processing:body.processing===true,
+            code:typeof body.error==='string'&&/^(upload_not_confirmed|upload_not_pending|file_not_found|forbidden|unauthorized|upload_request_timeout|print_jpeg_conversion_failed|invalid_file|storage_error|upload_missing|size_mismatch|storage_not_configured|upload_not_configured|invalid_order|not_found|file_too_large|internal_error|storage_access_denied|storage_capacity_exceeded|storage_temporarily_unavailable|recoverable_upload_not_found|invalid_recovery_file)$/.test(body.error)?body.error:null,
+            verifiedBytes:stage==='transfer'&&Number.isSafeInteger(body.bytes)&&body.bytes>=0&&body.bytes<=MAX_BYTES?body.bytes:null};
+        }
+      }catch{}
+      return originalEnd.apply(this,arguments);
+    };
+    res.once('finish',()=>{
+      const at=Date.now(),status=res.statusCode;
+      void (async()=>{
+        const actor=await auth(req);
+        if(!actor?.userId)return;
+        const sf=evidence.serverFileId||serverFileId;
+        const owned=await pool.query(
+          'SELECT o.id AS order_id,o.lab_id FROM orders o WHERE o.customer_id=$1 AND ($2::uuid IS NULL OR o.id=$2) AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM order_files f WHERE f.id=$3 AND f.order_id=o.id AND f.customer_id=o.customer_id AND f.lab_id=o.lab_id)) AND ($2::uuid IS NOT NULL OR $3::uuid IS NOT NULL) LIMIT 1',
+          [actor.userId,orderId,sf]);
+        if(!owned.rowCount)return;
+        const row=owned.rows[0];
+        await recordUploadHealthEvents(pool,{photographerId:actor.userId,labId:row.lab_id,source:'server',events:[{
+          eventId:randomUUID(),sessionId,attemptId,fileId,serverFileId:sf,orderId:row.order_id,stage,
+          state:status>=200&&status<300?(stage==='complete'&&!evidence.ready?'unknown':'ok'):'failed',
+          httpStatus:status,errorCode:evidence.code||(status>=400?'http_'+status:null),observedAt:at,
+          endEvent:'server_response',verifiedBytes:trace.verifiedBytes??evidence.verifiedBytes??null,verification:trace.verification||(stage==='transfer'&&evidence.verifiedBytes!=null?'local_received':null),providerCode:trace.providerCode,providerRequestId:trace.providerRequestId,providerHttpStatus:trace.providerHttpStatus
+        }]});
+      })().catch(()=>{}); // telemetry is strictly best effort; never rejects the upload
+    });
+  }catch{}
+}
+
+const verificationByRequest=new WeakMap();
+export function noteUploadVerification(req,verifiedBytes,verification){
+  try{const trace=verificationByRequest.get(req);if(!trace)return;
+    if(Number.isSafeInteger(verifiedBytes)&&verifiedBytes>=0&&verifiedBytes<=MAX_BYTES)trace.verifiedBytes=verifiedBytes;
+    trace.verification=verification;
+  }catch{}
+}
+export function noteUploadProviderResponse(req,meta){
+  try{const trace=verificationByRequest.get(req);if(!trace)return;
+    if(Number.isInteger(meta?.httpStatusCode)&&meta.httpStatusCode>=100&&meta.httpStatusCode<=599)trace.providerHttpStatus=meta.httpStatusCode;
+    if(typeof meta?.requestId==='string')trace.providerRequestId=meta.requestId;
+  }catch{}
+}
+export function noteUploadProvider(req,error){
+  try{
+    const trace=verificationByRequest.get(req);if(!trace)return;
+    const meta=error?.$metadata;
+    if(Number.isInteger(meta?.httpStatusCode)&&meta.httpStatusCode>=100&&meta.httpStatusCode<=599){
+      trace.providerHttpStatus=meta.httpStatusCode;
+      trace.providerCode=String(error.name||error.Code||'');
+      trace.providerRequestId=typeof meta.requestId==='string'?meta.requestId:null;
+      trace.verification='provider_error';
+    }
+  }catch{}
+}

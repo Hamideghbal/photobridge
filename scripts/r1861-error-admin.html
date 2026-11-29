@@ -48,6 +48,7 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 .diagnostics-guide li+li{margin-block-start:.5rem}
 @media(max-width:900px){.shell{padding:13px}.head{display:block}.links{margin-top:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:13px}.toolbar label{flex:1 1 140px}.toolbar input,.toolbar select{width:100%;min-width:0}}
 @media(max-width:520px){.head h1{font-size:21px}.metric strong{font-size:23px}.metrics{gap:7px}.metric{padding:10px;min-height:82px}.toolbar .btn{width:100%}}
+.errorExplanation{white-space:normal!important;min-width:210px;max-width:340px;overflow-wrap:anywhere;line-height:1.8}.errorExplanation p{margin:0 0 7px}.errorExplanation p:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -83,13 +84,13 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <section class="panel" id="transferTimeline">
 <div class="panel-head"><h2>خط زمانی ارسال و دانلود سفارش</h2></div>
 <form class="toolbar" id="timelineForm">
-<label>شناسهٔ سفارش <input id="timelineOrder" dir="ltr" required maxlength="36" autocomplete="off"></label>
+<label>شماره یا شناسهٔ سفارش <input id="timelineOrder" dir="ltr" required maxlength="36" autocomplete="off"></label>
 <button class="btn" type="submit">پیگیری سفارش</button>
 </form>
 <p id="timelineStatus" role="status"></p>
 <div id="timelineResult" hidden>
-<p id="timelineMilestones"></p>
-<div class="scroll"><table><thead><tr><th>زمان ثبت (تهران)</th><th>منبع</th><th>مرحله</th><th>وضعیت</th><th>کد خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th></tr></thead><tbody id="timelineEvents"></tbody></table></div>
+<p id="timelineMilestones"></p><h3>نتیجه به تفکیک فایل و تلاش</h3><div class="scroll"><table><thead><tr><th>فایل</th><th>کد تلاش</th><th>شروع</th><th>آخرین پیشرفت</th><th>آخرین مرحله موفق ثبت‌شده</th><th>بایت مرورگر</th><th>بایت اندازه‌گیری‌شده مقصد</th><th>مرحله توقف / مدرک</th><th>نتیجه / تلاش بعدی</th></tr></thead><tbody id="timelineAttempts"></tbody></table></div><p class="hint">شناسه تلاش یکسان یعنی رویدادهای مرتبط؛ شناسه فایل یکسان امکان مقایسه تلاش‌های بعدی را فراهم می‌کند. حجم مقصد فقط در صورت گزارش صریح سرور نمایش داده می‌شود. وضعیت فعلی فایل، دلیل قطعی یک تلاش قبلی نیست. داده‌های قدیمی ممکن است قابل همبستگی نباشند.</p>
+<div class="scroll"><table><thead><tr><th>زمان ثبت (تهران)</th><th>منبع</th><th>مرحله</th><th>وضعیت</th><th>کد خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th><th>فایل / شناسه</th><th>کد پیگیری تلاش</th><th>حجم تأییدشده مقصد</th><th>آخرین پیشرفت مرورگر</th><th>نوع پایان</th><th>مدرک فضای ذخیره‌سازی</th><th>نتیجه بررسی مقصد</th><th>توضیح مبتنی بر مدرک</th><th>در چه شرایطی رخ می‌دهد؟</th><th>وضعیت فعلی فایل</th></tr></thead><tbody id="timelineEvents"></tbody></table></div>
 </div>
 </section>
 <div class="metrics">
@@ -110,11 +111,11 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <div class="panel-head"><h2>گزارش روزانه به تفکیک لابراتوار و عکاسی</h2><p>برای مشاهدهٔ عکاسی‌های هر لابراتوار، نام لابراتوار را باز کنید.</p></div>
 <div id="groups"><div class="empty">در حال دریافت اطلاعات…</div></div>
 </section>
-<details class="panel technical" id="uploadFailureDetails"><summary>جزئیات فنی تلاش‌های ناموفق (اختیاری)</summary><section>
+<details class="panel technical" id="uploadFailureDetails" open><summary>تمام خطاهای ارسال عکس و دلایل آن‌ها</summary><section>
 <div class="panel-head"><h2>جزئیات خطاهای ارسال عکس</h2><p id="eventsMeta">—</p></div>
 <div class="scroll"><table>
-<thead><tr><th>زمان وقوع (تهران)</th><th>لابراتوار</th><th>عکاسی</th><th>سفارش</th><th>مبلغ سفارش</th><th>منبع</th><th>مرحله</th><th>نوع خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th><th>مدت</th><th>اتصال</th></tr></thead>
-<tbody id="events"><tr><td colspan="12" class="empty">در حال دریافت…</td></tr></tbody></table></div>
+<thead><tr><th>زمان وقوع (تهران)</th><th>لابراتوار</th><th>عکاسی</th><th>سفارش</th><th>مبلغ سفارش</th><th>منبع</th><th>مرحله</th><th>نوع خطا</th><th>علت ثبت‌شده</th><th>در چه شرایطی رخ می‌دهد؟</th><th>مدرک همین رخداد</th><th>شناسه فایل / تلاش</th><th>HTTP</th><th>حجم گزارش‌شده</th><th>مدت</th><th>اتصال</th></tr></thead>
+<tbody id="events"><tr><td colspan="16" class="empty">در حال دریافت…</td></tr></tbody></table></div>
 <button id="moreEvents" class="btn secondary" type="button" hidden>نمایش خطاهای بیشتر</button>
 <p class="hint">هر ردیف یک رویداد خطای ثبت‌شده است. مبلغ فقط برای سفارش‌های موجود نشان داده می‌شود. حجم، بایت‌های گزارش‌شده در همان تلاش است، نه حجم قطعی فایل روی سرور.</p>
 </section>
@@ -126,12 +127,12 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <button id="moreSuccesses" class="btn secondary" type="button" hidden>نمایش ارسال‌های موفق بیشتر</button>
 <p class="hint">«موفق» یعنی سفارش چاپ در سرور وارد وضعیت «ارسال‌شده» شده است؛ این شاخص به‌تنهایی تأیید دانلود در لابراتوار نیست. برای سفارش‌های قدیمی که اطلاعاتشان پاک شده است، نام عکاسی، شماره و مبلغ ممکن است نامشخص باشد.</p>
 </section>
-<details class="panel technical" id="applicationIncidentDetails"><summary>جزئیات سایر خطاهای برنامه و سرویس</summary><section>
+<details class="panel technical" id="applicationIncidentDetails" open><summary>جزئیات سایر خطاهای برنامه و سرویس</summary><section>
 <div class="panel-head"><h2>خطاهای عمومی برنامه و سرویس</h2><p id="incidentsMeta">—</p></div>
 <p id="incident-note">تعداد تکرار این بخش از زمان ایجاد نمونهٔ خطا محاسبه شده، نه فقط برای روز انتخاب‌شده. تاریخ نشان‌دهندهٔ آخرین وقوع نمونه در آن روز است.</p>
 <div class="scroll"><table>
-<thead><tr><th>آخرین زمان (تهران)</th><th>لابراتوار</th><th>عکاسی</th><th>سفارش</th><th>منبع خطا</th><th>مرحله</th><th>کد / HTTP</th><th>تکرار تجمعی</th><th>پیگیری</th></tr></thead>
-<tbody id="incidents"><tr><td colspan="9" class="empty">در حال دریافت…</td></tr></tbody></table></div>
+<thead><tr><th>آخرین زمان (تهران)</th><th>لابراتوار</th><th>عکاسی</th><th>سفارش</th><th>منبع خطا</th><th>مرحله</th><th>کد / HTTP</th><th>علت ثبت‌شده</th><th>در چه شرایطی رخ می‌دهد؟</th><th>مدرک همین رخداد</th><th>تکرار تجمعی</th><th>پیگیری</th></tr></thead>
+<tbody id="incidents"><tr><td colspan="12" class="empty">در حال دریافت…</td></tr></tbody></table></div>
 <button id="moreIncidents" class="btn secondary" type="button" hidden>نمایش نمونه‌های بیشتر</button>
 </section></details>
 <dialog id="smsDialog"><form id="smsForm"><h2>پیامک پیگیری خطا</h2><p id="smsRecipient"></p><label for="smsText">متن پیامک</label><textarea id="smsText" maxlength="700" required></textarea><p class="hint">این پیامک فقط با زدن «ارسال پیامک» فرستاده می‌شود. متن را پیش از ارسال بررسی کنید.</p><p id="smsState" role="status"></p><div class="actions"><button class="btn" id="smsSend" type="submit">ارسال پیامک</button><button class="btn secondary" id="smsClose" type="button">بستن</button></div></form></dialog>
@@ -148,14 +149,15 @@ document.querySelectorAll('#diagnosticsGuide a').forEach(link=>{
 const state={batches:[],batchesTotal:0,summary:[],successSummary:[],events:[],incidents:[],successes:[],eventsTotal:0,incidentsTotal:0,successesTotal:0,pageSize:200,loading:false};
 const timeFmt=new Intl.DateTimeFormat('fa-IR-u-ca-gregory',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const nf=new Intl.NumberFormat('fa-IR'), money=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
-const stage={session:'جلسه',create:'ساخت سفارش',presign:'دریافت مجوز',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت سفارش',cleanup:'پاک‌سازی',derivative:'تبدیل عکس',download:'دانلود',upload:'آپلود',browser:'مرورگر',api:'API'};
-const category={offline:'قطع اینترنت',timeout:'پایان مهلت',size_or_quota:'حجم یا سهمیه',derivative:'تبدیل تصویر',storage_or_network:'ذخیره‌سازی / شبکه',presign:'مجوز ارسال',order_submit:'ثبت نهایی',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو',temporary_storage_error:'دسترسی موقت به ذخیره‌سازی'};
+const stage={session:'جلسه',create:'ساخت سفارش',presign:'دریافت مجوز',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت سفارش',cleanup:'پاک‌سازی',derivative:'خطای مرحله تأیید/تبدیل',download:'دانلود',upload:'آپلود',browser:'مرورگر',api:'API'};
+const category={offline:'وضعیت آفلاین گزارش‌شدهٔ مرورگر',timeout:'مهلت یا پاسخ HTTP مرتبط',size_or_quota:'حجم یا سهمیه',derivative:'خطای مرحله تأیید/تبدیل',storage_or_network:'ذخیره‌سازی / شبکه',presign:'مجوز ارسال',order_submit:'ثبت نهایی',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو',temporary_storage_error:'دسترسی موقت به ذخیره‌سازی'};
 const client={web:'وب‌سایت',mobile:'موبایل',windows:'ویندوز',server:'سرور',upload:'انتقال فایل',api:'API',browser:'مرورگر'};
 const safe=v=>v==null||v===''?'—':String(v);
 const n=v=>v==null||v===''?'—':nf.format(Number(v));
 const ts=v=>v?timeFmt.format(new Date(v)):'—';
 const ms=v=>v==null?'—':nf.format(Number(v))+' میلی‌ثانیه';
 const byte=v=>v==null?'—':(Number(v)/1048576).toLocaleString('fa-IR',{maximumFractionDigits:2})+' MiB';
+const exactBytes=v=>v==null?'—':Number(v).toLocaleString('fa-IR')+' بایت';
 const cash=v=>v==null?'—':money.format(Number(v))+' تومان';
 const clear=node=>node.replaceChildren();
 const smsDefault='همکار گرامی، بابت اختلال پیش‌آمده در ارسال عکس‌ها پوزش می‌خواهیم. مشکل برطرف شده است؛ لطفاً ارسال را دوباره امتحان کنید. با سپاس، پشتیبانی PhotoBridge';
@@ -272,14 +274,26 @@ async function loadTimeline(orderId){
    'ثبت ارسال '+(report.sent_at?ts(report.sent_at):'نامشخص'),
    'ثبت تکمیل دانلود '+(report.downloaded_at?ts(report.downloaded_at):'نامشخص')
   ].join(' · ');
+  const attemptsBody=el('timelineAttempts');clear(attemptsBody);
+  for(const attempt of report.attempts||[]){
+   const row=document.createElement('tr');
+   td(row,[attempt.fileName||'نام ثبت نشده',attempt.fileId].join(' / '));td(row,attempt.attemptId);
+   td(row,attempt.startedAt?ts(attempt.startedAt):'—');td(row,attempt.lastProgressAt?ts(attempt.lastProgressAt):'—');
+   td(row,attempt.lastConfirmedStage?(stage[attempt.lastConfirmedStage]||attempt.lastConfirmedStage)+' / '+(attempt.lastConfirmedSource==='server'?'سرور':'مرورگر'):'نامشخص');
+   td(row,exactBytes(attempt.browserBytes));td(row,exactBytes(attempt.verifiedBytes));
+   td(row,attempt.failureStage?(stage[attempt.failureStage]||attempt.failureStage)+' · '+attempt.diagnosis:'—');
+   td(row,attempt.laterAttemptId?'تلاش بعدی در سرور تأیید شد: '+attempt.laterAttemptId:attempt.state==='confirmed'?'سرور وضعیت آماده را اعلام کرد':attempt.state==='failed'?'تلاش موفق بعدی ثبت نشده':'نتیجه نامشخص');attemptsBody.append(row);
+  }
+  if(!(report.attempts||[]).length)noRows(attemptsBody,9,'داده‌های قدیمی یا فاقد شناسه مشترک؛ امکان تعیین تلاش‌های مرتبط وجود ندارد.');
   for(const event of [...report.events].reverse()){
    const row=document.createElement('tr');
-   td(row,ts(event.at));td(row,event.source==='server'?'سرور':(client[event.client]||event.client));
+   td(row,event.observed_ms?ts(Number(event.observed_ms)):ts(event.at));td(row,event.source==='server'?'سرور':event.source==='legacy'?'گزارش قدیمی':(client[event.client]||event.client));
    td(row,stage[event.stage]||event.stage);td(row,transferState[event.state]||event.state);
-   td(row,event.code);td(row,event.http_status);td(row,byte(event.sent_bytes));body.append(row);
+   td(row,event.code);td(row,event.http_status);td(row,exactBytes(event.sent_bytes));
+   td(row,[event.file_name,event.file_id||event.server_file_id].filter(Boolean).join(' / '));td(row,event.attempt_id);td(row,exactBytes(event.verified_bytes));td(row,event.last_progress_ms?ts(Number(event.last_progress_ms)):'—');td(row,event.end_event);td(row,[event.provider_code,event.provider_http_status,event.provider_request_id].filter(Boolean).join(' / '));td(row,event.verification);td(row,event.diagnosis,'errorExplanation');td(row,event.conditions,'errorExplanation');td(row,event.current_file_state);body.append(row);
   }
-  if(!report.events.length)noRows(body,7,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
-  status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۱۰۰ رویداد اخیر':'');
+  if(!report.events.length)noRows(body,17,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
+  status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۵۰۰۰ رویداد اخیر':'');
   result.hidden=false;
  }catch{
   if(!request.signal.aborted)status.textContent='دریافت خط زمانی ممکن نشد.';
@@ -304,7 +318,7 @@ function orderCell(row,number,id,label){
 function drawBatches(){
  const body=el('batches');clear(body);
  for(const b of state.batches){const tr=document.createElement('tr');td(tr,ts(b.last_at));td(tr,b.lab_name);td(tr,b.photographer_name);orderCell(tr,b.order_number,b.order_id,b.order_number==null?'نوبت '+String(b.batch_key).slice(-8):undefined);td(tr,n(b.recorded_files));td(tr,n(b.verified_files));td(tr,n(Math.max(0,b.recorded_files-b.verified_files)));
- td(tr,b.order_status==='sent'?'ارسال سفارش موفق':b.recorded_files>0&&b.recorded_files===b.verified_files?'اصل عکس‌ها تأیید شد؛ ثبت سفارش را بررسی کنید':'نیازمند ادامه یا بررسی');td(tr,(b.categories||[]).map(x=>category[x]||x).join('، '));body.append(tr)}
+ td(tr,b.order_status==='sent'?'ارسال سفارش موفق':b.recorded_files>0&&b.recorded_files===b.verified_files?'اصل عکس‌ها تأیید شد؛ ثبت سفارش را بررسی کنید':'نیازمند ادامه یا بررسی');const reasons=td(tr,'','errorExplanation');for(const info of b.explanations||[]){const p=document.createElement('p');p.textContent=info.diagnosis+' — '+info.conditions;reasons.append(p);}if(!reasons.childNodes.length)reasons.textContent=(b.categories||[]).map(x=>category[x]||x).join('، ');body.append(tr)}
  if(!state.batches.length)noRows(body,9,'نوبت ارسال دارای خطا برای این فیلتر ثبت نشده است.');el('batchesMeta').textContent=n(state.batches.length)+' مورد از '+n(state.batchesTotal);el('moreBatches').hidden=state.batches.length>=state.batchesTotal;
 }
 function drawEvents(){
@@ -314,10 +328,11 @@ function drawEvents(){
   orderCell(tr,e.order_number,e.order_id);td(tr,cash(e.order_total),'number');
   td(tr,client[e.client]||e.client);td(tr,stage[e.stage]||e.stage);
   const type=td(tr,e.state==='unknown'&&e.error_code==='no_progress_45s'?'توقف پیشرفت؛ نتیجه هنوز نامشخص':category[e.category]||e.category);const code=document.createElement('div');code.className='dim';code.textContent=safe(e.error_code);type.append(code);
+  td(tr,e.diagnosis,'errorExplanation');td(tr,e.conditions,'errorExplanation');td(tr,e.evidence,'errorExplanation');td(tr,[e.file_id||e.server_file_id,e.attempt_id].filter(Boolean).join(' / '),'errorExplanation');
   td(tr,e.http_status??'—','ltr');td(tr,byte(e.sent_bytes)+' / '+byte(e.total_bytes),'number');td(tr,ms(e.duration_ms),'number');
   td(tr,e.online===false?'آفلاین':e.online===true?'آنلاین':'نامشخص');body.append(tr);
  }
- if(!state.events.length)noRows(body,12,'برای فیلتر انتخاب‌شده رویداد خطای ارسال ثبت نشده است.');
+ if(!state.events.length)noRows(body,16,'برای فیلتر انتخاب‌شده رویداد خطای ارسال ثبت نشده است.');
  el('eventsMeta').textContent=n(state.events.length)+' مورد از '+n(state.eventsTotal);
  el('moreEvents').hidden=state.events.length>=state.eventsTotal;
 }
@@ -339,7 +354,9 @@ function detailsForIncident(row,anchor){
  const d=document.createElement('div');d.className='incident-detail';
  const item=row.payload||{};
  const parts=[
-  'تشخیص: '+safe(item.diagnosis),
+  'تشخیص: '+safe(row.diagnosis),
+  'شرایط وقوع: '+safe(row.conditions),
+  'مدرک: '+safe(row.evidence),
   'شناسه نمونه: '+safe(item.id),
   'اولین ثبت نمونه: '+ts(item.firstAt),
   'آخرین ثبت نمونه: '+ts(item.lastAt),
@@ -364,13 +381,13 @@ function drawIncidents(){
   td(tr,ts(entry.last_at),'number');contact(td(tr,''),entry.lab_name,entry.lab_mobile,{target:'lab',labId:entry.lab_id});contact(td(tr,''),entry.photographer_name,entry.photographer_mobile,{target:'photographer',labId:entry.lab_id,photographerId:entry.photographer_id});
   td(tr,entry.order_number==null?'—':'#'+n(entry.order_number),'number');
   td(tr,client[x.source]||x.source||'نامشخص');td(tr,stage[x.stage]||x.stage);
-  td(tr,safe(x.code)+' / '+safe(x.status),'code');td(tr,n(x.count),'number');
+  td(tr,safe(x.code)+' / '+safe(x.status),'code');td(tr,entry.diagnosis,'errorExplanation');td(tr,entry.conditions,'errorExplanation');td(tr,entry.evidence,'errorExplanation');td(tr,n(x.count),'number');
   const cell=td(tr,'');const b=document.createElement('button');b.type='button';b.className='minibtn';b.textContent='جزئیات';
   b.onclick=()=>{const next=tr.nextElementSibling;if(next&&next.classList.contains('detailRow')){next.remove();return}
-    const dtr=document.createElement('tr');dtr.className='detailRow';const area=document.createElement('td');area.colSpan=9;detailsForIncident(entry,area);dtr.append(area);tr.after(dtr)};
+    const dtr=document.createElement('tr');dtr.className='detailRow';const area=document.createElement('td');area.colSpan=12;detailsForIncident(entry,area);dtr.append(area);tr.after(dtr)};
   cell.append(b);body.append(tr);
  }
- if(!state.incidents.length)noRows(body,9,'در این روز نمونهٔ خطای عمومی با فیلتر فعلی یافت نشد.');
+ if(!state.incidents.length)noRows(body,12,'در این روز نمونهٔ خطای عمومی با فیلتر فعلی یافت نشد.');
  el('incidentsMeta').textContent=n(state.incidents.length)+' مورد از '+n(state.incidentsTotal);
  el('moreIncidents').hidden=state.incidents.length>=state.incidentsTotal;
 }

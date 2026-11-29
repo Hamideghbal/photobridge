@@ -158,7 +158,8 @@ const actionsPath=directory+'/photobridge-ui-fixes-v755.js';let actions=fs.readF
 
 }
 // Extend passive telemetry to the fresh URL issued after probing the same file.
-const health='dist/web/photobridge-upload-health-r1851.js';let monitor=fs.readFileSync(health,'utf8');monitor=once(monitor,"    if(method!=='POST')return '';","    if(method!=='POST')return '';\n    if(path==='/api/customer/recovery-orders')return 'create';\n    if(path==='/api/customer/uploads/recovery-presign')return 'presign';\n    if(/^\\/api\\/customer\\/uploads\\/[0-9a-f-]+\\/retry$/.test(path))return 'presign';");monitor=once(monitor,'var existing=fileMeta(body.fileId),','var existing=fileMeta(body.fileId||body.clientFileId||url.pathname.match(/uploads\\/([0-9a-f-]+)\\/retry$/)?.[1]),');monitor=once(monitor,'logicalFileId=uuid();','logicalFileId=existing?.fileId||uuid();');monitor=once(monitor,'orderId:order,bytes:Number.isSafeInteger(body.bytes)?body.bytes:null','orderId:order||existing?.orderId,bytes:Number.isSafeInteger(body.bytes)?body.bytes:existing?.bytes||null');monitor=once(monitor,'    ensureCard();if(!card)return;','    if(window.__PB1854PrintActive)return;\n    ensureCard();if(!card)return;');fs.writeFileSync(health,monitor);
+// R1851 observer now handles recovery endpoints and suppresses its card directly.
+// Do not rewrite its identifiers or generate a separate tracking ID here.
 console.log('[R1854] Print originals and verified file IDs survive retries; no draft deletion on failure.');
 
 const frozen='dist/web/lab-desktop-ui',manifestPath=frozen+'/manifest.json',manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));

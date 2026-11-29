@@ -14,18 +14,19 @@ async function pb1854ExistingFile(id, orderId, labId, customerId, body) {
     if (!['pending','active'].includes(file.original_state)) throw Object.assign(new Error('upload_not_recoverable'),{status:409});
     return file;
 }
-async function pb1854Stored(row) {
+async function pb1854Stored(row,req) {
     if (String(row.object_key || '').startsWith('local/')) {
-        try { const st=await fs.promises.stat(localPathForKey(row.object_key));return st.isFile() && st.size === Number(row.bytes); }
-        catch(error) { if (error.code === 'ENOENT') return false;throw error; }
+        try { const st=await fs.promises.stat(localPathForKey(row.object_key));if(st.isFile())typeof noteUploadVerification==='function'&&noteUploadVerification(req,st.size,st.size===Number(row.bytes)?'found':'size_mismatch');return st.isFile() && st.size === Number(row.bytes); }
+        catch(error) { if (error.code === 'ENOENT') {typeof noteUploadVerification==='function'&&noteUploadVerification(req,null,'missing');return false;}throw error; }
     }
     // The legacy storageStat wrapper replaces the S3 exception with
     // Error('storage_stat_failed'), discarding its 404/403/5xx metadata.
     // Probe this recovery-only object directly so a genuinely missing original
     // receives a fresh upload URL instead of a false 503 retry loop.
     if (!s3) throw new Error('storage_not_configured');
-    try { const st=await s3.send(new HeadObjectCommand({Bucket:S3_BUCKET,Key:row.object_key}));return Number(st?.ContentLength) === Number(row.bytes); }
+    try { const st=await s3.send(new HeadObjectCommand({Bucket:S3_BUCKET,Key:row.object_key}));typeof noteUploadProviderResponse==='function'&&noteUploadProviderResponse(req,st?.$metadata);if(st?.ContentLength!=null)typeof noteUploadVerification==='function'&&noteUploadVerification(req,Number(st.ContentLength),Number(st.ContentLength)===Number(row.bytes)?'found':'size_mismatch');return Number(st?.ContentLength) === Number(row.bytes); }
     catch(error) {
+        typeof noteUploadProvider==='function'&&noteUploadProvider(req,error);
         if (Number(error?.$metadata?.httpStatusCode || error?.statusCode) === 404 || ['NoSuchKey','NotFound'].includes(error?.name)) return false;
         throw error;
     }

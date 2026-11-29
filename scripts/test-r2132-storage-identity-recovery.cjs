@@ -81,3 +81,32 @@ test('browser root guard recovers before hiding the verified shared folder',asyn
  assert.equal(await f.ctx.pb2132GuardIdentity(f.root,pair),null);
  assert.equal(f.disk.get(marker),json(other));
 });
+
+test('installed native deferred-create handle reports ENOENT on getFile until writer closes; recover both markers',async()=>{
+ const f=fixture();const disk=new Map(),writes=[];
+ const root={queryPermission:async()=> 'granted',async getFileHandle(name,opts={}){
+  // The bridge can return a descriptor for a nonexistent file. Actual stat
+  // happens only inside getFile(); createWritable commits bytes on close().
+  return {async getFile(){
+   if(!disk.has(name))throw Error("ENOENT: no such file or directory, lstat 'E:\\app\\"+name+"'");
+   return {size:Buffer.byteLength(disk.get(name)),text:async()=>disk.get(name)};
+  },async createWritable(){
+   assert.equal(opts.create,true);let pending;
+   return {write:async v=>{pending=String(v)},close:async()=>{disk.set(name,pending);writes.push(name)},abort:async()=>{}};
+  }};
+ }};
+ assert.equal((await f.ctx.pb2132Check(root,pair)).kind,'missing');
+ const restored=await f.ctx.pb2132SelectIdentity(root,pair);
+ assert.equal(restored.id,id);assert.equal(disk.get(marker),json(id));
+ await f.ctx.pb2132BackupVerified(root,pair);assert.equal(disk.get(backup),json(id));
+ disk.delete(marker);assert.equal((await f.ctx.pb2132Check(root,pair)).kind,'restored');
+ assert.equal(disk.get(marker),json(id));assert.deepEqual(writes,[marker,backup,marker]);
+});
+test('missing unrelated path or denied native stat is never treated as deleted marker',async()=>{
+ const f=fixture();
+ for(const err of [Object.assign(Error("ENOENT: no such file or directory, lstat 'E:\\other\\photo.jpg'"),{code:'ENOENT'}),Object.assign(Error('denied'),{code:'EACCES'})]){
+  let touched=false;
+  const root={getFileHandle:async()=>({getFile:async()=>{throw err},createWritable:async()=>{touched=true;throw Error('unexpected')}})};
+  await assert.rejects(f.ctx.pb2132SelectIdentity(root,pair));assert.equal(touched,false);
+ }
+});

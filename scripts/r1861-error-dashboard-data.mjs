@@ -71,8 +71,9 @@ SELECT e.id::text AS event_id,e.received_at,s.lab_id::text AS lab_id,
        COALESCE(NULLIF(l.name,''),'لابراتوار نامشخص') AS lab_name,
        s.photographer_id::text AS photographer_id,
        COALESCE(NULLIF(pp.studio_name,''),NULLIF(u.name,''),'عکاسی نامشخص') AS photographer_name,
-       s.order_id::text AS order_id,o.number AS order_number,o.total AS order_total,
-       e.file_id::text AS file_id, s.client_kind AS client,
+       COALESCE(e.order_id,s.order_id)::text AS order_id,o.number AS order_number,o.total AS order_total,
+       e.file_id::text AS file_id,e.attempt_id::text AS attempt_id,e.server_file_id::text AS server_file_id,s.client_kind AS client,
+       COALESCE(e.source,'legacy') AS source,e.observed_ms,e.last_progress_ms,e.end_event,e.verification,e.provider_code,e.provider_http_status,e.provider_request_id,e.verified_bytes::text AS verified_bytes,
        e.stage,e.state,e.category,e.error_code,e.http_status,
        e.sent_bytes::text AS sent_bytes,e.total_bytes::text AS total_bytes,
        e.duration_ms,e.online,
@@ -82,8 +83,8 @@ JOIN upload_health_sessions s ON s.id=e.session_id
 LEFT JOIN labs l ON l.id=s.lab_id
 LEFT JOIN users u ON u.id=s.photographer_id
 LEFT JOIN photographer_profiles pp ON pp.user_id=u.id
-LEFT JOIN orders o ON o.id=s.order_id AND o.lab_id=s.lab_id
-WHERE (e.state='failed' OR (e.state='unknown' AND e.error_code='no_progress_45s')) AND e.received_at>=${dayStart}
+LEFT JOIN orders o ON o.id=COALESCE(e.order_id,s.order_id) AND o.lab_id=s.lab_id AND o.customer_id=s.photographer_id
+WHERE (e.state IN ('failed','aborted') OR (e.state='unknown' AND e.error_code='no_progress_45s')) AND e.received_at>=${dayStart}
   AND e.received_at<${dayEnd}
   AND ($2::text IS NULL OR s.lab_id::text=$2)
   AND ($3::text IS NULL OR s.photographer_id::text=$3)
@@ -166,14 +167,14 @@ export async function getDailyErrorReport(pool,input={},now=new Date()){
   const successSummary=successSummaryQ.rows.slice(0,3000),successes=successesQ.rows;
   return {
     day:filter.day,timezone:TEHRAN,
-    batches:batchesQ.rows,batchesTotal:Number(batchesQ.rows[0]?.total_rows||0),
+    batches:batchesQ.rows.map(b=>({...b,explanations:uniqueExplanations(b.error_evidence||[])})),batchesTotal:Number(batchesQ.rows[0]?.total_rows||0),
     labId:filter.labId,photographerId:filter.photographerId,
     summary,summaryTruncated:summaryQ.rows.length>3000,
     successSummary,successSummaryTruncated:successSummaryQ.rows.length>3000,
     successes,successesTotal:Number(successes[0]?.total_rows||0),successOffset:filter.successOffset,
-    events,eventsTotal:Number(events[0]?.total_rows||0),
+    events:events.map(e=>({...e,...explainError(e)})),eventsTotal:Number(events[0]?.total_rows||0),
     eventOffset:filter.eventOffset,
-    incidents,incidentsTotal:Number(incidents[0]?.total_rows||0),
+    incidents:incidents.map(i=>({...i,...explainError(i.payload||{})})),incidentsTotal:Number(incidents[0]?.total_rows||0),
     incidentOffset:filter.incidentOffset,
     pageSize:filter.pageSize,
     incidentCountNote:'Incident count is a lifetime fingerprint total, not the selected-day count; last_at falls in the selected day.'
@@ -226,12 +227,13 @@ export async function getOrderTransferTimeline(pool, orderId) {
   `, [orderId]);
   const order = rows[0];
   if (!order) throw Object.assign(new Error('order_not_found'), { status: 404 });
-  const events=order.events.slice(0,5000);return { ...order, events:events.map(e=>({...e,diagnosis:diagnoseTransferEvent(e)})),attempts:summarizeTransferAttempts(events), truncated:order.events.length>5000 };
+  const events=order.events.slice(0,5000);return { ...order, events:events.map(e=>({...e,...explainError(e)})),attempts:summarizeTransferAttempts(events), truncated:order.events.length>5000 };
 }
 
 export function diagnoseTransferEvent(e){
+  const code=String(e.code??e.error_code??'');
   if(e.source==='server'&&e.stage==='complete'&&e.state==='ok')return 'سرور تأیید دریافت را موفق اعلام کرد';
-  if(e.state==='unknown')return e.code==='no_progress_45s'?'۴۵ ثانیه بدون پیشرفت گزارش‌شده؛ نتیجه نامشخص':'نتیجه نهایی هنوز تأیید نشده است';
+  if(e.state==='unknown')return code==='no_progress_45s'?'۴۵ ثانیه بدون پیشرفت گزارش‌شده؛ نتیجه نامشخص':'نتیجه نهایی هنوز تأیید نشده است';
   if(e.state==='aborted'||e.end_event==='abort')return 'رویداد لغو ثبت شد؛ علت لغو مشخص نیست';
   if(e.state!=='failed')return e.stage==='transfer'&&e.state==='ok'?'پاسخ موفق انتقال؛ تأیید مقصد جداگانه بررسی شود':'—';
   if(e.verification==='size_mismatch')return 'فایل در مقصد یافت شد، ولی اندازهٔ اندازه‌گیری‌شده با مقدار مورد انتظار یکسان نیست';
@@ -242,11 +244,27 @@ export function diagnoseTransferEvent(e){
   if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId'].includes(e.provider_code))return 'مجوز انتقال رد شد، طبق کد فضای ذخیره‌سازی';
   if(e.provider_code)return 'فضای ذخیره‌سازی کد '+e.provider_code+' گزارش کرد';
   if(e.end_event==='timeout')return 'رویداد timeout همان انتقال ثبت شد؛ منشأ تأخیر مشخص نیست';
+  if(e.stage==='complete'&&e.verification==='found')return 'فایل در مقصد پیدا شد، اما تأیید دریافت ناموفق بود';
+  if(code==='upload_missing'&&e.source==='server')return 'سرور عدم وجود فایل را در مقصد گزارش کرد';
+  if(code==='size_mismatch'&&e.source==='server')return 'سرور عدم تطابق اندازهٔ فایل را گزارش کرد';
+  if(code==='print_jpeg_conversion_failed')return 'تبدیل فایل به JPEG ناموفق گزارش شد؛ علت داخلی مشخص نیست';
+  if(code==='storage_access_denied'&&e.source==='server')return 'سرور رد دسترسی هنگام بررسی ذخیره‌سازی را گزارش کرد';
+  if(code==='storage_capacity_exceeded'&&e.source==='server')return 'سرور محدودیت ظرفیت ذخیره‌سازی را گزارش کرد';
+  if(code==='storage_temporarily_unavailable'&&e.source==='server')return 'سرور دسترسی ناموفق به ذخیره‌سازی را گزارش کرد؛ علت دقیق مشخص نیست';
+  if(code==='file_too_large'||e.http_status===413)return 'درخواست به علت محدودیت حجم رد شده است؛ محل اعمال محدودیت مشخص نیست';
+  if(code==='upload_not_confirmed')return 'دریافت فایل هنوز تأیید نشده است؛ وجود فایل در مقصد نامشخص';
+  if(code==='upload_not_pending')return 'سرور وضعیت فایل را مناسب ادامهٔ ارسال اعلام نکرد';
+  if(code==='upload_queue_incomplete')return 'ثبت سفارش به علت کامل نبودن صف فایل‌ها رد شد';
+  if(e.http_status===401)return 'احراز هویت درخواست ناموفق بود؛ انقضای نشست ثابت نشده است';
+  if(e.http_status===429)return 'درخواست با محدودیت تعداد درخواست‌ها مواجه شد';
+  if(e.http_status===408||e.http_status===504)return 'پاسخ HTTP مرتبط با پایان مهلت دریافت شد؛ منشأ تأخیر مشخص نیست';
+  if(code==='network_error'||code==='upload_network_error')return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
   if(Number(e.http_status)===0&&e.http_status!=null)return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
   if(e.stage==='presign')return 'درخواست مجوز ناموفق بود؛ مدرک: HTTP '+(e.http_status??'نامشخص');
   if(e.stage==='complete'&&e.verification==='found')return 'فایل در مقصد پیدا شد، اما تأیید دریافت ناموفق بود';
   if(e.stage==='complete')return 'تأیید دریافت ناموفق بود؛ رسیدن فایل به مقصد نیازمند شاهد مستقل است';
-  return 'مرحله ناموفق؛ مدرک: '+(e.http_status==null?'کد ثبت‌شده':'HTTP '+e.http_status);
+  if(e.stage==='submit')return 'ثبت نهایی سفارش ناموفق گزارش شد؛ علت دقیق مشخص نیست';
+  return 'خطا ثبت شده، اما علت دقیق از شواهد موجود قابل تعیین نیست';
 }
 
 export function summarizeTransferAttempts(events){
@@ -290,4 +308,91 @@ export function summarizeTransferAttempts(events){
     }
   }
   return output.sort((a,b)=>a.startedAt-b.startedAt);
+}
+
+export function explainError(raw={}){
+ const e={...raw,code:String(raw.code??raw.error_code??''),http_status:raw.http_status??raw.status??null,
+   provider_request_id:raw.provider_request_id??raw.providerRequestId,
+   state:raw.state||'failed'};
+ const code=e.code, status=e.http_status, provider=e.provider_code;
+ let diagnosis=diagnoseTransferEvent(e),conditions='وقتی مرحله با خطا پایان یابد و گزارش فنی کافی برای تعیین منشأ وجود نداشته باشد؛ بررسی خط زمانی و لاگ همان درخواست لازم است.';
+ const browserReasons={unexpected_html:'مرورگر به‌جای محتوای مورد انتظار، HTML دریافت یا تفسیر کرده است؛ ممکن است صفحه ورود، خطای درگاه یا فایل اشتباه تحویل شده باشد.',unexpected_end:'ورودی یا کد پیش از پایان ساختار مورد انتظار تمام شده است؛ پاسخ ناقص یا فایل معیوب می‌تواند این حالت را ایجاد کند.',invalid_json:'پاسخ قابل تجزیه به JSON نیست؛ محتوای غیر JSON یا پاسخ ناقص از شرایط احتمالی است.',unexpected_token:'مرورگر با نشانه‌ای خارج از دستور زبان مورد انتظار روبه‌رو شده است.',invalid_character:'کاراکتری نامعتبر برای ساختار مورد انتظار دریافت شده است.',syntax_unknown:'مرورگر خطای نحوی گزارش کرده ولی نوع دقیق آن ثبت نشده است.'};
+ const codes={
+  upload_missing:'وقتی سرور در محل مورد انتظار فایل را پیدا نکند؛ انتقال ناتمام، حذف فایل یا ناسازگاری مسیر از احتمال‌ها هستند.',
+  size_mismatch:'وقتی اندازه اندازه‌گیری‌شده فایل با اندازه مورد انتظار برابر نباشد؛ انتقال ناقص یا فایل متفاوت ممکن است عامل باشد.',
+  print_jpeg_conversion_failed:'وقتی پردازش یا تبدیل عکس به JPEG کامل نشود؛ فایل خراب، فرمت پشتیبانی‌نشده یا خطای منابع پردازش ممکن است دخیل باشد.',
+  upload_not_confirmed:'وقتی مرحله تأیید به پایان نرسیده یا نتیجه آماده بودن فایل ثبت نشده باشد.',
+  upload_not_pending:'وقتی وضعیت فایل دیگر pending نباشد؛ ممکن است قبلاً تأیید، حذف یا تغییر وضعیت شده باشد.',
+  upload_queue_incomplete:'وقتی تعداد فایل‌های آماده با تعداد فایل‌های مورد انتظار سفارش برابر نباشد.',
+  invalid_recovery_file:'وقتی شناسه فایل یا اطلاعات لازم برای بازیابی مطابق اعتبارسنجی نباشد.',
+  upload_identity_conflict:'وقتی یک شناسه فایل دوباره با مشخصات متفاوت استفاده شود.',
+  recoverable_upload_not_found:'وقتی فایل یا سفارش قابل بازیابی با شناسه و محدوده حساب درخواست‌کننده یافت نشود.',
+  storage_access_denied:'وقتی بررسی ذخیره‌سازی با رد دسترسی مواجه شود؛ مجوز حساب یا سیاست مقصد ممکن است دخیل باشد.',
+  storage_capacity_exceeded:'وقتی سرویس یا محیط ذخیره‌سازی محدودیت ظرفیت یا سهمیه گزارش کند.',
+  storage_temporarily_unavailable:'وقتی بررسی مقصد موفق نشود؛ اختلال سرویس، مسیر اتصال سرور یا پاسخ موقت مقصد ممکن است عامل باشد.',
+  storage_not_configured:'وقتی تنظیمات لازم ذخیره‌سازی در برنامه موجود یا فعال نباشد.',
+  upload_not_configured:'وقتی سرویس ارسال فایل در برنامه آماده یا پیکربندی نشده باشد.',
+  file_too_large:'وقتی اندازه درخواست از محدودیت مجاز برنامه، درگاه یا مقصد بیشتر باشد.',
+  invalid_order:'وقتی سفارش با شناسه، وضعیت یا حساب درخواست‌کننده معتبر نباشد.',
+  upload_request_timeout:'وقتی درخواست در مهلت تعیین‌شده پاسخ نگیرد؛ علت کندی هنوز نیاز به شاهد دارد.',
+  needs_reselection:'وقتی فایل اصلی برای ادامه ارسال در حافظه مرورگر موجود یا قابل بازیابی نباشد یا با فایل قبلی مطابقت نداشته باشد.',
+  file_read_failed:'وقتی مرورگر نتواند فایل انتخاب‌شده را بخواند؛ حذف فایل، دسترسی یا مشکل حافظه ممکن است دخیل باشد.',
+  send_exception:'وقتی فراخوانی ارسال در مرورگر استثنا ایجاد کند؛ علت دقیق به خطای همان فراخوانی وابسته است.',
+  no_progress_45s:'وقتی به مدت ۴۵ ثانیه رویداد پیشرفت جدید ثبت نشود؛ این نشانه توقف مشاهده‌شده است نه اثبات قطع انتقال.',
+  upload_aborted:'وقتی ارسال لغو یا سیگنال abort فعال شود؛ لغو کاربر، تغییر صفحه یا لغو برنامه ممکن است عامل باشد.',
+  forbidden:'وقتی سرور اجازه انجام درخواست را ندهد؛ نقش حساب، مالکیت یا مجوز ممکن است دخیل باشد.',
+  unauthorized:'وقتی احراز هویت درخواست پذیرفته نشود؛ نشست نامعتبر یا اطلاعات ورود ناکافی از احتمال‌ها هستند.',
+  internal_error:'وقتی برنامه با خطای داخلی مواجه شود؛ بدون کد وابستگی یا شواهد سرور علت دقیق مشخص نیست.'
+ };
+ if(e.dependency==='database'||/^(?:57P0[123]|08[0-9A-Z]{3}|53300|53400|53100|53200)$/.test(code)){
+   diagnosis='خطای دیتابیس یا ارتباط با آن ثبت شده است';
+   conditions='وقتی اتصال، وضعیت سرویس یا منابع پایگاه داده مانع تکمیل درخواست شوند؛ نوع دقیق به کد ثبت‌شده بستگی دارد.';
+ }else if(e.stage==='browser'){
+   diagnosis=browserReasons[e.reason]?.split('؛')[0]||'خطای اجرای برنامه در مرورگر ثبت شد؛ علت دقیق مشخص نیست';
+   conditions=browserReasons[e.reason]||'وقتی اجرای جاوااسکریپت یا پردازش محتوای دریافتی با استثنا مواجه شود؛ فایل و خط کد باید بررسی شود.';
+ }else if(provider==='ExpiredToken'||provider==='RequestExpired'){
+   conditions='وقتی مقصد اعلام کند اعتبار زمانی مجوز یا توکن ارسال پایان یافته است؛ تأخیر پیش از انتقال یا ارسال طولانی می‌تواند دخیل باشد.';
+ }else if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId'].includes(provider)){
+   conditions='وقتی مقصد درخواست را به دلیل مجوز، اعتبار یا امضای نپذیرفته‌شده رد کند؛ نوع دقیق از کد مقصد مشخص می‌شود.';
+ }else if(provider==='SlowDown'||provider==='ServiceUnavailable'||provider==='InternalError'){
+   conditions='وقتی سرویس مقصد درخواست را با خطای موقت، محدودیت بار یا خطای داخلی پاسخ دهد؛ دلیل داخلی سرویس از این کد به‌تنهایی مشخص نیست.';
+ }else if(provider==='RequestTimeout'){
+   conditions='وقتی خود سرویس مقصد پایان مهلت درخواست را گزارش کند؛ منشأ کندی لزوماً اینترنت عکاس نیست.';
+ }else if(['NoSuchBucket','NoSuchKey','NotFound'].includes(provider)){
+   conditions='وقتی مقصد منبع مورد درخواست را پیدا نکند؛ مسیر، نام منبع یا وجود فایل باید بررسی شود.';
+ }else if(['QuotaExceeded','InsufficientStorage'].includes(provider)){
+   conditions='وقتی مقصد ظرفیت یا سهمیه لازم برای عملیات را نپذیرد.';
+ }else if(e.end_event==='timeout'){
+   conditions='وقتی مهلت تعیین‌شده برای همان انتقال تمام شود و رویداد timeout ثبت گردد؛ کندی شبکه یا مقصد از احتمال‌ها هستند.';
+ }else if(e.end_event==='abort'||e.state==='aborted'){
+   conditions=codes.upload_aborted;
+ }else if(code==='no_progress_45s'){
+   conditions=codes.no_progress_45s;
+ }else if(status===0||['network_error','upload_network_error'].includes(code)){
+   diagnosis='مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
+   conditions='وقتی مرورگر هیچ پاسخ HTTP قابل‌خواندن دریافت نکند؛ قطع ارتباط، DNS، TLS، CORS، درگاه یا مقصد ممکن است عامل باشند. HTTP 0 به‌تنهایی علت را مشخص نمی‌کند.';
+ }else if(codes[code]){
+   conditions=codes[code];
+   if(['storage_not_configured','upload_not_configured','invalid_order','upload_identity_conflict','recoverable_upload_not_found','needs_reselection','file_read_failed'].includes(code))diagnosis='خطای '+code+' در مرحله ثبت‌شده گزارش شد؛ جزئیات بیشتر باید با مدرک همان رخداد بررسی شود';
+ }else if(status===401||status===403){
+   conditions=status===401?codes.unauthorized:codes.forbidden;
+ }else if(status===413){conditions=codes.file_too_large;}
+ else if(status===429){conditions='وقتی تعداد درخواست‌ها از حد مجاز سرویس در بازه زمانی عبور کند.';}
+ else if(status===408||status===504){conditions='وقتی سرور یا درگاه پاسخ پایان مهلت بدهد؛ سرویس کند یا ارتباط طولانی از احتمال‌ها هستند.';}
+ else if(status===404){conditions='وقتی منبع یا مسیر درخواست‌شده پیدا نشود؛ وجود فایل یا اعتبار شناسه باید جدا بررسی شود.';}
+ else if(status===409){conditions='وقتی وضعیت فعلی منبع با عملیات درخواست‌شده ناسازگار باشد؛ کد اصلی برای تعیین نوع تعارض لازم است.';}
+ else if(status===422){conditions='وقتی سرور درخواست را دریافت کند اما نتواند پردازش یا اعتبارسنجی آن را کامل کند.';}
+ else if(status>=500){conditions='وقتی سرور یا درگاه پاسخ خطای ۵xx بدهد؛ علت می‌تواند در برنامه یا یکی از وابستگی‌ها باشد و با HTTP به‌تنهایی قطعی نیست.';}
+ const evidence=[];
+ const add=(label,v)=>{if(v!==null&&v!==undefined&&v!=='')evidence.push(label+': '+v);};
+ add('کد',code);add('HTTP',status);add('رویداد پایان',e.end_event);add('کد مقصد',provider);add('HTTP مقصد',e.provider_http_status);
+ add('شناسه درخواست مقصد',e.provider_request_id);add('بررسی مقصد',e.verification);add('بایت مرورگر',e.sent_bytes);add('بایت مقصد',e.verified_bytes);
+ add('وابستگی',e.dependency);add('فایل کد',e.asset);add('خط',e.line||null);
+ if(e.online===false)evidence.push('مرورگر وضعیت آفلاین گزارش کرد؛ نه اثبات قطع اینترنت');
+ return {diagnosis,conditions,evidence:evidence.join(' · ')||'مدرک تکمیلی ثبت نشده است'};
+}
+function uniqueExplanations(events){
+ const map=new Map();
+ for(const e of events){const x=explainError(e),key=x.diagnosis+'|'+x.conditions;if(!map.has(key))map.set(key,x);}
+ return [...map.values()];
 }

@@ -64,3 +64,18 @@ test('admin viewer has responsive details, success and error tables and syntax-s
  assert.match(installer,/requireRole\(actor,'platform_admin'\)/);
  assert.match(installer,/cache-control/);
 });
+
+test('every error has a Persian observed diagnosis, possible conditions and actual evidence',async()=>{
+ const {explainError}=await import('./r1861-error-dashboard-data.mjs');
+ const cases=[
+ [{stage:'transfer',state:'failed',http_status:0,error_code:'network_error',online:false},/منشأ اختلال مشخص نیست/,/CORS/],
+ [{stage:'transfer',state:'failed',http_status:403,provider_code:'ExpiredToken'},/منقضی/,/اعتبار زمانی/],
+ [{stage:'transfer',state:'failed',end_event:'timeout'},/timeout/,/مهلت/],
+ [{stage:'complete',state:'failed',verification:'found',verified_bytes:'123',http_status:422},/فایل در مقصد پیدا شد/,/پردازش|اعتبارسنجی/],
+ [{stage:'browser',source:'browser',reason:'invalid_json'},/JSON/,/JSON/],
+ [{source:'server',dependency:'database',code:'57P03'},/دیتابیس/,/پایگاه داده/],
+ [{stage:'transfer',state:'failed',error_code:'unknown_future_code'},/علت دقیق/,/گزارش فنی/]
+ ];
+ for(const [input,diagnosis,conditions] of cases){const x=explainError(input);assert.match(x.diagnosis,diagnosis);assert.match(x.conditions,conditions);assert.ok(x.evidence);}
+ const x=explainError(cases[0][0]);assert.match(x.evidence,/HTTP: 0/);assert.match(x.evidence,/نه اثبات قطع اینترنت/);
+});

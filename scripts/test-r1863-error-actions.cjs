@@ -18,7 +18,7 @@ test('PostgreSQL: batch counts, contact scope, concurrent exactly-once SMS claim
  CREATE TABLE order_files(id uuid PRIMARY KEY,order_id uuid,lab_id uuid,customer_id uuid,original_state text);
  CREATE TABLE upload_health_sessions(id uuid PRIMARY KEY,lab_id uuid,photographer_id uuid,order_id uuid,client_kind text);
  CREATE TABLE upload_health_files(id uuid PRIMARY KEY,session_id uuid,server_file_id uuid);
- CREATE TABLE upload_health_timeline_events(id uuid PRIMARY KEY,session_id uuid,file_id uuid,state text,stage text,category text,received_at timestamptz,sent_bytes bigint,total_bytes bigint,duration_ms int,online boolean,error_code text,http_status int);
+ CREATE TABLE upload_health_timeline_events(id uuid PRIMARY KEY,session_id uuid,file_id uuid,state text,stage text,category text,received_at timestamptz,sent_bytes bigint,total_bytes bigint,duration_ms int,online boolean,error_code text,http_status int,order_id uuid,server_file_id uuid,attempt_id uuid,source text,observed_ms bigint,last_progress_ms bigint,end_event text,verification text,provider_code text,provider_http_status int,provider_request_id text,verified_bytes bigint);
  CREATE TABLE upload_success_metrics(order_id uuid,lab_id uuid,lab_name text,mode text,file_count int,original_bytes bigint,unknown_size_files int,historical_snapshot boolean,sent_at timestamptz);
  CREATE TABLE application_error_incidents(id text,last_at timestamptz,payload jsonb);
  CREATE TABLE sms_delivery_log(id bigserial PRIMARY KEY,provider text,purpose text,event_key text,target_mobile text,user_id uuid,lab_id uuid,status text,error_code text,metadata jsonb,created_at timestamptz DEFAULT now(),provider_reference text);`);

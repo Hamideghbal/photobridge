@@ -65,7 +65,7 @@ test('native AppData backup migrates legacy marker, survives restart and restore
   fs.unlinkSync(path.join(root,marker));account='other';await make().status();
   assert(!fs.existsSync(path.join(root,marker)),'another account cannot use the previous account backup');
   account='lab';await restarted.status();assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
-  offline=false;fs.writeFileSync(path.join(root,marker),json(other));
+  offline=false;fs.unlinkSync(path.join(root,marker));fs.writeFileSync(path.join(root,marker),json(other),{flag:'wx'});
   assert.equal((await restarted.status()).permission,'denied');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(other));
   fs.rmSync(root,{recursive:true,force:true});assert.equal((await restarted.status()).permission,'denied');assert.equal(saved.path,root);assert(!fs.existsSync(root));
   fs.mkdirSync(root);assert.equal((await restarted.status()).permission,'denied');assert(!fs.existsSync(path.join(root,marker)),'same path with new physical root is not proof');
@@ -135,3 +135,5 @@ test('missing unrelated path or denied native stat is never treated as deleted m
   await assert.rejects(f.ctx.pb2132SelectIdentity(root,pair));assert.equal(touched,false);
  }
 });
+
+test('private identity backup does not change shared marker attributes',()=>{const native=fs.readFileSync('apps/lab-desktop/configured-storage.cjs','utf8');assert(!native.includes('attrib.exe'));assert(native.includes('R2133B'));});

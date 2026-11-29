@@ -78,16 +78,16 @@ export function patchIntake(source) {
    }
    await window.pb1466IntakeMove.prepare(targets);`);
   const startSaving = "busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';\n  try{";
-  source = replaceOnce(source,startSaving,startSaving+"\n   if(albumMode||!verifiedTargets){");
+  // Initialize a single submission-scope targets array before native hooks.
+  const targetDeclaration = 'const targets=[],names=new Set();';
+  // The separate offline outbox replay has its own targets array; leave it alone.
+  const submitStart=source.indexOf(startSaving);
+  if(submitStart<0)throw Error('R2131 submit storage boundary missing');
+  source=source.slice(0,submitStart)+replaceOnce(source.slice(submitStart),targetDeclaration,'');
+  source = replaceOnce(source,startSaving,startSaving+"\n   const targets=[],names=new Set();\n   if(albumMode||!verifiedTargets){");
   source = replaceOnce(source, "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});",
-    "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});\n   verifiedTargets=targets;\n   }");
-  // The installed Windows Lab 1.0.168 offline-intake adapter matches the
-  // exact finish(targets) statement (and may also adapt report). Preserve
-  // those executable statements, not a dummy marker. The inner storage
-  // block still owns its original targets; the outer alias references only
-  // the already verified targets, including on same-order submission retry.
-  source = replaceOnce(source, 'const moveResult=await window.pb1466IntakeMove.finish(targets);',
-    'const targets=verifiedTargets;\n   const moveResult=await window.pb1466IntakeMove.finish(targets);');
+    "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});\n   verifiedTargets=targets;\n   }else{\n    for(const target of verifiedTargets)targets.push(target);\n   }");
+  // Keep the real installed-native finish(targets) and report hooks unchanged.
   // Only native intake has a local outbox. A previously saved order must retry its original submission.
   if(source.includes('await labOutboxSave(bootstrap,clientOrderId,')){
     source = replaceOnce(source, '  if(!device||device.queued||device.operationId){\n   try{', `  if(!device||device.queued||device.operationId){
@@ -161,6 +161,11 @@ ${confirmation}
 
 // Compatibility contract for the existing Windows offline-intake adapter.
 export function assertNativeIntakeCompatibility(source) {
+  if (!source.includes('await labOutboxSave(bootstrap,clientOrderId,'))
+    throw Error('R2131 native offline order queue missing');
+  const start=source.indexOf("busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';");
+  if(start<0)throw Error('R2131 submit storage boundary missing');
+  source=source.slice(start);
   for (const anchor of [
     'await window.pb1466IntakeMove.prepare(targets);',
     'await window.pb1466IntakeMove.verify(targets);',
@@ -169,15 +174,16 @@ export function assertNativeIntakeCompatibility(source) {
   ]) {
     if (source.split(anchor).length !== 2) throw Error('offline_intake_ui_incompatible: '+anchor);
   }
-  const alias = 'const targets=verifiedTargets;';
+  const declaration = 'const targets=[],names=new Set();';
+  const storageBranch = 'if(albumMode||!verifiedTargets){';
   const finish = 'const moveResult=await window.pb1466IntakeMove.finish(targets);';
-  if (source.split(alias).length !== 2 ||
-      !source.includes(alias+'\n   '+finish) ||
-      source.indexOf('verifiedTargets=targets;') < 0 ||
-      source.indexOf('verifiedTargets=targets;') > source.indexOf(alias))
-    throw Error('R2131 verified targets are not preserved for native finalization');
-  if (!source.includes('await labOutboxSave(bootstrap,clientOrderId,'))
-    throw Error('R2131 native offline order queue missing');
+  if (source.split(declaration).length !== 2 ||
+      (source.match(/\b(?:const|let|var)\s+targets\s*=/g)||[]).length !== 1 ||
+      !source.includes(declaration+'\n   '+storageBranch) ||
+      source.indexOf(declaration) > source.indexOf('await window.pb1466IntakeMove.prepare(targets);') ||
+      !source.includes('verifiedTargets=targets;\n   }else{\n    for(const target of verifiedTargets)targets.push(target);\n   }') ||
+      source.indexOf('verifiedTargets=targets;') > source.indexOf(finish))
+    throw Error('R2131 native targets must have a single initialized scope before storage and finalization');
 }
 
 function write(file, source) {

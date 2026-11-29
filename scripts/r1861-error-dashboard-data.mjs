@@ -259,7 +259,7 @@ export function diagnoseTransferEvent(e){
   if(e.http_status===429)return 'درخواست با محدودیت تعداد درخواست‌ها مواجه شد';
   if(e.http_status===408||e.http_status===504)return 'پاسخ HTTP مرتبط با پایان مهلت دریافت شد؛ منشأ تأخیر مشخص نیست';
   if(code==='network_error'||code==='upload_network_error')return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
-  if(Number(e.http_status)===0&&e.http_status!=null)return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
+  if(Number(e.http_status)===0&&e.http_status!=null&&e.source!=='server')return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
   if(e.stage==='presign')return 'درخواست مجوز ناموفق بود؛ مدرک: HTTP '+(e.http_status??'نامشخص');
   if(e.stage==='complete'&&e.verification==='found')return 'فایل در مقصد پیدا شد، اما تأیید دریافت ناموفق بود';
   if(e.stage==='complete')return 'تأیید دریافت ناموفق بود؛ رسیدن فایل به مقصد نیازمند شاهد مستقل است';
@@ -368,7 +368,7 @@ export function explainError(raw={}){
    conditions=codes.upload_aborted;
  }else if(code==='no_progress_45s'){
    conditions=codes.no_progress_45s;
- }else if(status===0||['network_error','upload_network_error'].includes(code)){
+ }else if((status===0&&e.source!=='server')||['network_error','upload_network_error'].includes(code)){
    diagnosis='مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
    conditions='وقتی مرورگر هیچ پاسخ HTTP قابل‌خواندن دریافت نکند؛ قطع ارتباط، DNS، TLS، CORS، درگاه یا مقصد ممکن است عامل باشند. HTTP 0 به‌تنهایی علت را مشخص نمی‌کند.';
  }else if(codes[code]){
@@ -387,7 +387,7 @@ export function explainError(raw={}){
  const add=(label,v)=>{if(v!==null&&v!==undefined&&v!=='')evidence.push(label+': '+v);};
  add('کد',code);add('HTTP',status);add('رویداد پایان',e.end_event);add('کد مقصد',provider);add('HTTP مقصد',e.provider_http_status);
  add('شناسه درخواست مقصد',e.provider_request_id);add('بررسی مقصد',e.verification);add('بایت مرورگر',e.sent_bytes);add('بایت مقصد',e.verified_bytes);
- add('وابستگی',e.dependency);add('فایل کد',e.asset);add('خط',e.line||null);
+ add('وابستگی',e.dependency);add('فایل کد',e.asset);add('خط',e.line||null);add('نوع خطای مرورگر',e.reason);
  if(e.online===false)evidence.push('مرورگر وضعیت آفلاین گزارش کرد؛ نه اثبات قطع اینترنت');
  return {diagnosis,conditions,evidence:evidence.join(' · ')||'مدرک تکمیلی ثبت نشده است'};
 }

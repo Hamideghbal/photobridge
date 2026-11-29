@@ -62,6 +62,9 @@ test('native AppData backup migrates legacy marker, survives restart and restore
   assert.equal((await restarted.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
   fs.unlinkSync(path.join(root,marker));offline=true;
   await restarted.status();assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
+  fs.unlinkSync(path.join(root,marker));account='other';await make().status();
+  assert(!fs.existsSync(path.join(root,marker)),'another account cannot use the previous account backup');
+  account='lab';await restarted.status();assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
   offline=false;fs.writeFileSync(path.join(root,marker),json(other));
   assert.equal((await restarted.status()).permission,'denied');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(other));
   fs.rmSync(root,{recursive:true,force:true});assert.equal((await restarted.status()).permission,'denied');assert.equal(saved.path,root);assert(!fs.existsSync(root));
@@ -82,7 +85,7 @@ test('private backup failure never removes shared backup or blocks valid photos 
 test('final web and native payload carry recovery code and correct hashes',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const asset='assets/index-UIRefine-v655-r84.js',text=fs.readFileSync(root+'/'+asset,'utf8');
-  assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('return await pb2132GuardIdentity(root,target)'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));
+  assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('return await pb2132GuardIdentity(root,target)'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));assert(fs.readFileSync(root+'/index.html','utf8').includes('privateStorageBackup=r2133'));
   if(root.endsWith('lab-desktop-ui')){const m=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));const hash=v=>crypto.createHash('sha256').update(v).digest('hex');for(const name of [asset,'index.html'])assert.equal(m.files.find(f=>f.name===name).sha256,hash(fs.readFileSync(root+'/'+name)));assert.equal(m.build,hash(JSON.stringify(m.files)));}
  }
 });

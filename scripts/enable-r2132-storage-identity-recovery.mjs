@@ -25,7 +25,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  write(file,source);execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
  let html=fs.readFileSync(index,'utf8');const re=/index-UIRefine-v655-r84\.js\?[^"'\s]+/g;
  if([...html.matchAll(re)].length!==1)throw Error('R2132 bundle reference');
- html=html.replace(re,v=>v.includes(tag)?v:v+'&'+tag);write(index,html);
+ html=html.replace(re,v=>{if(!v.includes(tag))v+='&'+tag;return v.includes('privateStorageBackup=r2133')?v:v+'&privateStorageBackup=r2133';});write(index,html);
  if(root.endsWith('lab-desktop-ui')){
   const file=root+'/manifest.json',manifest=JSON.parse(fs.readFileSync(file,'utf8')),hash=v=>crypto.createHash('sha256').update(v).digest('hex');
   for(const name of [asset,'index.html']){const entry=manifest.files.find(f=>f.name===name);if(!entry)throw Error('R2132 manifest '+name);entry.sha256=hash(fs.readFileSync(root+'/'+name));}

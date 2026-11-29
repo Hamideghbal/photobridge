@@ -1660,3 +1660,6 @@ runR1314(process.execPath,['--test','scripts/test-r2126-photographer-tab-readine
 // R2127: keep linked photographer sessions responsive during account checks and Gallery reads.
 await deployStep('./enable-r2127-linked-photographer-responsiveness.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2127-linked-photographer-responsiveness.mjs'],{stdio:'inherit'});
+
+// R2128: open Gallery in the existing mobile photographer app and bound its list reads.
+await deployStep('./enable-r2128-photographer-gallery-navigation.mjs', true);

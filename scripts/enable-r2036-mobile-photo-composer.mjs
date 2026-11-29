@@ -90,7 +90,7 @@ for(const name of changed){
 html=html.replace(/(index-UIRefine-v655-r84\.js\?[^"'<> \t\r\n]*)/g,url=>url.includes('nativePhoto=r2044')?url:url+'&nativePhoto=r2044');
 html=html.replace(/mobileOwner=r2043/g,'mobileOwner=r2043&nativePhoto=r2044');
 html=html.replace(/nativePhoto=r2044/g,'nativePhoto=r2044&stablePhoto=r2045');
-html=html.replace(/stablePhoto=r2045/g,'stablePhoto=r2045&embeddedPhoto=r2046');
+html=html.replace(/stablePhoto=r2045/g,'stablePhoto=r2045&embeddedPhoto=r2046&photoSelector=r2133');
 html=html.replace(/(photobridge-r1483-lab-mobile\.js\?[^"'<> \t\r\n]*)/g,url=>url.includes('photoFrame=r2046')?url:url+'&photoFrame=r2046');
 write(htmlPath,html);
 for(const name of changed)execFileSync(process.execPath,['--check',root+name],{stdio:'inherit'});

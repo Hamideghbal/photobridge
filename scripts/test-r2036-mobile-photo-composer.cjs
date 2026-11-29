@@ -14,6 +14,7 @@ function context({ua='Android',width=true,coarse=true,path='/photographer/upload
  const window={};window.top=frame?{}:window;if(frame){window.frameElement={closest:q=>mobilePrintFrame&&q==='#pb1106PrintPanel.pb1106ContentPanel'?{}:null};window.parent={matchMedia:()=>({matches:parentWidth})}}
  const document={documentElement:{classList:classes(...(embedded?['pb1126Embedded']:[]))}};
  const w={classList:classes(...(composer?['simplePrintPilotWorkspaceMode']:[])),querySelector:q=>q==='.simplePrintPilot'&&live?{}:null};
+ document.querySelectorAll=()=>[w];
  document.querySelector=q=>q==='body > .pb2044NativePhotoActions'?(native?{}:null):q==='#pbR99LabChooser'?(chooser?{hidden:false,getBoundingClientRect:()=>({height:100})}:null):w;
  const args={window,document,navigator:{userAgent:ua,platform,maxTouchPoints:touch},matchMedia:q=>({matches:q.includes('pointer')?coarse:width}),location:{pathname:path,search},URLSearchParams,getComputedStyle:()=>({display:'block',visibility:chooserVisibility,opacity:'1'})};
  return {args,w,document};
@@ -35,6 +36,24 @@ test('R2036 photo composer ownership excludes Windows, desktop, album, finance, 
  assert.equal(run({live:false,native:true,path:'/photographer/gallery'}),false,'no stale ownership when live composer is gone');
  assert.equal(run({search:'?pbDesktopContent=1'}),true,'stale query on a real top-level handset is not a desktop frame');
  for(const opts of [{ua:'Windows NT 10.0'},{width:false},{ua:'Macintosh',coarse:false},{frame:true},{embedded:true},{search:'?pbLabChooser=1'},{path:'/photographer/album/new'},{path:'/photographer/finance/invoices'},{path:'/lab/orders'},{composer:false}])assert.equal(run(opts),false,JSON.stringify(opts));
+});
+test('photo workspace detection uses basic selectors and follows the mounted composer',()=>{
+ const {args,w,document}=context({live:true,path:'/photographer'});
+ const overview={classList:classes(),querySelector:()=>null};
+ let mains=[overview,w];
+ document.querySelectorAll=selector=>{
+  assert.equal(selector,'#root main.photographerMain');
+  return mains;
+ };
+ document.querySelector=selector=>{
+  assert.ok(!selector.includes(':has('));
+  if(selector==='.photographerMain')return overview;
+  return null;
+ };
+ const workspace=vm.runInNewContext(guard+'\npb2042PhotoWorkspace',args);
+ assert.equal(workspace(),w);
+ mains=[overview];
+ assert.equal(workspace(),null);
 });
 test('R2036 mobile row preserves native disabled state, keeps one product button and delegates to the live native handler',()=>{
  const {args,w,document}=context();

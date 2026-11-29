@@ -43,14 +43,10 @@ async function pb2132LiveTarget(){
  return target;
 }
 function pb2132SamePair(a,b){return a?.paired&&b?.paired&&a.isThisDevice&&b.isThisDevice&&pb2132Uuid(a.folderId)&&a.folderId===b.folderId&&a.revision&&a.revision===b.revision;}
-async function pb2132BackupVerified(root,target){
- // Only seed a missing backup once both the current marker and live pairing agree.
- if(!target?.paired||!target.isThisDevice||!pb2132Uuid(target.folderId))return;
- const main=await pb2132Read(root,PB1395Marker);
- if(main.kind!=='valid'||main.id!==target.folderId)return;
- const backup=await pb2132Read(root,PB2132Backup);
- if(backup.kind==='missing'&&pb2132SamePair(target,await pb2132LiveTarget()))await pb2132Write(root,PB2132Backup,target.folderId);
-}
+// R2133: shared-folder backups are legacy read-only migration sources.
+ // Only the installed native process may create a private AppData backup.
+ // Old Windows clients can still explicitly restore via the live server.
+ async function pb2132BackupVerified(root,target){ /* no shared backup writes */ }
 let pb2132RecoveryFlight=null;
 async function pb2132Check(root,target){
  if(!target?.paired||!target.isThisDevice||!pb2132Uuid(target.folderId))return {kind:'unregistered'};

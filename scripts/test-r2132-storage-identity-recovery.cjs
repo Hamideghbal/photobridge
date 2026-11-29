@@ -14,10 +14,11 @@ function fixture(initial={},options={}){
  return {ctx,root,disk,writes,state};
 }
 const json=id=>JSON.stringify({version:1,id});
-test('verified marker seeds backup then a deleted marker is restored with the same id',async()=>{
+test('web UI no longer creates a visible backup; existing legacy backup can still restore',async()=>{
  const f=fixture({[marker]:json(id)});
  assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'valid');
- assert.equal(f.disk.get(backup),json(id));f.disk.delete(marker);
+ assert.equal(f.disk.has(backup),false);assert.equal(f.writes.length,0);
+ f.disk.set(backup,json(id));f.disk.delete(marker);
  assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'restored');assert.equal(f.disk.get(marker),json(id));
 });
 test('missing both files never guesses; explicit confirmation restores existing pairing',async()=>{
@@ -46,16 +47,37 @@ test('server recovery is a compare-and-swap no-op preserving every paired device
  assert.equal((await selectStoragePair(args)).folderId,id);assert(!calls.some(s=>s.startsWith('UPDATE')));
  await assert.rejects(selectStoragePair({...args,body:{...args.body,expectedPairRevision:'stale'}}),{status:409});
 });
-test('native filesystem restores missing marker exclusively, preserves mismatch and unavailable directory',async()=>{
+test('native AppData backup migrates legacy marker, survives restart and restores same root online/offline',async()=>{
  const {installConfiguredStorage}=require('../apps/lab-desktop/configured-storage.cjs');
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'pb2132-'));let saved={id:'root',path:root};
- const storage=installConfiguredStorage({account:()=> 'lab',checkAccount(){},key:()=> 'key',store:{get:()=>saved,set:(_,v)=>{saved=v}},fs:fs.promises,record:async()=>saved,status:async()=>({root:saved,permission:'granted'}),descriptor:x=>x,request:async()=>({ok:true,json:async()=>pair}),writers:new Map()});
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'pb2133-')),root=path.join(base,'photos'),privateDir=path.join(base,'AppData','StorageBackup');
+ fs.mkdirSync(root);let saved={id:'root',path:root},offline=false,account='lab';
+ const make=()=>installConfiguredStorage({account:()=>account,checkAccount:a=>assert.equal(a,account),key:()=> 'key',store:{get:()=>saved,set:(_,v)=>{saved=v}},fs:fs.promises,identityBackupDirectory:privateDir,record:async()=>saved,status:async()=>({root:saved,permission:'granted'}),descriptor:x=>x,request:async()=>{if(offline)throw Error('offline');return {ok:true,json:async()=>pair}},writers:new Map()});
  try{
-  fs.writeFileSync(path.join(root,marker),json(id));assert.equal((await storage.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,backup),'utf8'),json(id));
-  fs.unlinkSync(path.join(root,marker));assert.equal((await storage.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
-  fs.writeFileSync(path.join(root,marker),json(other));assert.equal((await storage.status()).permission,'denied');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(other));
-  fs.rmSync(root,{recursive:true,force:true});assert.equal((await storage.status()).permission,'denied');assert.equal(saved.path,root);assert(!fs.existsSync(root));
- }finally{fs.rmSync(root,{recursive:true,force:true});}
+  fs.writeFileSync(path.join(root,marker),json(id));fs.writeFileSync(path.join(root,backup),json(id));
+  const original=make();assert.equal((await original.status()).permission,'granted');
+  assert(!fs.existsSync(path.join(root,backup)),'old shared backup removed only after verified private copy');
+  const files=fs.readdirSync(privateDir);assert.equal(files.length,1);
+  const stored=JSON.parse(fs.readFileSync(path.join(privateDir,files[0]),'utf8'));assert.equal(stored.folderId,id);assert.equal(stored.revision,pair.revision);
+  const restarted=make();fs.unlinkSync(path.join(root,marker));
+  assert.equal((await restarted.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
+  fs.unlinkSync(path.join(root,marker));offline=true;
+  await restarted.status();assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(id));
+  offline=false;fs.writeFileSync(path.join(root,marker),json(other));
+  assert.equal((await restarted.status()).permission,'denied');assert.equal(fs.readFileSync(path.join(root,marker),'utf8'),json(other));
+  fs.rmSync(root,{recursive:true,force:true});assert.equal((await restarted.status()).permission,'denied');assert.equal(saved.path,root);assert(!fs.existsSync(root));
+  fs.mkdirSync(root);assert.equal((await restarted.status()).permission,'denied');assert(!fs.existsSync(path.join(root,marker)),'same path with new physical root is not proof');
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+test('private backup failure never removes shared backup or blocks valid photos root',async()=>{
+ const {installConfiguredStorage}=require('../apps/lab-desktop/configured-storage.cjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'pb2133-fail-')),root=path.join(base,'photos'),blocked=path.join(base,'file');
+ fs.mkdirSync(root);fs.writeFileSync(blocked,'not a directory');
+ let saved={id:'root',path:root};
+ const storage=installConfiguredStorage({account:()=> 'lab',checkAccount(){},key:()=> 'key',store:{get:()=>saved,set:(_,v)=>{saved=v}},fs:fs.promises,identityBackupDirectory:blocked,record:async()=>saved,status:async()=>({root:saved,permission:'granted'}),descriptor:x=>x,request:async()=>({ok:true,json:async()=>pair}),writers:new Map()});
+ try{
+  fs.writeFileSync(path.join(root,marker),json(id));fs.writeFileSync(path.join(root,backup),json(id));
+  assert.equal((await storage.status()).permission,'granted');assert.equal(fs.readFileSync(path.join(root,backup),'utf8'),json(id));
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
 test('final web and native payload carry recovery code and correct hashes',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
@@ -98,9 +120,9 @@ test('installed native deferred-create handle reports ENOENT on getFile until wr
  assert.equal((await f.ctx.pb2132Check(root,pair)).kind,'missing');
  const restored=await f.ctx.pb2132SelectIdentity(root,pair);
  assert.equal(restored.id,id);assert.equal(disk.get(marker),json(id));
- await f.ctx.pb2132BackupVerified(root,pair);assert.equal(disk.get(backup),json(id));
- disk.delete(marker);assert.equal((await f.ctx.pb2132Check(root,pair)).kind,'restored');
- assert.equal(disk.get(marker),json(id));assert.deepEqual(writes,[marker,backup,marker]);
+ await f.ctx.pb2132BackupVerified(root,pair);assert.equal(disk.has(backup),false);
+ disk.set(backup,json(id));disk.delete(marker);assert.equal((await f.ctx.pb2132Check(root,pair)).kind,'restored');
+ assert.equal(disk.get(marker),json(id));assert.deepEqual(writes,[marker,marker]);
 });
 test('missing unrelated path or denied native stat is never treated as deleted marker',async()=>{
  const f=fixture();

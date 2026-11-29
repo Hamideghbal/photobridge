@@ -8,7 +8,7 @@ const scopeUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 export function classifyIncident(data) {
   const code=String(data.code||'');
   if(data.dependency==='database'||/^(?:57P0[123]|08[0-9A-Z]{3}|53300|53400|53100|53200)$/.test(code))return {channel:'database',diagnosis:'خطای ارتباط یا منابع دیتابیس؛ علت دقیق در کد اصلی ثبت شده است'};
-  if(data.source==='upload'&&code==='upload_network_error')return {channel:'network_path',diagnosis:'اتصال مرورگر به مقصد قطع شده؛ اینترنت کاربر، مسیر شبکه یا مقصد نیاز به بررسی دارد'};
+  if(data.source==='upload'&&code==='upload_network_error')return {channel:'network_path',diagnosis:'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست'};
   if(/^(?:InsufficientStorage|QuotaExceeded|StorageFull|DiskFull)$/.test(code))return {channel:'storage_capacity',diagnosis:'سرویس ذخیره‌سازی محدودیت ظرفیت گزارش کرده است'};
   if(data.source==='upload'||/^(?:SlowDown|ServiceUnavailable|NoSuchBucket|AccessDenied|RequestTimeout|ExpiredToken|SignatureDoesNotMatch)$/.test(code))return {channel:'object_storage',diagnosis:data.status===503?'فضای ذخیره‌سازی یا درگاه آن پاسخ ۵۰۳ داده؛ علت داخلی هنوز مشخص نیست':'انتقال فایل به فضای ذخیره‌سازی ناموفق بوده است'};
   if(data.code==='network_error')return {channel:'network_path',diagnosis:'ارتباط مرورگر با برنامه ناموفق بوده؛ علت قطع ارتباط مشخص نیست'};
@@ -42,7 +42,7 @@ export function createErrorMonitor({ directory, alert, shouldAlert = () => true,
   async function load() {
     await fs.mkdir(directory, { recursive: true, mode: 0o700 });
     try {
-      const lines = (await fs.readFile(file, 'utf8')).split('\n').slice(-2001);
+      const lines = [];for(const name of [file+'.previous',file]){try{lines.push(...(await fs.readFile(name,'utf8')).split('\n').slice(-2001));}catch(e){if(e.code!=='ENOENT')throw e;}}
       for (const line of lines) { try { const row = JSON.parse(line); if (/^PB-[A-F0-9]{16}$/.test(row.id)) incidents.set(row.fingerprint, row); external.set(row.id,row); } catch {} }
       while (incidents.size > 500) incidents.delete(incidents.keys().next().value);
       while (external.size > 500)external.delete(external.keys().next().value);

@@ -75,3 +75,20 @@ test('R1851 wiring is present in the final generated server and browser shell',(
   assert.ok(html.includes('photobridge-upload-health-r1851.js'));
   assert.ok(fs.readFileSync(path.join(root,'dist/web/photobridge-upload-health-r1851.js'),'utf8').includes('XMLHttpRequest.prototype.send'));
 });
+
+test('attempt evidence fields are validated and sensitive fields are excluded',()=>{
+ const data=helpers.normalizeUploadHealthEvent(event({observedAt:1795968000000,lastProgressAt:1795967999000,endEvent:'error',providerCode:'ExpiredToken',providerRequestId:'REQ123',signedUrl:'https://secret.invalid',verifiedBytes:100}));
+ assert.equal(data.endEvent,'error');assert.equal(data.providerCode,'ExpiredToken');assert.equal(data.lastProgressAt,1795967999000);
+ assert.equal(data.verifiedBytes,undefined);assert.doesNotMatch(JSON.stringify(data),/secret.invalid/);
+});
+test('operator evidence does not infer internet, timeout or storage from HTTP zero',async()=>{
+ const {diagnoseTransferEvent}=await import('./r1861-error-dashboard-data.mjs');
+ const failure={stage:'transfer',state:'failed',http_status:0};
+ assert.match(diagnoseTransferEvent(failure),/منشأ اختلال مشخص نیست/);
+ assert.match(diagnoseTransferEvent({...failure,end_event:'timeout'}),/timeout/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:403,provider_code:'ExpiredToken'}),/منقضی/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:403,provider_code:'AccessDenied'}),/رد شد/);
+ assert.match(diagnoseTransferEvent({...failure,http_status:503,provider_code:'SlowDown'}),/SlowDown/);
+ assert.match(diagnoseTransferEvent({...failure,stage:'complete',http_status:409}),/نیازمند شاهد مستقل/);
+ assert.match(diagnoseTransferEvent({source:'server',stage:'complete',state:'ok'}),/موفق/);
+});

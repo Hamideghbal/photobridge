@@ -11,7 +11,7 @@ fs.copyFileSync('scripts/r1851-upload-health-client.js','dist/web/photobridge-up
 fs.copyFileSync('scripts/r1851-upload-health-admin.html','dist/api/upload-health.html');
 let server=fs.readFileSync(serverFile,'utf8');
 if(!server.includes('PB1851UploadHealthRate')){
-  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql} from './upload-health.mjs';\n"+server;
+  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql,observeUploadRequest} from './upload-health.mjs';\n"+server;
   const rateHelper=String.raw`
 const PB1851UploadHealthRate=new Map();
 function PB1851allowUploadHealth(actor){
@@ -24,6 +24,7 @@ function PB1851allowUploadHealth(actor){
 `;
   server=once(server,'async function api(req, res, url) {',rateHelper+String.raw`
 async function api(req, res, url) {
+    if(process.env.PB_UPLOAD_HEALTH_ENABLED!=='0')observeUploadRequest(req,res,url,pool,auth);
     if(url.pathname==='/api/admin/upload-health' && req.method==='GET'){
       const actor=await auth(req);
       if(!requireRole(actor,'platform_admin'))return sendJson(res,403,{error:'forbidden'});

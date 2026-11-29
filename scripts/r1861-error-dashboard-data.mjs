@@ -182,28 +182,33 @@ export async function getDailyErrorReport(pool,input={},now=new Date()){
 
 // Use stored order milestones and attributed events. A blank milestone remains unknown.
 export async function getOrderTransferTimeline(pool, orderId) {
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId || '')) {
+  orderId=String(orderId||'').trim().replace(/^[#＃]/,'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)));
+  if (!UUID.test(orderId)&&!/^[1-9][0-9]{0,17}$/.test(orderId)) {
     throw Object.assign(new Error('invalid_order_id'), { status: 400 });
   }
   const { rows } = await pool.query(`
     WITH target AS (
       SELECT id, number, lab_id, customer_id, created_at, downloaded_at
-      FROM orders WHERE id=$1::uuid
+      FROM orders WHERE id::text=$1 OR number::text=$1
     ), files AS (
-      SELECT f.id FROM order_files f JOIN target o
+      SELECT f.id,f.original_name,f.original_state,f.bytes FROM order_files f JOIN target o
         ON o.id=f.order_id AND o.lab_id=f.lab_id AND o.customer_id=f.customer_id
     ), events AS (
-      SELECT e.id::text AS id, e.received_at AS at, 'upload' AS source, e.stage, e.state,
-             e.error_code AS code, e.http_status, e.sent_bytes::text AS sent_bytes, s.client_kind AS client
+      SELECT e.id::text AS id, e.received_at AS at, COALESCE(e.source,'legacy') AS source, e.stage, e.state,
+             e.error_code AS code, e.http_status, e.sent_bytes::text AS sent_bytes, s.client_kind AS client,
+             e.file_id::text AS file_id,e.attempt_id::text AS attempt_id,COALESCE(e.server_file_id,hf.server_file_id)::text AS server_file_id,
+             f.original_name AS file_name,e.total_bytes::text AS total_bytes,e.verified_bytes::text AS verified_bytes,
+             e.observed_ms,e.last_progress_ms,e.end_event,e.provider_code,e.provider_request_id,f.original_state AS current_file_state
       FROM target o
       JOIN upload_health_sessions s ON s.lab_id=o.lab_id AND s.photographer_id=o.customer_id
       JOIN upload_health_timeline_events e ON e.session_id=s.id
       LEFT JOIN upload_health_files hf ON hf.session_id=s.id AND hf.id=e.file_id
-      LEFT JOIN files f ON f.id=hf.server_file_id
-      WHERE f.id IS NOT NULL OR (s.order_id=o.id AND hf.server_file_id IS NULL)
+      LEFT JOIN files f ON f.id=COALESCE(e.server_file_id,hf.server_file_id)
+      WHERE e.order_id=o.id OR (e.order_id IS NULL AND (f.id IS NOT NULL OR (s.order_id=o.id AND hf.server_file_id IS NULL)))
       UNION ALL
       SELECT i.id, i.last_at, 'server', 'download', 'failed', i.payload->>'code',
-             NULL, NULL, NULL
+             NULL, NULL, NULL,
+             NULL,NULL,f.id::text,f.original_name,NULL,NULL,NULL,NULL,NULL,NULL,NULL,f.original_state
       FROM target o
       JOIN application_error_incidents i ON i.last_at>=o.created_at
       JOIN files f ON f.id::text=i.payload->>'fileId'
@@ -216,10 +221,25 @@ export async function getOrderTransferTimeline(pool, orderId) {
              CASE WHEN NOT m.historical_snapshot THEN m.sent_at END
            ) AS sent_at, o.downloaded_at,
            (SELECT COALESCE(jsonb_agg(to_jsonb(recent) ORDER BY at DESC,id DESC),'[]'::jsonb)
-            FROM (SELECT * FROM events ORDER BY at DESC,id DESC LIMIT 101) recent) AS events
+            FROM (SELECT * FROM events ORDER BY at DESC,id DESC LIMIT 5001) recent) AS events
     FROM target o LEFT JOIN upload_success_metrics m ON m.order_id=o.id AND m.lab_id=o.lab_id
   `, [orderId]);
   const order = rows[0];
   if (!order) throw Object.assign(new Error('order_not_found'), { status: 404 });
-  return { ...order, events: order.events.slice(0, 100), truncated: order.events.length > 100 };
+  const events=order.events.slice(0,5000);return { ...order, events:events.map(e=>({...e,diagnosis:diagnoseTransferEvent(e)})), truncated:order.events.length>5000 };
+}
+
+export function diagnoseTransferEvent(e){
+  if(e.source==='server'&&e.stage==='complete'&&e.state==='ok')return 'سرور تأیید دریافت را موفق اعلام کرد';
+  if(e.state==='unknown')return e.code==='no_progress_45s'?'۴۵ ثانیه بدون پیشرفت گزارش‌شده؛ نتیجه نامشخص':'نتیجه نهایی هنوز تأیید نشده است';
+  if(e.state==='aborted'||e.end_event==='abort')return 'رویداد لغو ثبت شد؛ علت لغو مشخص نیست';
+  if(e.state!=='failed')return e.stage==='transfer'&&e.state==='ok'?'پاسخ موفق انتقال؛ تأیید مقصد جداگانه بررسی شود':'—';
+  if(e.provider_code==='ExpiredToken'||e.provider_code==='RequestExpired')return 'مجوز آپلود منقضی شد، طبق پاسخ قابل‌خواندن فضای ذخیره‌سازی';
+  if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId'].includes(e.provider_code))return 'مجوز انتقال رد شد، طبق کد فضای ذخیره‌سازی';
+  if(e.provider_code)return 'فضای ذخیره‌سازی کد '+e.provider_code+' گزارش کرد';
+  if(e.end_event==='timeout')return 'رویداد timeout همان انتقال ثبت شد؛ منشأ تأخیر مشخص نیست';
+  if(Number(e.http_status)===0&&e.http_status!=null)return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
+  if(e.stage==='presign')return 'درخواست مجوز ناموفق بود؛ مدرک: HTTP '+(e.http_status??'نامشخص');
+  if(e.stage==='complete')return 'تأیید دریافت ناموفق بود؛ رسیدن فایل به مقصد نیازمند شاهد مستقل است';
+  return 'مرحله ناموفق؛ مدرک: '+(e.http_status==null?'کد ثبت‌شده':'HTTP '+e.http_status);
 }

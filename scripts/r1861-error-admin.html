@@ -83,13 +83,13 @@ td.number{font-variant-numeric:tabular-nums;white-space:nowrap}.dim{font-size:12
 <section class="panel" id="transferTimeline">
 <div class="panel-head"><h2>خط زمانی ارسال و دانلود سفارش</h2></div>
 <form class="toolbar" id="timelineForm">
-<label>شناسهٔ سفارش <input id="timelineOrder" dir="ltr" required maxlength="36" autocomplete="off"></label>
+<label>شماره یا شناسهٔ سفارش <input id="timelineOrder" dir="ltr" required maxlength="36" autocomplete="off"></label>
 <button class="btn" type="submit">پیگیری سفارش</button>
 </form>
 <p id="timelineStatus" role="status"></p>
 <div id="timelineResult" hidden>
-<p id="timelineMilestones"></p>
-<div class="scroll"><table><thead><tr><th>زمان ثبت (تهران)</th><th>منبع</th><th>مرحله</th><th>وضعیت</th><th>کد خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th></tr></thead><tbody id="timelineEvents"></tbody></table></div>
+<p id="timelineMilestones"></p><p class="hint">شناسه تلاش یکسان یعنی رویدادهای مرتبط؛ شناسه فایل یکسان امکان مقایسه تلاش‌های بعدی را فراهم می‌کند. حجم مقصد فقط در صورت گزارش صریح سرور نمایش داده می‌شود. وضعیت فعلی فایل، دلیل قطعی یک تلاش قبلی نیست. داده‌های قدیمی ممکن است قابل همبستگی نباشند.</p>
+<div class="scroll"><table><thead><tr><th>زمان ثبت (تهران)</th><th>منبع</th><th>مرحله</th><th>وضعیت</th><th>کد خطا</th><th>HTTP</th><th>حجم گزارش‌شده</th><th>فایل / شناسه</th><th>کد پیگیری تلاش</th><th>حجم تأییدشده مقصد</th><th>آخرین پیشرفت مرورگر</th><th>نوع پایان</th><th>مدرک فضای ذخیره‌سازی</th><th>توضیح مبتنی بر مدرک</th><th>وضعیت فعلی فایل</th></tr></thead><tbody id="timelineEvents"></tbody></table></div>
 </div>
 </section>
 <div class="metrics">
@@ -274,12 +274,13 @@ async function loadTimeline(orderId){
   ].join(' · ');
   for(const event of [...report.events].reverse()){
    const row=document.createElement('tr');
-   td(row,ts(event.at));td(row,event.source==='server'?'سرور':(client[event.client]||event.client));
+   td(row,ts(event.at));td(row,event.source==='server'?'سرور':event.source==='legacy'?'گزارش قدیمی':(client[event.client]||event.client));
    td(row,stage[event.stage]||event.stage);td(row,transferState[event.state]||event.state);
-   td(row,event.code);td(row,event.http_status);td(row,byte(event.sent_bytes));body.append(row);
+   td(row,event.code);td(row,event.http_status);td(row,byte(event.sent_bytes));
+   td(row,[event.file_name,event.file_id||event.server_file_id].filter(Boolean).join(' / '));td(row,event.attempt_id);td(row,byte(event.verified_bytes));td(row,event.last_progress_ms?ts(Number(event.last_progress_ms)):'—');td(row,event.end_event);td(row,[event.provider_code,event.provider_request_id].filter(Boolean).join(' / '));td(row,event.diagnosis);td(row,event.current_file_state);body.append(row);
   }
-  if(!report.events.length)noRows(body,7,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
-  status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۱۰۰ رویداد اخیر':'');
+  if(!report.events.length)noRows(body,15,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
+  status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۵۰۰۰ رویداد اخیر':'');
   result.hidden=false;
  }catch{
   if(!request.signal.aborted)status.textContent='دریافت خط زمانی ممکن نشد.';

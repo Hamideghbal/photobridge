@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {test} from 'node:test';
 import {gunzipSync, brotliDecompressSync} from 'node:zlib';
-import {patchIntake,patchServer} from './enable-r2131-walkin-invoice.mjs';
+import {patchIntake,patchServer,assertNativeIntakeCompatibility} from './enable-r2131-walkin-invoice.mjs';
 import {invoiceAfterVerifiedDownload} from '../dist/api/verified-download-invoice.js';
 
 const server = fs.readFileSync('dist/api/server.js','utf8');
@@ -120,4 +120,26 @@ test('web and Windows use the same status steps and publish matching assets',()=
     assert.equal(manifest.files.find(entry=>entry.name===file).sha256,hash(fs.readFileSync(root+'/'+file)));
   }
   assert.equal(manifest.build,hash(JSON.stringify(manifest.files)));
+});
+
+test('Windows 1.0.168 exact compatibility hooks remain executable in the final hash-verified payload',async()=>{
+  const source=fs.readFileSync('dist/web/lab-desktop-ui/photobridge-r1137-lab-local-intake.js','utf8');
+  assert.doesNotThrow(()=>assertNativeIntakeCompatibility(source));
+  assert.throws(()=>assertNativeIntakeCompatibility(source.replace(
+    'const moveResult=await window.pb1466IntakeMove.finish(targets);',
+    'const moveResult=await window.pb1466IntakeMove.finish(verifiedTargets);')),/offline_intake_ui_incompatible/);
+  const aliasStart=source.indexOf('const targets=verifiedTargets;');
+  const finishEnd=source.indexOf('const moveResult=await window.pb1466IntakeMove.finish(targets);',aliasStart)+'const moveResult=await window.pb1466IntakeMove.finish(targets);'.length;
+  const code=source.slice(aliasStart,finishEnd);
+  const report='window.pb1466IntakeMove.report(form,targets,moveResult);';
+  assert(source.includes(report));
+  const execute=new Function('verifiedTargets','window','form','return (async()=>{'+code+'\n'+report+'\nreturn moveResult;})();');
+  const verified=[{item:{saved:true},file:{id:'file'},target:{dir:'saved'}}];
+  const form={};
+  let calls=0;
+  const window={pb1466IntakeMove:{finish:async targets=>{assert.equal(targets,verified);calls++;return {verified:true};},report:(actualForm,targets,result)=>{assert.equal(actualForm,form);assert.equal(targets,verified);assert.equal(result.verified,true);}}};
+  assert.deepEqual(await execute(verified,window,form),{verified:true});
+  assert.equal(calls,1);
+  assert.match(source,/if\(albumMode\|\|!verifiedTargets\)/);
+  assert.match(source,/await labOutboxSave\(bootstrap,clientOrderId/);
 });

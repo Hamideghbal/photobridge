@@ -81,8 +81,13 @@ export function patchIntake(source) {
   source = replaceOnce(source,startSaving,startSaving+"\n   if(albumMode||!verifiedTargets){");
   source = replaceOnce(source, "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});",
     "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});\n   verifiedTargets=targets;\n   }");
-  source = replaceOnce(source, 'await window.pb1466IntakeMove.finish(targets);', 'await window.pb1466IntakeMove.finish(verifiedTargets);');
-  source = replaceOnce(source, 'window.pb1466IntakeMove.report(form,targets,moveResult);', 'window.pb1466IntakeMove.report(form,verifiedTargets,moveResult);');
+  // The installed Windows Lab 1.0.168 offline-intake adapter matches the
+  // exact finish(targets) statement (and may also adapt report). Preserve
+  // those executable statements, not a dummy marker. The inner storage
+  // block still owns its original targets; the outer alias references only
+  // the already verified targets, including on same-order submission retry.
+  source = replaceOnce(source, 'const moveResult=await window.pb1466IntakeMove.finish(targets);',
+    'const targets=verifiedTargets;\n   const moveResult=await window.pb1466IntakeMove.finish(targets);');
   // Only native intake has a local outbox. A previously saved order must retry its original submission.
   if(source.includes('await labOutboxSave(bootstrap,clientOrderId,')){
     source = replaceOnce(source, '  if(!device||device.queued||device.operationId){\n   try{', `  if(!device||device.queued||device.operationId){
@@ -154,6 +159,27 @@ ${confirmation}
   return source;
 }
 
+// Compatibility contract for the existing Windows offline-intake adapter.
+export function assertNativeIntakeCompatibility(source) {
+  for (const anchor of [
+    'await window.pb1466IntakeMove.prepare(targets);',
+    'await window.pb1466IntakeMove.verify(targets);',
+    'const moveResult=await window.pb1466IntakeMove.finish(targets);',
+    'window.pb1466IntakeMove.report(form,targets,moveResult);'
+  ]) {
+    if (source.split(anchor).length !== 2) throw Error('offline_intake_ui_incompatible: '+anchor);
+  }
+  const alias = 'const targets=verifiedTargets;';
+  const finish = 'const moveResult=await window.pb1466IntakeMove.finish(targets);';
+  if (source.split(alias).length !== 2 ||
+      !source.includes(alias+'\n   '+finish) ||
+      source.indexOf('verifiedTargets=targets;') < 0 ||
+      source.indexOf('verifiedTargets=targets;') > source.indexOf(alias))
+    throw Error('R2131 verified targets are not preserved for native finalization');
+  if (!source.includes('await labOutboxSave(bootstrap,clientOrderId,'))
+    throw Error('R2131 native offline order queue missing');
+}
+
 function write(file, source) {
   fs.writeFileSync(file,source);
   for (const [ext,compress] of [['.gz',zlib.gzipSync],['.br',zlib.brotliCompressSync]]) {
@@ -169,6 +195,7 @@ export function run() {
     const index = root+'/index.html';
     const source = patchIntake(fs.readFileSync(intake,'utf8'));
     new Function(source);
+    if (root.endsWith('lab-desktop-ui')) assertNativeIntakeCompatibility(source);
     write(intake,source);
     const html = fs.readFileSync(index,'utf8').replace(/photobridge-r1137-lab-local-intake\.js\?[^"'\s]+/g,
       url => url.includes(revision) ? url : url+'&'+revision);

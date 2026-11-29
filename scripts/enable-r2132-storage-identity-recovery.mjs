@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 const asset='assets/index-UIRefine-v655-r84.js',tag='folderRecovery=r2132';
 const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2132 anchor '+a.slice(0,100));return s.replace(a,()=>b);};
 function write(file,bytes){fs.writeFileSync(file,bytes);for(const [ext,compress] of [['.gz',zlib.gzipSync],['.br',zlib.brotliCompressSync]])if(fs.existsSync(file+ext))fs.writeFileSync(file+ext,compress(bytes));}
+export function run(){
 for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const file=root+'/'+asset,index=root+'/index.html';let source=fs.readFileSync(file,'utf8');
  if(!source.includes('/* PB2132 storage identity recovery */')){
@@ -31,3 +32,6 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   manifest.build=hash(JSON.stringify(manifest.files));manifest.generatedAt=new Date().toISOString();write(file,JSON.stringify(manifest));
  }
 }
+
+}
+if(process.argv[1]?.endsWith('enable-r2132-storage-identity-recovery.mjs'))run();

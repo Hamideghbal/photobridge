@@ -19,7 +19,7 @@
   var savedMeta=saved('pb1851-trace-v2');
   try{if(savedMeta&&Date.now()-savedMeta.at<86400000){orderSessions=new Map(savedMeta.orders);byLogicalFile=new Map(savedMeta.logical);byServerFile=new Map(savedMeta.files);}}catch(_){}
   function saveMeta(){store('pb1851-trace-v2',{at:Date.now(),orders:[...orderSessions].slice(-200),logical:[...byLogicalFile].slice(-500),files:[...byServerFile].slice(-500)});}
-  function sessionFor(order){if(!order)return session.id;if(!orderSessions.has(order)){orderSessions.set(order,uuid());saveMeta();}return orderSessions.get(order);}
+  function sessionFor(order){if(!order)return session.id;return order;}
   function emit(stage,state,extra){try{
     extra=extra||{};
     var ev={eventId:uuid(),sessionId:extra.sessionId||sessionFor(extra.orderId||null),stage:stage,state:state,client:innerWidth<700?'mobile':'web',
@@ -80,6 +80,7 @@
     actions.append(exportButton,close);card.append(label,bar,actions);document.body.append(card);
   }
   function show(message,progress,failed){
+    if(window.__PB1854PrintActive)return;
     ensureCard();if(!card)return;
     card.style.display='block';
     card.style.background=failed?'#fff2eb':'#eff5ff';
@@ -109,8 +110,8 @@
   function watchStage(path,method){
     if(method==='GET'&&/^\/api\/customer\/uploads\/status\/[0-9a-f-]+$/i.test(path))return 'complete';
     if(method!=='POST')return '';
-    if(path==='/api/customer/orders')return 'create';
-    if(path==='/api/customer/uploads/presign')return 'presign';
+    if(path==='/api/customer/orders'||path==='/api/customer/recovery-orders')return 'create';
+    if(path==='/api/customer/uploads/presign'||path==='/api/customer/uploads/recovery-presign'||/^\/api\/customer\/uploads\/[0-9a-f-]+\/retry$/i.test(path))return 'presign';
     if(path==='/api/customer/uploads/complete')return 'complete';
     if(/^\/api\/customer\/orders\/[0-9a-f-]+\/submit$/i.test(path))return 'submit';
     return '';
@@ -169,15 +170,18 @@
     if(!stage)return nativeFetch(input,init);
     if(url.searchParams.has('_lab'))labContext=url.searchParams.get('_lab');
     var body=bodyObject(init),begin=performance.now();
+    var retryFile=url.pathname.match(/\/uploads\/([0-9a-f-]+)\/retry$/i)?.[1]||null;
     var statusFile=method==='GET'?url.pathname.split('/').pop():null;
-    var existing=fileMeta(body.fileId||statusFile);
+    var recovery=url.pathname==='/api/customer/uploads/recovery-presign';
+    var existing=fileMeta(body.fileId||body.clientFileId||statusFile||retryFile);
     var order=body.orderId||existing?.orderId||(stage==='submit'?url.pathname.split('/')[4]:null)||(stage==='presign'?orderId:null);
-    var explicit=body.clientFileId||body.fileId;
+    var explicit=body.pbTraceFileId||body.clientFileId||body.fileId;
     var logicalKey=order&&typeof explicit==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(explicit)?order+':'+explicit:null;
-    var logicalFileId=existing?.fileId||(stage==='presign'?(logicalKey&&byLogicalFile.get(logicalKey)||uuid()):null);
+    var logicalFileId=existing?.fileId||(stage==='presign'?(recovery&&body.clientFileId||retryFile||logicalKey&&byLogicalFile.get(logicalKey)||uuid()):null);
     if(logicalKey&&logicalFileId){byLogicalFile.set(logicalKey,logicalFileId);saveMeta();}
-    var attemptId=stage==='complete'&&existing?.attemptId||uuid();
-    var trace={sessionId:existing?.sessionId||sessionFor(order),attemptId,fileId:logicalFileId,orderId:order,serverFileId:existing?.serverFileId||statusFile||null};
+    var suppliedAttempt=typeof body.pbTraceAttemptId==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.pbTraceAttemptId)?body.pbTraceAttemptId:null;
+    var attemptId=suppliedAttempt||((stage==='complete'||retryFile)&&existing?.attemptId)||uuid();
+    var trace={sessionId:existing?.sessionId||sessionFor(order),attemptId,fileId:logicalFileId,orderId:order,serverFileId:existing?.serverFileId||statusFile||retryFile||null};
     emit(stage,'started',trace);
     return nativeFetch(input,stage==='create'?init:tracedInit(input,init,trace)).then(async function(response){
       var data=null;
@@ -187,7 +191,7 @@
       if(stage==='create'&&response.ok&&data?.order?.id){orderId=data.order.id;order=orderId;trace.orderId=order;trace.sessionId=sessionFor(order);}
       if(stage==='presign'&&response.ok&&data?.fileId){
         var meta={fileId:logicalFileId,serverFileId:data.fileId,sessionId:trace.sessionId,attemptId:attemptId,transferStarted:false,
-          orderId:order,bytes:Number.isSafeInteger(body.bytes)?body.bytes:null};
+          orderId:order,bytes:Number.isSafeInteger(body.bytes)?body.bytes:existing?.bytes||null};
         byServerFile.set(data.fileId,meta);saveMeta();
         if(data.uploadUrl)bySignedUrl.set(data.uploadUrl,meta);
         if(bySignedUrl.size>250)bySignedUrl.delete(bySignedUrl.keys().next().value);

@@ -172,7 +172,7 @@ export function observeUploadRequest(req,res,url,pool,auth){
   try{
     const p=url.pathname;
     const stage=req.method==='PUT'&&/^\/api\/customer\/uploads\/local\/[0-9a-f-]+$/i.test(p)?'transfer':
-      req.method==='POST'&&p==='/api/customer/uploads/presign'?'presign':
+      req.method==='POST'&&(p==='/api/customer/uploads/presign'||p==='/api/customer/uploads/recovery-presign'||/^\/api\/customer\/uploads\/[0-9a-f-]+\/retry$/i.test(p))?'presign':
       req.method==='POST'&&p==='/api/customer/uploads/complete'?'complete':
       req.method==='GET'&&/^\/api\/customer\/uploads\/status\/[0-9a-f-]+$/i.test(p)?'complete':
       req.method==='POST'&&/^\/api\/customer\/orders\/[0-9a-f-]+\/submit$/i.test(p)?'submit':null;
@@ -187,10 +187,10 @@ export function observeUploadRequest(req,res,url,pool,auth){
       try{
         if((typeof chunk==='string'||Buffer.isBuffer(chunk))&&Buffer.byteLength(chunk)<65536){
           const body=JSON.parse(chunk.toString());
-          evidence={serverFileId:stage==='presign'?uid(body.fileId):serverFileId,
+          evidence={serverFileId:stage==='presign'?(uid(body.fileId)||serverFileId):serverFileId,
             ready:body.ok===true&&!body.processing,
             processing:body.processing===true,
-            code:typeof body.error==='string'&&/^(upload_not_confirmed|upload_not_pending|file_not_found|forbidden|unauthorized|upload_request_timeout|print_jpeg_conversion_failed|invalid_file|storage_error|upload_missing|size_mismatch|storage_not_configured|upload_not_configured|invalid_order|not_found|file_too_large|internal_error)$/.test(body.error)?body.error:null,
+            code:typeof body.error==='string'&&/^(upload_not_confirmed|upload_not_pending|file_not_found|forbidden|unauthorized|upload_request_timeout|print_jpeg_conversion_failed|invalid_file|storage_error|upload_missing|size_mismatch|storage_not_configured|upload_not_configured|invalid_order|not_found|file_too_large|internal_error|storage_access_denied|storage_capacity_exceeded|storage_temporarily_unavailable|recoverable_upload_not_found|invalid_recovery_file)$/.test(body.error)?body.error:null,
             verifiedBytes:stage==='transfer'&&Number.isSafeInteger(body.bytes)&&body.bytes>=0&&body.bytes<=MAX_BYTES?body.bytes:null};
         }
       }catch{}

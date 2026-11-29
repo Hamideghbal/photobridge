@@ -236,7 +236,7 @@ export function diagnoseTransferEvent(e){
   if(e.state!=='failed')return e.stage==='transfer'&&e.state==='ok'?'پاسخ موفق انتقال؛ تأیید مقصد جداگانه بررسی شود':'—';
   if(e.verification==='size_mismatch')return 'فایل در مقصد یافت شد، ولی اندازهٔ اندازه‌گیری‌شده با مقدار مورد انتظار یکسان نیست';
   if(e.verification==='missing')return 'سرور فایل را در مقصد محلی پیدا نکرد';
-  if(e.stage==='complete'&&e.source==='server'&&e.provider_code)return 'فضای ذخیره‌سازی هنگام بررسی مقصد کد '+e.provider_code+' گزارش کرد';
+  if((e.stage==='complete'||e.verification==='provider_error')&&e.source==='server'&&e.provider_code)return 'فضای ذخیره‌سازی هنگام بررسی مقصد کد '+e.provider_code+' گزارش کرد';
   if(e.verification==='provider_error'&&e.provider_http_status!=null)return 'فضای ذخیره‌سازی هنگام بررسی مقصد HTTP '+e.provider_http_status+' گزارش کرد';
   if(e.provider_code==='ExpiredToken'||e.provider_code==='RequestExpired')return 'مجوز آپلود منقضی شد، طبق پاسخ قابل‌خواندن فضای ذخیره‌سازی';
   if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId'].includes(e.provider_code))return 'مجوز انتقال رد شد، طبق کد فضای ذخیره‌سازی';

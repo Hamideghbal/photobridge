@@ -167,12 +167,12 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
     if(session.state==='submitted')return session.result;
     for(const f of all()){const found=remote.find(r=>r.id===f.serverId);if(found?.original_state==='active'){f.state='done';f.progress=100;f.error=null;onProgress(f.id,100)}else if(f.state==='done'){f.state='paused';f.progress=0}}
     await save();let next=0;const jobs=session.groups.flatMap(g=>g.files.map(f=>({g,f}))).filter(({f})=>f.state!=='done'&&(!fileIds||fileIds.includes(f.id)));
-    const worker=async()=>{while(next<jobs.length&&!signal?.aborted){const {g,f}=jobs[next++];let attempt=0;while(attempt++<3){try{
+    const worker=async()=>{while(next<jobs.length&&!signal?.aborted){const {g,f}=jobs[next++];let attempt=0;while(attempt++<3){const traceAttemptId=uuid();try{
       assertActive(signal);if(!online())throw Error('network_offline');
       if(!f.checksum){const blob=await original(f);f.checksum=await checksum(blob);await save()}
       if(!f.payload)f.payload=makePayload(g,f);
       f.state='uploading';f.error=null;f.attempts=(f.attempts||0)+1;await save();
-      f.stage='presign';const registered=await request('/api/customer/uploads/recovery-presign',{method:'POST',body:JSON.stringify({...f.payload,orderId:session.orderId,clientFileId:f.serverId,checksum:f.checksum}),signal});if(registered.fileId!==f.serverId)throw Error('file_identity_mismatch');
+      f.stage='presign';const registered=await request('/api/customer/uploads/recovery-presign',{method:'POST',body:JSON.stringify({...f.payload,orderId:session.orderId,clientFileId:f.serverId,checksum:f.checksum,pbTraceAttemptId:traceAttemptId}),signal});if(registered.fileId!==f.serverId)throw Error('file_identity_mismatch');
       f.registered=true;f.stage='transfer';
       const probe=registered.fresh===true&&registered.uploadUrl
        ? {fileId:f.serverId,uploaded:false,uploadUrl:registered.uploadUrl}
@@ -183,7 +183,7 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
       f.stage='complete';f.state='verifying';onProgress(f.id,95);await save();
       const confirmation=verifyTail.catch(()=>{}).then(()=>verify(f.serverId,bytes.get(f.id),signal));verifyTail=confirmation;await confirmation;
       f.state='done';f.progress=100;f.error=null;onProgress(f.id,100);await save();break;
-     }catch(error){f.error=failure(error);f.history=[...(f.history||[]),{at:Date.now(),stage:f.stage,code:f.error.code,reference:f.error.reference}].slice(-20);void Promise.resolve().then(()=>recordFailure({eventId:f.error.reference,sessionId:session.id,fileId:f.id,serverFileId:f.registered?f.serverId:null,orderId:session.orderId,stage:f.stage||'presign',state:'failed',errorCode:f.error.code,httpStatus:f.error.status,online:online(),client:'web',totalBytes:f.size})).catch(()=>{});f.state=signal?.aborted||!online()?'paused':'needs_attention';f.progress=0;if(['needs_reselection','file_read_failed'].includes(f.error.code))f.missing=true;onProgress(f.id,0);await save();if(signal?.aborted||!online()||!f.error.retryable||attempt>=3)break;await sleep(Math.min(10000,500*2**attempt)+Math.floor(Math.random()*300))}}
+     }catch(error){f.error=failure(error);f.history=[...(f.history||[]),{at:Date.now(),stage:f.stage,code:f.error.code,reference:f.error.reference}].slice(-20);void Promise.resolve().then(()=>recordFailure({eventId:f.error.reference,sessionId:session.orderId||session.id,fileId:f.serverId,attemptId:traceAttemptId,serverFileId:f.registered?f.serverId:null,orderId:session.orderId,observedAt:Date.now(),stage:f.stage||'presign',state:'failed',errorCode:f.error.code,httpStatus:f.error.status,online:online(),client:'web',totalBytes:f.size})).catch(()=>{});f.state=signal?.aborted||!online()?'paused':'needs_attention';f.progress=0;if(['needs_reselection','file_read_failed'].includes(f.error.code))f.missing=true;onProgress(f.id,0);await save();if(signal?.aborted||!online()||!f.error.retryable||attempt>=3)break;await sleep(Math.min(10000,500*2**attempt)+Math.floor(Math.random()*300))}}
     }};
     const settled=await Promise.allSettled(Array.from({length:Math.min(session.groups.some(g=>g.sizeId==='__custom__')?1:3,jobs.length)},worker));const broken=settled.find(result=>result.status==='rejected');if(broken)throw broken.reason;
     if(signal?.aborted){session.state='paused';await save();return null}

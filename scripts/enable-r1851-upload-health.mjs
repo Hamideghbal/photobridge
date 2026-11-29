@@ -89,9 +89,8 @@ async function api(req, res, url) {
 // Supply the stable selection ID to the two existing web composer calls.
 const composer='dist/web/assets/index-UIRefine-v655-r84.js';
 let js=fs.readFileSync(composer,'utf8');
-if(!js.includes('clientFileId:String(Yn.id)')){
-  js=once(js,'orderId:sn.id,name:Un.file.name','orderId:sn.id,clientFileId:String(Yn.id),name:Un.file.name');
-  js=once(js,'orderId:P.id,name:tt.file.name','orderId:P.id,clientFileId:String(tt.id),name:tt.file.name');
+if(!js.includes('pbTraceFileId:String(Yn.id)')){
+  js=once(js,'orderId:sn.id,name:Un.file.name','orderId:sn.id,pbTraceFileId:String(Yn.id),name:Un.file.name');
   fs.writeFileSync(composer,js);
 }
 function visit(directory){

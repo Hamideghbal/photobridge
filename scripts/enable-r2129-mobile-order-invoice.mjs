@@ -48,7 +48,10 @@ html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .custo
 `;
 export function patchHtml(source){
  if(source.includes('id="pb2129MobileInvoiceStyle"'))return source;
- source=once(source,'</head>','<style id="pb2129MobileInvoiceStyle">'+css+'</style></head>');
+ // The rental documents also contain print-template HTML strings; patch only the real head.
+ const head=/<\/head>\s*<body\b/i;
+ if(!head.test(source))throw Error('R2129 real document head missing');
+ source=source.replace(head,match=>'<style id="pb2129MobileInvoiceStyle">'+css+'</style>'+match);
  return source.replace(/index-UIRefine-v655-r84\.js(?:\?[^"'<>\s]*)?/g,u=>u+(u.includes('?')?'&':'?')+'mobileInvoice=r2129');
 }
 function write(path,source){

@@ -42,3 +42,11 @@ test('R2129 preserves already optimized rendering and still installs invoice',()
  assert.ok(result.includes('pb2129MobileInvoice'));
  assert.ok(result.endsWith('const Fe=Ce;'));
 });
+
+test('R2129 stylesheet only enters the real document head, not a nested print template',()=>{
+ const html='<html><head></head>\n<body class="app"><script>const printHtml=`<html><head></head><body>print</body></html>`;</script></body></html>';
+ const result=patchHtml(html);
+ assert.equal(result.split('id="pb2129MobileInvoiceStyle"').length,2);
+ assert.ok(result.includes('</style></head>\n<body class="app">'));
+ assert.ok(result.includes('<html><head></head><body>print</body></html>'));
+});

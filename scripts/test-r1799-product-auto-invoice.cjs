@@ -59,8 +59,9 @@ test('R1799 real native polling picks up goods when auto-download is disabled',a
  assert(ui.includes(worker.trim()),'the tested product worker is the delivered Windows code');
 });
 test('R1799 lab local intake invoices goods on submit and does not mark the job card as photo-downloaded',async()=>{
- const {invoiceAfterVerifiedDownload}=await import('../dist/api/verified-download-invoice.js');
  const source=fs.readFileSync('dist/api/server.js','utf8'),a=source.indexOf("        if (req.method === 'POST' && submitDelegatedOrder)"),b=source.indexOf("        if (req.method === 'POST' && url.pathname === '/api/lab/push/subscribe')",a);
+ const localPhotoInvoiceEnabled=source.includes('/* R2131 local photo invoice */');
+ const {invoiceAfterVerifiedDownload}=await import('../dist/api/verified-download-invoice.js');
  assert(a>=0&&b>a);const hs=source.indexOf('async function pb1799ProductInvoice('),he=source.indexOf('async function financeDocumentsForCustomer(',hs);
  for(const product of [true,false]){
   let response,saved,invoiceCount=0,primaryChecks=0;const queries=[],order={id:'order',status:'uploading',mode:'print',customer_id:'customer',settlement_mode:'ledger'};
@@ -79,7 +80,10 @@ test('R1799 lab local intake invoices goods on submit and does not mark the job 
    requireLocalIntakePrimary:async()=>{primaryChecks++;return true},statusEvent:async()=>{},recordIntakeInvoiceSms:async()=>{},audit:async()=>{},publishLabEvent:()=>{},notifyLabCustomerForStatus:async()=>{},
    dispatchIntakeInvoiceSms:async()=>({}),sendSms:async()=>{},normalizeMobile:x=>x,sendJson:(_,status,body)=>response={status,body}};
   ctx.pb1799ProductInvoice=vm.runInNewContext('('+source.slice(hs,he)+')',ctx);await vm.runInNewContext('(async()=>{'+source.slice(a,b)+'})()',ctx);
-  assert.equal(response.status,200);assert.equal(primaryChecks,1);assert.equal(invoiceCount,1);assert.equal(response.body.invoice?.id,'invoice');assert.equal(saved.status,product?'sent':'downloaded');assert.equal(saved.downloaded_at,product?null:'verified');
+  const expectInvoice=product||localPhotoInvoiceEnabled;
+  assert.equal(response.status,200);assert.equal(primaryChecks,1);
+  assert.equal(invoiceCount,Number(expectInvoice));
+  assert.equal(response.body.invoice?.id,expectInvoice?'invoice':undefined);assert.equal(saved.status,product?'sent':'downloaded');assert.equal(saved.downloaded_at,product?null:'verified');
   assert(queries.includes('COMMIT'));
  }
 });

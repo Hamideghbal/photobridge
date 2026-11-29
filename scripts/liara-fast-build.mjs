@@ -1656,3 +1656,7 @@ runR1314(process.execPath,['--test','scripts/test-r2119-mobile-gallery-dock.mjs'
 // R2126: retry timed-out photographer tab loads and align the desktop Gallery guide.
 await deployStep('./enable-r2126-photographer-tab-readiness.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2126-photographer-tab-readiness.mjs'],{stdio:'inherit'});
+
+// R2127: keep linked photographer sessions responsive during account checks and Gallery reads.
+await deployStep('./enable-r2127-linked-photographer-responsiveness.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2127-linked-photographer-responsiveness.mjs'],{stdio:'inherit'});

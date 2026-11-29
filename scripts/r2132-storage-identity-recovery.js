@@ -80,7 +80,14 @@ async function pb2132SelectIdentity(root,target){
  if(backup.kind==='valid'&&backup.id!==target.folderId)throw Error('شناسهٔ پشتیبان با مسیر ثبت‌شده متفاوت است؛ بازیابی انجام نشد.');
  if(!pb2132Uuid(target.folderId)||!target.isThisDevice||!target.revision)throw Error('این دستگاه برای بازیابی شناسه قبلی تأیید نشده است؛ از محیط ثبت‌شده یا پوشه دارای شناسه معتبر استفاده کنید.');
  if(backup.kind!=='valid'||marker.kind==='invalid'){
-  if(!window.confirm('شناسهٔ پوشه حذف شده یا خراب است. فقط اگر مطمئن هستید همین پوشهٔ قبلی لابراتوار را انتخاب کرده‌اید، بازیابی شناسهٔ قبلی را تأیید کنید. عکس‌ها و اتصال سایر دستگاه‌ها تغییر نمی‌کنند.'))throw new DOMException('بازیابی لغو شد.','AbortError');
+  if(!window.confirm('شناسهٔ پوشه حذف شده یا خراب است. فقط اگر مطمئن هستید همین پوشهٔ قبلی لابراتوار را انتخاب کرده‌اید، بازیابی شناسهٔ قبلی را تأیید کنید. عکس‌ها و اتصال سایر دستگاه‌ها تغییر نمی‌کنند.')){
+   // A genuinely new empty directory remains selectable, but never as an implicit fallback.
+   if(marker.kind==='missing'&&backup.kind==='missing'&&window.confirm('آیا عمداً پوشهٔ جدید و متفاوتی برای لابراتوار تعیین می‌کنید؟ اتصال محیط‌های قبلی نیازمند تطبیق مجدد خواهد بود.')){
+    if(!pb2132SamePair(target,await pb2132LiveTarget()))throw Error('مسیر سرور تغییر کرده است؛ دوباره بررسی کنید.');
+    return {id:await pb1395FolderId(root,true)};
+   }
+   throw new DOMException('بازیابی لغو شد.','AbortError');
+  }
  }
  if(!pb2132SamePair(target,await pb2132LiveTarget()))throw Error('مسیر سرور تغییر کرده است؛ دوباره بررسی کنید.');
  await pb2132Write(root,PB1395Marker,target.folderId,marker.kind==='invalid');

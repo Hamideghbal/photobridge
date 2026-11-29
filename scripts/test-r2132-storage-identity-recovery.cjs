@@ -64,3 +64,11 @@ test('final web and native payload carry recovery code and correct hashes',()=>{
   if(root.endsWith('lab-desktop-ui')){const m=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));const hash=v=>crypto.createHash('sha256').update(v).digest('hex');for(const name of [asset,'index.html'])assert.equal(m.files.find(f=>f.name===name).sha256,hash(fs.readFileSync(root+'/'+name)));assert.equal(m.build,hash(JSON.stringify(m.files)));}
  }
 });
+
+test('a genuinely new empty folder requires a separate explicit confirmation',async()=>{
+ const f=fixture();let prompts=0;
+ f.ctx.window.confirm=()=>++prompts===2;
+ f.ctx.pb1395FolderId=async(root,create)=>{assert.equal(create,true);return other;};
+ const selected=await f.ctx.pb2132SelectIdentity(f.root,pair);
+ assert.equal(selected.id,other);assert.equal(prompts,2);assert.equal(selected.expectedPairRevision,undefined);
+});

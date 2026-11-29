@@ -24,7 +24,20 @@ if(pairedPanel){
   assert(picker.indexOf('await Oy(root)')>picker.indexOf('if(!state.paired'), 'never persist a folder before server confirmation');
   const guard=source.slice(source.indexOf('async function pb1395GuardRoot('));
   assert.match(guard,/if\(!target\.isThisDevice\)return null/);
-  assert.match(guard,/pb1395FolderId\(root\)===target\.folderId\?root:null/);
+  if(source.includes('/* PB2132 storage identity recovery */')){
+   assert.match(guard,/return await pb2132GuardIdentity\(root,target\)/);
+   const recovery=source.slice(source.indexOf('async function pb2132GuardIdentity(root,target)'));
+   assert.match(recovery,/await pb2132Check\(root,target\)/);
+   assert.match(recovery,/result\.kind==='valid'\|\|result\.kind==='restored'\?root:null/);
+   const pickerStart=source.indexOf('async function pb1451ChooseRaw(){');
+   const pickerEnd=source.indexOf('function PB1395StoragePanel()',pickerStart);
+   assert(pickerStart>=0&&pickerEnd>pickerStart);
+   const activePicker=source.slice(pickerStart,pickerEnd);
+   assert.match(activePicker,/if\(!await Vs\(root\)\)throw Error/);
+   assert.match(activePicker,/await pb2132SelectIdentity\(root,await pb2132LiveTarget\(\)\)/);
+   assert.match(activePicker,/if\(!state\.paired\|\|!state\.isThisDevice\|\|state\.folderId!==pairFolderId\)throw Error/);
+   assert(activePicker.indexOf('await Oy(root)')>activePicker.indexOf('if(!state.paired'));
+  }else assert.match(guard,/pb1395FolderId\(root\)===target\.folderId\?root:null/);
  });
  // Exercise current access-control, pairing, stale folder, cancel and marker
  // persistence flows, not merely a snapshot of old minified variable names.

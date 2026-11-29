@@ -1,28 +1,36 @@
 // PB2132: marker recovery never changes the server pairing or guesses from a path name.
 const PB2132Backup='.photobridge-folder-id.backup.json';
 const pb2132Uuid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+function pb2132Missing(error,name){
+ const code=String(error?.code||error?.name||'');
+ const message=String(error?.message||'');
+ // Native lstat can fail on getFile(), even after a handle was returned.
+ // Never interpret an explicit missing *different* path as our marker.
+ if(/\blstat\b|\bstat\b|no such file or directory/i.test(message)&&/['"]/.test(message)&&!message.includes(name))return false;
+ return code==='NotFoundError'||code==='ENOENT'||(/\bENOENT\b|no such file or directory/i.test(message)&&message.includes(name));
+}
 async function pb2132Read(root,name){
- let handle;
- try{handle=await root.getFileHandle(name)}catch(error){
-  const code=String(error?.code||error?.name||'');
-  if(code==='NotFoundError'||code==='ENOENT'||(/\bENOENT\b|no such file or directory/i.test(String(error?.message||''))&&String(error?.message||'').includes(name)))return {kind:'missing'};
-  throw error;
- }
- const file=await handle.getFile();
- if(file.size>512)return {kind:'invalid'};
- let value;try{value=JSON.parse(await file.text())}catch(error){if(error instanceof SyntaxError)return {kind:'invalid'};throw error;}
- return value?.version===1&&pb2132Uuid(value.id)?{kind:'valid',id:value.id}:{kind:'invalid'};
+ let file;
+ try{
+  const handle=await root.getFileHandle(name);
+  file=await handle.getFile();
+ }catch(error){if(pb2132Missing(error,name))return {kind:'missing'};throw error;}
+ if(file.size>512)return {kind:'invalid',size:file.size};
+ let value;try{value=JSON.parse(await file.text())}catch(error){if(error instanceof SyntaxError)return {kind:'invalid',size:file.size};throw error;}
+ return value?.version===1&&pb2132Uuid(value.id)?{kind:'valid',id:value.id}:{kind:'invalid',size:file.size};
 }
 async function pb2132Write(root,name,id,allowInvalid=false){
  const old=await pb2132Read(root,name);
  if(old.kind==='valid'){if(old.id!==id)throw Error('شناسهٔ متفاوت پیدا شد؛ هیچ شناسه‌ای تغییر نکرد.');return;}
  if(old.kind==='invalid'&&!allowInvalid)throw Error('شناسهٔ خراب است؛ تأیید مدیر لازم است.');
  const handle=await root.getFileHandle(name,{create:true});
- // A concurrent writer may have created this file since the first read.
+ // Browser creates an empty file here; the installed Windows bridge instead
+ // reserves a descriptor and only creates the physical file on writer.close().
+ // Recheck via the missing-aware reader; do NOT call getFile() unconditionally.
  const check=await pb2132Read(root,name);
  if(check.kind==='valid'){if(check.id!==id)throw Error('شناسهٔ پوشه هم‌زمان تغییر کرد.');return;}
- const file=await handle.getFile();
- if(!allowInvalid&&file.size!==0)throw Error('شناسهٔ پوشه هم‌زمان تغییر کرد.');
+ if(check.kind==='invalid'&&!allowInvalid&&check.size!==0)throw Error('شناسهٔ پوشه هم‌زمان تغییر کرد.');
+ if(old.kind==='invalid'&&check.kind==='invalid'&&old.size!==check.size)throw Error('شناسهٔ پوشه هم‌زمان تغییر کرد.');
  const writer=await handle.createWritable();
  try{await writer.write(JSON.stringify({version:1,id}));await writer.close();}
  catch(error){await writer.abort().catch(()=>{});throw error;}

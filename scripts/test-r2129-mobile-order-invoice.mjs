@@ -6,7 +6,7 @@ import {patchOrders,patchHome,patchHtml,css} from './enable-r2129-mobile-order-i
 test('R2129 final order card has mobile invoice next to details; existing desktop button retained',()=>{
  const p='dist/web/assets/index-UIRefine-v655-r84.js',s=fs.readFileSync(p,'utf8');
  assert.match(s,/children:"جزئیات"\}\), \(a!=="completed"\|\|De.invoice_id\)&&e.jsx\("button",\{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id/);
- assert.ok(s.includes('pb2129LegacyInvoice'));
+ assert.ok(s.includes('pb2129MobileInvoice'));
  assert.ok(s.includes('new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}})'));
  assert.ok(s.includes('let count=Math.min(Ce.length,8)'));
  assert.equal(patchOrders(s),s);
@@ -25,4 +25,13 @@ test('R2129 mobile HTML uses versioned bundle and scoped CSS',()=>{
  assert.ok(s.includes('id="pb2129MobileInvoiceStyle"'));
  assert.ok(s.includes('mobileInvoice=r2129'));
  assert.equal(patchHtml(s),s);
+});
+
+test('R2129 tolerates older build stages decorating or removing the original invoice action',()=>{
+ const detail='e.jsx("button",{className:"detail",onClick:()=>y(De),children:"جزئیات"})';
+ const build=old=>'className:"customerOrderQuickActions",children:['+old+detail+']} if(L(0),!Ce.length)return;let De=0;';
+ const decorated=patchOrders(build('De.invoice_id&&e.jsx("button",{className:"olderInvoice",onClick:()=>Ze(De),children:"فاکتور"}),'));
+ assert.ok(decorated.includes('olderInvoice pb2129LegacyInvoice'));
+ const removed=patchOrders(build(''));
+ assert.ok(removed.includes('pb2129MobileInvoice'));
 });

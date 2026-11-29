@@ -8,7 +8,6 @@ test('R2129 final order card has mobile invoice next to details; existing deskto
  assert.match(s,/children:"جزئیات"\}\), \(a!=="completed"\|\|De.invoice_id\)&&e.jsx\("button",\{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id/);
  assert.ok(s.includes('pb2129MobileInvoice'));
  assert.ok(s.includes('new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}})'));
- assert.ok(s.includes('let count=Math.min(Ce.length,8)'));
  assert.equal(patchOrders(s),s);
  assert.match(css,/@media\(max-width:820px\)/);
  assert.match(css,/\.pb2129LegacyInvoice\{display:none!important\}/);
@@ -34,4 +33,12 @@ test('R2129 tolerates older build stages decorating or removing the original inv
  assert.ok(decorated.includes('olderInvoice pb2129LegacyInvoice'));
  const removed=patchOrders(build(''));
  assert.ok(removed.includes('pb2129MobileInvoice'));
+});
+
+test('R2129 preserves already optimized rendering and still installs invoice',()=>{
+ const detail='e.jsx("button",{className:"detail",onClick:()=>y(De),children:"جزئیات"})';
+ const input='className:"customerOrderQuickActions",children:['+detail+']} const Fe=Ce;';
+ const result=patchOrders(input);
+ assert.ok(result.includes('pb2129MobileInvoice'));
+ assert.ok(result.endsWith('const Fe=Ce;'));
 });

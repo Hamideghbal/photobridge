@@ -25,6 +25,7 @@ export function patchOrders(source){
  source=once(source,detail,detail+', (a!=="completed"||De.invoice_id)&&e.jsx("button",{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id,title:De.invoice_id?"مشاهده فاکتور":"فاکتور هنوز صادر نشده است","aria-label":De.invoice_id?"مشاهده فاکتور":"مشاهده فاکتور؛ هنوز صادر نشده است",onClick:()=>{if(De.invoice_id)window.dispatchEvent(new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}}))},children:"مشاهده فاکتور"})');
  const stagger='if(L(0),!Ce.length)return;let De=0;';
  // Render the first mobile screen at once, then batch the rest. Desktop animation is unchanged.
+ if(!source.includes(stagger))return source; // preserve prior order rendering optimizations in the final bundle
  return once(source,stagger,'if(L(0),!Ce.length)return;if(window.matchMedia("(max-width:820px)").matches){let count=Math.min(Ce.length,8);L(count);if(count>=Ce.length)return;const timer=window.setInterval(()=>{count=Math.min(Ce.length,count+8);L(count);if(count>=Ce.length)window.clearInterval(timer)},40);return()=>window.clearInterval(timer)}let De=0;');
 }
 

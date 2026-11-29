@@ -12,3 +12,5 @@ ALTER TABLE upload_health_timeline_events
 CREATE INDEX IF NOT EXISTS upload_health_timeline_order_idx ON upload_health_timeline_events(order_id,received_at);
 CREATE INDEX IF NOT EXISTS upload_health_timeline_attempt_idx ON upload_health_timeline_events(attempt_id,received_at);
 CREATE INDEX IF NOT EXISTS upload_health_sessions_order_idx ON upload_health_sessions(order_id);
+
+ALTER TABLE upload_health_timeline_events ADD COLUMN IF NOT EXISTS verification text, ADD COLUMN IF NOT EXISTS provider_http_status integer;

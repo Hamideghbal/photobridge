@@ -11,7 +11,7 @@ fs.copyFileSync('scripts/r1851-upload-health-client.js','dist/web/photobridge-up
 fs.copyFileSync('scripts/r1851-upload-health-admin.html','dist/api/upload-health.html');
 let server=fs.readFileSync(serverFile,'utf8');
 if(!server.includes('PB1851UploadHealthRate')){
-  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql,observeUploadRequest} from './upload-health.mjs';\n"+server;
+  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql,observeUploadRequest,noteUploadVerification,noteUploadProvider} from './upload-health.mjs';\n"+server;
   const rateHelper=String.raw`
 const PB1851UploadHealthRate=new Map();
 function PB1851allowUploadHealth(actor){
@@ -69,10 +69,31 @@ async function api(req, res, url) {
 `;
   const pageAnchor="if(url.pathname==='/admin/error-monitor' && req.method==='GET'){";
   server=once(server,pageAnchor,adminPage+pageAnchor);
+  // Measure bytes at the existing local stat / object HEAD, never from the declared size.
+  const completeAnchor="        if (req.method === 'POST' && url.pathname === '/api/customer/uploads/complete') {";
+  const start=server.indexOf(completeAnchor),end=server.indexOf("\n    return sendJson(res, 404, { error: 'not_found' });",start);
+  if(start<0||end<0)throw Error('R1851 complete route boundary missing');
+  let complete=server.slice(start,end);
+  complete=once(complete,"if (!fs.existsSync(p))\n                    return sendJson(res, 400, { error: 'upload_missing' });","if (!fs.existsSync(p)) { noteUploadVerification(req,null,'missing'); return sendJson(res, 400, { error: 'upload_missing' }); }");
+  complete=once(complete,"const st = fs.statSync(p);","const st = fs.statSync(p); noteUploadVerification(req,st.size,'found');");
+  complete=once(complete,"if (expected && st.size !== expected)\n                    return sendJson(res, 400, { error: 'size_mismatch' });","if (expected && st.size !== expected) { noteUploadVerification(req,st.size,'size_mismatch'); return sendJson(res, 400, { error: 'size_mismatch' }); }");
+  complete=once(complete,"const st = await storageStat(row.object_key);","const st = await storageStat(row.object_key,req);");
+  complete=once(complete,"const actual = Number(st?.ContentLength || 0);","const actual = Number(st?.ContentLength || 0); if(st?.ContentLength!=null)noteUploadVerification(req,actual,'found');");
+  complete=once(complete,"if (expected && actual !== expected)\n                    return sendJson(res, 400, { error: 'size_mismatch' });","if (expected && actual !== expected) { if(st?.ContentLength!=null)noteUploadVerification(req,actual,'size_mismatch'); return sendJson(res, 400, { error: 'size_mismatch' }); }");
+  server=server.slice(0,start)+complete+server.slice(end);
+  server=once(server,'async function storageStat(key) {','async function storageStat(key,uploadTraceRequest) {');
+  server=once(server,"console.error('S3 stat failed', e);","if(uploadTraceRequest){noteUploadProvider(uploadTraceRequest,e);console.error('S3 stat failed during upload verification');}else console.error('S3 stat failed', e);");
   fs.writeFileSync(serverFile,server);
 }
 // Observability client loads after R1850 error handler and before the bundled UI.
-// Append to existing script tag, never monkey-patch the compiled application.
+// Supply the stable selection ID to the two existing web composer calls.
+const composer='dist/web/assets/index-UIRefine-v655-r84.js';
+let js=fs.readFileSync(composer,'utf8');
+if(!js.includes('clientFileId:String(Yn.id)')){
+  js=once(js,'orderId:sn.id,name:Un.file.name','orderId:sn.id,clientFileId:String(Yn.id),name:Un.file.name');
+  js=once(js,'orderId:P.id,name:tt.file.name','orderId:P.id,clientFileId:String(tt.id),name:tt.file.name');
+  fs.writeFileSync(composer,js);
+}
 function visit(directory){
   for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
     const file=directory+'/'+entry.name;

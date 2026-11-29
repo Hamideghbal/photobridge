@@ -63,8 +63,11 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
   let inserted=0;
   try{
     await client.query('BEGIN');
-    const orders=new Set(),fileIds=new Set();
-    for(const e of rows){
+    const orders=new Set();
+    for(const e of [...rows].sort((a,b)=>a.eventId.localeCompare(b.eventId))){
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[e.eventId]);
+      const prior=await client.query('SELECT id FROM upload_health_timeline_events WHERE id=$1',[e.eventId]);
+      if(prior.rowCount)continue;
       if(e.orderId&&!orders.has(e.orderId)){
         const result=await client.query('SELECT 1 FROM orders WHERE id=$1 AND customer_id=$2 AND lab_id=$3',[e.orderId,photographerId,labId]);
         // A failed upload can delete its draft before queued telemetry arrives.
@@ -76,7 +79,7 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
         const result=await client.query('SELECT 1 FROM order_files WHERE id=$1 AND customer_id=$2 AND lab_id=$3 AND ($4::uuid IS NULL OR order_id=$4)',[e.serverFileId,photographerId,labId,e.orderId]);
         // A deleted pending file must not erase the failure event.
         if(!result.rowCount)e.serverFileId=null;
-        else fileIds.add(e.serverFileId);
+        // The server file is checked against the actor, lab and order on every event.
       }
       const session=await client.query(
         `INSERT INTO upload_health_sessions(id,photographer_id,lab_id,order_id,client_kind)
@@ -122,11 +125,11 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
       const result=await client.query(
         `INSERT INTO upload_health_timeline_events
           (id,session_id,file_id,attempt_id,stage,state,category,error_code,http_status,
-           sent_bytes,total_bytes,duration_ms,online,order_id,server_file_id,source,observed_ms,last_progress_ms,end_event,provider_code,provider_request_id,verified_bytes)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+           sent_bytes,total_bytes,duration_ms,online,order_id,server_file_id,source,observed_ms,last_progress_ms,end_event,provider_code,provider_request_id,verified_bytes,verification,provider_http_status)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
          ON CONFLICT(id) DO NOTHING RETURNING id`,
         [e.eventId,e.sessionId,e.fileId,e.attemptId,e.stage,e.state,e.category,e.errorCode,
-          e.httpStatus,e.sentBytes,e.totalBytes,e.durationMs,e.online,e.orderId,e.serverFileId,source==='server'?'server':'browser',e.observedAt,e.lastProgressAt,e.endEvent,e.providerCode,e.providerRequestId,source==='server'?quantity(events[rows.indexOf(e)]?.verifiedBytes,MAX_BYTES):null]);
+          e.httpStatus,e.sentBytes,e.totalBytes,e.durationMs,e.online,e.orderId,e.serverFileId,source==='server'?'server':'browser',e.observedAt,e.lastProgressAt,e.endEvent,e.providerCode,e.providerRequestId,source==='server'?quantity(events[rows.indexOf(e)]?.verifiedBytes,MAX_BYTES):null,source==='server'&&['found','size_mismatch','missing','provider_error','local_received'].includes(events[rows.indexOf(e)]?.verification)?events[rows.indexOf(e)].verification:null,source==='server'?quantity(events[rows.indexOf(e)]?.providerHttpStatus,599):null]);
       inserted+=result.rowCount;
     }
     await client.query('COMMIT');
@@ -167,7 +170,8 @@ GROUP BY 1,2,3,4 ORDER BY events DESC,last_at DESC LIMIT 50`;
 export function observeUploadRequest(req,res,url,pool,auth){
   try{
     const p=url.pathname;
-    const stage=req.method==='POST'&&p==='/api/customer/uploads/presign'?'presign':
+    const stage=req.method==='PUT'&&/^\/api\/customer\/uploads\/local\/[0-9a-f-]+$/i.test(p)?'transfer':
+      req.method==='POST'&&p==='/api/customer/uploads/presign'?'presign':
       req.method==='POST'&&p==='/api/customer/uploads/complete'?'complete':
       req.method==='GET'&&/^\/api\/customer\/uploads\/status\/[0-9a-f-]+$/i.test(p)?'complete':
       req.method==='POST'&&/^\/api\/customer\/orders\/[0-9a-f-]+\/submit$/i.test(p)?'submit':null;
@@ -177,6 +181,7 @@ export function observeUploadRequest(req,res,url,pool,auth){
     if(!sessionId||!attemptId||(!fileId&&stage!=='submit'))return;
     const originalEnd=res.end;
     let evidence={};
+    const trace={};verificationByRequest.set(req,trace);
     res.end=function(chunk){
       try{
         if((typeof chunk==='string'||Buffer.isBuffer(chunk))&&Buffer.byteLength(chunk)<65536){
@@ -184,8 +189,8 @@ export function observeUploadRequest(req,res,url,pool,auth){
           evidence={serverFileId:stage==='presign'?uid(body.fileId):serverFileId,
             ready:body.ok===true&&!body.processing,
             processing:body.processing===true,
-            code:typeof body.error==='string'&&/^(upload_not_confirmed|upload_not_pending|file_not_found|forbidden|unauthorized|upload_request_timeout|print_jpeg_conversion_failed|invalid_file|storage_error)$/.test(body.error)?body.error:null,
-            verifiedBytes:Number.isSafeInteger(body.verifiedBytes)&&body.verifiedBytes>=0&&body.verifiedBytes<=MAX_BYTES?body.verifiedBytes:null};
+            code:typeof body.error==='string'&&/^(upload_not_confirmed|upload_not_pending|file_not_found|forbidden|unauthorized|upload_request_timeout|print_jpeg_conversion_failed|invalid_file|storage_error|upload_missing|size_mismatch|storage_not_configured|upload_not_configured|invalid_order|not_found|file_too_large|internal_error)$/.test(body.error)?body.error:null,
+            verifiedBytes:stage==='transfer'&&Number.isSafeInteger(body.bytes)&&body.bytes>=0&&body.bytes<=MAX_BYTES?body.bytes:null};
         }
       }catch{}
       return originalEnd.apply(this,arguments);
@@ -205,9 +210,29 @@ export function observeUploadRequest(req,res,url,pool,auth){
           eventId:randomUUID(),sessionId,attemptId,fileId,serverFileId:sf,orderId:row.order_id,stage,
           state:status>=200&&status<300?(stage==='complete'&&!evidence.ready?'unknown':'ok'):'failed',
           httpStatus:status,errorCode:evidence.code||(status>=400?'http_'+status:null),observedAt:at,
-          endEvent:'server_response',verifiedBytes:stage==='complete'&&evidence.ready?evidence.verifiedBytes:null
+          endEvent:'server_response',verifiedBytes:trace.verifiedBytes??evidence.verifiedBytes??null,verification:trace.verification||(stage==='transfer'&&evidence.verifiedBytes!=null?'local_received':null),providerCode:trace.providerCode,providerRequestId:trace.providerRequestId,providerHttpStatus:trace.providerHttpStatus
         }]});
       })().catch(()=>{}); // telemetry is strictly best effort; never rejects the upload
     });
+  }catch{}
+}
+
+const verificationByRequest=new WeakMap();
+export function noteUploadVerification(req,verifiedBytes,verification){
+  try{const trace=verificationByRequest.get(req);if(!trace)return;
+    if(Number.isSafeInteger(verifiedBytes)&&verifiedBytes>=0&&verifiedBytes<=MAX_BYTES)trace.verifiedBytes=verifiedBytes;
+    trace.verification=verification;
+  }catch{}
+}
+export function noteUploadProvider(req,error){
+  try{
+    const trace=verificationByRequest.get(req);if(!trace)return;
+    const meta=error?.$metadata;
+    if(Number.isInteger(meta?.httpStatusCode)&&meta.httpStatusCode>=100&&meta.httpStatusCode<=599){
+      trace.providerHttpStatus=meta.httpStatusCode;
+      trace.providerCode=String(error.name||error.Code||'');
+      trace.providerRequestId=typeof meta.requestId==='string'?meta.requestId:null;
+      trace.verification='provider_error';
+    }
   }catch{}
 }

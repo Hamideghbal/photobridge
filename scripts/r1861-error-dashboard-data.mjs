@@ -198,7 +198,7 @@ export async function getOrderTransferTimeline(pool, orderId) {
              e.error_code AS code, e.http_status, e.sent_bytes::text AS sent_bytes, s.client_kind AS client,
              e.file_id::text AS file_id,e.attempt_id::text AS attempt_id,COALESCE(e.server_file_id,hf.server_file_id)::text AS server_file_id,
              f.original_name AS file_name,e.total_bytes::text AS total_bytes,e.verified_bytes::text AS verified_bytes,
-             e.observed_ms,e.last_progress_ms,e.end_event,e.provider_code,e.provider_request_id,f.original_state AS current_file_state
+             e.observed_ms,e.last_progress_ms,e.end_event,e.provider_code,e.provider_request_id,f.original_state AS current_file_state,e.verification,e.provider_http_status
       FROM target o
       JOIN upload_health_sessions s ON s.lab_id=o.lab_id AND s.photographer_id=o.customer_id
       JOIN upload_health_timeline_events e ON e.session_id=s.id
@@ -208,7 +208,7 @@ export async function getOrderTransferTimeline(pool, orderId) {
       UNION ALL
       SELECT i.id, i.last_at, 'server', 'download', 'failed', i.payload->>'code',
              NULL, NULL, NULL,
-             NULL,NULL,f.id::text,f.original_name,NULL,NULL,NULL,NULL,NULL,NULL,NULL,f.original_state
+             NULL,NULL,f.id::text,f.original_name,NULL,NULL,NULL,NULL,NULL,NULL,NULL,f.original_state,NULL,NULL
       FROM target o
       JOIN application_error_incidents i ON i.last_at>=o.created_at
       JOIN files f ON f.id::text=i.payload->>'fileId'
@@ -226,7 +226,7 @@ export async function getOrderTransferTimeline(pool, orderId) {
   `, [orderId]);
   const order = rows[0];
   if (!order) throw Object.assign(new Error('order_not_found'), { status: 404 });
-  const events=order.events.slice(0,5000);return { ...order, events:events.map(e=>({...e,diagnosis:diagnoseTransferEvent(e)})), truncated:order.events.length>5000 };
+  const events=order.events.slice(0,5000);return { ...order, events:events.map(e=>({...e,diagnosis:diagnoseTransferEvent(e)})),attempts:summarizeTransferAttempts(events), truncated:order.events.length>5000 };
 }
 
 export function diagnoseTransferEvent(e){
@@ -234,12 +234,58 @@ export function diagnoseTransferEvent(e){
   if(e.state==='unknown')return e.code==='no_progress_45s'?'۴۵ ثانیه بدون پیشرفت گزارش‌شده؛ نتیجه نامشخص':'نتیجه نهایی هنوز تأیید نشده است';
   if(e.state==='aborted'||e.end_event==='abort')return 'رویداد لغو ثبت شد؛ علت لغو مشخص نیست';
   if(e.state!=='failed')return e.stage==='transfer'&&e.state==='ok'?'پاسخ موفق انتقال؛ تأیید مقصد جداگانه بررسی شود':'—';
+  if(e.verification==='size_mismatch')return 'فایل در مقصد یافت شد، ولی اندازهٔ اندازه‌گیری‌شده با مقدار مورد انتظار یکسان نیست';
+  if(e.verification==='missing')return 'سرور فایل را در مقصد محلی پیدا نکرد';
   if(e.provider_code==='ExpiredToken'||e.provider_code==='RequestExpired')return 'مجوز آپلود منقضی شد، طبق پاسخ قابل‌خواندن فضای ذخیره‌سازی';
   if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId'].includes(e.provider_code))return 'مجوز انتقال رد شد، طبق کد فضای ذخیره‌سازی';
   if(e.provider_code)return 'فضای ذخیره‌سازی کد '+e.provider_code+' گزارش کرد';
   if(e.end_event==='timeout')return 'رویداد timeout همان انتقال ثبت شد؛ منشأ تأخیر مشخص نیست';
   if(Number(e.http_status)===0&&e.http_status!=null)return 'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست';
   if(e.stage==='presign')return 'درخواست مجوز ناموفق بود؛ مدرک: HTTP '+(e.http_status??'نامشخص');
+  if(e.stage==='complete'&&e.verification==='found')return 'فایل در مقصد پیدا شد، اما تأیید دریافت ناموفق بود';
   if(e.stage==='complete')return 'تأیید دریافت ناموفق بود؛ رسیدن فایل به مقصد نیازمند شاهد مستقل است';
   return 'مرحله ناموفق؛ مدرک: '+(e.http_status==null?'کد ثبت‌شده':'HTTP '+e.http_status);
+}
+
+export function summarizeTransferAttempts(events){
+  const files=new Map();
+  const time=e=>Number(e.observed_ms)||Date.parse(e.at)||0;
+  const serverReady=e=>e.source==='server'&&e.stage==='complete'&&e.state==='ok';
+  for(const e of events){
+    if(!e.file_id||!e.attempt_id||e.source==='legacy')continue;
+    if(!files.has(e.file_id))files.set(e.file_id,new Map());
+    const attempts=files.get(e.file_id);
+    if(!attempts.has(e.attempt_id))attempts.set(e.attempt_id,[]);
+    attempts.get(e.attempt_id).push(e);
+  }
+  const output=[];
+  for(const [fileId,attempts] of files){
+    const all=[...attempts.values()].flat();
+    const name=all.find(e=>e.file_name)?.file_name||null;
+    const items=[...attempts].map(([attemptId,rows])=>{
+      const ordered=[...rows].sort((a,b)=>time(a)-time(b));
+      const first=ordered.find(e=>e.source==='browser'&&e.state==='started')||ordered[0];
+      const failed=ordered.filter(e=>e.state==='failed'||e.state==='aborted');
+      const ready=ordered.find(serverReady);
+      const failure=[...failed].reverse().sort((a,b)=>Number(!!(b.provider_code||b.verification||b.end_event==='timeout'))-Number(!!(a.provider_code||a.verification||a.end_event==='timeout')))[0];
+      const rank={presign:1,transfer:2,complete:3};
+      const confirmed=ordered.filter(e=>e.state==='ok').sort((a,b)=>(rank[b.stage]||0)-(rank[a.stage]||0))[0];
+      const max=(key)=>{const values=rows.filter(e=>e[key]!=null).map(e=>Number(e[key]));return values.length?Math.max(...values):null;};
+      return {fileId,attemptId,fileName:name,serverFileId:ordered.find(e=>e.server_file_id)?.server_file_id||null,
+        startedAt:time(first),lastProgressAt:max('last_progress_ms'),browserBytes:max('sent_bytes'),
+        verifiedBytes:ordered.filter(e=>e.source==='server'&&e.verified_bytes!=null).at(-1)?.verified_bytes??null,
+        lastConfirmedStage:ready?'complete':confirmed?.stage||null,lastConfirmedSource:ready?'server':confirmed?.source||null,
+        failureStage:failure?.stage||null,diagnosis:failure?diagnoseTransferEvent(failure):null,
+        failureAt:failure?time(failure):null,readyAt:ready?time(ready):null,
+        state:ready?'confirmed':failure?'failed':'unknown',laterAttemptId:null};
+    }).sort((a,b)=>a.startedAt-b.startedAt);
+    for(const item of items){
+      if(item.state==='failed'){
+        const later=items.find(x=>x.attemptId!==item.attemptId&&x.startedAt>item.startedAt&&x.state==='confirmed'&&x.readyAt>=item.startedAt);
+        if(later)item.laterAttemptId=later.attemptId;
+      }
+      output.push(item);
+    }
+  }
+  return output.sort((a,b)=>a.startedAt-b.startedAt);
 }

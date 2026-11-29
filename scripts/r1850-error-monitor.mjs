@@ -43,7 +43,7 @@ export function createErrorMonitor({ directory, alert, shouldAlert = () => true,
     await fs.mkdir(directory, { recursive: true, mode: 0o700 });
     try {
       const lines = [];for(const name of [file+'.previous',file]){try{lines.push(...(await fs.readFile(name,'utf8')).split('\n').slice(-2001));}catch(e){if(e.code!=='ENOENT')throw e;}}
-      for (const line of lines) { try { const row = JSON.parse(line); if (/^PB-[A-F0-9]{16}$/.test(row.id)) incidents.set(row.fingerprint, row); external.set(row.id,row); } catch {} }
+      for (const line of lines) { try { const row = JSON.parse(line); if (/^PB-[A-F0-9]{16}$/.test(row.id)) {incidents.set(row.fingerprint, row); external.set(row.id,row);} } catch {} }
       while (incidents.size > 500) incidents.delete(incidents.keys().next().value);
       while (external.size > 500)external.delete(external.keys().next().value);
       alertTimes = [...incidents.values()].map(r=>r.alertAttemptAt||0).filter(t=>now()-t<3600000);

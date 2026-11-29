@@ -16,7 +16,10 @@
   queue=Array.isArray(saved(eventKey))?saved(eventKey).slice(-120):[];
   history=Array.isArray(saved(historyKey))?saved(historyKey).slice(-120):[];
   function online(){return navigator.onLine!==false;}
-  function sessionFor(order){if(!order)return session.id;if(!orderSessions.has(order))orderSessions.set(order,uuid());return orderSessions.get(order);}
+  var savedMeta=saved('pb1851-trace-v2');
+  try{if(savedMeta&&Date.now()-savedMeta.at<86400000){orderSessions=new Map(savedMeta.orders);byLogicalFile=new Map(savedMeta.logical);byServerFile=new Map(savedMeta.files);}}catch(_){}
+  function saveMeta(){store('pb1851-trace-v2',{at:Date.now(),orders:[...orderSessions].slice(-200),logical:[...byLogicalFile].slice(-500),files:[...byServerFile].slice(-500)});}
+  function sessionFor(order){if(!order)return session.id;if(!orderSessions.has(order)){orderSessions.set(order,uuid());saveMeta();}return orderSessions.get(order);}
   function emit(stage,state,extra){try{
     extra=extra||{};
     var ev={eventId:uuid(),sessionId:extra.sessionId||sessionFor(extra.orderId||null),stage:stage,state:state,client:innerWidth<700?'mobile':'web',
@@ -95,7 +98,7 @@
   }
   function exportDiagnostics(){
     var data={version:'r1851',sessionId:session.id,exportedAt:new Date().toISOString(),
-      events:history.map(function(e){return {eventId:e.eventId,stage:e.stage,state:e.state,
+      events:history.map(function(e){return {eventId:e.eventId,sessionId:e.sessionId,orderId:e.orderId,fileId:e.fileId,attemptId:e.attemptId,serverFileId:e.serverFileId,observedAt:e.observedAt,lastProgressAt:e.lastProgressAt,endEvent:e.endEvent,providerCode:e.providerCode,providerRequestId:e.providerRequestId,stage:e.stage,state:e.state,
         errorCode:e.errorCode,httpStatus:e.httpStatus,durationMs:e.durationMs,
         totalBytes:e.totalBytes,sentBytes:e.sentBytes,online:e.online};})};
     var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -127,7 +130,7 @@
   }
   function transferAttempt(meta){
     if(meta.transferStarted){meta.attemptId=uuid();} // another actual PUT, same logical file
-    meta.transferStarted=true;
+    meta.transferStarted=true;saveMeta();
     return {...meta};
   }
   function tracedInit(input,init,meta){
@@ -147,7 +150,7 @@
       signed=transferAttempt(signed);var putAttemptId=signed.attemptId,putStart=performance.now();
       show('در حال انتقال فایل به لابراتوار…',NaN,false);
       emit('transfer','started',{...signed,attemptId:putAttemptId,totalBytes:signed.bytes});
-      return nativeFetch(input,init).then(function(response){
+      return nativeFetch(input,url.origin===location.origin?tracedInit(input,init,signed):init).then(function(response){
         emit('transfer',response.ok?'ok':'failed',{...signed,attemptId:putAttemptId,
           httpStatus:response.status,durationMs:Math.round(performance.now()-putStart),
           totalBytes:signed.bytes,sentBytes:null,endEvent:'fetch_resolved',
@@ -171,9 +174,9 @@
     var existing=fileMeta(body.fileId||statusFile);
     var order=body.orderId||existing?.orderId||(stage==='submit'?url.pathname.split('/')[4]:null)||(stage==='presign'?orderId:null);
     var explicit=body.clientFileId||body.fileId;
-    var logicalKey=order&&typeof explicit==='string'&&/^[0-9a-f-]{36}$/i.test(explicit)?order+':'+explicit:null;
+    var logicalKey=order&&typeof explicit==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(explicit)?order+':'+explicit:null;
     var logicalFileId=existing?.fileId||(stage==='presign'?(logicalKey&&byLogicalFile.get(logicalKey)||uuid()):null);
-    if(logicalKey&&logicalFileId)byLogicalFile.set(logicalKey,logicalFileId);
+    if(logicalKey&&logicalFileId){byLogicalFile.set(logicalKey,logicalFileId);saveMeta();}
     var attemptId=stage==='complete'&&existing?.attemptId||uuid();
     var trace={sessionId:existing?.sessionId||sessionFor(order),attemptId,fileId:logicalFileId,orderId:order,serverFileId:existing?.serverFileId||statusFile||null};
     emit(stage,'started',trace);
@@ -186,7 +189,7 @@
       if(stage==='presign'&&response.ok&&data?.fileId){
         var meta={fileId:logicalFileId,serverFileId:data.fileId,sessionId:trace.sessionId,attemptId:attemptId,transferStarted:false,
           orderId:order,bytes:Number.isSafeInteger(body.bytes)?body.bytes:null};
-        byServerFile.set(data.fileId,meta);
+        byServerFile.set(data.fileId,meta);saveMeta();
         if(data.uploadUrl)bySignedUrl.set(data.uploadUrl,meta);
         if(bySignedUrl.size>250)bySignedUrl.delete(bySignedUrl.keys().next().value);
       }
@@ -209,12 +212,13 @@
     var value=String(url||''),meta=bySignedUrl.get(value);
     if(!meta){try{meta=bySignedUrl.get(new URL(value,location.href).href);}catch(_){}}
     this.__pb1851=String(method).toUpperCase()==='PUT'?meta||null:null;
+    this.__pb1851Local=false;try{this.__pb1851Local=new URL(value,location.href).origin===location.origin;}catch(_){}
     return nativeOpen.apply(this,arguments);
   };
   XMLHttpRequest.prototype.send=function(){
     var meta=this.__pb1851;
     if(!meta)return nativeSend.apply(this,arguments);
-    var xhr=this;meta=transferAttempt(meta);var attemptId=meta.attemptId,begin=performance.now(),lastQuarter=-1,finished=false,lastBytes=0,lastTotal=meta.bytes,lastProgress=begin,lastProgressAt=null,stallReported=false,terminalCode='';
+    var xhr=this;meta=transferAttempt(meta);if(this.__pb1851Local){try{for(var pair of [['session',meta.sessionId],['attempt',meta.attemptId],['file',meta.fileId],['server-file',meta.serverFileId],['order',meta.orderId]])if(pair[1])xhr.setRequestHeader('x-pb-upload-'+pair[0],pair[1]);}catch(_){}}var attemptId=meta.attemptId,begin=performance.now(),lastQuarter=-1,finished=false,lastBytes=0,lastTotal=meta.bytes,lastProgress=begin,lastProgressAt=null,stallReported=false,terminalCode='';
     active=meta;
     show('در حال انتقال فایل به لابراتوار… ۰٪',0,false);
     emit('transfer','started',{...meta,attemptId,totalBytes:meta.bytes});

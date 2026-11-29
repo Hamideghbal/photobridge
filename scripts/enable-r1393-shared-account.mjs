@@ -42,7 +42,7 @@ if(!s.includes('/* R1393 shared business credentials */')){
  s=section(s,"    if (req.method === 'POST' && url.pathname === '/api/auth/complete-password-change') {", "    if (req.method === 'POST' && url.pathname === '/api/auth/logout')",r=>once(r,"await c.query(`UPDATE users SET password_hash=$2,force_password_change=false,updated_at=now() WHERE id=$1`, [a.userId, passwordHash(newPassword)]);","await setSharedPassword(c,a.userId,passwordHash(newPassword),{expectedHash:current.password_hash});"));
  // Common owner recovery can be reached even before choosing a new business role.
  s=once(s,"['admin', 'lab', 'photographer', 'rental'].includes(portal)","['admin', 'lab', 'photographer', 'rental','account'].includes(portal)");
- s=once(s,'async function resolvePasswordResetUser(portal, mobile) {',"async function resolvePasswordResetUser(portal, mobile) {\n    if(portal==='account')return await sharedResetIdentity(pool,mobile);");
+ s=once(s,'async function resolvePasswordResetUser(portal, mobile, db = pool) {',"async function resolvePasswordResetUser(portal, mobile, db = pool) {\n    if(portal==='account')return await sharedResetIdentity(db,mobile);");
  // A lab operator must not reset another owner's new shared account password.
  s=section(s,"        if (resetCustomerPassword && req.method === 'POST') {",'        const cm =',r=>{const a=r.indexOf('            const b =');return r.slice(0,a)+"            return sendJson(res,409,{error:'account_owner_password_reset_required',message:'رمز حساب بین نقش‌ها مشترک است؛ مالک شماره باید از بازیابی رمز و تأیید پیامکی استفاده کند.'});\n        }\n"});
  // Retain shared identities and sessions when one lab is deleted or suspended.

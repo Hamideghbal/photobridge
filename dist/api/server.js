@@ -6597,8 +6597,8 @@ async function completePublicPhotographerSignupVerification(challengeId, code, w
     await provisionPhotographerOptionalServices(postCommit.userId, welcomeCredit);
     return { userId: postCommit.userId, name: postCommit.resolvedName, mobile: postCommit.mobile, invite: postCommit.inv, reusedExisting: postCommit.reusedExisting, labId: postCommit.core.activeLabId, activeLabServiceOnly: Boolean(postCommit.core.activeLabServiceOnly), standaloneId: postCommit.core.standaloneId, accounting: postCommit.accounting || null };
 }
-async function resolvePasswordResetUser(portal, mobile) {
-    const q = await pool.query(`SELECT u.id,u.name,u.mobile,u.platform_role,u.active,u.photographer_enabled,pp.studio_name photographer_name FROM users u LEFT JOIN photographer_profiles pp ON pp.user_id=u.id WHERE u.active=true AND u.mobile IS NOT NULL`);
+async function resolvePasswordResetUser(portal, mobile, db = pool) {
+    const q = await db.query(`SELECT u.id,u.name,u.mobile,u.platform_role,u.active,u.photographer_enabled,pp.studio_name photographer_name FROM users u LEFT JOIN photographer_profiles pp ON pp.user_id=u.id WHERE u.active=true AND u.mobile IS NOT NULL`);
     const matching = q.rows.filter((r) => normalizeMobile(String(r.mobile || '')) === mobile);
     const selected = [];
     for (const u of matching) {
@@ -6610,12 +6610,12 @@ async function resolvePasswordResetUser(portal, mobile) {
         if (portal === 'photographer' && !u.photographer_enabled)
             continue;
         if (portal === 'rental') {
-            const rq = await pool.query(`SELECT m.shop_id FROM equipment_rental_shop_memberships m WHERE m.user_id=$1 AND m.role='shop_admin' AND m.active=true ORDER BY m.created_at LIMIT 2`, [u.id]);
+            const rq = await db.query(`SELECT m.shop_id FROM equipment_rental_shop_memberships m WHERE m.user_id=$1 AND m.role='shop_admin' AND m.active=true ORDER BY m.created_at LIMIT 2`, [u.id]);
             if (rq.rowCount) selected.push({ ...u, rental_shop_id: rq.rows[0].shop_id });
             continue;
         }
         const role = portal === 'lab' ? 'lab_admin' : 'customer';
-        const mq = await pool.query(`SELECT m.lab_id FROM lab_memberships m JOIN labs l ON l.id=m.lab_id WHERE m.user_id=$1 AND m.role=$2 AND m.active=true AND ($2::text<>'customer' OR l.service_only=true OR (l.active=true AND COALESCE(l.suspended,false)=false AND (l.active_from IS NULL OR l.active_from<=now()) AND (l.active_until IS NULL OR l.active_until>=now()))) ORDER BY l.service_only DESC,m.created_at LIMIT 2`, [u.id, role]);
+        const mq = await db.query(`SELECT m.lab_id FROM lab_memberships m JOIN labs l ON l.id=m.lab_id WHERE m.user_id=$1 AND m.role=$2 AND m.active=true AND ($2::text<>'customer' OR l.service_only=true OR (l.active=true AND COALESCE(l.suspended,false)=false AND (l.active_from IS NULL OR l.active_from<=now()) AND (l.active_until IS NULL OR l.active_until>=now()))) ORDER BY l.service_only DESC,m.created_at LIMIT 2`, [u.id, role]);
         if (mq.rowCount)
             selected.push({ ...u, name: portal === 'photographer' ? String(u.photographer_name || u.name || 'عکاسی') : u.name, lab_id: mq.rows[0].lab_id });
     }
@@ -14688,8 +14688,7 @@ async function api(req, res, url) {
             c.release();
         }
     }
-    if (req.method === 'POST' && url.pathname === '/api/auth/password-reset/request') {
-        const b = await bodyJson(req), portal = String(b.portal || ''), mobile = normalizeMobile(String(b.mobile || ''));
+    const requestPasswordReset = async (portal, mobile, photographerId = null) => {
         if (!['admin', 'lab', 'photographer', 'rental'].includes(portal))
             return sendJson(res, 400, { error: 'invalid_portal' });
         if (!/^09\d{9}$/.test(mobile))
@@ -14697,30 +14696,71 @@ async function api(req, res, url) {
         const cfg = await resolvedSMSSettings();
         if (!cfg.configured)
             return sendJson(res, 503, { error: 'sms_not_configured' });
-        const recent = await pool.query(`SELECT count(*)::int count FROM password_reset_challenges WHERE mobile=$1 AND portal=$2 AND created_at>now()-interval '10 minutes'`, [mobile, portal]);
-        if (Number(recent.rows[0]?.count || 0) >= 3)
-            return sendJson(res, 429, { error: 'otp_rate_limited' });
-        const ipHash = requestIpHash(req), ipRecent = await pool.query(`SELECT count(*)::int count FROM password_reset_challenges WHERE request_ip_hash=$1 AND created_at>now()-interval '10 minutes'`, [ipHash]);
-        if (Number(ipRecent.rows[0]?.count || 0) >= 12)
-            return sendJson(res, 429, { error: 'otp_rate_limited' });
-        const user = await resolvePasswordResetUser(portal, mobile);
-        if (user === 'ambiguous')
-            return sendJson(res, 409, { error: 'mobile_ambiguous' });
-        if (!user)
-            return sendJson(res, 404, { error: 'mobile_not_found' });
+        const ipHash = requestIpHash(req);
         const id = crypto.randomUUID(), code = String(crypto.randomInt(100000, 1000000));
-        await pool.query(`UPDATE password_reset_challenges SET status='expired' WHERE user_id=$1 AND portal=$2 AND status='pending'`, [user.id, portal]);
-        await pool.query(`INSERT INTO password_reset_challenges(id,user_id,mobile,portal,provider,code_hash,request_ip_hash,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '5 minutes')`, [id, user.id, mobile, portal, cfg.provider, otpCodeHash(id, code), ipHash]);
+        let user;
+        const c = await pool.connect();
         try {
-            await sendSms({ mobile, message: withWebOtpHint(`کد بازیابی رمز PhotoBridge: ${code}\nاین کد تا ۵ دقیقه معتبر است.`, code), purpose: 'password_reset_otp', eventKey: 'password_reset', userId: user.id, labId: user.lab_id || null });
+            await c.query('BEGIN');
+            // Serialize requests for the same recipient or source before checking the existing limits.
+            await c.query('SELECT pg_advisory_xact_lock(1, hashtext($1))', [mobile]);
+            await c.query('SELECT pg_advisory_xact_lock(2, hashtext($1))', [ipHash]);
+            const recent = await c.query(`SELECT count(*)::int count FROM password_reset_challenges WHERE mobile=$1 AND portal=$2 AND created_at>now()-interval '10 minutes'`, [mobile, portal]);
+            const ipRecent = await c.query(`SELECT count(*)::int count FROM password_reset_challenges WHERE request_ip_hash=$1 AND created_at>now()-interval '10 minutes'`, [ipHash]);
+            if (Number(recent.rows[0]?.count || 0) >= 3 || Number(ipRecent.rows[0]?.count || 0) >= 12) {
+                await c.query('ROLLBACK');
+                return sendJson(res, 429, { error: 'otp_rate_limited' });
+            }
+            user = await resolvePasswordResetUser(portal, mobile, c);
+            if (!user || user === 'ambiguous' || (photographerId && user.id !== photographerId.toLowerCase())) {
+                await c.query('ROLLBACK');
+                return sendJson(res, user ? 409 : 404, { error: user ? 'mobile_ambiguous' : 'mobile_not_found' });
+            }
+            await c.query(`UPDATE password_reset_challenges SET status='expired' WHERE user_id=$1 AND portal=$2 AND status='pending'`, [user.id, portal]);
+            await c.query(`INSERT INTO password_reset_challenges(id,user_id,mobile,portal,provider,code_hash,request_ip_hash,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '5 minutes')`, [id, user.id, mobile, portal, cfg.provider, otpCodeHash(id, code), ipHash]);
+            await c.query('COMMIT');
+        }
+        catch (e) {
+            await c.query('ROLLBACK').catch(() => { });
+            throw e;
+        }
+        finally {
+            c.release();
+        }
+        const message = `کد بازیابی رمز PhotoBridge: ${code}\nاین کد تا ۵ دقیقه معتبر است.`;
+        const resetLink = photographerId ? `\n${PUBLIC_APP_URL}/photographer/login#reset=${id}` : '';
+        try {
+            await sendSms({ mobile, message: withWebOtpHint(message + resetLink, code), purpose: 'password_reset_otp', eventKey: 'password_reset', userId: user.id, labId: user.lab_id || null });
         }
         catch (e) {
             await pool.query(`UPDATE password_reset_challenges SET status='failed' WHERE id=$1`, [id]).catch(() => { });
             console.error('Password reset SMS failed', e?.message);
             return sendJson(res, 502, { error: e?.message === 'sms_not_configured' ? 'sms_not_configured' : 'sms_send_failed' });
         }
+        if (photographerId) {
+            await audit(a.userId, user.lab_id || undefined, 'platform_admin.photographer_reset_sms_sent', 'user', user.id).catch(() => { });
+            return sendJson(res, 200, { ok: true });
+        }
         await audit(user.id, user.lab_id || undefined, 'password_reset.otp_sent', 'user', user.id, { portal }).catch(() => { });
         return sendJson(res, 200, { ok: true, challengeId: id, expiresIn: 300 });
+    };
+    if (req.method === 'POST' && url.pathname === '/api/auth/password-reset/request') {
+        const b = await bodyJson(req);
+        return requestPasswordReset(String(b.portal || ''), normalizeMobile(String(b.mobile || '')));
+    }
+    const adminResetSms = req.method === 'POST' && url.pathname.match(/^\/api\/admin\/photographers\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/password-reset-sms$/i);
+    if (adminResetSms) {
+        if (!requireRole(a, 'platform_admin'))
+            return sendJson(res, 403, { error: 'forbidden' });
+        if (!/^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type'] || '')))
+            return sendJson(res, 415, { error: 'json_required' });
+        const target = await pool.query(`SELECT u.id,u.mobile FROM users u
+            JOIN photographer_profiles pp ON pp.user_id=u.id
+            WHERE u.id=$1 AND u.active=true AND u.photographer_enabled=true
+              AND u.account_deleted_at IS NULL AND u.platform_role<>'platform_admin'`, [adminResetSms[1]]);
+        if (!target.rowCount)
+            return sendJson(res, 404, { error: 'photographer_not_found' });
+        return requestPasswordReset('photographer', normalizeMobile(String(target.rows[0].mobile || '')), adminResetSms[1]);
     }
     if (req.method === 'POST' && url.pathname === '/api/auth/password-reset/verify') {
         const b = await bodyJson(req), id = String(b.challengeId || ''), code = normalizeDigits(String(b.code || '')).replace(/\D/g, '');

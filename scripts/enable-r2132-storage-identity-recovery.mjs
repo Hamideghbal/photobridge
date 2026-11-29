@@ -12,6 +12,9 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const readEnd=source.indexOf('\n  choose:async()=>',readStart);
   if(readStart<0||readEnd<0)throw Error('R2132 storage panel read missing');
   source=source.slice(0,readStart)+'  read:pb2132ReadPanel,'+source.slice(readEnd);
+  // The existing browser root guard otherwise returns null before the panel can
+  // see a missing primary marker. Only the verified-backup path can restore it.
+  source=once(source,"return await pb1395FolderId(root)===target.folderId?root:null","return await pb2132GuardIdentity(root,target)");
   const a="const pairFolderId=await pb1395FolderId(root,true);Uc();";
   source=once(source,a,"Uc();const identity=await pb2132SelectIdentity(root,await pb2132LiveTarget());const pairFolderId=identity.id;");
   source=once(source,"{pairFolderId,name:root.displayPath||root.name,kind:window.pbNativeFolder?'native':'browser'}","{pairFolderId,name:root.displayPath||root.name,kind:window.pbNativeFolder?'native':'browser',expectedPairRevision:identity.expectedPairRevision,expectedPairFolderId:identity.expectedPairFolderId}");

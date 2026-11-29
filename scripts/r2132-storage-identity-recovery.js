@@ -114,3 +114,10 @@ async function pb2132ReadPanel(){
  }catch{result.isThisDevice=false;result.message='خواندن یا بررسی شناسه پوشه موقتاً ناموفق بود؛ مسیر قبلی حفظ شده است.';}
  return {root:current,state:result};
 }
+
+async function pb2132GuardIdentity(root,target){
+ try{
+  const result=await pb2132Check(root,target);
+  return result.kind==='valid'||result.kind==='restored'?root:null;
+ }catch{return null;}
+}

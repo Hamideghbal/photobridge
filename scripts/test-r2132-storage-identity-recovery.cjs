@@ -60,7 +60,7 @@ test('native filesystem restores missing marker exclusively, preserves mismatch 
 test('final web and native payload carry recovery code and correct hashes',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const asset='assets/index-UIRefine-v655-r84.js',text=fs.readFileSync(root+'/'+asset,'utf8');
-  assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));
+  assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('return await pb2132GuardIdentity(root,target)'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));
   if(root.endsWith('lab-desktop-ui')){const m=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));const hash=v=>crypto.createHash('sha256').update(v).digest('hex');for(const name of [asset,'index.html'])assert.equal(m.files.find(f=>f.name===name).sha256,hash(fs.readFileSync(root+'/'+name)));assert.equal(m.build,hash(JSON.stringify(m.files)));}
  }
 });
@@ -71,4 +71,13 @@ test('a genuinely new empty folder requires a separate explicit confirmation',as
  f.ctx.pb1395FolderId=async(root,create)=>{assert.equal(create,true);return other;};
  const selected=await f.ctx.pb2132SelectIdentity(f.root,pair);
  assert.equal(selected.id,other);assert.equal(prompts,2);assert.equal(selected.expectedPairRevision,undefined);
+});
+
+test('browser root guard recovers before hiding the verified shared folder',async()=>{
+ const f=fixture({[backup]:json(id)});
+ assert.equal(await f.ctx.pb2132GuardIdentity(f.root,pair),f.root);
+ assert.equal(f.disk.get(marker),json(id));
+ f.disk.set(marker,json(other));
+ assert.equal(await f.ctx.pb2132GuardIdentity(f.root,pair),null);
+ assert.equal(f.disk.get(marker),json(other));
 });

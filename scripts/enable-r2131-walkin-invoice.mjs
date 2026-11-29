@@ -80,7 +80,10 @@ export function patchIntake(source) {
   const startSaving = "busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';\n  try{";
   // Initialize a single submission-scope targets array before native hooks.
   const targetDeclaration = 'const targets=[],names=new Set();';
-  source = replaceOnce(source,targetDeclaration,'');
+  // The separate offline outbox replay has its own targets array; leave it alone.
+  const submitStart=source.indexOf(startSaving);
+  if(submitStart<0)throw Error('R2131 submit storage boundary missing');
+  source=source.slice(0,submitStart)+replaceOnce(source.slice(submitStart),targetDeclaration,'');
   source = replaceOnce(source,startSaving,startSaving+"\n   const targets=[],names=new Set();\n   if(albumMode||!verifiedTargets){");
   source = replaceOnce(source, "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});",
     "completedIds:entries.map(x=>x.fileId),remaining:0,lastError:null,localComplete:true});\n   verifiedTargets=targets;\n   }else{\n    for(const target of verifiedTargets)targets.push(target);\n   }");
@@ -158,6 +161,11 @@ ${confirmation}
 
 // Compatibility contract for the existing Windows offline-intake adapter.
 export function assertNativeIntakeCompatibility(source) {
+  if (!source.includes('await labOutboxSave(bootstrap,clientOrderId,'))
+    throw Error('R2131 native offline order queue missing');
+  const start=source.indexOf("busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';");
+  if(start<0)throw Error('R2131 submit storage boundary missing');
+  source=source.slice(start);
   for (const anchor of [
     'await window.pb1466IntakeMove.prepare(targets);',
     'await window.pb1466IntakeMove.verify(targets);',
@@ -176,8 +184,6 @@ export function assertNativeIntakeCompatibility(source) {
       !source.includes('verifiedTargets=targets;\n   }else{\n    for(const target of verifiedTargets)targets.push(target);\n   }') ||
       source.indexOf('verifiedTargets=targets;') > source.indexOf(finish))
     throw Error('R2131 native targets must have a single initialized scope before storage and finalization');
-  if (!source.includes('await labOutboxSave(bootstrap,clientOrderId,'))
-    throw Error('R2131 native offline order queue missing');
 }
 
 function write(file, source) {

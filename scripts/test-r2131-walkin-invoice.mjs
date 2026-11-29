@@ -129,7 +129,8 @@ test('Windows 1.0.168 exact compatibility hooks remain executable in the final h
     'const moveResult=await window.pb1466IntakeMove.finish(targets);',
     'const moveResult=await window.pb1466IntakeMove.finish(verifiedTargets);')),/offline_intake_ui_incompatible/);
   const declaration='const targets=[],names=new Set();';
-  assert.equal((source.match(/\b(?:const|let|var)\s+targets\s*=/g)||[]).length,1);
+  const submitSource=source.slice(source.indexOf("busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';"));
+  assert.equal((submitSource.match(/\b(?:const|let|var)\s+targets\s*=/g)||[]).length,1);
   assert.throws(()=>assertNativeIntakeCompatibility(source.replace(
     'const moveResult=await window.pb1466IntakeMove.finish(targets);',
     'const targets=verifiedTargets;\n   const moveResult=await window.pb1466IntakeMove.finish(targets);')),/single initialized scope/);
@@ -156,4 +157,6 @@ test('Windows 1.0.168 exact compatibility hooks remain executable in the final h
   assert.equal(calls,1);assert.equal(probes,2);
   assert.match(source,/if\(albumMode\|\|!verifiedTargets\)/);
   assert.match(source,/await labOutboxSave\(bootstrap,clientOrderId/);
+  const outbox=source.slice(0,source.indexOf("busy(true);error.textContent='در حال ذخیره روی هارد و ثبت سفارش…';"));
+  assert(outbox.includes(declaration),'offline replay retains its independent targets array');
 });

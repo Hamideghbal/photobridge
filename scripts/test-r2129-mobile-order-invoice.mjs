@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import {patchOrders,patchHome,patchHtml,css} from './enable-r2129-mobile-order-invoice.mjs';
+test('R2129 final order card has mobile invoice next to details; existing desktop button retained',()=>{
+ const p='dist/web/assets/index-UIRefine-v655-r84.js',s=fs.readFileSync(p,'utf8');
+ assert.match(s,/children:"جزئیات"\}\), \(a!=="completed"\|\|De.invoice_id\)&&e.jsx\("button",\{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id/);
+ assert.ok(s.includes('pb2129LegacyInvoice'));
+ assert.ok(s.includes('new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}})'));
+ assert.ok(s.includes('let count=Math.min(Ce.length,8)'));
+ assert.equal(patchOrders(s),s);
+ assert.match(css,/@media\(max-width:820px\)/);
+ assert.match(css,/\.pb2129LegacyInvoice\{display:none!important\}/);
+ for(const [ext,decode] of [['.br',zlib.brotliDecompressSync],['.gz',zlib.gunzipSync]])if(fs.existsSync(p+ext))assert.equal(decode(fs.readFileSync(p+ext)).toString(),s);
+});
+test('R2129 home status is concurrent without removing wallet, pilot or status checks',()=>{
+ const s=fs.readFileSync('dist/api/server.js','utf8');
+ assert.ok(s.includes('Promise.all([photographerWalletSnapshot(a.userId), simplePrintUploadPilotEnabled(a.userId), labOpenStatus(labId)])'));
+ assert.ok(s.includes('profile: profile.rows[0] || {}, status: openStatus, prices:'));
+ assert.equal(patchHome(s),s);
+});
+test('R2129 mobile HTML uses versioned bundle and scoped CSS',()=>{
+ const p='dist/web/index.html',s=fs.readFileSync(p,'utf8');
+ assert.ok(s.includes('id="pb2129MobileInvoiceStyle"'));
+ assert.ok(s.includes('mobileInvoice=r2129'));
+ assert.equal(patchHtml(s),s);
+});

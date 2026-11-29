@@ -1663,3 +1663,7 @@ runR1314(process.execPath,['--test','scripts/test-r2127-linked-photographer-resp
 
 // R2128: open Gallery in the existing mobile photographer app and bound its list reads.
 await deployStep('./enable-r2128-photographer-gallery-navigation.mjs', true);
+
+// R2129: mobile order invoice and photographer lab first paint after final writers.
+await deployStep('./enable-r2129-mobile-order-invoice.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2129-mobile-order-invoice.mjs'],{stdio:'inherit'});

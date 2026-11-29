@@ -1675,3 +1675,7 @@ runR1314(process.execPath,['--test','scripts/test-r2130-mobile-photographer-resp
 // R2131: issue local photo invoices after verified storage and publish shared intake status.
 await deployStep('./enable-r2131-walkin-invoice.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2131-walkin-invoice.mjs'],{stdio:'inherit'});
+
+// R2132: recover paired storage identity without changing existing registrations.
+await deployStep('./enable-r2132-storage-identity-recovery.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2132-storage-identity-recovery.cjs'],{stdio:'inherit'});

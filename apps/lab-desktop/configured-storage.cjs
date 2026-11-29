@@ -2,6 +2,48 @@
 const path=require('node:path'),crypto=require('node:crypto');
 const fail=(code,message,status=400)=>Object.assign(Error(message),{code,status});
 function configuredPath(value){const raw=String(value||'').trim().replace(/\//g,'\\'),parts=raw.slice(3).split('\\').filter(Boolean);if(raw.length>240||!/^[A-Za-z]:\\/.test(raw)||!parts.length||parts.some(p=>p==='.'||p==='..'||/[<>:"|?*\x00-\x1f]/.test(p)||/[ .]$/.test(p)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)))throw fail('storage_path_invalid','مسیر سایت معتبر نیست؛ یک پوشهٔ کامل روی هارد ویندوز تعیین کنید.');return raw[0].toUpperCase()+path.win32.normalize(raw).slice(1).replace(/\\$/,'');}
+const markerName='.photobridge-folder-id.json',backupName='.photobridge-folder-id.backup.json';
+const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+async function readIdentity(io,file){
+ try{
+  const text=await io.readFile(file,'utf8');
+  if(Buffer.byteLength(text)>512)return {kind:'invalid'};
+  let value;try{value=JSON.parse(text)}catch{return {kind:'invalid'}}
+  return value?.version===1&&validId(value.id)?{kind:'valid',id:value.id}:{kind:'invalid'};
+ }catch(error){if(error.code==='ENOENT')return {kind:'missing'};throw error;}
+}
+async function exclusiveIdentity(io,file,id){
+ let handle;
+ try{handle=await io.open(file,'wx');await handle.writeFile(JSON.stringify({version:1,id}));await handle.sync();}
+ catch(error){if(error.code!=='EEXIST')throw error;}
+ finally{await handle?.close();}
+ const value=await readIdentity(io,file);return value.kind==='valid'&&value.id===id;
+}
+async function recoverPairedMarker(storage,saved,target,stillCurrent){
+ const io=storage.fs,root=saved.path;
+ if(!validId(target.folderId)||!target.revision)return false;
+ // A missing network mount is NOT a missing marker. Check the actual root.
+ const stat=await io.lstat(root);
+ if(!stat.isDirectory()||stat.isSymbolicLink())return false;
+ const canonical=await io.realpath(root);
+ const normalize=p=>process.platform==='win32'?path.win32.normalize(p).toLowerCase():path.normalize(p);
+ if(normalize(canonical)!==normalize(root))return false;
+ const main=path.join(root,markerName),backup=path.join(root,backupName);
+ const mainValue=await readIdentity(io,main),backupValue=await readIdentity(io,backup);
+ if(mainValue.kind==='valid'&&mainValue.id!==target.folderId)return false;
+ if(mainValue.kind==='invalid')return false;
+ const eligible=mainValue.kind==='valid'||(mainValue.kind==='missing'&&backupValue.kind==='valid'&&backupValue.id===target.folderId);
+ if(!eligible||!stillCurrent())return false;
+ const live=await storage.target({signal:AbortSignal.timeout(650)});
+ if(!stillCurrent()||!live.paired||!live.isThisDevice||live.folderId!==target.folderId||live.revision!==target.revision)return false;
+ if(mainValue.kind==='missing'){
+  const proof=await readIdentity(io,backup);
+  if(!stillCurrent()||proof.kind!=='valid'||proof.id!==target.folderId)return false;
+  return exclusiveIdentity(io,main,target.folderId);
+ }
+ if(backupValue.kind==='missing'&&stillCurrent())await exclusiveIdentity(io,backup,target.folderId);
+ return true;
+}
 function installConfiguredStorage(storage){
  const record=storage.record.bind(storage),status=storage.status.bind(storage);
  storage.record=async function(id){const result=await record(id);if(result.configurationBlocked)throw fail('storage_activation_required','مسیر سایت یا سیستم فعال تغییر کرده است؛ ذخیره‌سازی را دوباره فعال کنید.',409);return result};
@@ -19,7 +61,10 @@ function installConfiguredStorage(storage){
    const target=await this.target({signal:AbortSignal.timeout(650)});this.checkAccount(account);
    if(!current())return retry();
    if(target.paired){
-    const matches=Boolean(saved&&target.isThisDevice&&await this.fs.readFile(path.join(saved.path,'.photobridge-folder-id.json'),'utf8').then(text=>JSON.parse(text).id===target.folderId).catch(()=>false));
+    let matches=Boolean(saved&&target.isThisDevice&&await this.fs.readFile(path.join(saved.path,markerName),'utf8').then(text=>JSON.parse(text).id===target.folderId).catch(()=>false));
+    if(saved&&target.isThisDevice){
+     try{const restored=await recoverPairedMarker(this,saved,target,()=>{this.checkAccount(account);return current()&&!this.selection&&!this.writers?.size;});matches=matches||restored;}catch{}
+    }
     this.checkAccount(account);if(!current())return retry();
     if(saved)this.store.set(this.key(account),{...saved,configurationBlocked:!matches});
     if(!matches)return {root:saved?this.descriptor(saved):null,permission:'denied',message:target.message};

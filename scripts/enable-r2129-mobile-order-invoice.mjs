@@ -10,8 +10,18 @@ function once(source,before,after){
 export function patchOrders(source){
  if(source.includes('pb2129MobileInvoice'))return source;
  const detail='e.jsx("button",{className:"detail",onClick:()=>y(De),children:"جزئیات"})';
- const legacy='De.invoice_id&&e.jsx("button",{onClick:()=>Ze(De),children:"فاکتور"})';
- source=once(source,legacy,'De.invoice_id&&e.jsx("button",{className:"pb2129LegacyInvoice",onClick:()=>Ze(De),children:"فاکتور"})');
+ // Earlier build stages may decorate or suppress the old invoice button.
+ const railStart=source.indexOf('className:"customerOrderQuickActions"');
+ const railEnd=source.indexOf(detail,railStart);
+ if(railStart<0||railEnd<railStart||railEnd-railStart>3000)throw Error('R2129 order action rail not found: '+source.slice(railStart,railStart+1200));
+ const rail=source.slice(railStart,railEnd);
+ const legacy=/e\.jsx\("button",\{([^{}]*?)children:"(?:مشاهده )?فاکتور"\}\)/g;
+ const tagged=rail.replace(legacy,(button,props)=>{
+  if(/className:"[^"]*"/.test(props))return button.replace(/className:"([^"]*)"/,(_,classes)=>'className:"'+classes+' pb2129LegacyInvoice"');
+  return button.replace('e.jsx("button",{','e.jsx("button",{className:"pb2129LegacyInvoice",');
+ });
+ source=source.slice(0,railStart)+tagged+source.slice(railEnd);
+
  source=once(source,detail,detail+', (a!=="completed"||De.invoice_id)&&e.jsx("button",{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id,title:De.invoice_id?"مشاهده فاکتور":"فاکتور هنوز صادر نشده است","aria-label":De.invoice_id?"مشاهده فاکتور":"مشاهده فاکتور؛ هنوز صادر نشده است",onClick:()=>{if(De.invoice_id)window.dispatchEvent(new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}}))},children:"مشاهده فاکتور"})');
  const stagger='if(L(0),!Ce.length)return;let De=0;';
  // Render the first mobile screen at once, then batch the rest. Desktop animation is unchanged.

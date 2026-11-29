@@ -31,8 +31,8 @@ th{background:#f0f5fb}td.number{direction:ltr;text-align:center;font-variant-num
 </main><script>
 (function(){
 const $=id=>document.getElementById(id);
-const categories={offline:'قطع اینترنت',timeout:'مهلت پاسخ‌گویی',size_or_quota:'حجم یا سهمیه',derivative:'تبدیل عکس',storage_or_network:'فضای ذخیره‌سازی یا مسیر شبکه',presign:'دریافت مجوز ارسال',order_submit:'ثبت سفارش',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو عملیات'};
-const stages={create:'ساخت سفارش',presign:'مجوز انتقال',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت نهایی',cleanup:'پاک‌سازی',derivative:'تبدیل تصویر',session:'جلسه'};
+const categories={offline:'وضعیت آفلاین گزارش‌شدهٔ مرورگر',timeout:'مهلت یا پاسخ HTTP مرتبط',size_or_quota:'حجم یا سهمیه',derivative:'خطای مرحله تأیید/تبدیل',storage_or_network:'فضای ذخیره‌سازی یا مسیر شبکه',presign:'دریافت مجوز ارسال',order_submit:'ثبت سفارش',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو عملیات'};
+const stages={create:'ساخت سفارش',presign:'مجوز انتقال',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت نهایی',cleanup:'پاک‌سازی',derivative:'خطای مرحله تأیید/تبدیل',session:'جلسه'};
 const n=x=>x==null?'—':Number(x).toLocaleString('fa-IR');
 const ms=x=>x==null?'—':(Number(x)/1000).toLocaleString('fa-IR',{maximumFractionDigits:2})+' ثانیه';
 function cell(row,value,number){const td=document.createElement('td');td.textContent=String(value??'—');if(number)td.className='number';row.append(td);}

@@ -13,7 +13,7 @@
   function store(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(_){}}
   var oldSession=saved(sessionKey),session=oldSession&&Date.now()-oldSession.at<21600000?oldSession:{id:uuid(),at:Date.now()};
   store(sessionKey,session);
-  queue=Array.isArray(saved(eventKey))?saved(eventKey).slice(-120):[];
+  queue=Array.isArray(saved(eventKey))?saved(eventKey).slice(-1500):[];
   history=Array.isArray(saved(historyKey))?saved(historyKey).slice(-120):[];
   function online(){return navigator.onLine!==false;}
   var savedMeta=saved('pb1851-trace-v2');
@@ -32,7 +32,7 @@
       durationMs:Number.isSafeInteger(extra.durationMs)?extra.durationMs:null,
       errorCode:extra.errorCode?String(extra.errorCode).replace(/[^A-Za-z0-9_.:-]/g,'_').slice(0,80):null,
       httpStatus:Number.isInteger(extra.httpStatus)?extra.httpStatus:null};
-    queue.push(ev);queue=queue.slice(-120);store(eventKey,queue);
+    queue.push(ev);queue=queue.slice(-1500);store(eventKey,queue);
     history.push(ev);history=history.slice(-120);store(historyKey,history);
     schedule();
   }catch(_){} }
@@ -122,9 +122,8 @@
     return {};
   }
   function providerEvidence(status,body,header){
-    if(!(status>=400))return {};
     var match=String(body||'').slice(0,4096).match(/<Code>\s*([A-Za-z][A-Za-z0-9]{1,60})\s*<\/Code>/);
-    var code=match&&match[1],allowed=['ExpiredToken','RequestExpired','AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','SlowDown','ServiceUnavailable','InternalError','RequestTimeout','NoSuchBucket','InsufficientStorage','QuotaExceeded'];
+    var code=status>=400&&match&&match[1],allowed=['ExpiredToken','RequestExpired','AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','SlowDown','ServiceUnavailable','InternalError','RequestTimeout','NoSuchBucket','NoSuchKey','NotFound','InsufficientStorage','QuotaExceeded'];
     var id=typeof header==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(header)?header:null;
     return {providerCode:allowed.includes(code)?code:null,providerRequestId:id};
   }
@@ -153,7 +152,7 @@
       return nativeFetch(input,url.origin===location.origin?tracedInit(input,init,signed):init).then(function(response){
         emit('transfer',response.ok?'ok':'failed',{...signed,attemptId:putAttemptId,
           httpStatus:response.status,durationMs:Math.round(performance.now()-putStart),
-          totalBytes:signed.bytes,sentBytes:null,endEvent:'fetch_resolved',
+          totalBytes:signed.bytes,sentBytes:null,endEvent:'fetch_resolved',...providerEvidence(response.status,'',response.headers?.get('x-amz-request-id')),
           errorCode:response.ok?null:'http_'+response.status});
         if(!response.ok){try{var copy=response.clone();void copy.text().then(function(body){var evidence=providerEvidence(response.status,body,response.headers.get('x-amz-request-id'));if(evidence.providerCode||evidence.providerRequestId)emit('transfer','failed',{...signed,...evidence,attemptId:putAttemptId,httpStatus:response.status,endEvent:'fetch_resolved',errorCode:'http_'+response.status});}).catch(function(){});}catch(_){}show(failText(response.status,online()),NaN,true);}
         else show('فایل منتقل شد؛ در حال تأیید دریافت…',100,false);

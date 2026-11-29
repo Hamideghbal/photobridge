@@ -49,7 +49,7 @@ export function normalizeUploadHealthEvent(raw){
   const online=typeof raw.online==='boolean'?raw.online:null;
   const observedAt=quantity(raw.observedAt,8640000000000000),lastProgressAt=quantity(raw.lastProgressAt,8640000000000000);
   const endEvent=['load','error','timeout','abort','fetch_resolved','fetch_rejected','server_response'].includes(raw.endEvent)?raw.endEvent:null;
-  const providerCode=['ExpiredToken','RequestExpired','AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','SlowDown','ServiceUnavailable','InternalError','RequestTimeout','NoSuchBucket','InsufficientStorage','QuotaExceeded'].includes(raw.providerCode)?raw.providerCode:null;
+  const providerCode=['ExpiredToken','RequestExpired','AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','SlowDown','ServiceUnavailable','InternalError','RequestTimeout','NoSuchBucket','NoSuchKey','NotFound','InsufficientStorage','QuotaExceeded'].includes(raw.providerCode)?raw.providerCode:null;
   const providerRequestId=typeof raw.providerRequestId==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(raw.providerRequestId)?raw.providerRequestId:null;
   const event={eventId,sessionId,fileId,attemptId,serverFileId,orderId,stage,state,client,observedAt,lastProgressAt,endEvent,providerCode,providerRequestId,
     errorCode,httpStatus,sentBytes,totalBytes,durationMs,online};
@@ -64,8 +64,9 @@ export async function recordUploadHealthEvents(pool,{photographerId,labId,events
   try{
     await client.query('BEGIN');
     const orders=new Set();
-    for(const e of [...rows].sort((a,b)=>a.eventId.localeCompare(b.eventId))){
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[e.eventId]);
+    const sorted=[...rows].sort((a,b)=>a.eventId.localeCompare(b.eventId));
+    for(const e of sorted)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[e.eventId]);
+    for(const e of rows){
       const prior=await client.query('SELECT id FROM upload_health_timeline_events WHERE id=$1',[e.eventId]);
       if(prior.rowCount)continue;
       if(e.orderId&&!orders.has(e.orderId)){
@@ -222,6 +223,12 @@ export function noteUploadVerification(req,verifiedBytes,verification){
   try{const trace=verificationByRequest.get(req);if(!trace)return;
     if(Number.isSafeInteger(verifiedBytes)&&verifiedBytes>=0&&verifiedBytes<=MAX_BYTES)trace.verifiedBytes=verifiedBytes;
     trace.verification=verification;
+  }catch{}
+}
+export function noteUploadProviderResponse(req,meta){
+  try{const trace=verificationByRequest.get(req);if(!trace)return;
+    if(Number.isInteger(meta?.httpStatusCode)&&meta.httpStatusCode>=100&&meta.httpStatusCode<=599)trace.providerHttpStatus=meta.httpStatusCode;
+    if(typeof meta?.requestId==='string')trace.providerRequestId=meta.requestId;
   }catch{}
 }
 export function noteUploadProvider(req,error){

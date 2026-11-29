@@ -148,14 +148,15 @@ document.querySelectorAll('#diagnosticsGuide a').forEach(link=>{
 const state={batches:[],batchesTotal:0,summary:[],successSummary:[],events:[],incidents:[],successes:[],eventsTotal:0,incidentsTotal:0,successesTotal:0,pageSize:200,loading:false};
 const timeFmt=new Intl.DateTimeFormat('fa-IR-u-ca-gregory',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const nf=new Intl.NumberFormat('fa-IR'), money=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
-const stage={session:'جلسه',create:'ساخت سفارش',presign:'دریافت مجوز',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت سفارش',cleanup:'پاک‌سازی',derivative:'تبدیل عکس',download:'دانلود',upload:'آپلود',browser:'مرورگر',api:'API'};
-const category={offline:'قطع اینترنت',timeout:'پایان مهلت',size_or_quota:'حجم یا سهمیه',derivative:'تبدیل تصویر',storage_or_network:'ذخیره‌سازی / شبکه',presign:'مجوز ارسال',order_submit:'ثبت نهایی',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو',temporary_storage_error:'دسترسی موقت به ذخیره‌سازی'};
+const stage={session:'جلسه',create:'ساخت سفارش',presign:'دریافت مجوز',transfer:'انتقال فایل',complete:'تأیید فایل',submit:'ثبت سفارش',cleanup:'پاک‌سازی',derivative:'خطای مرحله تأیید/تبدیل',download:'دانلود',upload:'آپلود',browser:'مرورگر',api:'API'};
+const category={offline:'وضعیت آفلاین گزارش‌شدهٔ مرورگر',timeout:'مهلت یا پاسخ HTTP مرتبط',size_or_quota:'حجم یا سهمیه',derivative:'خطای مرحله تأیید/تبدیل',storage_or_network:'ذخیره‌سازی / شبکه',presign:'مجوز ارسال',order_submit:'ثبت نهایی',verify:'تأیید فایل',application:'برنامه',cancelled:'لغو',temporary_storage_error:'دسترسی موقت به ذخیره‌سازی'};
 const client={web:'وب‌سایت',mobile:'موبایل',windows:'ویندوز',server:'سرور',upload:'انتقال فایل',api:'API',browser:'مرورگر'};
 const safe=v=>v==null||v===''?'—':String(v);
 const n=v=>v==null||v===''?'—':nf.format(Number(v));
 const ts=v=>v?timeFmt.format(new Date(v)):'—';
 const ms=v=>v==null?'—':nf.format(Number(v))+' میلی‌ثانیه';
 const byte=v=>v==null?'—':(Number(v)/1048576).toLocaleString('fa-IR',{maximumFractionDigits:2})+' MiB';
+const exactBytes=v=>v==null?'—':Number(v).toLocaleString('fa-IR')+' بایت';
 const cash=v=>v==null?'—':money.format(Number(v))+' تومان';
 const clear=node=>node.replaceChildren();
 const smsDefault='همکار گرامی، بابت اختلال پیش‌آمده در ارسال عکس‌ها پوزش می‌خواهیم. مشکل برطرف شده است؛ لطفاً ارسال را دوباره امتحان کنید. با سپاس، پشتیبانی PhotoBridge';
@@ -278,7 +279,7 @@ async function loadTimeline(orderId){
    td(row,[attempt.fileName||'نام ثبت نشده',attempt.fileId].join(' / '));td(row,attempt.attemptId);
    td(row,attempt.startedAt?ts(attempt.startedAt):'—');td(row,attempt.lastProgressAt?ts(attempt.lastProgressAt):'—');
    td(row,attempt.lastConfirmedStage?(stage[attempt.lastConfirmedStage]||attempt.lastConfirmedStage)+' / '+(attempt.lastConfirmedSource==='server'?'سرور':'مرورگر'):'نامشخص');
-   td(row,byte(attempt.browserBytes));td(row,byte(attempt.verifiedBytes));
+   td(row,exactBytes(attempt.browserBytes));td(row,exactBytes(attempt.verifiedBytes));
    td(row,attempt.failureStage?(stage[attempt.failureStage]||attempt.failureStage)+' · '+attempt.diagnosis:'—');
    td(row,attempt.laterAttemptId?'تلاش بعدی در سرور تأیید شد: '+attempt.laterAttemptId:attempt.state==='confirmed'?'سرور وضعیت آماده را اعلام کرد':attempt.state==='failed'?'تلاش موفق بعدی ثبت نشده':'نتیجه نامشخص');attemptsBody.append(row);
   }
@@ -287,8 +288,8 @@ async function loadTimeline(orderId){
    const row=document.createElement('tr');
    td(row,event.observed_ms?ts(Number(event.observed_ms)):ts(event.at));td(row,event.source==='server'?'سرور':event.source==='legacy'?'گزارش قدیمی':(client[event.client]||event.client));
    td(row,stage[event.stage]||event.stage);td(row,transferState[event.state]||event.state);
-   td(row,event.code);td(row,event.http_status);td(row,byte(event.sent_bytes));
-   td(row,[event.file_name,event.file_id||event.server_file_id].filter(Boolean).join(' / '));td(row,event.attempt_id);td(row,byte(event.verified_bytes));td(row,event.last_progress_ms?ts(Number(event.last_progress_ms)):'—');td(row,event.end_event);td(row,[event.provider_code,event.provider_http_status,event.provider_request_id].filter(Boolean).join(' / '));td(row,event.verification);td(row,event.diagnosis);td(row,event.current_file_state);body.append(row);
+   td(row,event.code);td(row,event.http_status);td(row,exactBytes(event.sent_bytes));
+   td(row,[event.file_name,event.file_id||event.server_file_id].filter(Boolean).join(' / '));td(row,event.attempt_id);td(row,exactBytes(event.verified_bytes));td(row,event.last_progress_ms?ts(Number(event.last_progress_ms)):'—');td(row,event.end_event);td(row,[event.provider_code,event.provider_http_status,event.provider_request_id].filter(Boolean).join(' / '));td(row,event.verification);td(row,event.diagnosis);td(row,event.current_file_state);body.append(row);
   }
   if(!report.events.length)noRows(body,16,'برای این سفارش رویداد فنی ثبت‌شده‌ای پیدا نشد.');
   status.textContent='سفارش '+(report.number==null?orderId:'#'+n(report.number))+(report.truncated?' · نمایش ۵۰۰۰ رویداد اخیر':'');

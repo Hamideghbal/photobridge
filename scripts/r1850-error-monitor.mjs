@@ -10,7 +10,7 @@ export function classifyIncident(data) {
   if(data.dependency==='database'||/^(?:57P0[123]|08[0-9A-Z]{3}|53300|53400|53100|53200)$/.test(code))return {channel:'database',diagnosis:'خطای ارتباط یا منابع دیتابیس؛ علت دقیق در کد اصلی ثبت شده است'};
   if(data.source==='upload'&&code==='upload_network_error')return {channel:'network_path',diagnosis:'مرورگر پاسخ قابل‌خواندن نگرفت؛ منشأ اختلال مشخص نیست'};
   if(/^(?:InsufficientStorage|QuotaExceeded|StorageFull|DiskFull)$/.test(code))return {channel:'storage_capacity',diagnosis:'سرویس ذخیره‌سازی محدودیت ظرفیت گزارش کرده است'};
-  if(data.source==='upload'||/^(?:SlowDown|ServiceUnavailable|NoSuchBucket|AccessDenied|RequestTimeout|ExpiredToken|SignatureDoesNotMatch)$/.test(code))return {channel:'object_storage',diagnosis:data.status===503?'فضای ذخیره‌سازی یا درگاه آن پاسخ ۵۰۳ داده؛ علت داخلی هنوز مشخص نیست':'انتقال فایل به فضای ذخیره‌سازی ناموفق بوده است'};
+  if(data.source==='upload'||/^(?:SlowDown|ServiceUnavailable|NoSuchBucket|AccessDenied|RequestTimeout|ExpiredToken|SignatureDoesNotMatch)$/.test(code))return {channel:'object_storage',diagnosis:/^(?:SlowDown|ServiceUnavailable|NoSuchBucket|AccessDenied|RequestTimeout|ExpiredToken|SignatureDoesNotMatch)$/.test(code)?'کد ثبت‌شده فضای ذخیره‌سازی: '+code:'خطای مرحله ارسال ثبت شد؛ منشأ اختلال مشخص نیست'};
   if(data.code==='network_error')return {channel:'network_path',diagnosis:'ارتباط مرورگر با برنامه ناموفق بوده؛ علت قطع ارتباط مشخص نیست'};
   if(data.stage==='browser')return {channel:'browser',diagnosis:data.reason==='unexpected_html'?'پاسخ یا محتوای HTML به‌جای داده مورد انتظار؛ مسیر API و کش بررسی شود':data.reason==='unexpected_end'?'پاسخ یا کد ناقص؛ انتقال و نسخه فایل بررسی شود':data.reason==='invalid_json'?'پردازش JSON ناموفق؛ پاسخ API بررسی شود':'خطای اجرای کد در مرورگر'};
   return {channel:'application',diagnosis:'خطای برنامه یا وابستگی آن؛ برای تعیین علت به کد اصلی و زمان رخداد مراجعه کنید'};
@@ -38,6 +38,7 @@ export function createErrorMonitor({ directory, alert, shouldAlert = () => true,
   let writes = Promise.resolve(), ready, alertTimes = [], activeAlert = false, draining = false;
   const pending = new Map(), external = new Map();
   let syncing = false, localFailed = false, lastLocalFailureLog = -Infinity;
+  directory=path.resolve(directory);
   const file = path.join(directory, 'incidents.jsonl');
   async function load() {
     await fs.mkdir(directory, { recursive: true, mode: 0o700 });

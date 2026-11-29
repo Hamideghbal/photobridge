@@ -11,7 +11,7 @@ fs.copyFileSync('scripts/r1851-upload-health-client.js','dist/web/photobridge-up
 fs.copyFileSync('scripts/r1851-upload-health-admin.html','dist/api/upload-health.html');
 let server=fs.readFileSync(serverFile,'utf8');
 if(!server.includes('PB1851UploadHealthRate')){
-  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql,observeUploadRequest,noteUploadVerification,noteUploadProvider} from './upload-health.mjs';\n"+server;
+  server="import {recordUploadHealthEvents,uploadHealthSummarySql,uploadHealthFailureSql,observeUploadRequest,noteUploadVerification,noteUploadProvider,noteUploadProviderResponse} from './upload-health.mjs';\n"+server;
   const rateHelper=String.raw`
 const PB1851UploadHealthRate=new Map();
 function PB1851allowUploadHealth(actor){
@@ -77,7 +77,7 @@ async function api(req, res, url) {
   complete=once(complete,"if (!fs.existsSync(p))\n                    return sendJson(res, 400, { error: 'upload_missing' });","if (!fs.existsSync(p)) { noteUploadVerification(req,null,'missing'); return sendJson(res, 400, { error: 'upload_missing' }); }");
   complete=once(complete,"const st = fs.statSync(p);","const st = fs.statSync(p); noteUploadVerification(req,st.size,'found');");
   complete=once(complete,"if (expected && st.size !== expected)\n                    return sendJson(res, 400, { error: 'size_mismatch' });","if (expected && st.size !== expected) { noteUploadVerification(req,st.size,'size_mismatch'); return sendJson(res, 400, { error: 'size_mismatch' }); }");
-  complete=once(complete,"const st = await storageStat(row.object_key);","const st = await storageStat(row.object_key,req);");
+  complete=once(complete,"const st = await storageStat(row.object_key);","const st = await storageStat(row.object_key,req); noteUploadProviderResponse(req,st?.$metadata);");
   complete=once(complete,"const actual = Number(st?.ContentLength || 0);","const actual = Number(st?.ContentLength || 0); if(st?.ContentLength!=null)noteUploadVerification(req,actual,'found');");
   complete=once(complete,"if (expected && actual !== expected)\n                    return sendJson(res, 400, { error: 'size_mismatch' });","if (expected && actual !== expected) { if(st?.ContentLength!=null)noteUploadVerification(req,actual,'size_mismatch'); return sendJson(res, 400, { error: 'size_mismatch' }); }");
   server=server.slice(0,start)+complete+server.slice(end);

@@ -7,7 +7,7 @@
  const digits=x=>String(x??'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
  const parseCode=x=>{
   const v=digits(x).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').trim();
-  const wrapped=/^(?:PB|P|B)?[\s\p{P}\p{S}]*([0-9]{8})[\s\p{P}\p{S}]*$/iu.exec(v);
+  const wrapped=/^(?:(?:PB|P|B)[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]*)([0-9]{8})[\s\p{P}\p{S}]*$/iu.exec(v);
   if(wrapped&&v!==wrapped[1])return {value:wrapped[1],systemOnly:true};
   const qr=/^PB[|~\\]+([^|~\\]+)(?:[|~\\]+|$)/i.exec(v);
   if(qr)return {value:qr[1].trim(),systemOnly:true};

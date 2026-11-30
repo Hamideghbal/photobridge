@@ -28,3 +28,18 @@ test('local search content uses the actual city, public name and order availabil
  assert(!city.includes('بدون مراجعه برای ارسال فایل'));
  assert.equal(cityPagePath({...lab,city:' '}),null);
 });
+
+test('public lab pages remove decorative diagonal action arrows and keep working links',async()=>{
+ const {renderLabPage,labSitePages}=await import('../dist/api/lab-site-content.js');
+ for(const preview of [false,true]){
+  for(const [pathname] of [...labSitePages(lab),['/not-found-arrow-test']]){
+   const {html}=renderLabPage(lab,{},'https://photobridge.ir',{hostname:'lab.example.com',pathname,preview});
+   assert.doesNotMatch(html,/class="link-arrow"|↗/);
+   assert.match(html,/href="https:\/\/photobridge\.ir\/photographer"/);
+   if(pathname==='/'){
+    assert.match(html,/href="\/walkin\/roshan"/);
+    assert.match(html,/href="\/prices"/);
+   }
+  }
+ }
+});

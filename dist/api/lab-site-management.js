@@ -1,4 +1,4 @@
-import {isMosbatOneLab,MOSBAT_ONE_REV,MOSBAT_IMAGES} from './lab-site-mosbat-one.js';
+import {isMosbatOneLab,MOSBAT_ONE_REV,MOSBAT_IMAGES,MOSBAT_DOMAIN_SQL} from './lab-site-mosbat-one.js';
 import {requireLabSiteAccess} from './lab-optional-features.js';
 import {normalizeSiteLayout} from './site-layout.js';
 import {normalizeTextStyles} from './site-text-style.js';
@@ -24,7 +24,7 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
 }
 export async function getLabSiteState(pool,labId){
  await requireLabSiteAccess(pool,labId);
- const lab=(await pool.query('SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices FROM labs WHERE id=$1',[labId])).rows[0];
+ const lab=(await pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,${MOSBAT_DOMAIN_SQL} FROM labs WHERE id=$1`,[labId])).rows[0];
  if(!lab)fail('lab_not_found',404);
  const row=(await pool.query('SELECT config,revision FROM lab_public_site_content WHERE lab_id=$1',[labId])).rows[0];
  return {lab,config:mergeLabSite(lab,row?.config||{}),revision:row?.revision||0};
@@ -40,7 +40,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
   if(req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});
   const body=await d.bodyJson(req,3500000);if(!body||!Number.isInteger(body.revision)||body.revision<0)fail('invalid_site_revision');
   const current=(await d.pool.query('SELECT revision FROM lab_public_site_content WHERE lab_id=$1',[actor.labId])).rows[0];if(!current&&body.revision!==0)fail('site_revision_conflict',409);
-  const labRecord=(await d.pool.query('SELECT id,name FROM labs WHERE id=$1',[actor.labId])).rows[0];
+  const labRecord=(await d.pool.query(`SELECT id,name,${MOSBAT_DOMAIN_SQL} FROM labs WHERE id=$1`,[actor.labId])).rows[0];
   const special=isMosbatOneLab(labRecord),normalized=await normalizeLabSite(body.config,d.sharp,special?{...SITE_IMAGES,...MOSBAT_IMAGES}:SITE_IMAGES);
   if(special&&body.config?.themeRevision===MOSBAT_ONE_REV)normalized.themeRevision=MOSBAT_ONE_REV;
   const row=(await d.pool.query(`INSERT INTO lab_public_site_content(lab_id,config,updated_by,revision) VALUES($1,$2::jsonb,$3,1)
@@ -48,7 +48,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
    WHERE lab_public_site_content.revision=$4 RETURNING revision,config`,[actor.labId,JSON.stringify(normalized),actor.userId,body.revision])).rows[0];
   if(!row)fail('site_revision_conflict',409);
   await d.audit(actor.userId,actor.labId,'lab_site.update','lab',actor.labId,{revision:row.revision,fields:Object.keys(normalized)});
-  const lab=(await d.pool.query('SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices FROM labs WHERE id=$1',[actor.labId])).rows[0];
+  const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,${MOSBAT_DOMAIN_SQL} FROM labs WHERE id=$1`,[actor.labId])).rows[0];
   return reply(200,{revision:row.revision,config:mergeLabSite(lab,row.config)});
  }
  return reply(405,{error:'method_not_allowed'});

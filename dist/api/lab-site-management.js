@@ -14,7 +14,7 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
  if(input.fontSize!==undefined){if(!Number.isInteger(input.fontSize)||input.fontSize<14||input.fontSize>20)fail('invalid_site_font_size');out.fontSize=input.fontSize;}
  for(const key of ['sections','hidden'])if(input[key]!==undefined){const list=input[key];if(!Array.isArray(list)||list.some(x=>!SITE_SECTIONS.includes(x))||new Set(list).size!==list.length)fail('invalid_site_sections');if(key==='sections'&&list.length!==SITE_SECTIONS.length)fail('invalid_site_sections');out[key]=[...list];}
  if(input.images!==undefined){if(!input.images||typeof input.images!=='object'||Array.isArray(input.images))fail('invalid_site_image');out.images={};for(const key of Object.keys(allowedImages)){
-  const value=input.images[key];if(value===undefined)continue;if(Object.values(allowedImages).includes(value)){out.images[key]=value;continue;}
+  const value=input.images[key];if(value===undefined)continue;if(value===''?key==='logo'&&allowedImages.logo==='':Object.values(allowedImages).includes(value)){out.images[key]=value;continue;}
   if(typeof value!=='string'||value.length>600000||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/.test(value))fail('invalid_site_image');
   const bytes=Buffer.from(value.split(',')[1],'base64');if(bytes.length>430000)fail('site_image_too_large');
   let result;try{result=await sharp(bytes,{limitInputPixels:20000000,animated:false}).rotate().resize({width:1400,height:1400,fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer();}catch{fail('invalid_site_image');}

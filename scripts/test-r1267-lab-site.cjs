@@ -69,3 +69,26 @@ test('R2142: registered domain selects the same editable Mosbat One theme on pub
   assert.equal((await getLabSiteState(db,lab.id)).config.themeRevision,undefined);
  }finally{await db.close();}
 });
+
+test('R2142: real visual editor opens dedicated target layout and saves the edited headline',async()=>{
+ const db=await fixture();
+ await db.query("INSERT INTO equipment_store_domains(hostname,lab_id,active) VALUES('onepluslab.ir',$1,true)",[lab.id]);
+ const site=await harness(db),browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  await page.route('https://thumb.wikimedia.org/**',route=>route.abort());
+  await page.goto(site.origin+'/lab/site-editor');
+  const preview=page.frameLocator('#preview');
+  await preview.locator('body[data-lab-theme="mosbat-one"]').waitFor();
+  const title=preview.locator('[data-site-field="heroTitle"]');
+  await page.waitForFunction(()=>document.querySelector('#preview').contentDocument.querySelector('[data-site-field="heroTitle"]')?.isContentEditable===true);
+  assert.match(await title.textContent(),/خاطره را می‌سازیم/);
+  assert.match(await preview.locator('[data-site-image="hero"]').getAttribute('src'),/Artisan_de_reliure_02/);
+  await title.fill('عنوان ویرایشگر مثبت یک');
+  await page.locator('#save').click();
+  await page.waitForFunction(()=>document.querySelector('#saveState').textContent.includes('ذخیره شد'));
+  await page.reload();
+  await preview.locator('body[data-lab-theme="mosbat-one"]').waitFor();
+  assert.equal(await title.textContent(),'عنوان ویرایشگر مثبت یک');
+ }finally{await browser.close();await site.close();await db.close();}
+});

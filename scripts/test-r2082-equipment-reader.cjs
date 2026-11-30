@@ -59,3 +59,11 @@ test('R2138 completion reuses existing guarded pickup action and complete verifi
  assert.match(r,/missing>0&&!missingConfirmed/);
  assert.match(r,/window\.confirm\(prompt\)/);
 });
+
+test('R2138 keyboard layout substitutes tilde for QR separator without changing the equipment identifier',()=>{
+ const {normalizeCode}=ctx.window.pb2082QrReader;
+ for(const raw of ['PB|10000147|','PB~10000147~','10000147','PB-10000147','PB~10000147~SERIAL'])assert.equal(normalizeCode(raw),'10000147');
+ assert.equal(normalizeCode('A~B'),'A~B');
+ const slot={code:'10000147',serial:'S1',checked:false};assert.equal(returnMatch([slot],'PB~10000147~').slot,slot);assert.equal(returnMatch([slot],'PB~999~').error,'not_order');
+ for(const file of ['dist/api/equipment-rental-portal.html','dist/web/desktop-ui/equipment-rental-portal.html'])assert.match(fs.readFileSync(file,'utf8'),/const cleanCode=raw=>window\.pb2082QrReader\.normalizeCode\(raw\)/);
+});

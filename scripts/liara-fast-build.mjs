@@ -1683,3 +1683,7 @@ runR1314(process.execPath,['--test','scripts/test-r2132-storage-identity-recover
 // R2140 dedicated lab editorial design preview.
 await deployStep('./enable-r2140-mosbat-one-preview.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2140-mosbat-one.cjs'],{stdio:'inherit'});
+
+// R2143 preserve account identity in visual site editor.
+await deployStep('./enable-r2143-lab-site-editor-scope.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2143-lab-site-editor-scope.cjs'],{stdio:'inherit'});

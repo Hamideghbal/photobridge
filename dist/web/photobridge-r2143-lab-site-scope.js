@@ -16,7 +16,7 @@
   if(!['/lab/site-editor','/lab/site-preview'].includes(path)||!scope||scope.invalid)throw Error('مسیر ویرایش یا حساب موقت معتبر نیست.');
   const form=document.createElement('form');form.method='POST';form.action=path;form.target=target;form.hidden=true;
   for(const [name,value] of Object.entries({token:scope.token,labId:scope.labId})){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input)}
-  document.body.append(form);try{form.submit()}finally{form.remove()}
+  document.body.append(form);try{form.submit()}catch(error){form.remove();throw error}setTimeout(()=>form.remove(),1000);
  }
  window.PBLabSiteScope={read,headers,post};
  if(location.pathname.startsWith('/lab')&&location.pathname!=='/lab/site-editor'){

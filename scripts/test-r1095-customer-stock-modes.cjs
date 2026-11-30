@@ -45,7 +45,16 @@ test('store displays item-by-item shortage quantities on the incoming order card
  assert.match(o,/عدد، موجود /);
 });
 test('production HTML includes exactly one script of each role',()=>{
- for(const [html,path] of [[owner,'/photobridge-r1095-owner-stock.js?v=1097'],[customer,'/photobridge-r1095-customer-stock.js?v=1098']]){
+ for(const [html,path] of [[owner,'/photobridge-r1095-owner-stock.js?v=r2138'],[customer,'/photobridge-r1095-customer-stock.js?v=1098']]){
   assert.equal(html.split(path).length-1,1,path);
  }
+});
+
+test('manager shortages remain visible in strict and flexible customer stock modes',()=>{
+ const css=fs.readFileSync('dist/web/photobridge-r1097-store-readability.css','utf8');
+ assert.doesNotMatch(css,/pbR1097StrictStock[^\n]*shortages/);
+ assert.doesNotMatch(o,/shortageTab\.hidden|pbR1097Hidden/);
+ assert.doesNotMatch(owner,/b\.dataset\.pb843OfficeTab==='shortages'&&data\?\.shop\?\.customer_rental_stock_mode==='strict'/);
+ assert.match(owner,/\['shortages','کسری آفیش'\]/);
+ assert.match(owner,/data\?\.shortages/);
 });

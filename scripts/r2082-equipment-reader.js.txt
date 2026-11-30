@@ -1,10 +1,22 @@
 /* PB2082: physical QR reader, local-only mode preference and optional Web Serial. */
 (()=>{'use strict';
  const norm=x=>String(x??'').trim().toUpperCase();
- const normalizeCode=x=>{const v=String(x??'').trim();const m=/^PB([|~])([^|~]+)(?:\1|$)/i.exec(v);return m?m[2].trim():v.replace(/^PB-/i,'').trim();};
+ // R2139: keyboard layouts may corrupt QR separators and drop the PB prefix.
+ // Only recover one complete eight-digit system identifier surrounded by
+ // punctuation (never concatenate digit groups or strip letters from a serial).
+ const digits=x=>String(x??'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+ const parseCode=x=>{
+  const v=digits(x).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').trim();
+  const wrapped=/^(?:PB|P|B)?[\s\p{P}\p{S}]*([0-9]{8})[\s\p{P}\p{S}]*$/iu.exec(v);
+  if(wrapped&&v!==wrapped[1])return {value:wrapped[1],systemOnly:true};
+  const qr=/^PB[|~\\]+([^|~\\]+)(?:[|~\\]+|$)/i.exec(v);
+  if(qr)return {value:qr[1].trim(),systemOnly:true};
+  return {value:v.replace(/^PB-/i,'').trim(),systemOnly:/^PB[|~\\]/i.test(v)};
+ };
+ const normalizeCode=x=>parseCode(x).value;
  function returnMatch(slots,raw){
   const text=String(raw??'').trim();if(!text||text.length>512)return {error:'invalid'};
-  const qr=/^PB[|~]/i.test(text),value=normalizeCode(text);
+  const {value,systemOnly:qr}=parseCode(text);
   if(!value)return {error:'invalid'};
   const k=norm(value),own=slots.filter(s=>!s.isExternal&&s.code);
   let found=own.filter(s=>norm(s.code)===k);

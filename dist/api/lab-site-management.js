@@ -34,7 +34,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
  const reply=(status,body)=>{res.setHeader?.('Cache-Control','private, no-store');d.sendJson(res,status,body);return true;};
  if(actor?.labRole!=='lab_admin'||!actor.labId)return reply(403,{error:'forbidden'});
  try{
- if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains});}
+ if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains,...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
  if(req.method==='PUT'){
   await requireLabSiteAccess(d.pool,actor.labId);
   if(req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});

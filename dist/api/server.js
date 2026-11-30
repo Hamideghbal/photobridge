@@ -12347,6 +12347,8 @@ async function api(req, res, url) {
     // Independent owner-scoped CRM endpoints; legacy lab/photographer flows unchanged.
     if(await handleCustomerCRM({req,res,url,a,pool,bodyJson,sendJson,portal:requestPortal(req),getReminderQuote:crmReminderQuote}))return;
     if(await handleMerchantZibalSettings(req,res,url,a,{
+        resolveOwner:async(actor,kind)=>kind==='lab'?(actor?.labRole==='lab_admin'?actor.labId:null):(await equipmentRentalCurrentShop(actor))?.id,
+
         pool,bodyJson,sendJson,requireRole,audit,publicOrigin:new URL(PUBLIC_APP_URL).origin,encrypt:encryptAISecret
     }))return;
     if(await handleStorefrontManagement(req,res,url,a,storefrontDependencies()))return;
@@ -26430,16 +26432,18 @@ async function bootstrap() {
         }
 
         // v857: the photographer store is live. Never allow the legacy SPA Coming Soon route to render.
-        if(req.method==='GET'&&url.pathname==='/admin/storefront/payments'){
-            if(!requireRole(await auth(req),'platform_admin'))return sendJson(res,403,{error:'forbidden'});
-            const html=fs.readFileSync(path.join(DIST_ROOT,'web','merchant-zibal-settings.html'));
+        if(req.method==='GET'&&['/admin/storefront/payments','/rental/storefront/payments','/lab/settings/merchant-zibal'].includes(url.pathname)){
+            const actor=await auth(req),scope=url.pathname.split('/')[1];
+            const allowed=scope==='admin'?requireRole(actor,'platform_admin'):scope==='lab'?actor?.labRole==='lab_admin'&&actor.labId:await equipmentRentalCurrentShop(actor);
+            if(!allowed)return sendJson(res,403,{error:'forbidden'});
+            const html=fs.readFileSync(path.join(DIST_ROOT,'web','merchant-zibal-settings.html'),'utf8').replace('<body>','<body data-scope="'+scope+'">');
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','content-security-policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"});
             res.end(html);return;
         }
         if(req.method==='GET'&&['/rental/storefront','/admin/storefront'].includes(url.pathname)){
             const actor=await auth(req);if(url.pathname.startsWith('/admin/')?!requireRole(actor,'platform_admin'):!await equipmentRentalCurrentShop(actor))return sendJson(res,403,{error:'forbidden'});
             let html=fs.readFileSync(path.join(DIST_ROOT,'web','storefront-management.html'),'utf8');
-            if(url.pathname==='/admin/storefront')html=html.replace('</header>','<a class="link" href="/admin/storefront/payments">تنظیمات درگاه زیبال</a></header>');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'});res.end(html);return;
+            html=html.replace('</header>','<a class="link" href="'+url.pathname+'/payments">تنظیمات درگاه زیبال</a></header>');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'});res.end(html);return;
         }
         if(req.method==='GET'&&url.pathname==='/rental/storefront-preview'){
             const actor=await auth(req),shop=await equipmentRentalCurrentShop(actor);if(!shop)return sendJson(res,403,{error:'forbidden'});

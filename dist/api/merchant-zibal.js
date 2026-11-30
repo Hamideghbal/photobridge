@@ -13,25 +13,38 @@ export async function merchantZibalSettings(db,kind,id){
 
 export async function handleMerchantZibalSettings(req,res,url,actor,d){
  const match=url.pathname.match(/^\/api\/admin\/merchant-zibal\/(lab|shop)\/([\da-f-]+)$/i);
- if(!match)return false;
+ const own=url.pathname.match(/^\/api\/(lab|rental)\/merchant-zibal$/);
+ if(!match&&!own)return false;
  const reply=(status,body)=>{d.sendJson(res,status,body);return true;};
- const [,kind,id]=match;
- if(!d.requireRole(actor,'platform_admin'))return reply(403,{error:'forbidden'});
+ const kind=match?match[1].toLowerCase():own[1]==='lab'?'lab':'shop';
+ if(match&&!d.requireRole(actor,'platform_admin'))return reply(403,{error:'forbidden'});
+ const id=match?match[2].toLowerCase():await d.resolveOwner(actor,kind);
+ if(!id)return reply(403,{error:'forbidden'});
  if(!uuid(id))return reply(400,{error:'invalid_owner'});
  if(req.method!=='GET'&&req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});
  const {rows}=await d.pool.query(kind==='lab'
-  ?'SELECT id FROM labs WHERE id=$1 AND COALESCE(service_only,false)=false'
+  ?'SELECT id FROM labs WHERE id=$1 AND COALESCE(service_only,false)=false AND COALESCE(suspended,false)=false'
   :'SELECT id FROM equipment_rental_shops WHERE id=$1 AND deleted_at IS NULL',[id]);
  if(!rows.length)return reply(404,{error:'invalid_owner'});
  if(req.method==='GET'){
   const settings=await merchantZibalSettings(d.pool,kind,id);
-  const reviews=(await d.pool.query(`SELECT id,target_id,amount,track_id,reference_number,verified_at FROM merchant_zibal_payments
+  const reviews=!match?[]:(await d.pool.query(`SELECT id,target_id,amount,track_id,reference_number,verified_at FROM merchant_zibal_payments
    WHERE kind=$1 AND owner_id=$2 AND status='needs_review' ORDER BY verified_at DESC LIMIT 50`,[kind,id])).rows;
-  return reply(200,{enabled:settings.enabled,configured:Boolean(settings.encryptedMerchant),reviews});
+  return reply(200,{enabled:settings.enabled,configured:Boolean(settings.encryptedMerchant),reviews,canEnable:Boolean(match)});
  }
  if(req.method!=='PUT')return reply(405,{error:'method_not_allowed'});
  const body=await d.bodyJson(req,4000);
  const merchant=typeof body?.merchant==='string'?body.merchant.trim():'';
+ if(own){
+  if(!/^[A-Za-z0-9_-]{6,120}$/.test(merchant))return reply(400,{error:'merchant_required'});
+  await d.pool.query(`INSERT INTO platform_settings(key,value,updated_at)
+   VALUES($1,jsonb_build_object('enabled',false,'encryptedMerchant',$2::text),now())
+   ON CONFLICT(key) DO UPDATE SET value=platform_settings.value||EXCLUDED.value,updated_at=now()`,
+   [settingKey(kind,id),d.encrypt(merchant)]);
+  await d.audit(actor.userId,kind==='lab'?id:undefined,'merchant_zibal.settings',kind,id,{credentialChanged:true});
+  return reply(200,{configured:true});
+ }
+
  if(typeof body?.enabled!=='boolean'||merchant&&!/^[A-Za-z0-9_-]{6,120}$/.test(merchant))return reply(400,{error:'invalid_merchant'});
  const encrypted=merchant?d.encrypt(merchant):'';
  const saved=(await d.pool.query(`INSERT INTO platform_settings(key,value,updated_at)

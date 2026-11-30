@@ -9,22 +9,22 @@
 body{font:16px/1.8 Tahoma,Arial,sans-serif;background:#f5f7fb;color:#23324c;margin:0}
 main{max-width:680px;margin:36px auto;padding:0 18px}
 section{background:white;border:1px solid #dce4ef;border-radius:14px;padding:20px;margin:16px 0}
-form,label{display:grid;gap:7px}form{gap:16px}label.toggle{display:flex}
-button,input,select{font:inherit;padding:8px;border:1px solid #aebdd2;border-radius:8px}
-button{color:white;background:#234ec1;cursor:pointer}button:disabled{opacity:.6}a{color:#234ec1}
+form,label{display:grid;gap:7px}form{gap:16px}label.toggle{display:flex}[hidden]{display:none!important}
+button,input,select{min-width:0;font:inherit;padding:8px;border:1px solid #aebdd2;border-radius:8px}
+button{color:white;background:#234ec1;cursor:pointer}button:disabled{opacity:.6}a{color:#234ec1}#callbackUrl{overflow-wrap:anywhere}
 </style>
 <script defer src="/merchant-zibal-settings.js?v=r2136"></script>
 </head>
 <body><main>
-<a href="/admin/storefront">بازگشت به مدیریت سایت‌ها</a>
+<a id="back" href="/admin/storefront">بازگشت به مدیریت سایت‌ها</a>
 <h1>تنظیمات درگاه زیبال</h1>
 <section>
 <p>پذیرنده را در زیبال برای همان مجموعه فعال کنید و کد آن را در اینجا وارد کنید.</p>
 <p>نشانی بازگشت فوتوبریج <bdi dir="ltr" id="callbackUrl"></bdi></p>
-<label>مجموعه <select id="owner" disabled></select></label>
+<label id="ownerLabel">مجموعه <select id="owner" disabled></select></label>
 <form id="settings">
 <label>کد پذیرندهٔ زیبال <input id="merchant" type="password" dir="ltr" autocomplete="off" maxlength="120" disabled></label>
-<small id="credential"></small>
+<small id="credential"></small><small id="activation"></small>
 <label class="toggle"><input id="enabled" type="checkbox" disabled> پرداخت آنلاین فعال باشد</label>
 <button id="save" disabled>ذخیره تنظیمات</button>
 </form>

@@ -6,7 +6,7 @@ const {PGlite}=require(process.env.PB_PGLITE_PATH||'@electric-sql/pglite');
 
 async function fixture(){
  const db=new PGlite();
- await db.exec(`CREATE TABLE labs(id uuid PRIMARY KEY,service_only boolean DEFAULT false);
+ await db.exec(`CREATE TABLE labs(id uuid PRIMARY KEY,service_only boolean DEFAULT false,suspended boolean DEFAULT false);
   CREATE TABLE equipment_rental_shops(id uuid PRIMARY KEY,deleted_at timestamptz);
   CREATE TABLE equipment_rental_bookings(id uuid PRIMARY KEY);
   CREATE TABLE platform_settings(key text PRIMARY KEY,value jsonb,updated_at timestamptz)`);
@@ -42,7 +42,7 @@ test('platform settings isolate each owner and return no merchant credential',as
   for(const [kind,id] of [['lab',labId],['shop',shopId]]){
    const response=await settings(kind,id,'PUT',{enabled:true,merchant:'merchant-'+kind});
    assert.deepEqual(response.data,{enabled:true,configured:true});
-   assert.deepEqual((await settings(kind,id,'GET')).data,{enabled:true,configured:true,reviews:[]});
+   assert.deepEqual((await settings(kind,id,'GET')).data,{enabled:true,configured:true,reviews:[],canEnable:true});
   }
   assert.equal((await merchantZibalSettings(db,'lab',labId)).encryptedMerchant,'encrypted:merchant-lab');
   assert.equal((await merchantZibalSettings(db,'shop',shopId)).encryptedMerchant,'encrypted:merchant-shop');
@@ -50,6 +50,17 @@ test('platform settings isolate each owner and return no merchant credential',as
   assert.equal((await merchantZibalSettings(db,'lab',labId)).enabled,false);
   assert.equal((await merchantZibalSettings(db,'shop',shopId)).enabled,true);
   assert.equal((await settings('lab',labId,'PUT',{enabled:true})).status,200);
+  const ownRes={};
+  const ownUrl=new URL(origin+'/api/lab/merchant-zibal');
+  await handleMerchantZibalSettings({method:'PUT',headers:{origin}},ownRes,ownUrl,{role:'lab_admin',labId,userId:customerId},{
+   pool:db,encrypt,publicOrigin:origin,resolveOwner:(actor,kind)=>kind==='lab'&&actor.role==='lab_admin'?actor.labId:null,
+   bodyJson:async()=>({merchant:'replacement-for-lab',ownerId:shopId,enabled:true}),
+   sendJson:(r,status,data)=>Object.assign(r,{status,data}),audit:async()=>{}
+  });
+  assert.equal(ownRes.status,200);
+  assert.deepEqual(await merchantZibalSettings(db,'lab',labId),{enabled:false,encryptedMerchant:'encrypted:replacement-for-lab'});
+  assert.deepEqual(await merchantZibalSettings(db,'shop',shopId),{enabled:true,encryptedMerchant:'encrypted:merchant-shop'});
+
  }finally{await db.close();}
 });
 

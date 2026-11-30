@@ -1,9 +1,10 @@
 /* PB2082: physical QR reader, local-only mode preference and optional Web Serial. */
 (()=>{'use strict';
  const norm=x=>String(x??'').trim().toUpperCase();
+ const normalizeCode=x=>{const v=String(x??'').trim();const m=/^PB([|~])([^|~]+)(?:\1|$)/i.exec(v);return m?m[2].trim():v.replace(/^PB-/i,'').trim();};
  function returnMatch(slots,raw){
   const text=String(raw??'').trim();if(!text||text.length>512)return {error:'invalid'};
-  const qr=/^PB\|/i.test(text),parts=text.split('|'),value=qr?parts[1]:text;
+  const qr=/^PB[|~]/i.test(text),value=normalizeCode(text);
   if(!value)return {error:'invalid'};
   const k=norm(value),own=slots.filter(s=>!s.isExternal&&s.code);
   let found=own.filter(s=>norm(s.code)===k);
@@ -93,5 +94,5 @@
   display(mode!=='camera');
   return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;work.close();void release();panel.remove()}};
  }
- window.pb2082QrReader={mount,returnMatch,queue};
+ window.pb2082QrReader={mount,returnMatch,queue,normalizeCode};
 })();

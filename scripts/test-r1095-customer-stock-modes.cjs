@@ -20,7 +20,8 @@ test('strict pending requests acquire a durable shop-scoped stock hold, not an i
  assert.match(server,/stockHeld=deferredApproval&&shop\.customer_rental_stock_mode==='strict'&&!allowShortage/);
  assert.match(server,/if \(\(!deferredApproval\|\|stockHeld\) && !allowShortage && !availability\.available\)/);
  assert.match(server,/deposit_amount,notes,created_by,customer_stock_held/);
- assert.match(server,/initialStatus: 'pending_approval'/);
+ assert.match(server,/initialStatus: direct\?'payment_pending':'pending_approval'/);
+ assert.match(server,/b\.merchant_hold_until>now\(\)/);
  assert.match(server,/b\.status='pending_approval' AND b\.customer_stock_held=true/);
  assert.match(server,/excludeBookingId: bookingId/);
 });

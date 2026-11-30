@@ -1,3 +1,4 @@
+import {beginMerchantZibal,handleMerchantZibalSettings,merchantZibalCheckout,merchantZibalSettings,reconcileMerchantZibal,verifyMerchantZibal} from './merchant-zibal.js';
 import {deliverAppointmentReminders,reminderCopy} from './customer-appointments.js';
 import {createGalleryMessaging} from './gallery-messaging.js';
 import {queueGalleryOwnerNotification,acknowledgeGalleryDelivery,deliverGallerySmsFallbacks} from './gallery-owner-delivery.js';
@@ -10332,6 +10333,7 @@ async function equipmentRentalAvailability(db, args) {
         WHERE bi.item_id=i.id AND (b.status IN ('payment_pending','reserved','picked_up') OR
           (b.status='returned' AND EXISTS(SELECT 1 FROM jsonb_array_elements(COALESCE(b.handover_serials,'[]'::jsonb)) h
             WHERE h->>'itemId'=bi.item_id::text AND h->>'extendedToBookingId' IS NOT NULL)))
+          AND (b.status<>'payment_pending' OR b.merchant_hold_until IS NULL OR b.merchant_hold_until>now())
           AND ($5::uuid IS NULL OR b.id<>$5::uuid)
           AND NOT EXISTS (SELECT 1 FROM equipment_rental_accounting_entries rev WHERE rev.booking_id=b.id AND rev.entry_type='booking_reversal')
           AND b.rental_start<=d.day::date AND b.rental_end>=d.day::date),0)) ORDER BY d.day)
@@ -10828,7 +10830,7 @@ async function equipmentRentalEditDraft(db,shopId,bookingId) {
       EXISTS(SELECT 1 FROM equipment_rental_accounting_entries e WHERE e.booking_id=b.id AND e.entry_type='payment' AND e.amount>0) has_payment
       FROM equipment_rental_bookings b WHERE b.id=$1 AND b.shop_id=$2`,[bookingId,shopId])).rows[0];
     if(!booking)return {error:'rental_booking_not_found'};
-    if(!['reserved','pending_approval','payment_pending'].includes(booking.status)||booking.has_invoice||booking.has_payment||booking.payment_status==='paid')return {error:'booking_not_editable'};
+    if(booking.merchant_hold_until||!['reserved','pending_approval','payment_pending'].includes(booking.status)||booking.has_invoice||booking.has_payment||booking.payment_status==='paid')return {error:'booking_not_editable'};
     const items=(await db.query('SELECT item_id,quantity FROM equipment_rental_booking_items WHERE booking_id=$1 ORDER BY item_id',[bookingId])).rows;
     const revision=crypto.createHash('sha256').update(JSON.stringify([booking.status,booking.payment_status,booking.rental_start,booking.rental_end,booking.total_amount,booking.updated_at,items])).digest('hex');
     return {booking,items,revision};
@@ -12024,11 +12026,84 @@ async function galleryPublicContent(row) {
 async function cleanupExpiredClientGalleries() {
     await maintainGalleryLifetime(pool,deleteStoredKeyBestEffort,async(owner,notice)=>sendWebPushToRecipient('customer',owner,notice,'gallery.expiring',notice.metadata));
 }
+const merchantZibalGateway=()=>({
+    gateway:zibalPost,decrypt:decryptAISecret,multiplier:ZIBAL_AMOUNT_MULTIPLIER,publicOrigin:new URL(PUBLIC_APP_URL).origin
+});
+async function merchantLabInvoice(c,orderId,labId,customerId){
+    const order=(await c.query(`SELECT * FROM orders WHERE id=$1 AND lab_id=$2 AND customer_id=$3 FOR UPDATE`,[orderId,labId,customerId])).rows[0];
+    if(order?.settlement_mode!=='prepaid'||order.status!=='awaiting_payment'||!['awaiting_receipt','receipt_rejected'].includes(order.payment_status))return null;
+    const invoice=(await c.query('SELECT id,total FROM invoices WHERE order_id=$1 AND lab_id=$2 AND customer_id=$3 FOR UPDATE',[orderId,labId,customerId])).rows[0];
+    if(!invoice)return null;
+    const paid=(await c.query('SELECT COALESCE(sum(amount),0) paid FROM finance_payments WHERE invoice_id=$1',[invoice.id])).rows[0];
+    return {order,invoice,amount:Number(invoice.total)-Number(paid.paid)};
+}
+async function applyMerchantZibal(c,payment){
+    if(payment.kind==='lab'){
+        const target=await merchantLabInvoice(c,payment.target_id,payment.owner_id,payment.customer_id);
+        if(!target||target.amount!==Number(payment.amount))return false;
+        await recordInvoicePayment(c,{labId:payment.owner_id,invoiceId:target.invoice.id,amount:target.amount,method:'card',note:'زیبال · '+payment.track_id});
+        const updated=(await c.query("UPDATE orders SET payment_status='paid',status='sent',updated_at=now() WHERE id=$1 RETURNING *",[payment.target_id])).rows[0];
+        await statusEvent(c,updated,'sent',null,'پرداخت زیبال تأیید شد؛ سفارش برای چاپ آزاد است.');
+        return true;
+    }
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`equipment-rental:${payment.owner_id}`]);
+    const booking=(await c.query(`SELECT * FROM equipment_rental_bookings WHERE id=$1 AND shop_id=$2 AND photographer_id=$3 FOR UPDATE`,
+      [payment.target_id,payment.owner_id,payment.customer_id])).rows[0];
+    if(booking?.status!=='payment_pending'||!booking.merchant_hold_until||Number(booking.total_amount)!==Number(payment.amount))return false;
+    const shop=(await c.query('SELECT * FROM equipment_rental_shops WHERE id=$1 FOR UPDATE',[payment.owner_id])).rows[0];
+    if(!equipmentRentalShopSubscriptionActive(shop)||shop.rental_enabled===false)return false;
+    const {rows:items}=await c.query('SELECT item_id AS "itemId",quantity FROM equipment_rental_booking_items WHERE booking_id=$1',[booking.id]);
+    const availability=await equipmentRentalAvailability(c,{shopId:booking.shop_id,startDate:equipmentRentalDate(booking.rental_start),endDate:equipmentRentalDate(booking.rental_end),items,excludeBookingId:booking.id});
+    if(availability.error||!availability.available)return false;
+    await c.query("UPDATE equipment_rental_bookings SET status='reserved',payment_status='paid',paid_at=now(),updated_at=now() WHERE id=$1",[booking.id]);
+    await equipmentRentalRecordBookingCharge(c,booking.id,payment.customer_id);
+    await equipmentRentalEnsurePhotographerLink(c,payment.owner_id,payment.customer_id);
+    await c.query(`INSERT INTO equipment_rental_accounting_entries(shop_id,photographer_id,booking_id,entry_type,direction,amount,description,entry_date,created_by)
+      VALUES($1,$2,$3,'payment','credit',$4,$5,current_date,$2)`,[booking.shop_id,payment.customer_id,booking.id,Number(payment.amount),'پرداخت زیبال · '+payment.track_id]);
+    return true;
+}
+
+const merchantZibalVerification=()=>({
+    pool,...merchantZibalGateway(),apply:applyMerchantZibal,
+    onPaid:p=>{
+        if(p.kind==='lab'){
+            publishCustomerEvent(p.owner_id,p.customer_id,'order_status',{orderId:p.target_id,status:'sent',paymentStatus:'paid'});
+            publishLabEvent(p.owner_id,'order_payment_approved',{orderId:p.target_id,customerId:p.customer_id,readyForPrint:true});
+        }else{
+            publishCustomerEventEverywhere(p.customer_id,'equipment_rental_status',{bookingId:p.target_id,shopId:p.owner_id,status:'reserved'});
+            void publishRentalShopEvent(p.owner_id,'equipment_rental_request',{bookingId:p.target_id,photographerId:p.customer_id,status:'reserved'});
+        }
+    },
+    onCancelled:p=>p.kind==='shop'&&pool.query(`UPDATE equipment_rental_bookings
+        SET merchant_hold_until=LEAST(merchant_hold_until,now()) WHERE id=$1 AND shop_id=$2
+        AND status='payment_pending' AND merchant_hold_until IS NOT NULL`,[p.target_id,p.owner_id])
+});
+
 const storefrontRateBuckets=new Map();
 function storefrontDependencies(){return {pool,sendJson,bodyJson,sharp,auth,currentShop:equipmentRentalCurrentShop,requireRole,audit,publicItem:equipmentItemPublic,readObject:readAiObject,deleteObject:deleteStoredKeyBestEffort,webRoot:path.join(DIST_ROOT,'web'),primaryHostname:new URL(PUBLIC_APP_URL).hostname,platformHosts:String(process.env.STOREFRONT_PLATFORM_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean),publicOrigin:new URL(PUBLIC_APP_URL).origin,
  rateAllowed:(req,host)=>{const key=host+':'+requestIpHash(req),now=Date.now();if(storefrontRateBuckets.size>5000)for(const [k,v]of storefrontRateBuckets)if(v.until<now)storefrontRateBuckets.delete(k);if(storefrontRateBuckets.size>=10000&&!storefrontRateBuckets.has(key))return false;let entry=storefrontRateBuckets.get(key);if(!entry||entry.until<now){entry={count:0,until:now+60000};storefrontRateBuckets.set(key,entry);}return ++entry.count<=30;},
  storeReceipt:async(shopId,orderId,receiptId,buffer)=>{const rel=`storefront-receipts/${shopId}/${orderId}/${receiptId}.jpg`;if(storageConfigured&&s3){const key=storageKey(rel);await s3.send(new PutObjectCommand({Bucket:S3_BUCKET,Key:key,Body:buffer,ContentType:'image/jpeg'}));return key;}if(LOCAL_UPLOAD_FALLBACK){const key=localStorageObjectKey(rel),file=localPathForKey(key);await fs.promises.mkdir(path.dirname(file),{recursive:true});await fs.promises.writeFile(file,buffer);return key;}throw Object.assign(new Error('storage_not_configured'),{status:503});}};}
 async function api(req, res, url) {
+    if(req.method==='GET'&&url.pathname==='/api/payments/zibal/merchant/callback'){
+        let result='unverified',back='/photographer';
+        try{
+            result=await verifyMerchantZibal({
+                ...merchantZibalVerification(),id:url.searchParams.get('id'),trackId:url.searchParams.get('trackId')||''
+            });
+            if(result!=='unverified'){
+                const p=(await pool.query('SELECT kind,owner_id,customer_id,target_id,return_host FROM merchant_zibal_payments WHERE id=$1 AND track_id=$2',[url.searchParams.get('id'),url.searchParams.get('trackId')])).rows[0];
+                if(p?.return_host&&/^[a-z0-9.-]+$/i.test(p.return_host)){
+                    const domain=await pool.query('SELECT hostname FROM equipment_store_domains WHERE hostname=$1 AND shop_id=$2 AND active AND released_at IS NULL',[p.return_host,p.owner_id]);
+                    if(domain.rowCount)back='https://'+p.return_host+'/';
+                }
+            }
+        }catch(error){console.error('[merchant-zibal-callback]',String(error?.message||error));}
+        const message=result==='paid'?'پرداخت تأیید شد و سفارش یا آفیش شما نهایی شد.':result==='needs_review'?'پرداخت دریافت شد و نیاز به بررسی مجموعه دارد. دوباره پرداخت نکنید.':'پرداخت تأیید نشد. وضعیت را در حساب کاربری خود بررسی کنید.';
+        res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; frame-ancestors 'none'"});
+        res.end('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>نتیجه پرداخت زیبال</title><h1>نتیجه پرداخت زیبال</h1><p>'+message+'</p><a href="'+back+'">بازگشت</a></html>');
+        return;
+    }
+
     // Store photographer enters credentials on their shop hostname. Exchange an
     // expiring, one-use, shop-scoped grant for a first-party HTTP-only session.
     if(req.method==='POST'&&url.pathname==='/api/auth/equipment-site-handoff'){
@@ -12271,6 +12346,11 @@ async function api(req, res, url) {
     const a = await auth(req);
     // Independent owner-scoped CRM endpoints; legacy lab/photographer flows unchanged.
     if(await handleCustomerCRM({req,res,url,a,pool,bodyJson,sendJson,portal:requestPortal(req),getReminderQuote:crmReminderQuote}))return;
+    if(await handleMerchantZibalSettings(req,res,url,a,{
+        resolveOwner:async(actor,kind)=>kind==='lab'?(actor?.labRole==='lab_admin'?actor.labId:null):(await equipmentRentalCurrentShop(actor))?.id,
+
+        pool,bodyJson,sendJson,requireRole,audit,publicOrigin:new URL(PUBLIC_APP_URL).origin,encrypt:encryptAISecret
+    }))return;
     if(await handleStorefrontManagement(req,res,url,a,storefrontDependencies()))return;
     /* PB_R1099_PHOTOGRAPHER_TABS */
     if (await handlePhotographerTabSettings({req,res,url,a,pool,requireRole,bodyJson,sendJson,audit})) return;
@@ -16059,6 +16139,8 @@ async function api(req, res, url) {
                 await c.query('BEGIN');
                 const bq=await c.query(`SELECT * FROM equipment_rental_bookings WHERE id=$1 AND shop_id=$2 FOR UPDATE`,[bookingId,shop.id]); beforeRow=bq.rows[0];
                 if(!beforeRow){await c.query('ROLLBACK');return sendJson(res,404,{error:'rental_booking_not_found'});}
+                if(beforeRow.merchant_hold_until&&beforeRow.status==='payment_pending'&&new Date(beforeRow.merchant_hold_until).getTime()>Date.now()){await c.query('ROLLBACK');return sendJson(res,409,{error:'payment_in_progress'});}
+                if(beforeRow.merchant_hold_until&&beforeRow.payment_status==='paid'){await c.query('ROLLBACK');return sendJson(res,409,{error:'merchant_refund_review_required'});}
                 if((beforeRow.handover_serials||[]).some(x=>x.extendedToBookingId)){await c.query('ROLLBACK');return sendJson(res,409,{error:'extended_booking_not_cancellable'});}
                 if(!allowedTransitions.includes(String(beforeRow.status))){await c.query('ROLLBACK');return sendJson(res,409,{error:'invalid_rental_transition'});}
                 const shortageQ=await c.query(`SELECT s.id,s.shortage_qty,s.status,s.resolved_at,equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) item_title
@@ -16874,11 +16956,15 @@ ${inviteUrl}`;
         if (!equipmentRentalShopSubscriptionActive(shop)) return sendJson(res, 404, { error: 'rental_shop_unavailable' });
         let out = await equipmentRentalAvailability(pool, b);
         if(!out.error)out=await equipmentRentalApplyDiscount(pool,out,a.userId);
-        return sendJson(res, out.error ? 400 : 200, out);
+        const zibalEnabled=!out.error&&(await merchantZibalSettings(pool,'shop',requestedShopId)).enabled;
+        return sendJson(res, out.error ? 400 : 200, {...out,zibalEnabled});
     }
     if (req.method === 'GET' && url.pathname === '/api/customer/equipment-rental/bookings') {
         if (!a || a.labRole !== 'customer') return sendJson(res, 401, { error: 'photographer_auth_required' });
-        const q = await pool.query(`SELECT b.*,s.name shop_name,(b.rental_end-b.rental_start+1)::int rental_days,
+        const q = await pool.query(`SELECT b.*,s.name shop_name,
+          (SELECT track_id FROM merchant_zibal_payments p WHERE p.kind='shop' AND p.target_id=b.id
+            AND p.customer_id=$1 AND p.status='pending' AND p.expires_at>now() AND b.status='payment_pending' LIMIT 1) merchant_payment_track,
+          (b.rental_end-b.rental_start+1)::int rental_days,
           COALESCE(sum(bi.quantity),0)::int item_count,COALESCE(string_agg(equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) || ' ×' || bi.quantity::text,'، ' ORDER BY i.title),'') item_titles
           FROM equipment_rental_bookings b JOIN equipment_rental_shops s ON s.id=b.shop_id
           LEFT JOIN equipment_rental_booking_items bi ON bi.booking_id=b.id LEFT JOIN equipment_rental_items i ON i.id=bi.item_id
@@ -16896,16 +16982,34 @@ ${inviteUrl}`;
         const collaboration = await pool.query(`SELECT 1 FROM equipment_rental_shop_memberships WHERE shop_id=$1 AND user_id=$2 AND role='photographer' AND active=true LIMIT 1`, [shopId, a.userId]);
         if (!collaboration.rowCount) return sendJson(res, 403, { error: 'rental_collaboration_required' });
         const uq = await pool.query(`SELECT name,mobile FROM users WHERE id=$1 LIMIT 1`, [a.userId]), user = uq.rows[0] || { name: a.name, mobile: a.mobile };
+        const direct=Boolean(b.zibalRequestId);
+        if(direct&&(req.storefrontShop?req.storefrontShop.id!==shopId||req.headers.origin!=='https://'+req.storefrontShop.host:req.headers.origin!==new URL(PUBLIC_APP_URL).origin))return sendJson(res,403,{error:'invalid_origin'});
+
+        if(direct&&(!Number.isSafeInteger(b.zibalQuotedAmount)||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(b.zibalRequestId))))return sendJson(res,400,{error:'invalid_payment_request'});
         const c = await pool.connect();
         try {
             await c.query('BEGIN');
-            const created = await equipmentRentalCreateBooking(c, { shopId, photographerId: a.userId, customerName: String(user.name || a.name || 'عکاس'), customerMobile: normalizeMobile(String(user.mobile || a.mobile || '')) || null, startDate, endDate, items, notes: String(b.notes || '').trim() || null, createdBy: a.userId, initialStatus: 'pending_approval' });
+            let settings;
+            if(direct){
+                await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['merchant-zibal:request:'+a.userId+':'+b.zibalRequestId]);
+                const previous=(await c.query(`SELECT * FROM merchant_zibal_payments WHERE kind='shop' AND owner_id=$1 AND customer_id=$2 AND request_id=$3`,[shopId,a.userId,b.zibalRequestId])).rows[0];
+                if(previous){await c.query('COMMIT');return sendJson(res,200,merchantZibalCheckout(previous));}
+                settings=await merchantZibalSettings(c,'shop',shopId);
+                if(!settings.enabled){await c.query('ROLLBACK');return sendJson(res,409,{error:'merchant_gateway_unavailable'});}
+            }
+            const created = await equipmentRentalCreateBooking(c, { shopId, photographerId: a.userId, customerName: String(user.name || a.name || 'عکاس'), customerMobile: normalizeMobile(String(user.mobile || a.mobile || '')) || null, startDate, endDate, items, notes: String(b.notes || '').trim() || null, createdBy: a.userId, initialStatus: direct?'payment_pending':'pending_approval' });
             if (created.error) { await c.query('ROLLBACK'); return sendJson(res, created.error === 'equipment_unavailable' ? 409 : 400, created); }
+            if(direct){
+                if(Number(created.totalAmount)!==b.zibalQuotedAmount){await c.query('ROLLBACK');return sendJson(res,409,{error:'rental_quote_changed'});}
+                const p=await beginMerchantZibal(c,{kind:'shop',ownerId:shopId,customerId:a.userId,targetId:created.id,requestId:b.zibalRequestId,returnHost:req.storefrontShop?.host,amount:Number(created.totalAmount),settings,...merchantZibalGateway()});
+                await c.query('UPDATE equipment_rental_bookings SET merchant_hold_until=$2 WHERE id=$1',[created.id,p.expires_at]);
+                await c.query('COMMIT');return sendJson(res,201,merchantZibalCheckout(p));
+            }
             await c.query('COMMIT');
             await audit(a.userId, undefined, 'equipment_rental.photographer_booking_create', 'equipment_rental_booking', created.id, { shopId, totalAmount: created.totalAmount }).catch(() => {});
             void publishRentalShopEvent(shopId,'equipment_rental_request',{bookingId:created.id,photographerId:a.userId,photographerName:String(user.name||a.name||'عکاس'),dateText:`${startDate} تا ${endDate}`,totalAmount:created.totalAmount});
             return sendJson(res, 201, created);
-        } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+        } catch (e) { await c.query('ROLLBACK').catch(() => {}); if(e.status)return sendJson(res,e.status,{error:e.message});throw e; } finally { c.release(); }
     }
     const customerRentalPayment = url.pathname.match(/^\/api\/customer\/equipment-rental\/bookings\/([0-9a-f-]{36})\/pay$/i);
     if(req.method==='POST'&&customerRentalPayment){
@@ -16915,7 +17019,7 @@ ${inviteUrl}`;
             await c.query('BEGIN');await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`,[`equipment-rental-payment:${bookingId}`]);
             const bq=await c.query(`SELECT * FROM equipment_rental_bookings WHERE id=$1 AND photographer_id=$2 FOR UPDATE`,[bookingId,a.userId]),booking=bq.rows[0];
             if(!booking){await c.query('ROLLBACK');return sendJson(res,404,{error:'rental_booking_not_found'});}
-            if(booking.status!=='payment_pending'||String(booking.settlement_mode)!=='prepaid'){await c.query('ROLLBACK');return sendJson(res,409,{error:'booking_not_awaiting_payment'});}
+            if(booking.merchant_hold_until||booking.status!=='payment_pending'||String(booking.settlement_mode)!=='prepaid'){await c.query('ROLLBACK');return sendJson(res,409,{error:'booking_not_awaiting_payment'});}
             const iq=await c.query(`SELECT item_id AS "itemId",quantity FROM equipment_rental_booking_items WHERE booking_id=$1 ORDER BY id`,[bookingId]);
             const availability=await equipmentRentalAvailability(c,{shopId:booking.shop_id,startDate:equipmentRentalDate(booking.rental_start),endDate:equipmentRentalDate(booking.rental_end),items:iq.rows,excludeBookingId:bookingId});
             if(availability.error||!availability.available){await c.query('ROLLBACK');return sendJson(res,409,{error:'equipment_unavailable',availability});}
@@ -25550,7 +25654,8 @@ ${inviteUrl}`;
           ORDER BY o.created_at DESC LIMIT 300`, [labId, a.userId]),
                 pool.query(`SELECT payment_card_number,payment_iban,payment_account_holder FROM labs WHERE id=$1`, [labId])
             ]);
-            return sendJson(res, 200, { labId, orders: q.rows, paymentSettings: pay.rows[0] || null });
+            const gateway=await merchantZibalSettings(pool,'lab',labId);
+            return sendJson(res, 200, { labId, orders: q.rows, paymentSettings: {...pay.rows[0],zibalEnabled:gateway.enabled} });
         }
         if (req.method === 'GET' && url.pathname === '/api/customer/archive') {
             const c = await pool.connect();
@@ -25799,6 +25904,24 @@ ${inviteUrl}`;
                 return sendJson(res, 404, { error: 'shipment_not_found' });
             await audit(a.userId, labId, 'customer.courier_alert_ack', 'order', courierAlertAck[1], {}).catch(() => { });
             return sendJson(res, 200, { ok: true, shipment: q.rows[0] });
+        }
+        const merchantLabPayment=url.pathname.match(/^\/api\/customer\/orders\/([0-9a-f-]{36})\/zibal$/i);
+        if(req.method==='POST'&&merchantLabPayment){
+            if(req.headers.origin!==new URL(PUBLIC_APP_URL).origin)return sendJson(res,403,{error:'invalid_origin'});
+            const orderId=merchantLabPayment[1],c=await pool.connect();
+            try{
+                await c.query('BEGIN');
+                await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['merchant-zibal:lab:'+orderId]);
+                const target=await merchantLabInvoice(c,orderId,labId,a.userId);
+                if(!target||target.amount<=0){await c.query('ROLLBACK');return sendJson(res,409,{error:'payment_not_required'});}
+                const settings=await merchantZibalSettings(c,'lab',labId);
+                if(!settings.enabled){await c.query('ROLLBACK');return sendJson(res,409,{error:'merchant_gateway_unavailable'});}
+                const existing=(await c.query(`SELECT * FROM merchant_zibal_payments WHERE kind='lab' AND target_id=$1 AND status IN ('pending','needs_review') ORDER BY created_at DESC LIMIT 1`,[orderId])).rows[0];
+                if(existing&&(existing.status==='needs_review'||Number(existing.amount)!==target.amount)){await c.query('ROLLBACK');return sendJson(res,409,{error:'payment_in_progress'});}
+                const p=existing||await beginMerchantZibal(c,{kind:'lab',ownerId:labId,customerId:a.userId,targetId:orderId,amount:target.amount,settings,...merchantZibalGateway()});
+                await c.query('COMMIT');return sendJson(res,200,merchantZibalCheckout(p));
+            }catch(error){await c.query('ROLLBACK');if(error.status)return sendJson(res,error.status,{error:error.message});throw error;}
+            finally{c.release();}
         }
         const submitCustomerOrder = url.pathname.match(/^\/api\/customer\/orders\/([0-9a-f-]+)\/submit$/);
         if (submitCustomerOrder && req.method === 'POST') {
@@ -26244,6 +26367,10 @@ async function cleanupOriginals() {
     return { removed, objectPending };
 }
 async function bootstrap() {
+    setInterval(()=>{void reconcileMerchantZibal(merchantZibalVerification()).catch(error=>{
+        console.error('[merchant-zibal-reconciliation]',String(error?.message||error));
+    });},60000).unref();
+
     await seedAdmin();
     void (async () => {
         await recoverAiJobs(true);
@@ -26305,9 +26432,18 @@ async function bootstrap() {
         }
 
         // v857: the photographer store is live. Never allow the legacy SPA Coming Soon route to render.
+        if(req.method==='GET'&&['/admin/storefront/payments','/rental/storefront/payments','/lab/settings/merchant-zibal'].includes(url.pathname)){
+            const actor=await auth(req),scope=url.pathname.split('/')[1];
+            const allowed=scope==='admin'?requireRole(actor,'platform_admin'):scope==='lab'?actor?.labRole==='lab_admin'&&actor.labId:await equipmentRentalCurrentShop(actor);
+            if(!allowed)return sendJson(res,403,{error:'forbidden'});
+            const html=fs.readFileSync(path.join(DIST_ROOT,'web','merchant-zibal-settings.html'),'utf8').replace('<body>','<body data-scope="'+scope+'">');
+            res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','content-security-policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"});
+            res.end(html);return;
+        }
         if(req.method==='GET'&&['/rental/storefront','/admin/storefront'].includes(url.pathname)){
             const actor=await auth(req);if(url.pathname.startsWith('/admin/')?!requireRole(actor,'platform_admin'):!await equipmentRentalCurrentShop(actor))return sendJson(res,403,{error:'forbidden'});
-            const html=fs.readFileSync(path.join(DIST_ROOT,'web','storefront-management.html'));res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'});res.end(html);return;
+            let html=fs.readFileSync(path.join(DIST_ROOT,'web','storefront-management.html'),'utf8');
+            html=html.replace('</header>','<a class="link" href="'+url.pathname+'/payments">تنظیمات درگاه زیبال</a></header>');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'});res.end(html);return;
         }
         if(req.method==='GET'&&url.pathname==='/rental/storefront-preview'){
             const actor=await auth(req),shop=await equipmentRentalCurrentShop(actor);if(!shop)return sendJson(res,403,{error:'forbidden'});

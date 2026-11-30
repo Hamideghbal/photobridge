@@ -1,3 +1,4 @@
+import {isMosbatOneLab,MOSBAT_ONE_REV,MOSBAT_IMAGES} from './lab-site-mosbat-one.js';
 import {requireLabSiteAccess} from './lab-optional-features.js';
 import {normalizeSiteLayout} from './site-layout.js';
 import {normalizeTextStyles} from './site-text-style.js';
@@ -33,13 +34,15 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
  const reply=(status,body)=>{res.setHeader?.('Cache-Control','private, no-store');d.sendJson(res,status,body);return true;};
  if(actor?.labRole!=='lab_admin'||!actor.labId)return reply(403,{error:'forbidden'});
  try{
- if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains});}
+ if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains,...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
  if(req.method==='PUT'){
   await requireLabSiteAccess(d.pool,actor.labId);
   if(req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});
   const body=await d.bodyJson(req,3500000);if(!body||!Number.isInteger(body.revision)||body.revision<0)fail('invalid_site_revision');
   const current=(await d.pool.query('SELECT revision FROM lab_public_site_content WHERE lab_id=$1',[actor.labId])).rows[0];if(!current&&body.revision!==0)fail('site_revision_conflict',409);
-  const normalized=await normalizeLabSite(body.config,d.sharp);
+  const labRecord=(await d.pool.query('SELECT id,name FROM labs WHERE id=$1',[actor.labId])).rows[0];
+  const special=isMosbatOneLab(labRecord),normalized=await normalizeLabSite(body.config,d.sharp,special?{...SITE_IMAGES,...MOSBAT_IMAGES}:SITE_IMAGES);
+  if(special&&body.config?.themeRevision===MOSBAT_ONE_REV)normalized.themeRevision=MOSBAT_ONE_REV;
   const row=(await d.pool.query(`INSERT INTO lab_public_site_content(lab_id,config,updated_by,revision) VALUES($1,$2::jsonb,$3,1)
    ON CONFLICT(lab_id) DO UPDATE SET config=EXCLUDED.config,updated_by=EXCLUDED.updated_by,revision=lab_public_site_content.revision+1,updated_at=now()
    WHERE lab_public_site_content.revision=$4 RETURNING revision,config`,[actor.labId,JSON.stringify(normalized),actor.userId,body.revision])).rows[0];

@@ -1679,3 +1679,7 @@ runR1314(process.execPath,['--test','scripts/test-r2131-walkin-invoice.mjs'],{st
 // R2132: recover paired storage identity without changing existing registrations.
 await deployStep('./enable-r2132-storage-identity-recovery.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2132-storage-identity-recovery.cjs'],{stdio:'inherit'});
+
+// R2140 dedicated lab editorial design preview.
+await deployStep('./enable-r2140-mosbat-one-preview.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2140-mosbat-one.cjs'],{stdio:'inherit'});

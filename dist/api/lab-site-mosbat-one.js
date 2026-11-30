@@ -6,10 +6,10 @@ export const isMosbatOneLab=lab=>{
 };
 export const MOSBAT_ONE_REV='mosbat-one-r2140';
 export const MOSBAT_IMAGES={
- hero:'/lab-site/mosbat-workshop.webp',
- print:'/lab-site/mosbat-prints.webp',
- paper:'/lab-site/mosbat-binding.webp',
- gallery:'/lab-site/mosbat-album.webp'
+  "hero": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Artisan_de_reliure_02.jpg/960px-Artisan_de_reliure_02.jpg",
+  "print": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Album_Photos-%281%29.jpg/960px-Album_Photos-%281%29.jpg",
+  "paper": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Bookbinding_1.jpg/960px-Bookbinding_1.jpg",
+  "gallery": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Apprentice_in_bookbinding_02.jpg/960px-Apprentice_in_bookbinding_02.jpg"
 };
 export const MOSBAT_FIELDS={
  displayName:'مثبت یک',tagline:'آتلیه، لابراتوار و کارگاه صحافی',
@@ -83,3 +83,5 @@ body[data-lab-theme="mosbat-one"] .photo-credits a{text-decoration:underline}
  body[data-lab-theme="mosbat-one"] .about-section{padding:30px 20px}
 }
 `;
+
+export const MOSBAT_CREDITS='<div class="photo-credits">تصاویر این صفحه برای معرفی عمومی مراحل صحافی و آلبوم هستند و عکس واقعی کارگاه مثبت یک نیستند. منابع: <a href="https://commons.wikimedia.org/wiki/File:Artisan_de_reliure_02.jpg" rel="noreferrer">Oumaima kh</a>، <a href="https://commons.wikimedia.org/wiki/File:Apprentice_in_bookbinding_02.jpg" rel="noreferrer">Bengt Oberger</a>، <a href="https://commons.wikimedia.org/wiki/File:Album_Photos-(1).jpg" rel="noreferrer">Bertrand Labévue</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer">CC BY-SA 4.0</a>) و <a href="https://commons.wikimedia.org/wiki/File:Bookbinding_1.jpg" rel="noreferrer">Michal Maňas</a> (<a href="https://creativecommons.org/licenses/by/2.5/" rel="noreferrer">CC BY 2.5</a>). برش تصاویر در چیدمان سایت انجام می‌شود.</div>';

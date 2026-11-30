@@ -25,7 +25,8 @@ const labScope=equipment?null:window.PBLabSiteScope?.read();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const notice=s=>{$('#notice').textContent=s;};
 async function api(options){
- const scopeHeaders=equipment?{}:window.PBLabSiteScope?.headers(labScope)||{};
+ if(!equipment&&!window.PBLabSiteScope)throw Error('اطلاعات حساب ویرایشگر بارگذاری نشد؛ صفحه را دوباره باز کنید.');
+ const scopeHeaders=equipment?{}:window.PBLabSiteScope.headers(labScope);
  const expected=equipment?null:labScope?.labId||state?.lab?.id;
  const res=await fetch(equipment?'/api/rental/site':'/api/lab/site',{credentials:'same-origin',cache:'no-store',...options,headers:{'content-type':'application/json',...scopeHeaders,...(expected?{'x-photobridge-site-lab-id':expected}:{})}}),body=await res.json();
  if(!res.ok)throw new Error(body.error==='site_lab_scope_changed'?'حساب لابراتوار عوض شده است؛ برای جلوگیری از ویرایش حساب دیگر، دوباره از پنل درست وارد شوید.':errors[body.error]||'دریافت یا ذخیرهٔ سایت انجام نشد. دوباره تلاش کنید.');

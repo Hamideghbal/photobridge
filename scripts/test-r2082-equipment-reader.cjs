@@ -28,3 +28,42 @@ test('physical input uses only the dedicated field and does not submit the order
  const s=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8');
  assert.match(s,/await add\(raw,null,true\)/);assert.match(s,/if\(!hardware\)window\.storeNotice/);
 });
+
+test('R2138 desktop keyboard reader starts focused and accepts scans plus typed codes without switching mode',async()=>{
+ const doc={body:{},activeElement:null},nodes=new Map(),events={};
+ const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',dataset:{},addEventListener:(event,fn)=>{events[key+':'+event]=fn},focus(){doc.activeElement=this}});return nodes.get(key)};
+ const panel={setAttribute(){},querySelector:node,remove(){}};
+ doc.createElement=()=>panel;
+ const env={window:{},document:doc,navigator:{serial:{requestPort(){throw Error('not needed')}}},localStorage:{getItem(){return null},setItem(){}},matchMedia:()=>({matches:false})};
+ vm.runInNewContext(helper,env);
+ const calls=[],settled=[],reader=env.window.pb2082QrReader.mount({before:{before(){}},kind:'pickup',camera:true,onCode:async raw=>{calls.push(raw);return raw!=='BAD'},onSettled:(result,method)=>settled.push([result,method])});
+ const input=node('[data-scan]'),selector=node('[data-mode]');
+ assert.equal(reader.mode(),'keyboard');assert.equal(doc.activeElement,input);assert.equal(node('[data-keyboard]').hidden,false);
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ function scan(raw){input.value=raw;events['[data-scan]:keydown']({key:'Enter',preventDefault(){},stopPropagation(){}})}
+ scan('PB|A|S1');scan('PB|B|S2');input.value='C';node('[data-enter]').onclick();
+ await flush();assert.deepEqual(calls,['PB|A|S1','PB|B|S2','C']);assert.equal(reader.busy(),false);assert.equal(doc.activeElement,input);assert.equal(settled.length,3);
+ node('[data-test]').onclick();scan('TEST');await flush();assert.equal(calls.length,3);assert.equal(settled.length,3);
+ scan('BAD');await flush();assert.equal(settled.at(-1)[0],false);
+ selector.value='serial';events['[data-mode]:change']();assert.equal(reader.mode(),'serial');assert.equal(node('[data-keyboard]').hidden,false);
+ input.value='D';node('[data-enter]').onclick();await flush();assert.equal(calls.at(-1),'D');assert.equal(settled.at(-1)[1],'manual');
+ reader.close();scan('CLOSED');await flush();assert.equal(calls.at(-1),'D');
+});
+test('R2138 completion reuses existing guarded pickup action and complete verified returns require only explicit finish',()=>{
+ const patch=fs.readFileSync('scripts/r2082-equipment-reader-patch.mjs','utf8');
+ assert.match(patch,/onSettled:\(result,method\)=>\{if\(result===true&&!closed&&mode==='pickup'/);
+ assert.match(patch,/slots\.every\(s=>s\.scanned\)&&!reader\?\.busy\(\)&&!done\.disabled\)done\.click\(\)/);
+ const r=fs.readFileSync('dist/web/photobridge-r100f73-staff-desktop-return.js','utf8');
+ assert.match(r,/missing===0&&slots\.every\(s=>s\.readerVerified===true\)/);
+ assert.match(r,/slots\[i\]\.readerVerified=false/);
+ assert.match(r,/missing>0&&!missingConfirmed/);
+ assert.match(r,/window\.confirm\(prompt\)/);
+});
+
+test('R2138 keyboard layout substitutes tilde for QR separator without changing the equipment identifier',()=>{
+ const {normalizeCode}=ctx.window.pb2082QrReader;
+ for(const raw of ['PB|10000147|','PB~10000147~','10000147','PB-10000147','PB~10000147~SERIAL'])assert.equal(normalizeCode(raw),'10000147');
+ assert.equal(normalizeCode('A~B'),'A~B');
+ const slot={code:'10000147',serial:'S1',checked:false};assert.equal(returnMatch([slot],'PB~10000147~').slot,slot);assert.equal(returnMatch([slot],'PB~999~').error,'not_order');
+ for(const file of ['dist/api/equipment-rental-portal.html','dist/web/desktop-ui/equipment-rental-portal.html'])assert.match(fs.readFileSync(file,'utf8'),/const cleanCode=raw=>window\.pb2082QrReader\.normalizeCode\(raw\)/);
+});

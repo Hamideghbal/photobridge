@@ -2,6 +2,7 @@
 export function patchPortal(s,helper,css){
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2082 portal anchor '+a.slice(0,100));return s.replace(a,()=>b)};
  if(s.includes('id="pb2082ReaderStyle"'))return s;
+ s=once(s,"const cleanCode=raw=>{let v=String(raw||'').trim();if(v.startsWith('PB|'))v=v.split('|')[1]||'';return v.replace(/^PB-/i,'').trim()};","const cleanCode=raw=>window.pb2082QrReader.normalizeCode(raw);");
  const script='<script id="pbR85AssetScanRuntime">';
  s=once(s,script,css+'\n<script id="pb2082ReaderRuntime">'+helper+'\n</script>\n'+script);
  const start=s.indexOf('async function scanDialog(booking,mode)'),end=s.indexOf('window.pbR85PrintCommitment=',start);
@@ -21,7 +22,7 @@ export function patchPortal(s,helper,css){
  p=once(p,"const loop=async()=>{if(closed)return;","const loop=async()=>{if(closed||token!==cameraEpoch)return;");
  p=once(p,"if(raw&&raw!==last){","if(!closed&&token===cameraEpoch&&raw&&raw!==last){");
  p=once(p,"}catch(e){state.textContent='دسترسی دوربین فعال نشد.';","}catch(e){if(closed||token!==cameraEpoch)return;state.textContent='دسترسی دوربین فعال نشد.';");
- p=once(p,"همچنان قابل استفاده است.'}\n });}","همچنان قابل استفاده است.'}};\n  reader=window.pb2082QrReader.mount({before:cameraWrap,kind:'pickup',camera:true,onMode:showMode,onCode:async raw=>{const count=codes.size;await add(raw,null,true);return codes.size>count||state.textContent;},onPending:pending=>{done.disabled=Boolean(pending)||(mode==='pickup'&&slots.some(s=>!s.scanned));}});\n  showMode(reader.mode());\n });}");
+ p=once(p,"همچنان قابل استفاده است.'}\n });}","همچنان قابل استفاده است.'}};\n  reader=window.pb2082QrReader.mount({before:cameraWrap,kind:'pickup',camera:true,onMode:showMode,onSettled:(result,method)=>{if(result===true&&!closed&&mode==='pickup'&&['keyboard','serial','manual'].includes(method)&&slots.length>0&&slots.every(s=>s.scanned)&&!reader?.busy()&&!done.disabled)done.click();},onCode:async raw=>{const count=codes.size;await add(raw,null,true);return codes.size>count||state.textContent;},onPending:pending=>{done.disabled=Boolean(pending)||(mode==='pickup'&&slots.some(s=>!s.scanned));}});\n  showMode(reader.mode());\n });}");
  s=s.slice(0,start)+p+s.slice(end);
  // A versioned URL prevents the old return module from serving from cache.
  const re=/photobridge-r100f73-staff-desktop-return\.js\?[^"'<>\s]+/g;
@@ -33,7 +34,7 @@ export function patchReturn(s){
  const once=(a,b)=>{if(s.split(a).length!==2)throw Error('R2082 return anchor '+a);s=s.replace(a,()=>b)};
  once("let slots=[],closed=false,missingConfirmed=false,armedSignature='';","let slots=[],closed=false,missingConfirmed=false,armedSignature='',reader=null;");
  once("if(closed)return;closed=true;dialog.remove();","if(closed)return;closed=true;reader?.close();dialog.remove();");
- once("submit.disabled=false;refresh();","submit.disabled=false;refresh();\n          if(!closed&&window.pb2082QrReader)reader=window.pb2082QrReader.mount({before:rows,kind:'return',onCode:raw=>{const match=window.pb2082QrReader.returnMatch(slots,raw);if(!match.slot)return {duplicate:'این واحد قبلاً دریافت شده است.',ambiguous:'این سریال مبهم است؛ QR اختصاصی تجهیز را بخوانید.',not_order:'این تجهیز جزو واحدهای همین سفارش نیست.',invalid:'کد معتبر نیست.'}[match.error];const i=slots.indexOf(match.slot);match.slot.checked=true;const input=rows.querySelector('[data-check=\"'+i+'\"]');if(input)input.checked=true;refresh();return true;},onPending:n=>{submit.disabled=Boolean(n);}});");
+ once("submit.disabled=false;refresh();","submit.disabled=false;refresh();\n          if(!closed&&window.pb2082QrReader)reader=window.pb2082QrReader.mount({before:rows,kind:'return',onCode:raw=>{const match=window.pb2082QrReader.returnMatch(slots,raw);if(!match.slot)return {duplicate:'این واحد قبلاً دریافت شده است.',ambiguous:'این سریال مبهم است؛ QR اختصاصی تجهیز را بخوانید.',not_order:'این تجهیز جزو واحدهای همین سفارش نیست.',invalid:'کد معتبر نیست.'}[match.error];const i=slots.indexOf(match.slot);match.slot.checked=true;match.slot.readerVerified=true;const input=rows.querySelector('[data-check=\"'+i+'\"]');if(input)input.checked=true;refresh();return true;},onPending:n=>{submit.disabled=Boolean(n);}});");
  once("if(closed||submit.disabled||!slots.length)return;","if(closed||submit.disabled||reader?.busy()||!slots.length)return;");
  return s;
 }

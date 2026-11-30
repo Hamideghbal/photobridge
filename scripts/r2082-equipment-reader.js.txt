@@ -1,9 +1,10 @@
 /* PB2082: physical QR reader, local-only mode preference and optional Web Serial. */
 (()=>{'use strict';
  const norm=x=>String(x??'').trim().toUpperCase();
+ const normalizeCode=x=>{const v=String(x??'').trim();const m=/^PB([|~])([^|~]+)(?:\1|$)/i.exec(v);return m?m[2].trim():v.replace(/^PB-/i,'').trim();};
  function returnMatch(slots,raw){
   const text=String(raw??'').trim();if(!text||text.length>512)return {error:'invalid'};
-  const qr=/^PB\|/i.test(text),parts=text.split('|'),value=qr?parts[1]:text;
+  const qr=/^PB[|~]/i.test(text),value=normalizeCode(text);
   if(!value)return {error:'invalid'};
   const k=norm(value),own=slots.filter(s=>!s.isExternal&&s.code);
   let found=own.filter(s=>norm(s.code)===k);
@@ -23,7 +24,7 @@
    return tail.then(()=>next);
   }};
  }
- function mount({before,kind,camera=false,onMode=()=>{},onCode,onPending=()=>{}}){
+ function mount({before,kind,camera=false,onMode=()=>{},onCode,onPending=()=>{},onSettled=()=>{}}){
   // R2092: phone handover needs no device selector, testing or COM setup.
   // Keep the same queue and callback contract as the desktop reader.
   if(camera&&window.pb2089Camera?.mobile()){
@@ -36,19 +37,21 @@
    panel.addEventListener('submit',event=>{event.preventDefault();const raw=input.value.trim();if(!raw||work.pending||closed)return;void work.push(raw).then(result=>{if(result===true&&input.value.trim()===raw)input.value=''});});
    return {mode:()=>'camera',busy:()=>work.pending>0,close(){if(closed)return;closed=true;work.close();panel.remove()}};
   }
-  const key='pb2082-reader-mode:'+kind,options=camera?['camera','keyboard','serial','manual']:['manual','keyboard','serial'];
+  const key='pb2138-reader-mode:'+kind,options=camera?['camera','keyboard','serial','manual']:['manual','keyboard','serial'];
   const serialAvailable=typeof navigator.serial?.requestPort==='function';
-  let mode=camera&&matchMedia('(max-width:700px)').matches?'camera':'manual';
+  let mode=camera&&matchMedia('(max-width:700px)').matches?'camera':'keyboard';
   try{const saved=localStorage.getItem(key);if(options.includes(saved)&&(saved!=='serial'||serialAvailable))mode=saved}catch{}
   const panel=document.createElement('section');panel.className='pb2082Reader';panel.setAttribute('aria-label','روش اسکن تجهیزات');
-  panel.innerHTML='<div class="pb2082ReaderRow"><label>روش ثبت کد <select data-mode><option value="manual">ورود دستی / چک‌لیست</option>'+(camera?'<option value="camera">دوربین</option>':'')+'<option value="keyboard">کیوآر کدخوان USB / بلوتوث</option><option value="serial" '+(serialAvailable?'':'disabled')+'>دستگاه سریال (COM)</option></select></label><button type="button" data-test>آزمایش دستگاه</button></div><div data-keyboard hidden><label>ورودی دستگاه کیوآر کدخوان<input data-scan dir="ltr" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="QR را با دستگاه بخوانید"></label></div><div data-serial hidden class="pb2082ReaderRow"><label>سرعت اتصال <select data-baud><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label><button type="button" data-connect>انتخاب دستگاه</button><button type="button" data-disconnect hidden>قطع اتصال</button></div><div data-feedback role="status" aria-live="polite"></div>';
+  panel.innerHTML='<div class="pb2082ReaderRow"><label>روش ثبت کد <select data-mode><option value="manual">ورود دستی / چک‌لیست</option>'+(camera?'<option value="camera">دوربین</option>':'')+'<option value="keyboard">کیوآر کدخوان USB / بلوتوث</option><option value="serial" '+(serialAvailable?'':'disabled')+'>دستگاه سریال (COM)</option></select></label><button type="button" data-test>آزمایش دستگاه</button></div><div data-keyboard class="pb2082ReaderRow"><label>اسکن یا ورود دستی کد تجهیز<input data-scan dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="QR را اسکن کنید یا کد / سریال را بنویسید"></label><button type="button" data-enter>ثبت کد</button></div><div data-serial hidden class="pb2082ReaderRow"><label>سرعت اتصال <select data-baud><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label><button type="button" data-connect>انتخاب دستگاه</button><button type="button" data-disconnect hidden>قطع اتصال</button></div><div data-feedback role="status" aria-live="polite"></div>';
   before.before(panel);
-  const q=s=>panel.querySelector(s),selector=q('[data-mode]'),input=q('[data-scan]'),feedback=q('[data-feedback]'),test=q('[data-test]'),connect=q('[data-connect]'),disconnect=q('[data-disconnect]'),baud=q('[data-baud]');
+  const q=s=>panel.querySelector(s),selector=q('[data-mode]'),input=q('[data-scan]'),feedback=q('[data-feedback]'),test=q('[data-test]'),connect=q('[data-connect]'),disconnect=q('[data-disconnect]'),baud=q('[data-baud]'),enter=q('[data-enter]');
   let closed=false,testing=false,serialEpoch=0,activePort=null,activeReader=null;
   const status=(message,bad=false)=>{if(closed)return;feedback.textContent=message;feedback.dataset.error=bad?'1':'0'};
-  const work=queue(async raw=>{if(closed)return false;if(testing){testing=false;test.textContent='آزمایش دستگاه';status('✓ کدخوان پاسخ داد؛ آزمایش موفق بود. هیچ تجهیزی ثبت نشد.');return true}status('کد دریافت شد؛ در حال تطبیق با سفارش…');const result=await onCode(raw);if(!closed)status(result===true?'✓ تجهیز ثبت شد. آماده اسکن بعدی.':typeof result==='string'?result:'کد تکراری یا نامعتبر؛ جزئیات سفارش را بررسی کنید.',result!==true);return result},n=>{test.disabled=Boolean(n);selector.disabled=Boolean(n);onPending(n)},status);
-  function scan(raw){if(!closed&&['keyboard','serial'].includes(mode))return work.push(raw)}
-  input.addEventListener('keydown',e=>{if(e.isComposing||!['Enter','Tab'].includes(e.key)||!input.value.trim())return;e.preventDefault();e.stopPropagation();const raw=input.value;input.value='';void scan(raw)});
+  const work=queue(async raw=>{if(closed)return false;status('کد دریافت شد؛ در حال تطبیق با سفارش…');const result=await onCode(raw);if(!closed)status(result===true?'✓ تجهیز ثبت شد. آماده اسکن بعدی.':typeof result==='string'?result:'کد تکراری یا نامعتبر؛ جزئیات سفارش را بررسی کنید.',result!==true);return result},n=>{test.disabled=Boolean(n);selector.disabled=Boolean(n);onPending(n)},status);
+  function scan(raw,method=mode){if(!closed&&['keyboard','serial','manual'].includes(method)){if(testing){testing=false;test.textContent='آزمایش دستگاه';status('✓ کدخوان پاسخ داد؛ آزمایش موفق بود. هیچ تجهیزی ثبت نشد.');return Promise.resolve(true)}return work.push(raw).then(result=>{if(!closed){if(document.activeElement===input||document.activeElement===document.body)input.focus({preventScroll:true});onSettled(result,method)}return result})}}
+  function submitInput(){const raw=input.value.trim();if(!raw||closed)return;input.value='';input.focus({preventScroll:true});void scan(raw,mode==='keyboard'?'keyboard':'manual');}
+  enter.onclick=submitInput;
+  input.addEventListener('keydown',e=>{if(e.isComposing||!['Enter','Tab'].includes(e.key)||!input.value.trim())return;e.preventDefault();e.stopPropagation();submitInput()});
   async function release(){
    const reader=activeReader,port=activePort;activeReader=null;activePort=null;serialEpoch++;
    if(reader){try{await reader.cancel()}catch{}try{reader.releaseLock()}catch{}}
@@ -79,16 +82,17 @@
    finally{if(epoch===serialEpoch){await release();if(!closed&&mode==='serial'&&reader)status('اتصال دستگاه قطع شد؛ دوباره انتخاب کنید.',true)}else{if(reader)try{reader.releaseLock()}catch{}if(port&&port!==activePort)try{await port.close()}catch{}}}
   }
   function display(focus=false){
-   selector.value=mode;q('[data-keyboard]').hidden=mode!=='keyboard';q('[data-serial]').hidden=mode!=='serial';test.hidden=!['keyboard','serial'].includes(mode);
-   if(mode==='keyboard'){status('کدخوان را در ویندوز یا دستگاه متصل کنید؛ ورودی را انتخاب کرده و QR را بخوانید. پایان کد: Enter یا Tab.');if(focus)input.focus({preventScroll:true})}
-   else if(mode==='serial')status('دستگاه COM را با دکمه انتخاب دستگاه متصل کنید.');
-   else status('');
+   selector.value=mode;q('[data-keyboard]').hidden=false;q('[data-serial]').hidden=mode!=='serial';test.hidden=!['keyboard','serial'].includes(mode);
+   if(mode==='keyboard'){status('آماده اسکن؛ برای ورود دستی کد را بنویسید و ثبت کنید. پایان کدخوان: Enter یا Tab.');}
+   else if(mode==='serial')status('دستگاه COM را متصل کنید؛ ورود دستی هم فعال است.');
+   else status('کد یا سریال تجهیز را وارد کنید.');
+   if(focus)input.focus({preventScroll:true});
   }
   selector.addEventListener('change',()=>{if(!options.includes(selector.value)||work.pending){selector.value=mode;return}testing=false;test.textContent='آزمایش دستگاه';input.value='';if(mode==='serial')void release();mode=selector.value;try{localStorage.setItem(key,mode)}catch{}display(true);onMode(mode)});
   test.onclick=()=>{if(work.pending)return;testing=!testing;test.textContent=testing?'لغو آزمایش':'آزمایش دستگاه';status(testing?'یک QR آزمایشی بخوانید؛ این کد در سفارش ثبت نمی‌شود.':'آزمایش لغو شد.');if(mode==='keyboard')input.focus({preventScroll:true})};
   connect.onclick=()=>void openPort();disconnect.onclick=()=>{void release();status('دستگاه قطع شد.')};
-  display(mode==='keyboard');
+  display(mode!=='camera');
   return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;work.close();void release();panel.remove()}};
  }
- window.pb2082QrReader={mount,returnMatch,queue};
+ window.pb2082QrReader={mount,returnMatch,queue,normalizeCode};
 })();

@@ -99,6 +99,7 @@
           const pos=Number(el.dataset.slot);
           el.classList.toggle('checked',!!slots[pos]?.checked);
         });
+        if(!missingConfirmed)submit.textContent=count.missing===0&&slots.every(s=>s.readerVerified===true)?'پایان و ثبت دریافت':'ثبت دریافت';
         if(missingConfirmed&&armedSignature!==signature()){
           missingConfirmed=false;warning.hidden=true;submit.textContent='ثبت دریافت';
         }
@@ -142,7 +143,7 @@
             const input=e.target.closest('input[data-check]');if(!input)return;
             const i=Number(input.dataset.check);
             if(!slots[i])return;
-            slots[i].checked=input.checked;
+            slots[i].checked=input.checked;slots[i].readerVerified=false;
             refresh();
           });
           submit.disabled=false;refresh();
@@ -168,7 +169,7 @@
         }
         const prompt=missing>0?'آیا ثبت '+fa(checked)+' تجهیز دریافت‌شده و انتقال '+fa(missing)+
           ' تجهیز دریافت‌نشده به کسری تحویل را تأیید می‌کنید؟':'آیا دریافت همه '+fa(checked)+' تجهیز را ثبت می‌کنید؟';
-        if(!window.confirm(prompt))return;
+        if(!(missing===0&&slots.every(s=>s.readerVerified===true))&&!window.confirm(prompt))return;
         const quantities=new Map();
         for(const slot of slots){
           if(!quantities.has(slot.itemId))quantities.set(slot.itemId,0);

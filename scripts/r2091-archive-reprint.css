@@ -14,3 +14,7 @@ dialog.pb2091ArchivePicker::backdrop,dialog.pb2091ArchiveResult::backdrop{backgr
 .pb2091Fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pb2091Fields label{display:grid;gap:3px;min-width:0;font-size:11px}.pb2091Fields select,.pb2091Fields input{width:100%;min-width:0;box-sizing:border-box;min-height:32px;border:1px solid #cfdae7;border-radius:7px;padding:3px 5px;background:white;font:inherit;color:#19334d}
 .pb2091ArchivePicker footer{justify-content:flex-end}.pb2091ResultSteps{display:grid;gap:6px;margin:12px 0}.pb2091ResultSteps div{padding:8px 10px;border-radius:8px;background:#f2f5f8}.pb2091ResultSteps .complete{color:#167743;background:#eefbf3}.pb2091ResultSteps .pending{color:#95641b}.pb2091ArchiveResult h3{margin:0 0 8px}
 @media(max-width:600px){dialog.pb2091ArchivePicker{width:100%;max-width:100%;height:96dvh;max-height:96dvh;border-radius:14px;padding:10px}.pb2091PhotoGrid{grid-template-columns:1fr}.pb2091Toolbar{gap:4px}.pb2091Toolbar b{font-size:12px}.pb2091PhotoTop{grid-template-columns:22px 64px minmax(0,1fr)}.pb2091ArchivePicker .pb2091Thumb{width:64px;height:60px}}
+
+.pb2091PhotoCard .pb2091Fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.pb2091PhotoCard .pb2091Fields select,.pb2091PhotoCard .pb2091Fields input{min-height:24px;height:24px;padding:1px 2px;font-size:11px}
+.pb2091PhotoCard .pb2091Fields label:last-child:has(select:disabled){display:none}

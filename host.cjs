@@ -5,9 +5,22 @@ const fs=require('node:fs');
 const path=require('node:path');
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
 const OFFLINE_BLOCK=/\/(?:zibal|upload|presign|download|installer|password|ai-studio|video-guides)(?:\/|$)/i;
-function createHost({store,sync,request:upstreamRequest,roots,token,onLogin,onLogout,nativeStorage,pdfRenderer,thermalPrinter,backups,isOnline=()=>true}){
+function createHost({store,sync,request:upstreamRequest,roots,token,onLogin,onLogout,nativeStorage,pdfRenderer,thermalPrinter,backups,isOnline=()=>true,getReadEpoch=()=>0}){
   let offlineUntil=0;const request=async(...args)=>{try{const response=await upstreamRequest(...args);offlineUntil=0;return response;}catch(error){offlineUntil=Date.now()+15000;throw error;}};
   const connectionOffline=()=>isOnline()===false||Date.now()<offlineUntil;
+  const pageReads=new Map();
+  let orderGeneration=0;
+  const pageScope=()=>JSON.stringify([store.get('labId'),store.get('deviceId'),store.get('auth'),getReadEpoch()]);
+  function readPage(key,route){
+    const pending=pageReads.get(key);
+    if(pending)return pending;
+    const flight=(async()=>{
+      const response=await request(route,{method:'GET'});
+      return {status:response.status,ok:response.ok,mime:response.headers.get('content-type')||'application/octet-stream',body:Buffer.from(await response.arrayBuffer())};
+    })().finally(()=>pageReads.delete(key));
+    pageReads.set(key,flight);
+    return flight;
+  }
   const json=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
   const server=http.createServer(async(req,res)=>{
     try{
@@ -66,7 +79,15 @@ function createHost({store,sync,request:upstreamRequest,roots,token,onLogin,onLo
         if(!exempt(req.method,req.url)){const manualIntakeWrite=req.method==='POST'&&/^\/api\/lab\/delegated-orders(?:\/|$)/.test(url.pathname);const access=await checkWriteAccess(store,connectionOffline()?async()=>{throw Error('offline')}:(p,options={})=>request(p,{...options,signal:AbortSignal.timeout(manualIntakeWrite?1100:3500)}));if(!access.allowed)return json(res,403,access)}
         // LAB104: run only after account/authorization gates; never enqueue a receipt.
         if(await require('./receipt-forward.cjs').forwardReceipt({req,res,url,bytes,contentType,store,request,offline:connectionOffline,json,enabled:require('./package.json').version==='1.0.104'}))return;
-        if(await require('./local-business-host.cjs').localBusinessHost({req,res,url,bytes,store,nativeStorage,offline:connectionOffline(),json,pdfRenderer,request})){if(!['GET','HEAD'].includes(req.method)&&res.statusCode<300)sync.wake?.();return;}
+        if(!['GET','HEAD','OPTIONS'].includes(req.method)&&/^\/api\/lab\/(?:orders|order-files|delegated-orders)(?:\/|$)/.test(url.pathname)){
+          orderGeneration++;
+          res.once('finish',()=>{orderGeneration++;});
+        }
+        const pagedOrders=['GET','HEAD'].includes(req.method)&&url.pathname==='/api/lab/orders'&&url.searchParams.get('paged')==='1';
+        // The legacy local list has no page/count fields. Its renderer fallback
+        // computes both from the local orders, including orders made offline.
+        if(pagedOrders&&connectionOffline())return json(res,503,{error:'online_connection_required'});
+        if(!pagedOrders&&await require('./local-business-host.cjs').localBusinessHost({req,res,url,bytes,store,nativeStorage,offline:connectionOffline(),json,pdfRenderer,request})){if(!['GET','HEAD'].includes(req.method)&&res.statusCode<300)sync.wake?.();return;}
         let parsedLocalBody;const localBody=()=>{if(parsedLocalBody)return parsedLocalBody;try{return parsedLocalBody=bytes.length?JSON.parse(bytes.toString()):{}}catch{return parsedLocalBody={}}};
         const localOrders=require('./offline-orders.cjs'),logicalUrl=localOrders.canonical(req.url);
         const existingLocal=localOrders.pendingOrders(store).some(x=>req.url.includes(x.id)||localBody().clientOrderId===x.id);
@@ -98,15 +119,43 @@ function createHost({store,sync,request:upstreamRequest,roots,token,onLogin,onLo
         }
         /* R1472 confirmed financial writes */if(await require('./live-finance.cjs').forwardLiveFinance({req,res,bytes,contentType,store,request,json,sync}))return;
         if(['GET','HEAD'].includes(req.method)){
+          let cacheUrl=req.url;
+          if(pagedOrders&&url.searchParams.has('pbNativeLiveStatus')){
+            const cacheRoute=new URL(req.url,origin);
+            cacheRoute.searchParams.delete('pbNativeLiveStatus');
+            cacheUrl=cacheRoute.pathname+cacheRoute.search;
+          }
           try{
             if(connectionOffline())throw Error('internet_offline');
-            const up=await request(req.url,{method:req.method});
-            const body=Buffer.from(await up.arrayBuffer()),mime=up.headers.get('content-type')||'application/octet-stream';
-            if(up.ok&&req.method==='GET'&&mime.includes('application/json')&&body.length<12e6)store.cache(req.url,up.status,mime,body.toString('base64'));
-            res.writeHead(up.status,{'Content-Type':mime,'Cache-Control':'no-store'});
+            const pagedRead=pagedOrders&&req.method==='GET';
+            const scope=pagedRead?pageScope():null,generation=orderGeneration;
+            let result;
+            if(pagedRead){
+              result=await readPage(JSON.stringify([scope,generation,cacheUrl]),req.url);
+              if(scope!==pageScope())return json(res,401,{error:'account_changed'});
+            }else{
+              const up=await request(req.url,{method:req.method});
+              result={status:up.status,ok:up.ok,mime:up.headers.get('content-type')||'application/octet-stream',body:Buffer.from(await up.arrayBuffer())};
+            }
+            const {status,ok,mime,body}=result;
+            if(pagedRead&&ok){
+              let page;
+              try{page=JSON.parse(body.toString());}catch{}
+              if(!Array.isArray(page?.orders)||!Number.isSafeInteger(page.total)||!Number.isSafeInteger(page.pages)||!page.counts){
+                return json(res,502,{error:'invalid_paged_orders'});
+              }
+            }
+            if(ok&&req.method==='GET'&&(!pagedRead||generation===orderGeneration)&&mime.includes('application/json')&&body.length<12e6){
+              const cached=store.cached?.(cacheUrl),encoded=body.toString('base64');
+              if(!cached||cached.status!==status||cached.mime!==mime||cached.body!==encoded){
+                store.cache(cacheUrl,status,mime,encoded);
+              }
+            }
+            res.writeHead(status,{'Content-Type':mime,'Cache-Control':'no-store'});
             return req.method==='HEAD'?res.end():res.end(body);
           }catch{
-            const cached=store.cached(req.url);
+            if(pagedOrders)return json(res,503,{error:'online_connection_required'});
+            const cached=store.cached(cacheUrl);
             if(cached){res.writeHead(cached.status,{'Content-Type':cached.mime,'Cache-Control':'no-store','X-PhotoBridge-Offline':'1'});return res.end(Buffer.from(cached.body,'base64'))}
             return json(res,503,{error:'online_connection_required',message:'این بخش هنوز در این دستگاه ذخیره نشده است.'});
           }
@@ -164,7 +213,9 @@ function createHost({store,sync,request:upstreamRequest,roots,token,onLogin,onLo
         if(name==='photobridge-r1372-third-header.js')return res.end(require('./navigation-header-patch.cjs').patchThirdNavigation(fs.readFileSync(file,'utf8')));
         if(name==='photobridge-r1147-lab-admin-header.js')return res.end(require('./navigation-header-patch.cjs').patchNavigationHeader(fs.readFileSync(file,'utf8')));
         if(name==='photobridge-r1137-lab-local-intake.js')return res.end(require('./offline-ui.cjs').patchOfflineIntake(fs.readFileSync(file,'utf8')));
-        if(name==='assets/index-UIRefine-v655-r84.js'){const source=fs.readFileSync(file,'utf8'),proof=require('./ui-diagnostics.cjs').sourceMarker(source,require('./package.json').version);return res.end('window.__PB_LAB104_NATIVE__='+JSON.stringify(require('./package.json').version==='1.0.104')+';\n'+'window.__PB_NATIVE_SOURCE_PROOF__='+JSON.stringify(proof)+';\n'+require('./storage-bundle.cjs').patchStorageBundle(source));}
+        if(name==='assets/index-UIRefine-v655-r84.js'){
+          return res.end(require('./native-renderer-bundle.cjs').compile(file,require('./package.json').version));
+        }
         return fs.createReadStream(file).pipe(res);
       }
       return json(res,404,{error:'not_found'});

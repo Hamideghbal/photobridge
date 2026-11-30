@@ -2,6 +2,7 @@
 export function patchPortal(s,helper,css){
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2082 portal anchor '+a.slice(0,100));return s.replace(a,()=>b)};
  if(s.includes('id="pb2082ReaderStyle"'))return s;
+ s=once(s,"const cleanCode=raw=>{let v=String(raw||'').trim();if(v.startsWith('PB|'))v=v.split('|')[1]||'';return v.replace(/^PB-/i,'').trim()};","const cleanCode=raw=>window.pb2082QrReader.normalizeCode(raw);");
  const script='<script id="pbR85AssetScanRuntime">';
  s=once(s,script,css+'\n<script id="pb2082ReaderRuntime">'+helper+'\n</script>\n'+script);
  const start=s.indexOf('async function scanDialog(booking,mode)'),end=s.indexOf('window.pbR85PrintCommitment=',start);

@@ -1,3 +1,4 @@
+import {isMosbatOneLab} from './lab-site-mosbat-one.js';
 import {requireLabSiteAccess} from './lab-optional-features.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,7 @@ export async function handleLabDomain(req,res,url,domain,d){
   const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};
   const prices=url.pathname==='/prices'&&lab.walkin_enabled&&lab.walkin_show_prices!==false?(await d.pool.query(`SELECT s.label,w.luster,w.silk,w.metallic FROM print_sizes s JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS(SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id) AND (w.luster IS NOT NULL OR w.silk IS NOT NULL OR w.metallic IS NOT NULL) ORDER BY s.width_cm,s.height_cm,s.label`,[lab.id])).rows:[];
   const nonce=crypto.randomBytes(16).toString('base64'),page=renderLabPage(lab,saved,d.publicOrigin,{pathname:url.pathname,hostname:domain.hostname,prices,nonce});
-  res.writeHead(page.status,{'content-type':'text/html; charset=utf-8','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(page.html);return true;
+  res.writeHead(page.status,{'content-type':'text/html; charset=utf-8','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data:"+(isMosbatOneLab(lab)?" https://thumb.wikimedia.org":"")+"; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(page.html);return true;
  }
  // Reuse the complete, existing public print UI and its upload/crop workflow.
  // A custom host never grants a photographer session or exposes other labs.

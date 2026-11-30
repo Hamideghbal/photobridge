@@ -15,7 +15,7 @@ test('R2143: scoped navigation validates origin, bounded form, token and exact a
 test('R2143: browser scope is explicit, never put in URL, and invalid temporary sessions do not use normal account',()=>{
  const source=fs.readFileSync('dist/web/photobridge-r2143-lab-site-scope.js','utf8'),storage=new Map(),forms=[],win={};
  const document={body:{append(f){forms.push(f)}},createElement(tag){return tag==='form'?{children:[],append(x){this.children.push(x)},submit(){this.submitted=true},remove(){}}:{}},addEventListener(){}};
- vm.runInNewContext(source,{window:win,sessionStorage:{getItem:key=>storage.get(key)||null},location:{pathname:'/lab/site-editor'},document});
+ vm.runInNewContext(source,{window:win,sessionStorage:{getItem:key=>storage.get(key)||null},location:{pathname:'/lab/site-editor'},document,setTimeout:fn=>fn()});
  const scope=win.PBLabSiteScope;assert.equal(scope.read(),null);
  storage.set('photobridge_admin_impersonation',JSON.stringify({role:'lab',labId}));storage.set('lablink_test_session',token);
  const selected=scope.read();assert.equal(selected.labId,labId);assert.equal(scope.headers(selected).authorization,'Bearer '+token);

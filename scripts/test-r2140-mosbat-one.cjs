@@ -12,12 +12,12 @@ test('R2140: authoritative lab name scopes editorial design and preserves contac
  assert.equal(mergeLabSite(target,{...c,heroTitle:'عنوان ویرایش شده'}).heroTitle,'عنوان ویرایش شده');
  const html=renderLabPage(target,saved,'https://photobridge.ir',{hostname:'target.example',preview:true}).html;
  assert.match(html,/data-lab-theme="mosbat-one"/);assert.match(html,/صحافی در کارگاه خودمان/);assert.match(html,/۳۰/);
- assert(!html.includes('<span class="sample-label">تصویر نمایشی</span>'));
+ assert.doesNotMatch(html,/<span class="sample-label"[^>]*>تصویر نمایشی<\/span>/);
  assert.match(html,/href="\/walkin\/mosbat-test"/);assert.match(html,/href="https:\/\/photobridge.ir\/photographer"/);
  assert.match(html,/عکس واقعی کارگاه مثبت یک نیستند/);assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
  const article=renderLabPage(target,saved,'https://photobridge.ir',{pathname:'/about'}).html;assert.match(article,/id="binding"/);
  const generic=renderLabPage(other,{displayName:'مثبت یک'},'https://photobridge.ir').html;
- assert(!generic.includes('data-lab-theme="mosbat-one"'));assert(generic.includes('<span class="sample-label">تصویر نمایشی</span>'));assert(!generic.includes('thumb.wikimedia.org'));
+ assert(!generic.includes('data-lab-theme="mosbat-one"'));assert.match(generic,/<span class="sample-label"[^>]*>تصویر نمایشی<\/span>/);assert(!generic.includes('thumb.wikimedia.org'));
 });
 test('R2140: only explicit target image allowlist is accepted by management',async()=>{
  const {normalizeLabSite}=await import('../dist/api/lab-site-management.js');

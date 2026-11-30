@@ -67,6 +67,13 @@ function storefrontItemImages(item,origin){
 }
 export function storefrontPublicationState(item,shop){const reasons=[];if(shop.sale_enabled===false)reasons.push('shop_sales_disabled');if(item.active===false)reasons.push('item_inactive');if(item.variant_specs?.salesChannels?.website?.enabled!==true)reasons.push('website_disabled');else if(!channelPrice(item,'website'))reasons.push('invalid_website_price');if(!isProductionShop(shop)&&Number(item.stock_total)<=0)reasons.push('out_of_stock');return {visible:reasons.length===0,reasons};}
 async function catalog(db,shop,publicItem,publicOrigin){const rows=shop.sale_enabled===false?[]:(await db.query('SELECT * FROM equipment_sale_items WHERE shop_id=$1 AND active=true AND deleted_at IS NULL ORDER BY title,id',[shop.id])).rows;return {shop:{id:shop.id,name:shop.name,description:shop.description,phone:shop.phone,address:shop.address,production:isProductionShop(shop),rentalEnabled:shop.rental_enabled===true&&!isProductionShop(shop),saleEnabled:shop.sale_enabled!==false,platformOrigin:publicOrigin},items:rows.filter(row=>isProductionShop(shop)||Number(row.stock_total)>0).map(row=>channelItem(row,'website')).filter(Boolean).map(row=>storefrontItemImages(publicItem(row),publicOrigin))};}
+async function registerStoreDomain(db,entry,labDomain,ownerId,userId){
+ const result=await db.query('INSERT INTO equipment_store_domains(hostname,shop_id,lab_id,verification_token,created_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT(hostname) DO UPDATE SET shop_id=EXCLUDED.shop_id,lab_id=EXCLUDED.lab_id,verification_token=EXCLUDED.verification_token,created_by=EXCLUDED.created_by,active=false,verified_at=NULL,routed_at=NULL,released_at=NULL,updated_at=now() WHERE equipment_store_domains.released_at IS NOT NULL RETURNING hostname',[
+  entry.hostname,labDomain?null:ownerId,labDomain?ownerId:null,entry.verification_token,userId
+ ]);
+ return result.rows.length>0;
+}
+
 export async function handleStorefrontManagement(req,res,url,a,d){
  if(await handleEquipmentSiteManagement(req,res,url,a,d))return true;
  const admin=url.pathname.startsWith('/api/admin/storefront/'),manager=url.pathname.startsWith('/api/rental/storefront/');if(!admin&&!manager)return false;
@@ -76,7 +83,54 @@ export async function handleStorefrontManagement(req,res,url,a,d){
  const shop=manager?await d.currentShop(a):null;if(admin&&!d.requireRole(a,'platform_admin')||manager&&!shop)return reply(403,{error:'forbidden'});
  if(admin&&url.pathname==='/api/admin/storefront/domains'){
   if(req.method==='GET'){const domains=(await d.pool.query('SELECT d.*,COALESCE(s.name,l.name) shop_name FROM equipment_store_domains d LEFT JOIN equipment_rental_shops s ON s.id=d.shop_id LEFT JOIN labs l ON l.id=d.lab_id WHERE d.released_at IS NULL ORDER BY d.created_at DESC')).rows;return reply(200,{domains,dnsTarget:d.primaryHostname});}
-  if(req.method==='POST'){const b=await d.bodyJson(req,10000),hostname=normalizeStoreDomain(b.hostname);if(hostname===d.primaryHostname||hostname.endsWith('.'+d.primaryHostname))fail('reserved_store_domain');const labDomain=Boolean(b.labId);if(labDomain&&b.shopId)fail('invalid_domain_owner');const ownerId=labDomain?b.labId:b.shopId;if(!uuid(ownerId))fail('invalid_shop');const exists=(await d.pool.query(labDomain?'SELECT id FROM labs WHERE id=$1 AND COALESCE(service_only,false)=false':'SELECT id FROM equipment_rental_shops WHERE id=$1 AND deleted_at IS NULL',[ownerId])).rows[0];if(!exists)fail('shop_not_found',404);const token='photobridge-'+crypto.randomBytes(24).toString('hex');const registered=await d.pool.query('INSERT INTO equipment_store_domains(hostname,shop_id,lab_id,verification_token,created_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT(hostname) DO UPDATE SET shop_id=EXCLUDED.shop_id,lab_id=EXCLUDED.lab_id,verification_token=EXCLUDED.verification_token,created_by=EXCLUDED.created_by,active=false,verified_at=NULL,routed_at=NULL,released_at=NULL,updated_at=now() WHERE equipment_store_domains.released_at IS NOT NULL RETURNING hostname',[hostname,labDomain?null:ownerId,labDomain?ownerId:null,token,a.userId]);if(!registered.rows.length)fail('domain_already_registered',409);await d.audit(a.userId,labDomain?ownerId:undefined,'storefront.domain_add',labDomain?'lab':'equipment_rental_shop',ownerId,{hostname});const result=await activateStoreDomain(d,{hostname,verification_token:token});return reply(201,{hostname,...result});}
+  if(req.method==='POST'){
+   const body=await d.bodyJson(req,10000);
+   if(!body||typeof body!=='object'||Array.isArray(body))fail('invalid_domain_batch');
+   const batch=Object.hasOwn(body,'hostnames');
+   if(batch&&(!Array.isArray(body.hostnames)||body.hostnames.length<1||body.hostnames.length>10||Object.hasOwn(body,'hostname')))fail('invalid_domain_batch');
+   const hosts=(batch?body.hostnames:[body.hostname]).map(normalizeStoreDomain);
+   if(new Set(hosts).size!==hosts.length)fail('duplicate_domain_in_batch');
+   if(hosts.some(host=>host===d.primaryHostname||host.endsWith('.'+d.primaryHostname)))fail('reserved_store_domain');
+   const labDomain=Boolean(body.labId);
+   if(labDomain&&body.shopId)fail('invalid_domain_owner');
+   const ownerId=labDomain?body.labId:body.shopId;
+   if(!uuid(ownerId))fail('invalid_shop');
+   const exists=(await d.pool.query(labDomain?'SELECT id FROM labs WHERE id=$1 AND COALESCE(service_only,false)=false':'SELECT id FROM equipment_rental_shops WHERE id=$1 AND deleted_at IS NULL',[ownerId])).rows[0];
+   if(!exists)fail('shop_not_found',404);
+   const entries=hosts.map(hostname=>({hostname,verification_token:'photobridge-'+crypto.randomBytes(24).toString('hex')}));
+   if(!batch){
+    if(!await registerStoreDomain(d.pool,entries[0],labDomain,ownerId,a.userId))fail('domain_already_registered',409);
+   }else{
+    const client=await d.pool.connect();
+    try{
+     await client.query('BEGIN');
+     // A stable lock order also covers overlapping batches submitted concurrently.
+     for(const entry of [...entries].sort((left,right)=>left.hostname.localeCompare(right.hostname))){
+      if(!await registerStoreDomain(client,entry,labDomain,ownerId,a.userId)){
+       await client.query('ROLLBACK');
+       return reply(409,{error:'domain_already_registered',hostname:entry.hostname});
+      }
+     }
+     await client.query('COMMIT');
+    }catch(error){
+     await client.query('ROLLBACK');
+     throw error;
+    }finally{client.release();}
+   }
+   for(const entry of entries){
+    await d.audit(a.userId,labDomain?ownerId:undefined,'storefront.domain_add',labDomain?'lab':'equipment_rental_shop',ownerId,{hostname:entry.hostname});
+   }
+   // Verify after commit so routing sees the new token, including for pending hosts.
+   const results=await Promise.all(entries.map(async entry=>{
+    try{
+     return {hostname:entry.hostname,...await activateStoreDomain(d,entry)};
+    }catch(error){
+     if(!batch||error.message!=='store_domain_changed')throw error;
+     return {hostname:entry.hostname,status:'changed'};
+    }
+   }));
+   return reply(201,batch?{domains:results}:results[0]);
+  }
  }
  const domainRoute=url.pathname.match(/^\/api\/admin\/storefront\/domains\/([^/]+)(?:\/(verify|release))?$/);
  if(admin&&domainRoute){const hostname=normalizeStoreDomain(decodeURIComponent(domainRoute[1])),domain=(await d.pool.query('SELECT * FROM equipment_store_domains WHERE hostname=$1',[hostname])).rows[0];if(!domain)fail('domain_not_found',404);

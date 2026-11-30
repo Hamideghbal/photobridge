@@ -1,8 +1,8 @@
 // R2140: dedicated editorial identity for the Mosbat One laboratory only.
 // Match the authoritative lab record, never the editable public display name.
 export const isMosbatOneLab=lab=>{
- const name=String(lab?.name||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۱١]/g,'1').replace(/[\u200c\u200e\u200f\s]+/g,' ').trim();
- return /^(?:(?:آتلیه(?: عکاسی)?|عکاسی|لابراتوار(?: عکس| چاپ عکس)?) )?مثبت ?(?:یک|1)(?: [–-]? ?امیر موسوی)?$/.test(name);
+ const name=String(lab?.name||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۱١]/g,'1').replace(/[⁨⁩‎‏]/g,'').replace(/[\u200c\u200e\u200f\s]+/g,' ').trim();
+ return /^(?:(?:آتلیه(?: عکاسی)?|عکاسی|لابراتوار(?: عکس| چاپ عکس)?) )?مثبت ?(?:یک|1)(?: *(?:[–-] *امیر موسوی|امیر موسوی|\( *امیر موسوی *\)))?$/.test(name);
 };
 export const MOSBAT_ONE_REV='mosbat-one-r2140';
 export const MOSBAT_IMAGES={

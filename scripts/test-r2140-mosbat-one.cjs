@@ -1,11 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const target={id:'11111111-1111-4111-8111-111111111111',name:'لابراتوار عکس مثبت ۱',slug:'mosbat-test',city:'',walkin_enabled:true,walkin_show_prices:true};
+const target={id:'11111111-1111-4111-8111-111111111111',name:'مثبت ۱ (امیر موسوی)',slug:'mosbat-test',city:'',walkin_enabled:true,walkin_show_prices:true};
 const other={...target,id:'22222222-2222-4222-8222-222222222222',name:'لابراتوار دیگر'};
 test('R2140: authoritative lab name scopes editorial design and preserves contact details and routing',async()=>{
  const {renderLabPage,mergeLabSite}=await import('../dist/api/lab-site-content.js');
  const {isMosbatOneLab,MOSBAT_ONE_REV,MOSBAT_IMAGES}=await import('../dist/api/lab-site-mosbat-one.js');
- for(const name of ['مثبت یک','مثبت ۱','لابراتوار عکس مثبت یک','عکاسی مثبت ۱','مثبت یک امیر موسوی'])assert(isMosbatOneLab({name}),name);
- for(const name of ['مثبت دو','مثبت ۱۰','مثبت یک دیگر','لابراتوار روشن'])assert(!isMosbatOneLab({name}),name);
+ for(const name of ['مثبت ۱ (امیر موسوی)','مثبت 1 (امیر موسوی)','مثبت۱(امیر موسوی)','مثبت یک','مثبت ۱','لابراتوار عکس مثبت یک','عکاسی مثبت ۱','مثبت یک امیر موسوی'])assert(isMosbatOneLab({name}),name);
+ for(const name of ['مثبت ۱ (نام دیگر)','مثبت ۱۰ (امیر موسوی)','مثبت دو','مثبت ۱۰','مثبت یک دیگر','لابراتوار روشن'])assert(!isMosbatOneLab({name}),name);
  const saved={displayName:'old title',heroTitle:'old headline',phone:'02112345678',address:'نشانی آزمایشی',hours:'۹ تا ۱۸',images:{logo:''}};
  const c=mergeLabSite(target,saved);assert.equal(c.themeRevision,MOSBAT_ONE_REV);assert.equal(c.phone,saved.phone);assert.equal(c.address,saved.address);assert.equal(c.hours,saved.hours);
  assert.equal(c.sections[0],'gallery');assert.equal(c.images.hero,MOSBAT_IMAGES.hero);

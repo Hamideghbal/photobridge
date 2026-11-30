@@ -1061,7 +1061,7 @@ for (const needle of [
 ]) if (!rentalPortal627.includes(needle)) fail(`v627 rental portal approval/SMS polish missing: ${needle}`);
 const rentalBook627 = readText('dist/api/equipment-rental-book.html');
 for (const needle of ['pending_approval','منتظر پذیرش فروشگاه','لغو درخواست','setInterval']) if (!rentalBook627.includes(needle)) fail(`v627 customer rental approval UI missing: ${needle}`);
-for (const needle of ["initialStatus: 'pending_approval'",'/api/rental/sms-settings','equipment_rental_sms_wallets','equipmentRentalSmsAutoAllowed','rental_booking_approved','PhotoBridge 0.17.689']) if (!serverText.includes(needle)) fail(`v627 rental approval/SMS backend missing: ${needle}`);
+for (const needle of ["initialStatus: direct?'payment_pending':'pending_approval'",'/api/rental/sms-settings','equipment_rental_sms_wallets','equipmentRentalSmsAutoAllowed','rental_booking_approved','PhotoBridge 0.17.689']) if (!serverText.includes(needle)) fail(`v627 rental approval/SMS backend missing: ${needle}`);
 if (!fs.existsSync('migrations/118_equipment_rental_approval_sms_wallet.sql')) fail('v627 migration 118 missing');
 const migration118 = readText('migrations/118_equipment_rental_approval_sms_wallet.sql');
 for (const needle of ['pending_approval','equipment_rental_sms_wallets','equipment_rental_sms_settings',"'rental_shop'"]) if (!migration118.includes(needle)) fail(`v627 migration 118 incomplete: ${needle}`);

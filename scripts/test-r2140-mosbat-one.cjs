@@ -28,3 +28,14 @@ test('R2140: only explicit target image allowlist is accepted by management',asy
  await assert.rejects(normalizeLabSite(input,null),/invalid_site_image/);
  await assert.rejects(normalizeLabSite({images:{hero:'https://example.com/image.jpg'}},null,{...SITE_IMAGES,...MOSBAT_IMAGES}),/invalid_site_image/);
 });
+
+test('R2142: server-projected domain ownership overrides unreliable account display names',async()=>{
+ const {renderLabPage,mergeLabSite}=await import('../dist/api/lab-site-content.js');
+ const {isMosbatOneLab}=await import('../dist/api/lab-site-mosbat-one.js');
+ const actual={...target,name:'نام حساب متفاوت',mosbat_one_domain:true};
+ const notOwner={...target,mosbat_one_domain:false};
+ assert.equal(isMosbatOneLab(actual),true);assert.equal(isMosbatOneLab(notOwner),false);
+ assert.match(renderLabPage(actual,{},'https://photobridge.ir',{preview:true}).html,/data-lab-theme="mosbat-one"/);
+ assert.doesNotMatch(renderLabPage(notOwner,{},'https://photobridge.ir').html,/data-lab-theme="mosbat-one"/);
+ assert.equal(mergeLabSite(actual,{}).themeRevision,'mosbat-one-r2140');
+});

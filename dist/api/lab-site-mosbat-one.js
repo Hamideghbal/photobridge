@@ -1,6 +1,9 @@
 // R2140: dedicated editorial identity for the Mosbat One laboratory only.
-// Match the authoritative lab record, never the editable public display name.
+// Runtime identity is the registered active domain linked to the lab ID, not the public display name.
+// Name fallback is retained only for isolated render callers without a database projection.
+export const MOSBAT_DOMAIN_SQL="EXISTS (SELECT 1 FROM equipment_store_domains sd WHERE sd.lab_id=labs.id AND sd.active=true AND sd.released_at IS NULL AND lower(sd.hostname) IN ('onepluslab.ir','www.onepluslab.ir')) AS mosbat_one_domain";
 export const isMosbatOneLab=lab=>{
+ if(typeof lab?.mosbat_one_domain==='boolean')return lab.mosbat_one_domain;
  const name=String(lab?.name||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۱١]/g,'1').replace(/[⁨⁩‎‏]/g,'').replace(/[\u200c\u200e\u200f\s]+/g,' ').trim();
  return /^(?:(?:آتلیه(?: عکاسی)?|عکاسی|لابراتوار(?: عکس| چاپ عکس)?) )?مثبت ?(?:یک|1)(?: *(?:[–-] *امیر موسوی|امیر موسوی|\( *امیر موسوی *\)))?$/.test(name);
 };

@@ -43,3 +43,52 @@ test('public lab pages remove decorative diagonal action arrows and keep working
   }
  }
 });
+
+test('R2142: registered domain selects the same editable Mosbat One theme on public and manager routes, even if account name differs',async()=>{
+ const db=await fixture();
+ try{
+  const {getLabSiteState}=await import('../dist/api/lab-site-management.js');
+  const {renderLabPage}=await import('../dist/api/lab-site-content.js');
+  const {handleLabDomain}=await import('../dist/api/lab-storefront.js');
+  await db.query("INSERT INTO equipment_store_domains(hostname,lab_id,active) VALUES('onepluslab.ir',$1,true)",[lab.id]);
+  await db.query("UPDATE labs SET name='مثبت ۱ (امیر موسوی)' WHERE id=$1",[other]);
+  let own=await manage(db,'GET');assert.equal(own.status,200);assert.equal(own.body.config.themeRevision,'mosbat-one-r2140');
+  const foreign=await manage(db,'GET',null,{userId:user,labId:other,labRole:'lab_admin'});assert.equal(foreign.status,200);assert.equal(foreign.body.config.themeRevision,undefined);
+  let state=await getLabSiteState(db,lab.id);
+  let preview=renderLabPage(state.lab,state.config,'https://photobridge.ir',{preview:true}).html;
+  assert.match(preview,/data-lab-theme="mosbat-one"/);
+  const response={setHeader(){},writeHead(status,headers){this.status=status;this.headers=headers},end(html){this.html=html}};
+  await handleLabDomain({method:'GET'},response,new URL('https://onepluslab.ir/'),{lab_id:lab.id,hostname:'onepluslab.ir'},{pool:db,publicOrigin:'https://photobridge.ir',sendJson:(res,status,body)=>{res.status=status;res.body=body}});
+  assert.equal(response.status,200);assert.match(response.html,/data-lab-theme="mosbat-one"/);
+  assert.match(response.headers['content-security-policy'],/https:\/\/thumb.wikimedia.org/);
+  const edited={...own.body.config,heroTitle:'عنوان جدید مثبت یک'};
+  const saved=await manage(db,'PUT',{revision:own.body.revision,config:edited});assert.equal(saved.status,200);assert.equal(saved.body.config.heroTitle,edited.heroTitle);
+  state=await getLabSiteState(db,lab.id);assert.equal(state.config.heroTitle,edited.heroTitle);
+  assert.match(renderLabPage(state.lab,state.config,'https://photobridge.ir',{preview:true}).html,/عنوان جدید مثبت یک/);
+  await db.query("UPDATE equipment_store_domains SET active=false WHERE hostname='onepluslab.ir'");
+  assert.equal((await getLabSiteState(db,lab.id)).config.themeRevision,undefined);
+ }finally{await db.close();}
+});
+
+test('R2142: real visual editor opens dedicated target layout and saves the edited headline',async()=>{
+ const db=await fixture();
+ await db.query("INSERT INTO equipment_store_domains(hostname,lab_id,active) VALUES('onepluslab.ir',$1,true)",[lab.id]);
+ const site=await harness(db),browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  await page.route('https://thumb.wikimedia.org/**',route=>route.abort());
+  await page.goto(site.origin+'/lab/site-editor');
+  const preview=page.frameLocator('#preview');
+  await preview.locator('body[data-lab-theme="mosbat-one"]').waitFor();
+  const title=preview.locator('[data-site-field="heroTitle"]');
+  await page.waitForFunction(()=>document.querySelector('#preview').contentDocument.querySelector('[data-site-field="heroTitle"]')?.isContentEditable===true);
+  assert.match(await title.textContent(),/خاطره را می‌سازیم/);
+  assert.match(await preview.locator('[data-site-image="hero"]').getAttribute('src'),/Artisan_de_reliure_02/);
+  await title.fill('عنوان ویرایشگر مثبت یک');
+  await page.locator('#save').click();
+  await page.waitForFunction(()=>document.querySelector('#saveState').textContent.includes('ذخیره شد'));
+  await page.reload();
+  await preview.locator('body[data-lab-theme="mosbat-one"]').waitFor();
+  assert.equal(await title.textContent(),'عنوان ویرایشگر مثبت یک');
+ }finally{await browser.close();await site.close();await db.close();}
+});

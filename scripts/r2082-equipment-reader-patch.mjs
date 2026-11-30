@@ -21,7 +21,7 @@ export function patchPortal(s,helper,css){
  p=once(p,"const loop=async()=>{if(closed)return;","const loop=async()=>{if(closed||token!==cameraEpoch)return;");
  p=once(p,"if(raw&&raw!==last){","if(!closed&&token===cameraEpoch&&raw&&raw!==last){");
  p=once(p,"}catch(e){state.textContent='دسترسی دوربین فعال نشد.';","}catch(e){if(closed||token!==cameraEpoch)return;state.textContent='دسترسی دوربین فعال نشد.';");
- p=once(p,"همچنان قابل استفاده است.'}\n });}","همچنان قابل استفاده است.'}};\n  reader=window.pb2082QrReader.mount({before:cameraWrap,kind:'pickup',camera:true,onMode:showMode,onCode:async raw=>{const count=codes.size;await add(raw,null,true);return codes.size>count||state.textContent;},onPending:pending=>{done.disabled=Boolean(pending)||(mode==='pickup'&&slots.some(s=>!s.scanned));}});\n  showMode(reader.mode());\n });}");
+ p=once(p,"همچنان قابل استفاده است.'}\n });}","همچنان قابل استفاده است.'}};\n  reader=window.pb2082QrReader.mount({before:cameraWrap,kind:'pickup',camera:true,onMode:showMode,onSettled:(result,method)=>{if(result===true&&!closed&&mode==='pickup'&&['keyboard','serial'].includes(method)&&slots.length>0&&slots.every(s=>s.scanned)&&!reader?.busy()&&!done.disabled)done.click();},onCode:async raw=>{const count=codes.size;await add(raw,null,true);return codes.size>count||state.textContent;},onPending:pending=>{done.disabled=Boolean(pending)||(mode==='pickup'&&slots.some(s=>!s.scanned));}});\n  showMode(reader.mode());\n });}");
  s=s.slice(0,start)+p+s.slice(end);
  // A versioned URL prevents the old return module from serving from cache.
  const re=/photobridge-r100f73-staff-desktop-return\.js\?[^"'<>\s]+/g;

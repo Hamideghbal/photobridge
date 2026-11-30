@@ -69,12 +69,11 @@ function pb2091ChooseArchivePhotos(detail,invoiceRequired){
     const fallback=make('span','در حال دریافت پیش‌نمایش…'),preview=button('','pb2091Thumb',()=>{if(!img.src)schedule(file,img,fallback);else void pb1451OpenArchiveFile(detail,file).catch(()=>pb1452ArchiveNotice('نسخه کامل عکس در دسترس نیست.'))});
     preview.setAttribute('aria-label','پیش‌نمایش '+name.textContent);preview.append(img,fallback);
     top.append(check,preview,name);
-    const fields=make('div',null,'pb2091Fields'),size=make('select'),type=make('select'),copies=make('input'),crop=make('select'),chassis=make('select'),frame=make('select'),color=make('select');
+    const fields=make('div',null,'pb2091Fields'),size=make('select'),type=make('select'),copies=make('input'),chassis=make('select'),frame=make('select'),color=make('select');
     if(!sizes.some(v=>String(v.id)===draft.printSizeId))option(size,draft.printSizeId,file.size_label||'سایز قبلی');
     sizes.forEach(v=>option(size,String(v.id),v.label));size.value=draft.printSizeId;
     for(const [v,label] of [['luster','لاستر'],['silk','سیلک'],['metallic','متالیک'],['none','بدون چاپ عکس']])option(type,v,label);type.value=draft.printType;
     copies.type='number';copies.min='1';copies.max='9999';copies.step='1';copies.value=String(draft.printCopies);copies.inputMode='numeric';
-    for(const [v,label] of [['none','بدون برش'],['customer','برش قبلی'],['lab','تنظیم برش در لابراتوار']])option(crop,v,label);crop.value=draft.cropHandling;
     function modelOptions(el,kind,oldModel,current){
      option(el,'','بدون '+(kind==='chassis'?'شاسی':'قاب'));
      if(current&&!models.some(m=>m.id===current&&m.kind===kind))option(el,current,oldModel?.name||'مدل قبلی');
@@ -90,15 +89,15 @@ function pb2091ChooseArchivePhotos(detail,invoiceRequired){
      color.disabled=!frame.value||(!values.length&&!previous);draft.frameColorId=color.value||null;
     }
     colors();
-    fields.append(field('سایز چاپ',size),field('نوع کاغذ',type),field('تعداد',copies),field('برش',crop),field('شاسی',chassis),field('قاب',frame),field('رنگ قاب',color));
+    fields.append(field('سایز چاپ',size),field('نوع کاغذ',type),field('تعداد',copies),field('شاسی',chassis),field('قاب',frame),field('رنگ قاب',color));
     function update(){
-     draft.printSizeId=size.value;draft.printType=type.value;draft.printCopies=Number(copies.value);draft.cropHandling=crop.value;
+     draft.printSizeId=size.value;draft.printType=type.value;draft.printCopies=Number(copies.value);
      draft.chassis=Boolean(chassis.value);draft.chassisModelId=chassis.value||null;draft.frame=Boolean(frame.value);draft.frameModelId=frame.value||null;draft.frameColorId=color.value||null;
      if(check.checked)selected.set(id,{...draft});sync();
     }
     function select(value){check.checked=value;card.classList.toggle('selected',value);if(value){selected.set(id,{...draft})}else selected.delete(id);sync()}
     check.onchange=()=>select(check.checked);
-    for(const el of [size,type,crop,chassis,color])el.onchange=update;
+    for(const el of [size,type,chassis,color])el.onchange=update;
     copies.oninput=update;frame.onchange=()=>{colors(true);update()};
     name.onclick=()=>select(!check.checked);card.append(top,fields);grid.append(card);
     const row={card,file,img,fallback,select};controls.push(row);

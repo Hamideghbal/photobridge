@@ -148,6 +148,7 @@ export async function handleCustomStorefront(req,res,url,d){
   if(req.method!=='GET'&&req.headers.origin!==`https://${host}`)return reply(403,{error:'invalid_origin'});
   if(req.method!=='GET'&&!d.rateAllowed(req,host))return reply(429,{error:'try_again_later'});
   req.headers['x-photobridge-portal']='photographer';
+  req.storefrontShop={id:shop.id,host};
   return false;
  }
  if(req.method!=='GET'&&req.headers.origin!==`https://${host}`)return reply(403,{error:'invalid_origin'});

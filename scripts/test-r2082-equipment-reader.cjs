@@ -67,3 +67,16 @@ test('R2138 keyboard layout substitutes tilde for QR separator without changing 
  const slot={code:'10000147',serial:'S1',checked:false};assert.equal(returnMatch([slot],'PB~10000147~').slot,slot);assert.equal(returnMatch([slot],'PB~999~').error,'not_order');
  for(const file of ['dist/api/equipment-rental-portal.html','dist/web/desktop-ui/equipment-rental-portal.html'])assert.match(fs.readFileSync(file,'utf8'),/const cleanCode=raw=>window\.pb2082QrReader\.normalizeCode\(raw\)/);
 });
+
+test('R2139 scanner punctuation and missing prefix recover only a complete system identifier',()=>{
+ const {normalizeCode}=ctx.window.pb2082QrReader;
+ const formats=['\\10000139||','\\10000139|||','|10000139|','PB\\10000139||','PB~10000139|','P~10000139~','B|10000139|','~۱۰۰۰۰۱۳۹~','١٠٠٠٠١٣٩','10000139','PB|10000139|S123'];
+ const slot={code:'10000139',serial:'SONY-139',checked:false};
+ for(const raw of formats){assert.equal(normalizeCode(raw),'10000139',raw);assert.equal(returnMatch([slot],raw).slot,slot,raw)}
+ for(const raw of ['~1000013~','~100001390~','~10000139~10000140~','1000-0139','SN10000139','A~B']){
+  assert.equal(normalizeCode(raw),raw);assert.equal(returnMatch([slot],raw).error,'not_order');
+ }
+ assert.equal(returnMatch([slot],'SONY-139').slot,slot);
+ assert.equal(returnMatch([{code:'10000140',serial:'10000139'}],'\\10000139||').error,'not_order');
+ slot.checked=true;assert.equal(returnMatch([slot],'\\10000139||').error,'duplicate');
+});

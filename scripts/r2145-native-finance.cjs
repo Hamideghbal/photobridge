@@ -55,6 +55,17 @@ function pb2145CacheUrl(url){
  const anchor='&coverColors=180&archiveSelection=r2091';
  return one(clean,anchor,'&nativeFinanceForms=r2145'+anchor,'native finance cache chain');
 }
+// R1489 inserts dialogClassName before children. Change only the component
+// constructor, retaining that property and R2056's customer picker.
+function pb2145PatchPhotographerPrompt(s){
+ const a=s.indexOf('function PB1437CustomerPrompt('),b=s.indexOf('/* PB1438 photographer controls */',a);
+ if(a<0||b<=a)throw Error('[R2147] customer prompt region missing');
+ const prompt=s.slice(a,b);
+ if(prompt.includes('e.jsxs(PB2145FinanceDialog,'))return s;
+ const from="return e.jsxs(On,{title:'انتخاب عکاسی',onClose,";
+ const to="return e.jsxs(PB2145FinanceDialog,{title:'انتخاب عکاسی',onClose,";
+ return s.slice(0,a)+one(prompt,from,to,'photographer prompt component')+s.slice(b);
+}
 function patchNativeFinance(s){
  const marker="/* PB2145 native finance dialogs and confirmed corrections */";
  if(s.includes(marker))return s;
@@ -88,7 +99,7 @@ function patchNativeFinance(s){
  let select=s.slice(sa,sb+1);
  select=one(select,"}),document.body)]})}","}),A.current?.closest('dialog.pb2145FinanceDialog')||document.body)]})}","dropdown portal inside active native modal");
  s=s.slice(0,sa)+select+s.slice(sb+1);
- s=one(s,"return e.jsxs(On,{title:'انتخاب عکاسی',onClose,children:","return e.jsxs(PB2145FinanceDialog,{title:'انتخاب عکاسی',onClose,children:","photographer prompt");
+ s=pb2145PatchPhotographerPrompt(s);
  return s+"\n"+[pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145FinanceNotice,pb2145RefreshQuietly,PB2145FinanceDialog].map(f=>f.toString()).join("\n")+"\n"+marker+"\n";
 }
 
@@ -110,4 +121,4 @@ function patchManual(s){
  p=p.replaceAll("()=>dialog.close()","()=>{if(!saving)dialog.close()}").replace("if(ev.target===dialog)dialog.close()","if(ev.target===dialog&&!saving)dialog.close()");
  return s.slice(0,a)+p+s.slice(b)+"\n"+marker+"\n";
 }
-module.exports={patchNativeFinance,patchManual,pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145InjectCorrectionState,pb2145CacheUrl};
+module.exports={patchNativeFinance,patchManual,pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145InjectCorrectionState,pb2145CacheUrl,pb2145PatchPhotographerPrompt};

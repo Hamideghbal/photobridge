@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
-const {patchNativeFinance,patchManual,pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145InjectCorrectionState,pb2145CacheUrl,pb2145PatchPhotographerPrompt}=require('./r2145-native-finance.cjs');
+const {patchNativeFinance,patchManual,pb2148ManualRow,pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145InjectCorrectionState,pb2145CacheUrl,pb2145PatchPhotographerPrompt}=require('./r2145-native-finance.cjs');
 test('confirmed correction uses server identity, signed amount and source customer; stale read cannot remove it',()=>{
  const target={id:'i',number:'25',customer_id:'customer',customer_name:'Studio',lab_name:'Lab'};
  const correction={id:'c',target_id:'i',target_type:'invoice',document_number:'COR-1',amount:250,created_at:'2026-12-01T10:00:00Z',correction_kind:'invoice_decrease',note:'reason'};
@@ -73,4 +73,38 @@ test('final native financial shell, portal and manual confirmation are installed
   const row=manifest.files.find(x=>x.name===name);
   assert(row);assert.equal(row.sha256,crypto.createHash('sha256').update(fs.readFileSync(root+name)).digest('hex'));
  }
+});
+
+test('R2148 manual invoice is reconciled from the committed server response, never from a queued placeholder',()=>{
+ const invoice={id:'i',number:25,customer_id:'studio',customer_name:'Studio',issued_at:'2026-12-01T10:00:00Z',order_id:'order',total:300};
+ assert.equal(pb2148ManualRow({queued:true,invoice}),null);
+ assert.equal(pb2148ManualRow({operationId:'pending',invoice}),null);
+ assert.equal(pb2148ManualRow({invoice:{...invoice,id:null}}),null);
+ const row=pb2148ManualRow({invoice,payment:{amount:50}});
+ assert.equal(row.document_type,'invoice');assert.equal(row.paid_total,50);assert.equal(row.balance,250);
+ const pending=new Map([[row.id,row]]);
+ assert.equal(pb2145MergeConfirmed([],pending)[0].id,'i');
+ const canonical={...row,balance:230,paid_total:70};
+ assert.deepEqual(pb2145MergeConfirmed([canonical],pending),[canonical]);
+});
+test('R2148 installed Windows finance uses confirmed callbacks, real selects and bounded lists',()=>{
+ const root='dist/web/lab-desktop-ui/';
+ const ui=fs.readFileSync(root+'assets/index-UIRefine-v655-r84.js','utf8');
+ const manual=fs.readFileSync(root+'photobridge-r1176-lab-finance.js','utf8');
+ const html=fs.readFileSync(root+'index.html','utf8');
+ assert(ui.includes('onConfirmed:result=>pb2148RevealInvoice(pb2148ManualRow(result))'));
+ assert(ui.includes('if(pb2145Row){pb2148RevealInvoice(pb2145Row);}'));
+ assert(ui.includes('pb2148AllReceipts.slice((pb2148CurrentPage-1)*20,pb2148CurrentPage*20)'));
+ assert(ui.includes('history[Ot?"replaceState":"pushState"](null,"",path)'));
+ assert(ui.includes('return e.jsx(PB2148FinanceSelect,'));
+ assert(manual.indexOf('onConfirmed?.(out)')>=0);
+ assert(manual.indexOf('onConfirmed?.(out)')<manual.indexOf('dialog.close();void Promise.resolve().then(refresh)'));
+ assert(html.includes('financeRepair=r2148')&&html.includes('pb2148FinanceStyle'));
+ assert(html.includes('photobridge-r1176-lab-finance.js?v=r2145&repair=r2148'));
+ const code=fs.readFileSync('scripts/r2145-native-finance.cjs','utf8');
+ const a=code.indexOf('function PB2148FinanceSelect('),b=code.indexOf('function pb2145MergeConfirmed(',a);
+ const e={jsx:(type,props,key)=>({type,props,key})};const make=new Function('e',code.slice(a,b)+';return PB2148FinanceSelect')(e);
+ let selected;const tree=make({value:'studio',options:[{value:'',label:'همه'},{value:'studio',label:'استودیو'}],onChange:v=>selected=v});
+ assert.equal(tree.type,'select');assert.equal(tree.props.children[1].type,'option');assert.equal(tree.props.value,'studio');
+ tree.props.onChange({target:{value:''}});assert.equal(selected,'');
 });

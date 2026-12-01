@@ -11,14 +11,14 @@ patch('dist/api/server.js',[[
     COALESCE((SELECT min(e.created_at) FROM order_status_events e WHERE e.order_id=o.id AND e.status IN ('sent','awaiting_payment')),o.created_at) sent_at,`
 ]]);
 patch('dist/web/assets/index-UIRefine-v655-r84.js',[
- ['const be=fe.completed_at||fe.issued_at;', 'const be=(t==="customer"?fe.sent_at:null)||fe.completed_at||fe.issued_at;'],
+ ['const be=fe.completed_at||fe.issued_at;', 'const be=(t==="customer"?fe.sent_at:fe.invoice_issued_at)||fe.completed_at||fe.issued_at;'],
  ['K.mode==="album"?" · آلبوم":" · چاپ"', 'K.mode==="album"?" · آلبوم":" · چاپ",K.sent_at?e.jsx("span",{className:"archiveSentAt",style:{display:"block",marginTop:4},children:"ارسال: "+new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",dateStyle:"medium",timeStyle:"short"}).format(new Date(K.sent_at))}):null'],
  ['c&&["preview_expired","preview_unavailable"].includes(String(((m=g==null?void 0:g.data)==null?void 0:m.error)||""))&&l(!0)', 'c&&l(String(((m=g==null?void 0:g.data)==null?void 0:m.error)||"preview_error"))'],
  ['children:o?"پیش‌نمایش منقضی شده":"▧"', 'children:o==="preview_expired"?"فایل از سرور حذف شده":o==="preview_unavailable"?"پیش‌نمایش این فایل پشتیبانی نمی‌شود":o==="file_not_found"?"فایل در دسترس نیست":o?"دریافت پیش‌نمایش ناموفق؛ دوباره باز کنید":"▧"']
 ]);
 // Choose a populated day on initial load, even when the last order was in an older month.
 patch('dist/web/assets/index-UIRefine-v655-r84.js',[
- ['Me(M).then(K=>s(Array.isArray(K.orders)?K.orders:[]))','Me(M).then(K=>{const rows=Array.isArray(K.orders)?K.orders:[];s(rows);const dates=rows.map(row=>(t==="customer"?row.sent_at:null)||row.completed_at||row.issued_at).filter(Boolean).sort((a,b)=>new Date(b)-new Date(a));if(dates.length){const newest=Ji(dates[0]);C({year:newest.year,month:newest.month});F(Wi(dates[0]))}})'],
+ ['Me(M).then(K=>s(Array.isArray(K.orders)?K.orders:[]))','Me(M).then(K=>{const rows=Array.isArray(K.orders)?K.orders:[];s(rows);const dates=rows.map(row=>(t==="customer"?row.sent_at:row.invoice_issued_at)||row.completed_at||row.issued_at).filter(Boolean).sort((a,b)=>new Date(b)-new Date(a));if(dates.length){const newest=Ji(dates[0]);C({year:newest.year,month:newest.month});F(Wi(dates[0]))}})'],
  ['روزهای دارای سفارش تحویل‌شده روی تقویم مشخص هستند.','روزهای ارسال سفارش روی تقویم مشخص هستند؛ آخرین روز دارای سفارش انتخاب می‌شود.'],
  ['در این روز سفارش تحویل‌شده‌ای وجود ندارد.','در این روز سفارشی در آرشیو نیست.']
 ]);

@@ -1699,3 +1699,6 @@ runR1314(process.execPath,['--test','scripts/test-r2151-finance-storage-lock.cjs
 // R2152: same immediate confirmed workflow for invoice corrections.
 await deployStep('./enable-r2152-invoice-correction.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2152-invoice-correction.cjs'],{stdio:'inherit'});
+
+await deployStep('./enable-r2153-archive-inline.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2153-archive-inline.cjs'],{stdio:'inherit'});

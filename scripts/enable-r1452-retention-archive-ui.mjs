@@ -33,7 +33,7 @@ if(!ui.includes('/* PB1452 archive dialogs and retention readback */')){
  // Finance and archive share this invoice action; use a complete saved snapshot before opening.
  let da=ui.indexOf('function db('),de=ui.indexOf('function lj(',da);if(da<0||de<0)throw Error('R1452 invoice action');
  let action=ui.slice(da,de).replaceAll('alert(','await pb1452ArchiveNotice(');
- action=once(action,'[o,l]=x.useState(!1),c=async()=>','[o,l]=x.useState(!1),[detail,setDetail]=x.useState(a),[loading,setLoading]=x.useState(false),openInvoice=async()=>{setLoading(true);try{let invoice=a;if(!vh(invoice).length){const data=await Me((t==="lab"?"/api/lab/invoices":"/api/customer/invoices")+"?archiveDetail=r1452");invoice=(data.invoices||[]).find(row=>row.id===a.id);if(!invoice||!vh(invoice).length)throw Error("invoice_items_unavailable")}setDetail({...a,...invoice});l(!0)}catch{await pb1452ArchiveNotice("دریافت ردیف‌های ذخیره‌شده فاکتور انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",{title:"فاکتور آرشیو",tone:"error"})}finally{setLoading(false)}},c=async()=>');
+ action=once(action,'[o,l]=x.useState(!1),c=async()=>','[o,l]=x.useState(!1),[detail,setDetail]=x.useState(a),[loading,setLoading]=x.useState(false),openInvoice=async()=>{setLoading(true);try{const invoice=await archiveInvoiceRows(t,a,Me,vh);setDetail({...a,...invoice});l(!0)}catch{await pb1452ArchiveNotice("دریافت ردیف‌های ذخیره‌شده فاکتور انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",{title:"فاکتور آرشیو",tone:"error"})}finally{setLoading(false)}},c=async()=>');
  action=once(action,'onClick:()=>l(!0),children:"مشاهده"','disabled:loading,onClick:openInvoice,children:loading?"در حال دریافت…":"مشاهده"');
  action=once(action,'o&&e.jsx(Oc,{role:t,invoice:a,','o&&e.jsx(Oc,{role:t,invoice:detail,');
  ui=ui.slice(0,da)+action+ui.slice(de);
@@ -46,6 +46,7 @@ if(!ui.includes('/* PB1452 archive dialogs and retention readback */')){
  ui=ui.slice(0,a)+part+ui.slice(b);
  a=ui.indexOf('function pb1450Notify(');b=ui.indexOf('const pb1450Flights',a);if(a<0||b<0)throw Error('R1452 archive error mapping');
  const notify=ui.slice(a,b).replace('function pb1450Notify(','function pb1452ArchiveNotify(').replaceAll('alert(','pb1452ArchiveNotice(');
+ ui+='\n'+"async function archiveInvoiceRows(role,row,request,items){\n if(items(row).length)return row;\n if(role===\"lab\"&&row.order_id){\n  let detail;\n  try{detail=await request(\"/api/lab/orders/\"+encodeURIComponent(row.order_id))}\n  catch(error){if([401,403].includes(error?.status))throw error}\n  if(detail?.order?.id===row.order_id&&detail.invoice?.id===row.id&&items(detail.invoice).length)return {...row,...detail.invoice};\n }\n const data=await request((role===\"lab\"?\"/api/lab/invoices\":\"/api/customer/invoices\")+\"?archiveDetail=r1452\");\n const invoice=(data.invoices||[]).find(item=>item.id===row.id);\n if(!invoice||!items(invoice).length)throw Error(\"invoice_items_unavailable\");\n return {...row,...invoice};\n}";
  ui+='\n/* PB1452 archive dialogs and retention readback */\n'+fs.readFileSync('scripts/r1452-archive-dialogs.js','utf8')+'\n'+notify;
  fs.writeFileSync(uiFile,ui);
 }

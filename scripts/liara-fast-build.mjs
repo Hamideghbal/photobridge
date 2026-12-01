@@ -1693,5 +1693,5 @@ await deployStep('./enable-r2143-lab-site-editor-scope.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2143-lab-site-editor-scope.cjs'],{stdio:'inherit'});
 
 // R2151: final confirmed finance display and storage lock on both clients.
-await deployStep('./enable-r2151-finance-storage-lock.mjs', true);
+await deployStep('./enable-r2151-finance-storage-lock.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2151-finance-storage-lock.cjs'],{stdio:'inherit'});

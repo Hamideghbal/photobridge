@@ -42,7 +42,7 @@ function patchUi(s,helper){
  if(s.includes('/* PB2153 inline archive reprint */'))return s;
  const a=s.indexOf('function hb('),b=s.indexOf('function ',a+15);if(a<0||b<=a)throw Error('[R2153] archive component');
  let p=s.slice(a,b);
- p=once(p,'Me(M).then(K=>s(Array.isArray(K.orders)?K.orders:[]))','Me(M).then(K=>s(t==="lab"?pb2153UniqueOrders(K.orders):Array.isArray(K.orders)?K.orders:[]))','one row per lab order');
+ p=once(p,'for(const fe of a){','for(const fe of (t==="lab"?pb2153UniqueOrders(a):a)){','one row per lab order');
  p=once(p,'ie=async K=>{','ie=async(K,inlineSelection)=>{','reprint handler');
  p=once(p,'const selection=await pb2091ChooseArchivePhotos(m,K);','const selection=inlineSelection;if(!Array.isArray(selection)||!selection.length)return;','direct selected files');
  p=once(p,'e.jsxs("div",{className:"archiveRecoveryActions",children:[','m.order.mode==="album"&&e.jsxs("div",{className:"archiveRecoveryActions",children:[','hide print action above photos');

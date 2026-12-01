@@ -44,13 +44,24 @@ function PB2145FinanceDialog({title,onClose,children,busy=false,dialogClassName=
 
 function one(s,a,b,label){const count=s.split(a).length-1;if(count!==1)throw Error("[R2145] "+label+" anchor count "+count);return s.replace(a,()=>b)}
 
+// R2051 appends progress state; R2060 inserts its own hooks before [r,o].
+function pb2145InjectCorrectionState(fin){
+ const anchor='[r,o]=x.useState([]),[pb2051InvoicesReady,pb2051SetInvoicesReady]=x.useState(false)';
+ return one(fin,anchor,'pb2145PendingCorrections=x.useRef(new Map()),'+anchor,'confirmed correction state');
+}
+function pb2145CacheUrl(url){
+ const clean=url.replace(/&nativeFinanceForms=r\d+/g,'');
+ // Preserve the R2091 archive adjacency and the existing R2049/R1960/R1897 tail.
+ const anchor='&coverColors=180&archiveSelection=r2091';
+ return one(clean,anchor,'&nativeFinanceForms=r2145'+anchor,'native finance cache chain');
+}
 function patchNativeFinance(s){
  const marker="/* PB2145 native finance dialogs and confirmed corrections */";
  if(s.includes(marker))return s;
  const a=s.indexOf("function ub({role:t,"),b=s.indexOf("}function hb(",a);
  if(a<0||b<=a)throw Error("[R2145] finance region");
  let fin=s.slice(a,b+1);
- fin=one(fin,"const[r,o]=x.useState([])","const pb2145PendingCorrections=x.useRef(new Map());const[r,o]=x.useState([])","confirmed correction state");
+ fin=pb2145InjectCorrectionState(fin);
  fin=one(fin,"o(Ot.invoices||[]);pb2051SetInvoicesReady(true);","o(pb2145MergeConfirmed(Ot.invoices||[],pb2145PendingCorrections.current));pb2051SetInvoicesReady(true);","native invoice reconciliation");
  fin=one(fin,'B&&e.jsxs(On,{title:"ثبت دریافت از عکاسی",','B&&e.jsxs(PB2145FinanceDialog,{busy:we,title:"ثبت دریافت از عکاسی",',"payment dialog");
  fin=one(fin,'ae&&e.jsxs(On,{title:`ثبت تخفیف حساب','ae&&e.jsxs(PB2145FinanceDialog,{busy:we,title:`ثبت تخفیف حساب',"discount dialog");
@@ -62,7 +73,7 @@ function patchNativeFinance(s){
   fin=one(fin,old,replacement,state+" "+field);
  }
  const correction='await Me("/api/lab/finance/corrections",{method:"POST",body:JSON.stringify(Ot)}),X(!1),fe(null),await ce(),w==="statement"&&z&&await b(void 0,!0),alert("اصلاحیه ثبت شد و دفتر مالی به‌روزرسانی شد.")';
- const corrected='void 0;const pb2145Result=await Me("/api/lab/finance/corrections",{method:"POST",body:JSON.stringify(Ot)});if(pb2145Result?.queued||pb2145Result?.operationId){X(!1);fe(null);pb2145FinanceNotice("اصلاحیه در صف همگام‌سازی است؛ تا تأیید سرور دوباره ثبت نکنید.");return;}const pb2145Row=K.targetType==="invoice"?pb2145ConfirmedCorrection(pb2145Result,K.target):null;if(pb2145Row){pb2145PendingCorrections.current.set(String(pb2145Row.id),pb2145Row);o(rows=>pb2145MergeConfirmed(rows,pb2145PendingCorrections.current));Ie(1);}X(!1);fe(null);pb2145RefreshQuietly(ce,()=>w==="statement"&&z?b(void 0,!0):undefined);pb2145FinanceNotice(pb2145Result?.correction?.id?"اصلاحیه ثبت شد.":"پاسخ قطعی اصلاحیه دریافت نشد؛ قبل از تکرار فهرست را بررسی کنید.")';
+ const corrected='void 0;const pb2145Result=await Me("/api/lab/finance/corrections",{method:"POST",body:JSON.stringify(Ot)});if(pb2145Result?.queued||pb2145Result?.operationId){X(!1);fe(null);pb2145FinanceNotice("اصلاحیه در صف همگام‌سازی است؛ تا تأیید سرور دوباره ثبت نکنید.");return;}const pb2145Row=K.targetType==="invoice"?pb2145ConfirmedCorrection(pb2145Result,K.target):null;if(pb2145Row){pb2145PendingCorrections.current.set(String(pb2145Row.id),pb2145Row);o(rows=>[pb2145Row,...rows.filter(row=>String(row.id)!==String(pb2145Row.id))]);Ie(1);}X(!1);fe(null);pb2145RefreshQuietly(ce,()=>w==="statement"&&z?b(void 0,!0):undefined);pb2145FinanceNotice(pb2145Result?.correction?.id?"اصلاحیه ثبت شد.":"پاسخ قطعی اصلاحیه دریافت نشد؛ قبل از تکرار فهرست را بررسی کنید.")';
  fin=one(fin,correction,corrected,"confirmed correction commit");
  // Non-blocking notification and post-write refresh; existing POST payloads stay unchanged.
  const pay='L(!1),await ce(),w==="statement"&&await b(void 0,!0),alert("دریافت ثبت شد و حساب معین به‌روزرسانی شد.")';
@@ -99,4 +110,4 @@ function patchManual(s){
  p=p.replaceAll("()=>dialog.close()","()=>{if(!saving)dialog.close()}").replace("if(ev.target===dialog)dialog.close()","if(ev.target===dialog&&!saving)dialog.close()");
  return s.slice(0,a)+p+s.slice(b)+"\n"+marker+"\n";
 }
-module.exports={patchNativeFinance,patchManual,pb2145ConfirmedCorrection,pb2145MergeConfirmed};
+module.exports={patchNativeFinance,patchManual,pb2145ConfirmedCorrection,pb2145MergeConfirmed,pb2145InjectCorrectionState,pb2145CacheUrl};

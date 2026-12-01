@@ -1,5 +1,6 @@
 // R2091: run after R2080, before R1897 refreshes compression and native hashes.
 import fs from 'node:fs';
+import {archiveRows,intakeSms} from './lab-archive-order-detail.mjs';
 import coverColors from './lab-cover-colors.cjs';
 import {execFileSync} from 'node:child_process';
 import {patchServer,patchUi} from './r2091-archive-reprint-patch.mjs';
@@ -10,7 +11,8 @@ fs.writeFileSync(server,patchServer(read(server)));
 const helper=read('scripts/r2091-archive-reprint-ui.js.txt'),css=read('scripts/r2091-archive-reprint.css');
 for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const file=root+'/assets/index-UIRefine-v655-r84.js',index=root+'/index.html';
- fs.writeFileSync(file,coverColors.patch(patchUi(read(file),helper)));
+ fs.writeFileSync(file,archiveRows(coverColors.patch(patchUi(read(file),helper))));
+ const intake=root+'/photobridge-r1137-lab-local-intake.js';fs.writeFileSync(intake,intakeSms(read(intake)));
  let html=read(index);
  if(!html.includes('id="pb2091ArchiveStyle"'))html=html.replace('</head>','<style id="pb2091ArchiveStyle">'+css+'</style></head>');
  const url=/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g;

@@ -18,3 +18,11 @@ dialog.pb2091ArchivePicker::backdrop,dialog.pb2091ArchiveResult::backdrop{backgr
 .pb2091PhotoCard .pb2091Fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 .pb2091PhotoCard .pb2091Fields select,.pb2091PhotoCard .pb2091Fields input{min-height:24px;height:24px;padding:1px 2px;font-size:11px}
 .pb2091PhotoCard .pb2091Fields label:last-child:has(select:disabled){display:none}
+
+.labOrderCard:has(.mobileAlbumSummaryRow) .labActionTimeline{display:grid!important;grid-auto-flow:column!important;grid-template-columns:none!important;grid-auto-columns:minmax(0,1fr)!important;gap:0!important}
+.labOrderCard:has(.mobileAlbumSummaryRow) .labActionTimeline>button{width:100%!important;min-width:0!important;padding-inline:0!important}
+.labOrderCard:has(.mobileAlbumSummaryRow) .timelineDot{width:18px;height:18px}
+.pb2091PhotoCard .pb2091Fields select{font-size:10px;padding-inline:1px}
+.pb2091PhotoCard .pb2091Fields label:nth-child(4),.pb2091PhotoCard .pb2091Fields label:nth-child(5){grid-column:span 2}
+[role=dialog][aria-label="ثبت اصلاحیه مالی"] .modalContent{scrollbar-width:none}
+[role=dialog][aria-label="ثبت اصلاحیه مالی"] .modalContent::-webkit-scrollbar{display:none}

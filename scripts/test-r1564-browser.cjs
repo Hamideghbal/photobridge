@@ -1,11 +1,32 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
 const root=process.env.PB_TEST_ROOT||process.cwd(),read=p=>fs.readFileSync(path.join(root,p),'utf8');
-test('SMS choice is enabled and unchecked immediately after selecting registered or pending customer, with no photos',async()=>{
+test('R1564/R2091: pending customer SMS consent is opt-in; registered customer has no intake SMS choice or stale consent',async()=>{
  const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox'],ignoreDefaultArgs:process.env.PB_BROWSER_USE_SHM?['--disable-dev-shm-usage']:undefined});
- try{const page=await browser.newPage();await page.setContent('<dialog open><form id="picker"></form></dialog>');const source=read('dist/web/photobridge-r1137-lab-local-intake.js'),a=source.indexOf('function customerMenu('),b=source.indexOf('function pb1184AlbumConfigurator',a),helpers=source.split('\n').filter(l=>/^function (node|field|select)\(/.test(l)).join('\n');await page.evaluate(code=>(0,eval)(code),helpers+'\n'+source.slice(a,b));
+ try{const page=await browser.newPage(),smsErrors=[];page.on('pageerror',e=>smsErrors.push(e.message));await page.setContent('<dialog open><form id="picker"></form></dialog>');const source=read('dist/web/photobridge-r1137-lab-local-intake.js'),a=source.indexOf('function customerMenu('),b=source.indexOf('function pb1184AlbumConfigurator',a),helpers=source.split('\n').filter(l=>/^function (node|field|select)\(/.test(l)).join('\n');await page.evaluate(code=>(0,eval)(code),helpers+'\n'+source.slice(a,b));
  await page.evaluate(()=>{window.model=customerMenu(document.getElementById('picker'),[{id:'one',name:'عضو',mobile:'09120000000'},{id:'two',name:'پیش‌ثبت‌نام',mobile:'09120000001',registrationPending:true}],async()=>{},async()=>{},async()=>({balance:0,initialDebt:0,invoices:[],smsEnabled:false}),async()=>{},async()=>{});});
- for(const index of [0,1]){await page.getByRole('button',{name:'عکاس / مشتری',exact:true}).click();await page.locator('[role=option].pb1294SimpleChoice').nth(index).click();const sms=page.getByRole('checkbox',{name:'ارسال پیامک تأیید همین سفارش',exact:true});await sms.waitFor();assert.equal(await sms.isEnabled(),true);assert.equal(await sms.isChecked(),false);await sms.check();assert.equal(await page.evaluate(()=>model.sendInvoiceSms),true);}
+ // R2091 intentionally limits the intake SMS choice to preregistered customers.
+ const sms=page.getByRole('checkbox',{name:'ارسال پیامک تأیید همین سفارش',exact:true});
+ try{
+  for(const index of [0,1,0,1]){
+   await page.getByRole('button',{name:'عکاس / مشتری',exact:true}).click();
+   await page.locator('[role=option].pb1294SimpleChoice').nth(index).click();
+   await page.locator('.pb1294SelectedDetails .pb1294AccountSummary').waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>model.value),index===0?'one':'two');
+   assert.equal(await page.evaluate(()=>model.sendInvoiceSms),false,'consent must reset on customer change');
+   if(index===0){
+    assert.equal(await sms.count(),0,'registered customer must not have the pending intake SMS control');
+   }else{
+    await sms.waitFor({state:'visible'});
+    assert.equal(await sms.count(),1);
+    assert.equal(await sms.isEnabled(),true);
+    assert.equal(await sms.isChecked(),false);
+    await sms.check();
+    assert.equal(await page.evaluate(()=>model.sendInvoiceSms),true);
+   }
+  }
+  assert.deepEqual(smsErrors,[]);
+ }catch(e){console.error('R1564/R2091 SMS picker diagnostic',JSON.stringify({errors:smsErrors,dom:await page.locator('#picker').innerText(),checkboxes:await page.locator('#picker input[type=checkbox]').evaluateAll(nodes=>nodes.map(n=>({label:n.getAttribute('aria-label'),disabled:n.disabled,checked:n.checked}))),model:await page.evaluate(()=>({value:window.model?.value,sendInvoiceSms:window.model?.sendInvoiceSms}))}));throw e;}
  }finally{await browser.close()}
 });
 test('real subscription buttons select the monthly plan while compact discount decoration remains stable',async()=>{

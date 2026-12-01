@@ -15,7 +15,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  if(!html.includes('id="pb2091ArchiveStyle"'))html=html.replace('</head>','<style id="pb2091ArchiveStyle">'+css+'</style></head>');
  const url=/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g;
  if([...html.matchAll(url)].length!==1)throw Error('R2091 archive UI URL anchor '+root);
- html=html.replace(url,u=>{const clean=u.replace(/&archiveSelection=r\d+/g,'');const anchor='&archiveReprint=';if(!clean.includes(anchor))throw Error('R2091 missing archive cache key');return clean.replace(anchor,'&coverColors=179&archiveSelection=r2091'+anchor)});
+ html=html.replace(url,u=>{const clean=u.replace(/&archiveSelection=r\d+/g,'');const anchor='&archiveReprint=';if(!clean.includes(anchor))throw Error('R2091 missing archive cache key');return clean.replace(anchor,'&coverColors=180&archiveSelection=r2091'+anchor)});
  fs.writeFileSync(index,html);
  execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
 }

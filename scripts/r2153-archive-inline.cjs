@@ -25,6 +25,7 @@ function inlinePicker(source){
  p=once(p,"foot.append(button('انصراف','',()=>finish(null)),confirm);","foot.append(confirm,invoice);",'bottom actions');
  p=once(p,"dialog.append(head,tools,status,grid,foot);dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null)});\n  document.body.append(dialog);dialog.showModal();sync();","dialog.replaceChildren(head,tools,status,grid,foot);sync();",'no popup');
  p=once(p,"{root:grid,rootMargin:'90px'}","{root:null,rootMargin:'90px'}",'lazy preview viewport');
+ p=once(p,"else if(index<12)schedule(file,img,fallback);","else schedule(file,img,fallback);",'fallback previews all files');
  p=once(p,"fields.append(field('سایز چاپ',size),field('نوع کاغذ',type),field('تعداد',copies),field('شاسی',chassis),field('قاب',frame),field('رنگ قاب',color));","fields.append(field('سایز',size),field('کاغذ',type),field('تعداد',copies),field('شاسی',chassis),field('قاب',frame),field('رنگ قاب',color));fields.hidden=true;",'compact controls only on selection');
  p=once(p,"check.checked=value;card.classList.toggle('selected',value);","check.checked=value;fields.hidden=!value;card.classList.toggle('selected',value);",'selection controls');
  p=once(p,"اتصال را بررسی و دوباره پنجره را باز کنید.","اتصال را بررسی و دوباره جزئیات سفارش را باز کنید.",'catalog failure wording');
@@ -36,14 +37,16 @@ function PB2153InlineArchive({detail,submit}){
  x.useEffect(()=>{if(!host.current)return;return pb2153MountArchivePhotos(detail,host.current,(invoice,selection)=>callback.current(invoice,selection))},[detail]);
  return e.jsx('section',{ref:host,className:'pb2153InlineArchive','aria-label':'انتخاب عکس‌های چاپ مجدد'});
 }
+function pb2153UniqueOrders(rows){const seen=new Set();return (Array.isArray(rows)?rows:[]).filter(row=>{const id=String(row?.order_id||'');if(!id||seen.has(id))return false;seen.add(id);return true});}
 function patchUi(s,helper){
  if(s.includes('/* PB2153 inline archive reprint */'))return s;
  const a=s.indexOf('function hb('),b=s.indexOf('function ',a+15);if(a<0||b<=a)throw Error('[R2153] archive component');
  let p=s.slice(a,b);
+ p=once(p,'Me(M).then(K=>s(Array.isArray(K.orders)?K.orders:[]))','Me(M).then(K=>s(t==="lab"?pb2153UniqueOrders(K.orders):Array.isArray(K.orders)?K.orders:[]))','one row per lab order');
  p=once(p,'ie=async K=>{','ie=async(K,inlineSelection)=>{','reprint handler');
  p=once(p,'const selection=await pb2091ChooseArchivePhotos(m,K);','const selection=inlineSelection;if(!Array.isArray(selection)||!selection.length)return;','direct selected files');
  p=once(p,'e.jsxs("div",{className:"archiveRecoveryActions",children:[','m.order.mode==="album"&&e.jsxs("div",{className:"archiveRecoveryActions",children:[','hide print action above photos');
  p=once(p,'e.jsx("div",{className:"archiveFileList",children:','m.order.mode!=="album"?e.jsx(PB2153InlineArchive,{detail:m,submit:ie,key:m.order.id}):e.jsx("div",{className:"archiveFileList",children:','inline photo grid');
- return s.slice(0,a)+p+s.slice(b)+'\n'+inlinePicker(helper)+'\n'+PB2153InlineArchive.toString()+'\n/* PB2153 inline archive reprint */\n';
+ return s.slice(0,a)+p+s.slice(b)+'\n'+inlinePicker(helper)+'\n'+PB2153InlineArchive.toString()+'\n'+pb2153UniqueOrders.toString()+'\n/* PB2153 inline archive reprint */\n';
 }
-module.exports={patchServer,patchUi,inlinePicker};
+module.exports={patchServer,patchUi,inlinePicker,pb2153UniqueOrders};

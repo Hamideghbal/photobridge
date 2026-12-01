@@ -30,7 +30,9 @@ function pb2149Ui(s){
  p=once(p,'children:Xe((Tn=_.summary)==null?void 0:Tn.closing)','children:pb2149BalanceLabel((Tn=_.summary)==null?void 0:Tn.closing,Xe)','statement closing');
  p=once(p,'className:Number(Je.balance)>0?"financeDue":"",children:Xe(Je.balance)','className:Number(Je.balance)>0?"financeDue":Number(Je.balance)<0?"pb2149Creditor":"",children:pb2149BalanceLabel(Je.balance,Xe)','statement row balance');
  if(!p.includes('children:Xe(_.opening)'))throw Error('[R2149] statement opening missing');p=p.replaceAll('children:Xe(_.opening)','children:pb2149BalanceLabel(_.opening,Xe)');
- p=once(p,'$'+'{Je.name} · مانده '+'$'+'{Xe(Je.balance)}','$'+'{Je.name} · '+'$'+'{pb2149BalanceLabel(Je.balance,Xe)}','payment customer options');
+ // The legacy picker is replaced by a shared searchable picker in the production bundle.
+ // Rewrite its old label only when present; statement and receipt metrics are mandatory.
+ p=p.replaceAll('$'+'{Je.name} · مانده '+'$'+'{Xe(Je.balance)}','$'+'{Je.name} · '+'$'+'{pb2149BalanceLabel(Je.balance,Xe)}');
  const formStart=p.indexOf('title:"ثبت دریافت از عکاسی"'),formEnd=p.indexOf('ae&&e.jsxs(',formStart);
  if(formStart<0||formEnd<=formStart)throw Error('[R2149] payment form missing');
  let form=p.slice(formStart,formEnd);

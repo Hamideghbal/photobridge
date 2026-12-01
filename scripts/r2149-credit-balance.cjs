@@ -29,8 +29,8 @@ function pb2149Ui(s){
  p=once(p,'children:"مانده بدهی"}),e.jsx("b",{children:Xe(_pb1177Customer.balance)})','children:Number(_pb1177Customer.balance)<0?"بستانکاری":"مانده بدهی"}),e.jsx("b",{children:Xe(Math.abs(Number(_pb1177Customer.balance)||0))})','receipt customer balance');
  p=once(p,'children:Xe((Tn=_.summary)==null?void 0:Tn.closing)','children:pb2149BalanceLabel((Tn=_.summary)==null?void 0:Tn.closing,Xe)','statement closing');
  p=once(p,'className:Number(Je.balance)>0?"financeDue":"",children:Xe(Je.balance)','className:Number(Je.balance)>0?"financeDue":Number(Je.balance)<0?"pb2149Creditor":"",children:pb2149BalanceLabel(Je.balance,Xe)','statement row balance');
- p=once(p,'children:Xe(_.opening)','children:pb2149BalanceLabel(_.opening,Xe)','statement opening');
- p=once(p,' · مانده '+ '$'+'{Xe(Je.balance)}',' · '+ '$'+'{pb2149BalanceLabel(Je.balance,Xe)}','payment customer options');
+ if(!p.includes('children:Xe(_.opening)'))throw Error('[R2149] statement opening missing');p=p.replaceAll('children:Xe(_.opening)','children:pb2149BalanceLabel(_.opening,Xe)');
+ p=once(p,'$'+'{Je.name} · مانده '+'$'+'{Xe(Je.balance)}','$'+'{Je.name} · '+'$'+'{pb2149BalanceLabel(Je.balance,Xe)}','payment customer options');
  const formStart=p.indexOf('title:"ثبت دریافت از عکاسی"'),formEnd=p.indexOf('ae&&e.jsxs(',formStart);
  if(formStart<0||formEnd<=formStart)throw Error('[R2149] payment form missing');
  let form=p.slice(formStart,formEnd);

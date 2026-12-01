@@ -23,10 +23,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  write(asset,pb2149Ui(read(asset)));execFileSync(process.execPath,['--check',asset],{stdio:'inherit'});
  let html=read(htmlPath);
  if(!html.includes('id="pb2149CreditStyle"'))html=html.replace('</head>',commonCss+(root.endsWith('/lab-desktop-ui')?nativeCss:'')+'</head>');
- html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&creditBalance=r2149')?url:url.replace(/(\?|&)(?=coverColors=180)/, '$1creditBalance=r2149&'));
- if(!html.includes('creditBalance=r2149')){
-  html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.replace('?', '?creditBalance=r2149&'));
- }
+ html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&creditBalance=r2149')?url:url.replace(/(\?[^&]+)(?=&|$)/,'$1&creditBalance=r2149'));
  if(!html.includes('creditBalance=r2149'))throw Error('[R2149] cache token missing '+root);
  write(htmlPath,html);
 }

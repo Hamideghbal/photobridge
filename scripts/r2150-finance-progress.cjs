@@ -59,6 +59,8 @@ function patch2150Ui(s){
   const next=from+'{const Je=Math.round(Number('+amount+'||0));'+validate+'const progress=pb2150Status("'+label+'");if(!progress)return;H(!0);try{await pb2150Paint();const result=await Me("'+route+'",{method:"POST",body:'+payload+'});const state=pb2150Outcome(result,"'+key+'");if(state==="unknown"){progress.finish(state,"پاسخ قطعی ثبت دریافت نشد؛ پیش از تکرار، فهرست و صف همگام‌سازی را بررسی کنید.");return;}'+reset+'progress.finish(state,state==="queued"?"در صف همگام‌سازی است؛ دوباره ثبت نکنید.":"'+label+' با موفقیت انجام شد.");void Promise.resolve().then(ce).then(()=>w==="statement"&&z?b(void 0,!0):undefined).catch(()=>console.warn("[R2150] finance refresh"));}catch(error){const failure=pb2150Error(error,"'+label+'");progress.finish(failure.state,failure.message);}finally{H(!1)}}';
   p=p.slice(0,i)+next+p.slice(j);
  }
+ // A failed post-write statement refresh must not open an OS alert.
+ p=p.replaceAll('alert("دریافت حساب معین انجام نشد.")','pb2150Validation("دریافت حساب معین انجام نشد.")');
  return s.slice(0,a)+p+s.slice(b+1)+'\n'+helpers+'\nfunction pb2150Validation(message){const status=pb2150Status("بررسی اطلاعات");status?.finish("rejected",message)}\n/* PB2150 finance write progress */\n';
 }
 module.exports={patch2150Manual,patch2150Ui,pb2150Outcome,pb2150Status,pb2150Error};

@@ -1708,3 +1708,6 @@ runR1314(process.execPath,['--test','scripts/test-r2154-archive-authoritative.cj
 
 await deployStep('./enable-r2155-archive-manual-invoices.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2155-archive-manual-invoices.cjs'],{stdio:'inherit'});
+
+// R2164: invoice-linked Store settlements, discounts, recorded payment methods and finance UI.
+await deployStep('./enable-r2164-store-finance.mjs', true);

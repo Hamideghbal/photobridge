@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {patchServer,patchUi,pb2155DayCounts}=require('./r2155-archive-manual-invoices.cjs');
+const {patchServer,patchUi,pb2155DayCounts,pb2155DayLabel,patchLegacyDayModal}=require('./r2155-archive-manual-invoices.cjs');
 let PGlite;try{({PGlite}=require(process.env.PB_PGLITE_PATH||path.resolve('work/test-deps/node_modules/@electric-sql/pglite')))}catch(error){if(error.code!=='MODULE_NOT_FOUND'||process.env.PB_PGLITE_PATH)throw error;try{({PGlite}=require('@electric-sql/pglite'))}catch(fallback){if(fallback.code!=='MODULE_NOT_FOUND')throw fallback}}
 test('production archive query scopes manual and cancelled invoices to lab; daily count fixture',async()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8'),a=server.indexOf('async function archiveOrdersForLab('),b=server.indexOf('async function financeDocumentsForCustomer(',a);
@@ -28,9 +28,31 @@ test('real archive SQL: 21 issued invoices including 19 manual, 2 photo orders, 
  assert.equal((await load(d,'lab','customer')).length,2);assert.equal(patchServer(server),server);
  }finally{await d.close()}
 });
-test('calendar separates invoice and order counts; web and native omit print actions on manual invoice',()=>{
+test('R2156 calendar label counts unique issued invoices only and never adds orders',()=>{
+ const rows=Array.from({length:21},(_,i)=>({order_id:'o'+i,invoice_id:'i'+i,manual_invoice:i<19}));
+ assert.equal(pb2155DayLabel([...rows,rows[0],{order_id:'no-invoice'}],String),'21 فاکتور');
+ assert.equal(pb2155DayLabel([{order_id:'no-invoice'}],String),'0 فاکتور');
+ assert.equal(pb2155DayLabel([],String),'0 فاکتور');
+});
+test('calendar shows invoice count only; web and native select day without popup and omit print actions on manual invoice',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const ui=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8'),html=fs.readFileSync(root+'/index.html','utf8');
- assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155'));
+ assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155&archiveDay=r2156'));
+  assert(ui.includes('onClick:()=>F(be),children:[e.jsx("b",{children:V(fe.day)})'));
+  assert(!ui.includes('window.dispatchEvent(new CustomEvent("pb1967-lab-archive-day"'));
+  const legacy=fs.readFileSync(root+'/photobridge-r1967-lab-archive-mobile.js','utf8');
+  assert.equal(patchLegacyDayModal(legacy),legacy);
+  assert(!legacy.includes("document.addEventListener('click',pb1968ArchiveDayClick,true)"));
+  assert(!legacy.includes("window.addEventListener('pb1967-lab-archive-day'"));
+  assert(legacy.includes('pb1967LabMobileChromeReady'));
+  assert(html.includes('photobridge-r1967-lab-archive-mobile.js?v=r1968&archiveDay=r2156'));
+  new Function(legacy);
+  if(root.endsWith('/lab-desktop-ui')){
+   const manifest=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));
+   for(const name of ['assets/index-UIRefine-v655-r84.js','index.html','photobridge-r1967-lab-archive-mobile.js']){
+    const entry=manifest.files.find(row=>row.name===name);
+    assert.equal(entry?.sha256,require('node:crypto').createHash('sha256').update(fs.readFileSync(root+'/'+name)).digest('hex'));
+   }
+  }
  }
 });

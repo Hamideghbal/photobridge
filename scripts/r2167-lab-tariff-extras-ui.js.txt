@@ -96,12 +96,12 @@ function PB2168PaperActions({ fieldKey, catalog }) {
             : current.map(item => item.id === paper.id ? result.paper : item));
     });
     return e.jsxs('span', { className: 'pb1541TariffActions', children: [
-        e.jsx('button', { type: 'button', title: 'ویرایش نام کاغذ', 'aria-label': 'ویرایش نام ' + paper.name,
+        e.jsx('button', { type: 'button', className: 'pb1539Rename', title: 'ویرایش نام کاغذ', 'aria-label': 'ویرایش نام ' + paper.name,
             onClick: () => pb1543CatalogDialog({
                 title: 'ویرایش نام کاغذ', description: 'نام جدید این نوع کاغذ را وارد کنید.',
                 inputLabel: 'نام کاغذ', initialValue: paper.name, onSubmit: name => update('PATCH', name)
             }), children: '✎' }),
-        e.jsx('button', { type: 'button', title: 'حذف کاغذ', 'aria-label': 'حذف ' + paper.name,
+        e.jsx('button', { type: 'button', className: 'pb1540BindingDelete', title: 'حذف کاغذ', 'aria-label': 'حذف ' + paper.name,
             onClick: () => pb1543CatalogDialog({
                 title: 'حذف نوع کاغذ', description: '«' + paper.name + '» از تعرفه‌ها و سفارش‌های جدید حذف می‌شود.',
                 confirmation: true, submitLabel: 'حذف کاغذ', onSubmit: () => update('DELETE')

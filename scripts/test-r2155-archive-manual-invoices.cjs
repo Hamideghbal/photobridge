@@ -56,7 +56,7 @@ test('R2157: one invoiced row and one uninvoiced order show one calendar invoice
 test('calendar shows invoice count only; web and native select day without popup and omit print actions on manual invoice',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const ui=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8'),html=fs.readFileSync(root+'/index.html','utf8');
- assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155&archiveDay=r2156'));assert(html.includes('archiveList=r2157'));assert(ui.includes('pb2157RenderDay(t,ae,K=>'));assert(!ui.includes('children:ae.map(K=>e.jsxs("div",{className:"archiveInvoice archiveOperationalRow"')));
+ assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155&archiveDay=r2156'));assert(html.includes('archiveList=r2157'));assert(ui.includes('pb2157RenderDay(t,ae,K=>'));assert(!ui.includes('children:ae.map(K=>e.jsxs("div",{className:"archiveInvoice archiveOperationalRow"'));
   assert(ui.includes('onClick:()=>F(be),children:[e.jsx("b",{children:V(fe.day)})'));
   assert(!ui.includes('window.dispatchEvent(new CustomEvent("pb1967-lab-archive-day"'));
   const legacy=fs.readFileSync(root+'/photobridge-r1967-lab-archive-mobile.js','utf8');

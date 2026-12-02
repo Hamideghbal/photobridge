@@ -1,1 +1,1 @@
-2026-12-02-r2165-store-finance-html-variant-fix
+2026-12-02-r2166-store-finance-compressed-html-build-fix

@@ -1,0 +1,20 @@
+function pb2169ProductImages(file, draft = false) {
+    if (!(draft ? file?.isAddonOnly === true : file?.print_type === 'none')) return [];
+    const images = [];
+    if (draft ? file.chassisOverride : file.chassis)
+        images.push(['chassis', 'شاسی بدون چاپ']);
+    if (draft ? file.frameOverride : file.frame)
+        images.push(['frame', 'قاب بدون چاپ']);
+    return images;
+}
+
+function PB2169ProductImages({ images }) {
+    return e.jsx('span', {
+        style: { display: 'flex', width: '100%', height: '100%', alignItems: 'center', overflow: 'hidden' },
+        children: images.map(([name, label]) => e.jsx('img', {
+            src: '/assets/photobridge-r2169-' + name + '.webp',
+            alt: label,
+            style: { width: images.length === 2 ? '50%' : '100%', height: '100%', objectFit: images.length === 2 ? 'contain' : 'cover', minWidth: 0 }
+        }, name))
+    });
+}

@@ -1,0 +1,56 @@
+export function patchPhotoTariffManagement(ui, once, region) {
+    ui = region(ui, 'function pb1543CatalogDialog(', 'function PB1543OpeningDebtPreview(', block => {
+        block = once(block, 'confirmation=false}', 'confirmation=false,allowEmpty=false,inputMode}');
+        block = once(block, 'input.required=true;', 'input.required=!allowEmpty;if(inputMode)input.inputMode=inputMode;');
+        block = once(block, 'if(!confirmation&&!value)', 'if(!confirmation&&!allowEmpty&&!value)');
+        return once(block, "code==='print_catalog_duplicate_name'?", "code==='invalid_tariff_value'?'مبلغ معتبر به تومان وارد کنید.':code==='print_catalog_duplicate_name'?");
+    });
+    const retouchButton = 'e.jsx("button",{type:"button",className:"pbActionButton secondary",onClick:pb2167Papers.editRetouchPrice,children:pb2167Papers.retouchPrice===null?"قیمت ثابت روتوش":"قیمت ثابت روتوش · "+Lu(pb2167Papers.retouchPrice)}),';
+    const createPaperButton = 'children:"+ افزودن نوع کاغذ"}),';
+    ui = region(ui, 'function tw(', 'function Na(', block => {
+        block = once(block, createPaperButton, createPaperButton + retouchButton);
+        block = once(block, 'pb2167TariffChanges(F)', 'pb2167TariffChanges(F,pb2167Papers.papers)');
+        return once(block, 'fieldKey:k,label:E})}),', 'fieldKey:k,label:E})}),e.jsx(PB2168PaperActions,{fieldKey:k,catalog:pb2167Papers}),');
+    });
+    ui = region(ui, 'function Qj(', 'function Zj(', block => {
+        block = once(block, createPaperButton, createPaperButton + retouchButton);
+        block = once(block, 'pb2167TariffChanges(I)', 'pb2167TariffChanges(I,pb2167Papers.papers)');
+        return once(block, 'fields:pb1777Fields,value:', 'fields:pb1777Fields,papers:pb2167Papers,value:');
+    });
+    return region(ui, 'function PB1797WalkinTable(', '\n}', block => {
+        block = once(block, '{rows,fields,value,', '{rows,fields,papers,value,');
+        return once(block, "fieldKey:key,label})}),", "fieldKey:key,label})}),papers&&e.jsx(PB2168PaperActions,{fieldKey:key,catalog:papers}),");
+    });
+}
+
+export function patchPhotographerTariffs(ui, once, region) {
+    return region(ui, 'function ej(', 'function vh(', block => {
+        block = once(block, 'const ot=T.reduce', `const pb2168Retouch=pb1781Catalog.retouchPrice??null;
+const pb2168PaperLabel=key=>pb1781Catalog.papers?.find(paper=>'paper:'+paper.id===key)?.name||Da[key]||'کاغذ سفارشی';
+const pb2168PaperRate=(sizeId,key)=>pb1781Catalog.paperRates?.[sizeId]?.[key];
+const pb2168PaperOptions=(group,defaults)=>[...defaults,...Object.keys(pb1781Catalog.paperRates?.[group.sizeId]||{})];
+const ot=T.reduce`);
+        block = once(block, 'Nt=P==null?void 0:P[ge];', 'Nt=ge?.startsWith("paper:")?pb2168PaperRate(ue.sizeId,ge):P?.[ge];if(Ye.retouch&&!(Ye.withoutPrint&&(Be||bt))){if(pb2168Retouch===null)oe=!0;else b+=pb2168Retouch;}');
+        block = once(block, 'printType:_t,chassis:yt,frame:Tt,', 'printType:_t,chassis:yt,frame:Tt,...(tt.retouch===true&&!(tt.withoutPrint&&(yt||Tt))?{retouch:true}:{}),');
+        block = once(block, 'V(js(ue).length||Kr(t).length)', 'V((js(ue).length||Kr(t).length)+Object.keys(pb1781Catalog.paperRates?.[ue.id]||{}).length)');
+        block = once(block, 'oe=js(ge)[0]||Kr(t)[0]||"luster"', 'oe=js(ge)[0]||Object.keys(pb1781Catalog.paperRates?.[ge.id]||{})[0]||Kr(t)[0]||"luster"');
+        block = once(block, 'const b=Qv(ue,t),oe=', 'const b=pb2168PaperOptions(ue,Qv(ue,t)),oe=');
+        block = once(block, 'Da[Be]||Be', 'pb2168PaperLabel(Be)');
+        block = once(block, 'Da[tt]||tt', 'pb2168PaperLabel(tt)');
+        block = block.replaceAll('Da[ue.paperType]||ue.paperType', 'pb2168PaperLabel(ue.paperType)');
+        const guard = block.includes('(ee||Q)&&!Be.isAddonOnly&&e.jsxs("div",{className:"simplePrintPhotoAddonOverrides"') ? '!Be.isAddonOnly&&' : '';
+        block = once(block, '(ee||Q)&&' + guard + 'e.jsxs("div",{className:"simplePrintPhotoAddonOverrides",children:[',
+            '(ee||Q||pb2168Retouch!==null||Be.retouch)&&!Be.isAddonOnly&&e.jsxs("div",{className:"simplePrintPhotoAddonOverrides",children:[');
+        const retouchToggle = '(pb2168Retouch!==null||Be.retouch)&&e.jsxs("label",{className:"simplePrintPhotoAddonCheck "+(Be.retouch?"selected":""),children:[e.jsx("input",{type:"checkbox",checked:Be.retouch===true,disabled:!!(W||PB1854snapshot?.orderId||(Be.withoutPrint&&!Be.retouch)),onChange:tt=>pb1781FileSet(ue.id,Be.id,"retouch",tt.target.checked)}),e.jsx("span",{children:pb2168Retouch===null?"روتوش":("روتوش · "+Lu(pb2168Retouch))})]}),';
+        return region(block, 'className:"simplePrintPhotoAddonOverrides"', 'className:"simplePrintPhotoActions"', controls =>
+            once(controls, 'children:"قاب"})]})', 'children:"قاب"})]}),'+retouchToggle.slice(0,-1)));
+    });
+}
+
+export function patchPhotoTicketLabels(ui) {
+    return ui.replaceAll(/Da\[(file|le|T|K)\.print_type\]/g, (_, file) =>
+        '(' + file + '.addon_selection?.paper?.name||Da[' + file + '.print_type])')
+         .replaceAll("file.frame&&e.jsx('span',{children:'قاب دارد'})",
+            "file.frame&&e.jsx('span',{children:'قاب دارد'}),file.addon_selection?.retouch&&e.jsx('span',{children:'روتوش'})")
+        .replaceAll('${le.frame?" · قاب":""}', '${le.frame?" · قاب":""}${le.addon_selection?.retouch?" · روتوش":""}');
+}

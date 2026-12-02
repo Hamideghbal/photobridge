@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
+import { patchProductOrderThumbnails, productImageFiles } from './r2169-product-order-thumbnails.mjs';
+import { patchPhotoTariffServer } from './r2168-photo-tariff-server.mjs';
+import { patchPhotoTariffManagement, patchPhotographerTariffs, patchPhotoTicketLabels } from './r2168-photo-tariff-ui.mjs';
 
 const read = file => fs.readFileSync(file, 'utf8');
 const write = (file, source) => fs.writeFileSync(file, source);
@@ -78,11 +81,13 @@ if (!server.includes("from './lab-tariff-extras.js'")) {
             return sendJson(res, status, { paper });
         }
         ${walkinGet}`);
-    write(serverFile, `import {
+    server = `import {
     createLabTariffPaper, listLabTariffPapers, labTariffExtraFields,
     parseLabTariffExtraPrices, saveLabTariffExtraPrices, recordLabTariffExtraChanges
-} from './lab-tariff-extras.js';\n${server}`);
+} from './lab-tariff-extras.js';\n${server}`;
 }
+if (!server.includes('const paperManagement ='))
+    write(serverFile, patchPhotoTariffServer(server, replaceOnce, patchRegion));
 
 const bundle = 'assets/index-UIRefine-v655-r84.js';
 const marker = 'function pb2167UseTariffPapers()';
@@ -146,11 +151,20 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
             return replaceOnce(section, "String(Mn(event.target.value)||'')",
                 "pb2167IsExtraTariff(key)?pb2167ReadTariffInput(event.target.value):String(Mn(event.target.value)||'')");
         });
-        write(uiFile, ui + '\n' + read('scripts/r2167-lab-tariff-extras-ui.js.txt'));
+        ui += '\n' + read('scripts/r2167-lab-tariff-extras-ui.js.txt');
+    }
+    if (!ui.includes('const pb2168Retouch=')) {
+        ui = patchPhotoTariffManagement(ui, replaceOnce, patchRegion);
+        ui = patchPhotographerTariffs(ui, replaceOnce, patchRegion);
+        ui = patchPhotoTicketLabels(ui);
+    }
+    if (!ui.includes('function PB2169ProductImages(')) {
+        ui = patchProductOrderThumbnails(ui, replaceOnce);
+        write(uiFile, ui + '\n' + read('scripts/r2169-product-order-thumbnails.js.txt'));
         const html = read(htmlFile);
         const bundleUrl = /assets\/index-UIRefine-v655-r84\.js[^"'\s>]*/;
         if (!bundleUrl.test(html)) throw new Error('R2167 tariff bundle is missing from ' + htmlFile);
-        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2167'));
+        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2169'));
     }
 
     const changed = [uiFile, htmlFile, ...refreshCompressedFiles(uiFile), ...refreshCompressedFiles(htmlFile)];
@@ -158,6 +172,15 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
     if (root.endsWith('/lab-desktop-ui')) {
         const manifestFile = root + '/manifest.json';
         const manifest = JSON.parse(read(manifestFile));
+        for (const name of productImageFiles) {
+            const file = root + '/' + name;
+            fs.copyFileSync('dist/web/' + name, file);
+            const sha256 = hash(fs.readFileSync(file));
+            const entry = manifest.files.find(file => file.name === name);
+            if (entry) entry.sha256 = sha256;
+            else manifest.files.push({ name, url: '/lab-desktop-ui/' + name, sha256 });
+        }
+        manifest.files.sort((a,b) => a.name.localeCompare(b.name, 'en'));
         for (const path of changed) {
             const name = path.slice(root.length + 1);
             const file = manifest.files.find(file => file.name === name);

@@ -1,9 +1,11 @@
 function pb2167UseTariffPapers() {
     const [papers, setPapers] = x.useState([]);
+    const [retouchPrice, setRetouchPrice] = x.useState(null);
     x.useEffect(() => {
         const controller = new AbortController();
         Me('/api/lab/tariff-papers', { signal: controller.signal }).then(result => {
             if (!controller.signal.aborted) {
+                setRetouchPrice(result.retouchPrice ?? null);
                 setPapers(current => [
                     ...result.papers,
                     ...current.filter(paper => !result.papers.some(saved => saved.id === paper.id))
@@ -25,7 +27,25 @@ function pb2167UseTariffPapers() {
             setPapers(current => current.some(item => item.id === paper.id) ? current : [...current, paper]);
         }
     });
-    return { papers, addPaper };
+    const editRetouchPrice = () => pb1543CatalogDialog({
+        title: 'قیمت ثابت روتوش',
+        description: 'مبلغ به تومان و برای هر عکس است. برای غیرفعال کردن روتوش در سفارش عکس، مبلغ را خالی بگذارید.',
+        inputLabel: 'مبلغ روتوش (تومان)',
+        initialValue: retouchPrice === null ? '' : String(retouchPrice),
+        allowEmpty: true,
+        inputMode: 'numeric',
+        onSubmit: async raw => {
+            const amount = ss(raw).replace(/[,٬\s]/g, '');
+            if (amount && (!/^\d+$/.test(amount) || !Number.isSafeInteger(Number(amount))))
+                throw new Error('invalid_tariff_value');
+            const { price } = await Me('/api/lab/print-retouch-price', {
+                method: 'PUT',
+                body: JSON.stringify({ price: amount === '' ? null : Number(amount) })
+            });
+            setRetouchPrice(price);
+        }
+    });
+    return { papers, setPapers, addPaper, editRetouchPrice, retouchPrice };
 }
 
 function pb2167TariffColumns(fields, papers) {
@@ -33,8 +53,7 @@ function pb2167TariffColumns(fields, papers) {
         ...fields.flatMap(field => field[0] === 'metallic'
             ? [field, ...papers.map(paper => ['paper:' + paper.id, paper.name])]
             : [field]),
-        ['design', 'طراحی'],
-        ['retouch', 'روتوش']
+        ['design', 'طراحی']
     ];
 }
 
@@ -46,8 +65,9 @@ function pb2167TariffValue(row, key) {
     return Object.hasOwn(row, key) ? row[key] : row.extra_tariff_prices?.[key];
 }
 
-function pb2167TariffChanges(row) {
-    const edited = Object.entries(row).filter(([key]) => pb2167IsExtraTariff(key));
+function pb2167TariffChanges(row, papers) {
+    const paperKeys = new Set(papers.map(paper => 'paper:' + paper.id));
+    const edited = Object.entries(row).filter(([key]) => key === 'design' || key === 'retouch' || paperKeys.has(key));
     if (edited.length) return Object.fromEntries(edited.map(([key, value]) => [key, Na(value)]));
 }
 
@@ -61,4 +81,30 @@ function pb2167TariffInput(value) {
 
 function pb2167PrintTariffValue(value) {
     return value == null || value === '' ? '—' : V(Number(value)) + ' تومان';
+}
+
+
+function PB2168PaperActions({ fieldKey, catalog }) {
+    const paper = catalog.papers.find(item => fieldKey === 'paper:' + item.id);
+    if (!paper) return null;
+    const update = (method, name) => Me('/api/lab/tariff-papers/' + paper.id, {
+        method,
+        ...(method === 'PATCH' ? { body: JSON.stringify({ name }) } : {})
+    }).then(result => {
+        catalog.setPapers(current => method === 'DELETE'
+            ? current.filter(item => item.id !== paper.id)
+            : current.map(item => item.id === paper.id ? result.paper : item));
+    });
+    return e.jsxs('span', { className: 'pb1541TariffActions', children: [
+        e.jsx('button', { type: 'button', title: 'ویرایش نام کاغذ', 'aria-label': 'ویرایش نام ' + paper.name,
+            onClick: () => pb1543CatalogDialog({
+                title: 'ویرایش نام کاغذ', description: 'نام جدید این نوع کاغذ را وارد کنید.',
+                inputLabel: 'نام کاغذ', initialValue: paper.name, onSubmit: name => update('PATCH', name)
+            }), children: '✎' }),
+        e.jsx('button', { type: 'button', title: 'حذف کاغذ', 'aria-label': 'حذف ' + paper.name,
+            onClick: () => pb1543CatalogDialog({
+                title: 'حذف نوع کاغذ', description: '«' + paper.name + '» از تعرفه‌ها و سفارش‌های جدید حذف می‌شود.',
+                confirmation: true, submitLabel: 'حذف کاغذ', onSubmit: () => update('DELETE')
+            }), children: '×' })
+    ] });
 }

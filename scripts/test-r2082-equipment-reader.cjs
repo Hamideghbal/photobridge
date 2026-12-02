@@ -51,7 +51,7 @@ test('R2138 desktop keyboard reader starts focused and accepts scans plus typed 
  const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',dataset:{},addEventListener:(event,fn)=>{events[key+':'+event]=fn},focus(){doc.activeElement=this}});return nodes.get(key)};
  const panel={setAttribute(){},querySelector:node,remove(){}};
  doc.createElement=()=>panel;
- const env={window:{},document:doc,navigator:{serial:{requestPort(){throw Error('not needed')}}},localStorage:{getItem(){return null},setItem(){}},matchMedia:()=>({matches:false})};
+ const env={window:{},document:doc,navigator:{serial:{requestPort(){throw Error('not needed')}}},localStorage:{getItem(){return null},setItem(){}},matchMedia:()=>({matches:false}),setTimeout,clearTimeout};
  vm.runInNewContext(helper,env);
  const calls=[],settled=[],reader=env.window.pb2082QrReader.mount({before:{before(){}},kind:'pickup',camera:true,onCode:async raw=>{calls.push(raw);return raw!=='BAD'},onSettled:(result,method)=>settled.push([result,method])});
  const input=node('[data-scan]'),selector=node('[data-mode]');

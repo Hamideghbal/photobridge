@@ -1,8 +1,19 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {patchServer,patchUi,pb2155DayCounts}=require('./r2155-archive-manual-invoices.cjs');
-const {PGlite}=require(process.env.PB_PGLITE_PATH||path.resolve('work/test-deps/node_modules/@electric-sql/pglite'));
-test('real archive SQL: 21 issued invoices including 19 manual, 2 photo orders, isolated lab/customer scope',async()=>{
+let PGlite;try{({PGlite}=require(process.env.PB_PGLITE_PATH||path.resolve('work/test-deps/node_modules/@electric-sql/pglite')))}catch(error){if(error.code!=='MODULE_NOT_FOUND'||process.env.PB_PGLITE_PATH)throw error;try{({PGlite}=require('@electric-sql/pglite'))}catch(fallback){if(fallback.code!=='MODULE_NOT_FOUND')throw fallback}}
+test('production archive query scopes manual and cancelled invoices to lab; daily count fixture',async()=>{
+ const server=fs.readFileSync('dist/api/server.js','utf8'),a=server.indexOf('async function archiveOrdersForLab('),b=server.indexOf('async function financeDocumentsForCustomer(',a);
+ const load=new Function(server.slice(a,b)+'\nreturn archiveOrdersForLab')();
+ const calls=[],db={query:async(sql,params)=>{calls.push({sql,params});return {rows:[]}}};
+ await load(db,'lab');await load(db,'lab','customer');
+ assert.equal(calls.length,2);
+ for(const [index,flag] of ['TRUE','FALSE'].entries()){
+  const {sql,params}=calls[index];assert(sql.includes("AND (o.status<>'cancelled' OR ("+flag+" AND i.id IS NOT NULL))"));assert(sql.includes("AND (COALESCE(o.source,'')<>'manual_invoice' OR ("+flag+" AND i.id IS NOT NULL))"));assert(params.includes('lab'));if(index)assert(params.includes('customer'));
+ }
+ const rows=Array.from({length:21},(_,i)=>({order_id:'o'+i,invoice_id:'i'+i,manual_invoice:i<19}));assert.deepEqual(pb2155DayCounts([...rows,rows[0],rows[20]]),{invoices:21,orders:2});
+});
+test('real archive SQL: 21 issued invoices including 19 manual, 2 photo orders, isolated lab/customer scope',{skip:PGlite?false:'PGlite not installed in production build; run with PB_PGLITE_PATH for database integration'},async()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8'),a=server.indexOf('async function archiveOrdersForLab('),b=server.indexOf('async function financeDocumentsForCustomer(',a);
  const load=new Function(server.slice(a,b)+'\nreturn archiveOrdersForLab')();
  const d=new PGlite();

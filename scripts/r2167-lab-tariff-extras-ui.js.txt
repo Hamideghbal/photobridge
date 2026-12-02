@@ -1,0 +1,64 @@
+function pb2167UseTariffPapers() {
+    const [papers, setPapers] = x.useState([]);
+    x.useEffect(() => {
+        const controller = new AbortController();
+        Me('/api/lab/tariff-papers', { signal: controller.signal }).then(result => {
+            if (!controller.signal.aborted) {
+                setPapers(current => [
+                    ...result.papers,
+                    ...current.filter(paper => !result.papers.some(saved => saved.id === paper.id))
+                ]);
+            }
+        }).catch(() => {});
+        return () => controller.abort();
+    }, []);
+    const addPaper = () => pb1543CatalogDialog({
+        title: 'افزودن نوع کاغذ',
+        description: 'این کاغذ به هر دو جدول تعرفهٔ لابراتوار اضافه می‌شود.',
+        inputLabel: 'نام کاغذ',
+        submitLabel: 'افزودن کاغذ',
+        onSubmit: async name => {
+            const { paper } = await Me('/api/lab/tariff-papers', {
+                method: 'POST',
+                body: JSON.stringify({ name })
+            });
+            setPapers(current => current.some(item => item.id === paper.id) ? current : [...current, paper]);
+        }
+    });
+    return { papers, addPaper };
+}
+
+function pb2167TariffColumns(fields, papers) {
+    return [
+        ...fields.flatMap(field => field[0] === 'metallic'
+            ? [field, ...papers.map(paper => ['paper:' + paper.id, paper.name])]
+            : [field]),
+        ['design', 'طراحی'],
+        ['retouch', 'روتوش']
+    ];
+}
+
+function pb2167IsExtraTariff(key) {
+    return key === 'design' || key === 'retouch' || key.startsWith('paper:');
+}
+
+function pb2167TariffValue(row, key) {
+    return Object.hasOwn(row, key) ? row[key] : row.extra_tariff_prices?.[key];
+}
+
+function pb2167TariffChanges(row) {
+    const edited = Object.entries(row).filter(([key]) => pb2167IsExtraTariff(key));
+    if (edited.length) return Object.fromEntries(edited.map(([key, value]) => [key, Na(value)]));
+}
+
+function pb2167ReadTariffInput(value) {
+    return ss(value).replace(/\D/g, '');
+}
+
+function pb2167TariffInput(value) {
+    return value == null || value === '' ? '' : V(Number(value));
+}
+
+function pb2167PrintTariffValue(value) {
+    return value == null || value === '' ? '—' : V(Number(value)) + ' تومان';
+}

@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {patchServer,patchUi,pb2155DayCounts,pb2155DayLabel,patchLegacyDayModal}=require('./r2155-archive-manual-invoices.cjs');
+const {patchServer,patchUi,pb2155DayCounts,pb2155DayLabel,patchLegacyDayModal,pb2157SplitDayRows,pb2157RenderDay}=require('./r2155-archive-manual-invoices.cjs');
 let PGlite;try{({PGlite}=require(process.env.PB_PGLITE_PATH||path.resolve('work/test-deps/node_modules/@electric-sql/pglite')))}catch(error){if(error.code!=='MODULE_NOT_FOUND'||process.env.PB_PGLITE_PATH)throw error;try{({PGlite}=require('@electric-sql/pglite'))}catch(fallback){if(fallback.code!=='MODULE_NOT_FOUND')throw fallback}}
 test('production archive query scopes manual and cancelled invoices to lab; daily count fixture',async()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8'),a=server.indexOf('async function archiveOrdersForLab('),b=server.indexOf('async function financeDocumentsForCustomer(',a);
@@ -34,10 +34,29 @@ test('R2156 calendar label counts unique issued invoices only and never adds ord
  assert.equal(pb2155DayLabel([{order_id:'no-invoice'}],String),'0 فاکتور');
  assert.equal(pb2155DayLabel([],String),'0 فاکتور');
 });
+test('R2157: one invoiced row and one uninvoiced order show one calendar invoice and one primary list row',()=>{
+ const invoice={order_id:'OFF-26',invoice_id:'OFF-23'},without={order_id:'1122',invoice_id:null};
+ const rows=[without,invoice,{...invoice}, {...without}];
+ assert.deepEqual(pb2157SplitDayRows(rows),{invoices:[invoice],noInvoice:[without]});
+ assert.equal(pb2155DayLabel(rows,String),'1 فاکتور');
+ const make=(type,props,key)=>({type,props,key}),jsx={jsx:make,jsxs:make,Fragment:'fragment'};
+ const out=pb2157RenderDay('lab',rows,r=>r.order_id,'1405-09-09',jsx,String,'empty');
+ const [main,separate]=out.props.children;
+ assert.equal(main.props.className,'archiveInvoiceList');
+ assert.deepEqual(main.props.children,['OFF-26']);
+ assert.equal(separate.type,'details');
+ assert.equal(separate.props.open,undefined);
+ assert.deepEqual(separate.props.children[1].props.children,['1122']);
+ assert.equal(pb2157RenderDay('lab',[without],r=>r.order_id,'1405-09-09',jsx,String,'empty').props.children[0].type,'empty');
+ assert.equal(pb2157RenderDay('customer',[invoice,without],r=>r.order_id,'1405-09-09',jsx,String,'empty').props.children.length,2);
+ const many=Array.from({length:21},(_,i)=>({order_id:String(i),invoice_id:'i'+i,manual_invoice:i<19}));
+ assert.equal(pb2157SplitDayRows([...many,without]).invoices.length,21);
+ assert.equal(pb2155DayLabel([...many,without],String),'21 فاکتور');
+});
 test('calendar shows invoice count only; web and native select day without popup and omit print actions on manual invoice',()=>{
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const ui=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8'),html=fs.readFileSync(root+'/index.html','utf8');
- assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155&archiveDay=r2156'));
+ assert.equal(patchUi(ui),ui);assert(ui.includes('pb2155DayLabel(B.get(be)||[])'));assert(ui.includes('pb2155DayLabel(ae)'));assert(ui.includes('!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"'));assert(ui.includes('فاکتور دستی #'));assert(html.includes('archiveManual=r2155&archiveDay=r2156'));assert(html.includes('archiveList=r2157'));assert(ui.includes('pb2157RenderDay(t,ae,K=>'));assert(!ui.includes('children:ae.map(K=>e.jsxs("div",{className:"archiveInvoice archiveOperationalRow"')));
   assert(ui.includes('onClick:()=>F(be),children:[e.jsx("b",{children:V(fe.day)})'));
   assert(!ui.includes('window.dispatchEvent(new CustomEvent("pb1967-lab-archive-day"'));
   const legacy=fs.readFileSync(root+'/photobridge-r1967-lab-archive-mobile.js','utf8');

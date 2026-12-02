@@ -164,10 +164,17 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         const html = read(htmlFile);
         const bundleUrl = /assets\/index-UIRefine-v655-r84\.js[^"'\s>]*/;
         if (!bundleUrl.test(html)) throw new Error('R2167 tariff bundle is missing from ' + htmlFile);
-        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2170'));
+        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2171'));
     }
 
-    const changed = [uiFile, htmlFile, ...refreshCompressedFiles(uiFile), ...refreshCompressedFiles(htmlFile)];
+    const tariffCssName = 'photobridge-r1792-tariff-photo-options.css';
+    const tariffCssFile = root + '/' + tariffCssName;
+    if (root.endsWith('/lab-desktop-ui')) fs.copyFileSync('dist/web/' + tariffCssName, tariffCssFile);
+    const html = read(htmlFile);
+    const cssUrl = /photobridge-r1792-tariff-photo-options\.css(?:\?[^"'\s>]*)?/;
+    if (!cssUrl.test(html)) throw new Error('R2171 tariff CSS missing from ' + htmlFile);
+    write(htmlFile, html.replace(cssUrl, tariffCssName + '?v=r2171'));
+    const changed = [uiFile, htmlFile, tariffCssFile, ...refreshCompressedFiles(uiFile), ...refreshCompressedFiles(htmlFile), ...refreshCompressedFiles(tariffCssFile)];
     execFileSync(process.execPath, ['--check', uiFile], { stdio: 'inherit' });
     if (root.endsWith('/lab-desktop-ui')) {
         const manifestFile = root + '/manifest.json';

@@ -55,7 +55,7 @@ html body #root main.photographerMain .simplePrintPhotoCard .simplePrintPhotoAdd
  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
  overflow:visible!important
 }
-html body #root main.photographerMain .simplePrintPhotoAddonOverrides .simplePrintPhotoAddonCheck{
+html body #root main.photographerMain :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck{
  display:flex!important;align-items:center!important;justify-content:center!important;
  gap:5px!important;margin:0!important;box-sizing:border-box!important;
  min-width:0!important;max-width:100%!important;width:100%!important;
@@ -91,7 +91,30 @@ html body #root main.photographerMain .pb1792AddonOnlyGroup strong{font-size:12p
 html body #root main.photographerMain .pb1792AddonOnlyGroup small{font-size:11px!important;color:#657890!important;white-space:normal!important}
 @media(max-width:520px){
  html body #root main.photographerMain .simplePrintPhotoCard .simplePrintPhotoAddonOverrides{gap:5px!important}
- html body #root main.photographerMain .simplePrintPhotoAddonOverrides .simplePrintPhotoAddonCheck{font-size:11px!important;padding:5px 3px!important}
+ html body #root main.photographerMain :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck{font-size:11px!important;padding:5px 3px!important}
  html body #root main.photographerMain .simplePrintPhotoAddonOverrides .pb1781SelectModel{font-size:11px!important}
  html body #root main.photographerMain .simplePrintPhotoGrid>.pb1792AddonOnlyGroup{padding:9px!important}
+}
+
+/* R2171: identical photo-addon checkbox typography and geometry, inline with paper. */
+html body #root main.photographerMain .simplePrintPhotoCard :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck{
+ height:38px!important;min-height:38px!important;flex-direction:row!important;
+ border-radius:9px!important;white-space:nowrap!important;
+}
+html body #root main.photographerMain .simplePrintPhotoCard :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck input{
+ appearance:none!important;-webkit-appearance:none!important;position:static!important;
+ width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;
+ flex:0 0 17px!important;aspect-ratio:1/1!important;padding:0!important;margin:0!important;
+ border-radius:5px!important;box-sizing:border-box!important;transform:none!important;
+}
+html body #root main.photographerMain .simplePrintPhotoCard :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck span{
+ font:inherit!important;font-size:9.5px!important;line-height:1!important;font-weight:900!important;
+}
+html body #root main.photographerMain .simplePrintPhotoCard .pb2170PaperRetouchRow>.pb2171RetouchCheck{
+ width:auto!important;min-width:0!important;align-self:end!important;
+}
+@media(max-width:520px){
+ html body #root main.photographerMain .simplePrintPhotoCard :is(.simplePrintPhotoAddonOverrides,.pb2170PaperRetouchRow) .simplePrintPhotoAddonCheck{
+ height:36px!important;min-height:36px!important;
+ }
 }

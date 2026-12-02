@@ -58,6 +58,18 @@
   before.before(panel);
   const q=s=>panel.querySelector(s),selector=q('[data-mode]'),input=q('[data-scan]'),feedback=q('[data-feedback]'),test=q('[data-test]'),connect=q('[data-connect]'),disconnect=q('[data-disconnect]'),baud=q('[data-baud]'),enter=q('[data-enter]');
   let closed=false,testing=false,serialEpoch=0,activePort=null,activeReader=null;
+  let restoreFocusTimer=0;
+  const restoreScannerFocus=()=>{
+   if(closed||testing||mode!=='keyboard'||work.pending)return;
+   const active=document.activeElement;
+   if(active===input||active?.matches?.('input:not([data-scan]),textarea,select,[contenteditable="true"]'))return;
+   input.focus({preventScroll:true});
+  };
+  const scheduleScannerFocus=()=>{clearTimeout(restoreFocusTimer);restoreFocusTimer=setTimeout(restoreScannerFocus,120)};
+  const onVisibilityChange=()=>{if(!document.hidden)scheduleScannerFocus()};
+  window.addEventListener?.('focus',scheduleScannerFocus);
+  window.addEventListener?.('pageshow',scheduleScannerFocus);
+  document.addEventListener?.('visibilitychange',onVisibilityChange);
   const status=(message,bad=false)=>{if(closed)return;feedback.textContent=message;feedback.dataset.error=bad?'1':'0'};
   const work=queue(async raw=>{if(closed)return false;status('کد دریافت شد؛ در حال تطبیق با سفارش…');const result=await onCode(raw);if(!closed)status(result===true?'✓ تجهیز ثبت شد. آماده اسکن بعدی.':typeof result==='string'?result:'کد تکراری یا نامعتبر؛ جزئیات سفارش را بررسی کنید.',result!==true);return result},n=>{test.disabled=Boolean(n);selector.disabled=Boolean(n);onPending(n)},status);
   function scan(raw,method=mode){if(!closed&&['keyboard','serial','manual'].includes(method)){if(testing){testing=false;test.textContent='آزمایش دستگاه';status('✓ کدخوان پاسخ داد؛ آزمایش موفق بود. هیچ تجهیزی ثبت نشد.');return Promise.resolve(true)}return work.push(raw).then(result=>{if(!closed){if(document.activeElement===input||document.activeElement===document.body)input.focus({preventScroll:true});onSettled(result,method)}return result})}}
@@ -104,7 +116,7 @@
   test.onclick=()=>{if(work.pending)return;testing=!testing;test.textContent=testing?'لغو آزمایش':'آزمایش دستگاه';status(testing?'یک QR آزمایشی بخوانید؛ این کد در سفارش ثبت نمی‌شود.':'آزمایش لغو شد.');if(mode==='keyboard')input.focus({preventScroll:true})};
   connect.onclick=()=>void openPort();disconnect.onclick=()=>{void release();status('دستگاه قطع شد.')};
   display(mode!=='camera');
-  return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;work.close();void release();panel.remove()}};
+  return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;clearTimeout(restoreFocusTimer);window.removeEventListener?.('focus',scheduleScannerFocus);window.removeEventListener?.('pageshow',scheduleScannerFocus);document.removeEventListener?.('visibilitychange',onVisibilityChange);work.close();void release();panel.remove()}};
  }
  window.pb2082QrReader={mount,returnMatch,queue,normalizeCode};
 })();

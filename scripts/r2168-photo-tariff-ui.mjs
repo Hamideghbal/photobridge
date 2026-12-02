@@ -2,6 +2,7 @@ export function patchPhotoTariffManagement(ui, once, region) {
     ui = region(ui, 'function pb1543CatalogDialog(', 'function PB1543OpeningDebtPreview(', block => {
         block = once(block, 'confirmation=false}', 'confirmation=false,allowEmpty=false,inputMode}');
         block = once(block, 'input.required=true;', 'input.required=!allowEmpty;if(inputMode)input.inputMode=inputMode;');
+        block = once(block, "input.placeholder='نام مدل را وارد کنید';", String.raw`input.placeholder=inputMode==='numeric'?'مبلغ را وارد کنید':inputLabel+' را وارد کنید';if(inputMode==='numeric'){const formatAmount=raw=>{const digits=ss(raw).replace(/[,٬\s]/g,'');return /^\d+$/.test(digits)?digits.replace(/\B(?=(\d{3})+(?!\d))/g,','):digits===''?'':raw};input.value=formatAmount(input.value);input.addEventListener('input',()=>{const before=input.value,pos=input.selectionStart;const right=pos===null?0:ss(before.slice(pos)).replace(/\D/g,'').length;const after=formatAmount(before);if(after===before)return;input.value=after;if(pos!==null){let cursor=after.length,left=right;while(cursor>0&&left>0){if(/\d/.test(after[--cursor]))left--;}input.setSelectionRange(cursor,cursor);}});}`);
         block = once(block, 'if(!confirmation&&!value)', 'if(!confirmation&&!allowEmpty&&!value)');
         return once(block, "code==='print_catalog_duplicate_name'?", "code==='invalid_tariff_value'?'مبلغ معتبر به تومان وارد کنید.':code==='print_catalog_duplicate_name'?");
     });
@@ -38,12 +39,15 @@ const ot=T.reduce`);
         block = once(block, 'Da[Be]||Be', 'pb2168PaperLabel(Be)');
         block = once(block, 'Da[tt]||tt', 'pb2168PaperLabel(tt)');
         block = block.replaceAll('Da[ue.paperType]||ue.paperType', 'pb2168PaperLabel(ue.paperType)');
-        const guard = block.includes('(ee||Q)&&!Be.isAddonOnly&&e.jsxs("div",{className:"simplePrintPhotoAddonOverrides"') ? '!Be.isAddonOnly&&' : '';
-        block = once(block, '(ee||Q)&&' + guard + 'e.jsxs("div",{className:"simplePrintPhotoAddonOverrides",children:[',
-            '(ee||Q||pb2168Retouch!==null||Be.retouch)&&!Be.isAddonOnly&&e.jsxs("div",{className:"simplePrintPhotoAddonOverrides",children:[');
-        const retouchToggle = '(pb2168Retouch!==null||Be.retouch)&&e.jsxs("label",{className:"simplePrintPhotoAddonCheck "+(Be.retouch?"selected":""),children:[e.jsx("input",{type:"checkbox",checked:Be.retouch===true,disabled:!!(W||PB1854snapshot?.orderId||(Be.withoutPrint&&!Be.retouch)),onChange:tt=>pb1781FileSet(ue.id,Be.id,"retouch",tt.target.checked)}),e.jsx("span",{children:pb2168Retouch===null?"روتوش":("روتوش · "+Lu(pb2168Retouch))})]}),';
-        return region(block, 'className:"simplePrintPhotoAddonOverrides"', 'className:"simplePrintPhotoActions"', controls =>
-            once(controls, 'children:"قاب"})]})', 'children:"قاب"})]}),'+retouchToggle.slice(0,-1)));
+        // Keep the existing chassis/frame row independent; retouch belongs beside the per-photo selector.
+        const retouchVisible = '(!Be.isAddonOnly&&(pb2168Retouch!==null||Be.retouch))';
+        const retouchToggle = retouchVisible+'&&e.jsxs("label",{className:"pb2170RetouchInline",title:pb2168Retouch===null?"روتوش":"روتوش · "+Lu(pb2168Retouch),style:{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:4,minWidth:0,minHeight:36,padding:"0 6px",border:"1px solid #d8e0ea",borderRadius:9,boxSizing:"border-box",whiteSpace:"nowrap",background:Be.retouch?"#eaf2ff":"#fff",fontSize:11},children:[e.jsx("input",{type:"checkbox",style:{width:16,height:16,minWidth:16,margin:0,flexShrink:0},checked:Be.retouch===true,disabled:!!(W||PB1854snapshot?.orderId||(Be.withoutPrint&&!Be.retouch)),onChange:tt=>pb1781FileSet(ue.id,Be.id,"retouch",tt.target.checked)}),e.jsxs("span",{style:{display:"flex",flexDirection:"column",lineHeight:1.2},children:["روتوش",pb2168Retouch!==null&&e.jsx("small",{style:{fontSize:9},children:Lu(pb2168Retouch)})]})]})';
+        return region(block, 'className:"simplePrintPhotoCopies"', 'className:"simplePrintPhotoAddonOverrides"', controls => {
+            controls = once(controls, 'e.jsxs("label",{className:"simplePrintPhotoPaper",children:[e.jsx("span",{children:"نوع کاغذ"}),',
+                'e.jsxs("div",{className:"simplePrintPhotoPaper",children:[e.jsx("span",{children:"نوع کاغذ"}),e.jsxs("div",{className:"pb2170PaperRetouchRow",style:{display:"grid",gridTemplateColumns:'+retouchVisible+'?"minmax(0,1fr) auto":"minmax(0,1fr)",gap:5,alignItems:"end",minWidth:0},children:[');
+            return once(controls, 'onChange:tt=>Ie(ue.id,Be.id,tt===ue.paperType?"":tt)})]}),',
+                'onChange:tt=>Ie(ue.id,Be.id,tt===ue.paperType?"":tt)}),'+retouchToggle+']})]}),');
+        });
     });
 }
 

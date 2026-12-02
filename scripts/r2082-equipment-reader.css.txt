@@ -16,11 +16,12 @@ body.rentalAppReady .tabs button{font-size:13px!important;min-height:44px!import
 .pbR86ScanProgress{font-size:13px!important;min-height:34px!important}.pbR86ScanProgress b{font-size:15px!important}
 .pbR86OrderAssetMain b{font-size:14px!important;line-height:1.45!important}.pbR86OrderAssetMain small{font-size:11px!important;line-height:1.45!important}
 .pbR86OrderAssetState{font-size:12px!important;font-weight:900!important;padding:5px 8px!important;border-radius:999px!important;background:#fff7ed;color:#9a3412!important;border:1px solid #fdba74;white-space:nowrap}
-.pbR86OrderAsset.scanned{border:2px solid #16a34a!important;background:#dcfce7!important;box-shadow:0 0 0 2px #22c55e38!important}
-.pbR86OrderAsset.scanned .pbR86OrderAssetState{display:inline-flex!important;align-items:center!important;gap:5px!important;background:#15803d!important;color:#fff!important;border:1px solid #166534!important;font-size:13px!important;padding:6px 10px!important;box-shadow:0 2px 6px #16653430!important}
-.pbR86OrderAsset.scanned .pbR86OrderAssetState::before{content:'✓';display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:#15803d;font-size:15px;font-weight:1000}
+.pbR86OrderAsset.scanned{border:2px solid #27845f!important;background:#e8f4ec!important;box-shadow:0 0 0 2px rgba(39,132,95,.12)!important}
+.pbR86OrderAsset.scanned .pbR86OrderAssetState{display:inline-flex!important;align-items:center!important;gap:5px!important;background:#267653!important;color:#fff!important;border:1px solid #1f6547!important;font-size:13px!important;padding:6px 10px!important;box-shadow:0 2px 5px rgba(31,101,71,.18)!important}
+.pbR86OrderAsset.scanned .pbR86OrderAssetState::before{content:'✓';display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:#267653;font-size:15px;font-weight:1000}
 .pbR86Done{font-size:15px!important;min-height:48px!important;padding:10px 18px!important}
 @media(min-width:851px){
+ body.rentalAppReady .rentalDesktopPrimaryNav{box-shadow:none!important}
  .pbR85ScanBack{padding:10px!important}
  .pbR85ScanCard{width:min(1120px,98vw)!important;max-height:calc(100dvh - 20px)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:14px 18px!important}
  .pbR86OrderAssets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;min-height:0!important;flex:1 1 auto!important;max-height:58dvh!important;overflow-y:auto!important;align-content:start!important;padding:2px 6px 4px 2px!important;margin:7px 0!important}

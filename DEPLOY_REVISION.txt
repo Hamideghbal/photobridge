@@ -1,1 +1,1 @@
-2026-12-02-r2164-store-finance-invoice-settlement
+2026-12-02-r2165-store-finance-html-variant-fix

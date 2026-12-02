@@ -12,6 +12,23 @@ test('rapid physical scans serialize, pending state drains, closed dialog ignore
  await Promise.all([q.push('A'),q.push('B'),q.push('C')]);assert.deepEqual(events,['start:A','end:A','start:B','end:B','start:C','end:C']);assert.equal(q.pending,0);assert.equal(pending.at(-1),0);
  q.close();assert.equal(await q.push('D'),false);
 });
+test('USB scanner focus is restored after the app window returns without stealing inline typing',async()=>{
+ const nodes=new Map(),windowEvents={},documentEvents={},doc={body:{},activeElement:null,hidden:false,createElement:()=>panel,addEventListener:(name,fn)=>documentEvents[name]=fn,removeEventListener:name=>delete documentEvents[name]};
+ const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',dataset:{},addEventListener(){},focus(){doc.activeElement=this},matches:()=>false});return nodes.get(key)};
+ const panel={className:'',setAttribute(){},querySelector:node,remove(){}};
+ const win={addEventListener:(name,fn)=>windowEvents[name]=fn,removeEventListener:name=>delete windowEvents[name]};
+ const env={window:win,document:doc,navigator:{},localStorage:{getItem(){return null},setItem(){}},matchMedia:()=>({matches:false}),setTimeout,clearTimeout};vm.runInNewContext(helper,env);
+ const reader=win.pb2082QrReader.mount({before:{before(){}},kind:'pickup',camera:true,onCode:async()=>true});
+ const input=node('[data-scan]'),inline=node('inline-code');inline.matches=()=>true;assert.equal(doc.activeElement,input);
+ doc.activeElement={matches:()=>false};windowEvents.focus();await new Promise(resolve=>setTimeout(resolve,150));assert.equal(doc.activeElement,input);
+ doc.activeElement=inline;documentEvents.visibilitychange();await new Promise(resolve=>setTimeout(resolve,150));assert.equal(doc.activeElement,inline);
+ reader.close();assert.equal(windowEvents.focus,undefined);assert.equal(documentEvents.visibilitychange,undefined);
+});
+test('scanned equipment uses calm green and desktop Store navigation has no lower shadow',()=>{
+ const css=fs.readFileSync('scripts/r2082-equipment-reader.css.txt','utf8');
+ assert.match(css,/\.pbR86OrderAsset\.scanned\{border:2px solid #27845f!important;background:#e8f4ec!important/);
+ assert.match(css,/body\.rentalAppReady \.rentalDesktopPrimaryNav\{box-shadow:none!important\}/);
+});
 test('both Store portals have isolated reader mode, cleanup, explicit return and matching snapshot hashes',()=>{
  const root='dist/web/desktop-ui/',name='photobridge-r100f73-staff-desktop-return.js',portal='equipment-rental-portal.html';
  for(const f of ['dist/api/'+portal,root+portal]){const s=fs.readFileSync(f,'utf8');assert.match(s,/pb2082QrReader\.mount/);assert.match(s,/staff-desktop-return\.js\?v=r2082/);assert.match(s,/reader\?\.close\(\);stopCamera\(\)/);assert.match(s,/token!==cameraEpoch/);const i=s.indexOf('<script id="pb2082ReaderRuntime">'),j=s.indexOf('</script>',i);new vm.Script(s.slice(s.indexOf('>',i)+1,j));}

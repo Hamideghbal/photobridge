@@ -63,8 +63,7 @@ test('real pickup dialog chooses shared external or owned unit and inventory sho
    await page.waitForSelector('[data-slot="1"]');
    assert.equal(await page.locator('[data-slot="0"] [data-supplied-toggle]').isChecked(),false);
    assert.match(await page.locator('.pbR1072SupplyPriority').textContent(),/تمام روزهای این آفیش/);
-   await open(0);assert.equal(await option(0,'owned').isDisabled(),true);
-   if(mobile){await page.keyboard.press('Escape')}else assert.equal(await option(0,'external').getAttribute('aria-checked'),'true');
+   assert.equal(await page.locator('[data-slot="0"] .pbR1058SupplyChoice').count(),0,'mandatory external units should not show a redundant source selector');
    assert.equal(await page.locator('[data-slot="0"] [data-slot-add]').textContent(),'ثبت متن');
    await page.locator('[data-slot="1"] [data-slot-input]').fill('CAM-1');await page.locator('[data-slot="1"] [data-slot-add]').click();
    assert.equal(await page.locator('[data-done]').isEnabled(),false);

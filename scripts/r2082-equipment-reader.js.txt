@@ -54,7 +54,7 @@
   let mode=camera&&matchMedia('(max-width:700px)').matches?'camera':'keyboard';
   try{const saved=localStorage.getItem(key);if(options.includes(saved)&&(saved!=='serial'||serialAvailable))mode=saved}catch{}
   const panel=document.createElement('section');panel.className='pb2082Reader';panel.setAttribute('aria-label','روش اسکن تجهیزات');
-  panel.innerHTML='<div class="pb2082ReaderRow"><label>روش ثبت کد <select data-mode><option value="manual">ورود دستی / چک‌لیست</option>'+(camera?'<option value="camera">دوربین</option>':'')+'<option value="keyboard">کیوآر کدخوان USB / بلوتوث</option><option value="serial" '+(serialAvailable?'':'disabled')+'>دستگاه سریال (COM)</option></select></label><button type="button" data-test>آزمایش دستگاه</button></div><div data-keyboard class="pb2082ReaderRow"><label>اسکن یا ورود دستی کد تجهیز<input data-scan dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="QR را اسکن کنید یا کد / سریال را بنویسید"></label><button type="button" data-enter>ثبت کد</button></div><div data-serial hidden class="pb2082ReaderRow"><label>سرعت اتصال <select data-baud><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label><button type="button" data-connect>انتخاب دستگاه</button><button type="button" data-disconnect hidden>قطع اتصال</button></div><div data-feedback role="status" aria-live="polite"></div>';
+  panel.innerHTML='<div class="pb2082ReaderRow"><label>روش ثبت کد <select data-mode><option value="manual">ورود دستی / چک‌لیست</option>'+(camera?'<option value="camera">دوربین</option>':'')+'<option value="keyboard">کیوآر کدخوان USB / بلوتوث</option><option value="serial" '+(serialAvailable?'':'disabled')+'>دستگاه سریال (COM)</option></select></label><button type="button" data-test>آزمایش دستگاه</button></div><div data-keyboard class="pb2082ReaderCapture" aria-hidden="true"><input data-scan tabindex="-1" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"><button type="button" data-enter tabindex="-1">ثبت کد</button></div><div data-serial hidden class="pb2082ReaderRow"><label>سرعت اتصال <select data-baud><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label><button type="button" data-connect>انتخاب دستگاه</button><button type="button" data-disconnect hidden>قطع اتصال</button></div><div data-feedback role="status" aria-live="polite"></div>';
   before.before(panel);
   const q=s=>panel.querySelector(s),selector=q('[data-mode]'),input=q('[data-scan]'),feedback=q('[data-feedback]'),test=q('[data-test]'),connect=q('[data-connect]'),disconnect=q('[data-disconnect]'),baud=q('[data-baud]'),enter=q('[data-enter]');
   let closed=false,testing=false,serialEpoch=0,activePort=null,activeReader=null;
@@ -95,7 +95,7 @@
   }
   function display(focus=false){
    selector.value=mode;q('[data-keyboard]').hidden=false;q('[data-serial]').hidden=mode!=='serial';test.hidden=!['keyboard','serial'].includes(mode);
-   if(mode==='keyboard'){status('آماده اسکن؛ برای ورود دستی کد را بنویسید و ثبت کنید. پایان کدخوان: Enter یا Tab.');}
+   if(mode==='keyboard'){status('آماده اسکن؛ کادر همان تجهیز را انتخاب کنید و کد را اسکن یا دستی وارد کنید. پایان کدخوان: Enter یا Tab.');}
    else if(mode==='serial')status('دستگاه COM را متصل کنید؛ ورود دستی هم فعال است.');
    else status('کد یا سریال تجهیز را وارد کنید.');
    if(focus)input.focus({preventScroll:true});

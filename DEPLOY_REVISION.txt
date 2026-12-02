@@ -1,1 +1,1 @@
-2026-12-02-r2160-store-handover-compact-readable
+2026-12-02-r2161-store-handover-source-choice

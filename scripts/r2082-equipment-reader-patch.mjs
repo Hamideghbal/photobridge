@@ -5,7 +5,17 @@ export function patchPortal(s,helper,css){
   const styles=[...s.matchAll(/<style id="pb2082ReaderStyle">[\s\S]*?<\/style>/g)];
   if(styles.length!==1)throw Error('R2082 reader style marker changed');
   s=s.replace(styles[0][0],css);
-  if(s.includes('id="pb2082ReaderRuntime"'))return s;
+  if(s.includes('id="pb2082ReaderRuntime"')){
+   const runtimes=[...s.matchAll(/<script id="pb2082ReaderRuntime">[\s\S]*?<\/script>/g)];
+   if(runtimes.length!==1)throw Error('R2082 reader runtime marker changed');
+   s=s.replace(runtimes[0][0],'<script id="pb2082ReaderRuntime">'+helper+'\n</script>');
+   const start=s.indexOf('async function scanDialog(booking,mode)'),end=s.indexOf('window.pbR85PrintCommitment=',start);
+   if(start<0||end<start)throw Error('R2082 existing portal pickup bounds');
+   let p=s.slice(start,end);
+   p=once(p,"mode==='pickup'&&Array.isArray(s.supplyOptions)?","mode==='pickup'&&Array.isArray(s.supplyOptions)&&!s.requiresExternal&&Boolean(sourceFor(s))?");
+   s=s.slice(0,start)+p+s.slice(end);
+   return s;
+  }
  }
  s=once(s,"const cleanCode=raw=>{let v=String(raw||'').trim();if(v.startsWith('PB|'))v=v.split('|')[1]||'';return v.replace(/^PB-/i,'').trim()};","const cleanCode=raw=>window.pb2082QrReader.normalizeCode(raw);");
  const script='<script id="pbR85AssetScanRuntime">';
@@ -15,6 +25,7 @@ export function patchPortal(s,helper,css){
  let p=s.slice(start,end);
  p=once(p,"let stream=null,closed=false,last='',detector=null,detectBusy=false,allDoneBeeped=false;","let stream=null,closed=false,last='',detector=null,detectBusy=false,allDoneBeeped=false,reader=null,cameraEpoch=0;");
  p=once(p,"const add=async(raw,preferredIndex=null)=>","const add=async(raw,preferredIndex=null,hardware=false)=>");
+ p=once(p,"mode==='pickup'&&Array.isArray(s.supplyOptions)?","mode==='pickup'&&Array.isArray(s.supplyOptions)&&!s.requiresExternal&&Boolean(sourceFor(s))?");
  p=once(p,"code=String(a.system_code||'');if(codes.has(code))return;","code=String(a.system_code||'');if(codes.has(code)){state.textContent='این واحد قبلاً ثبت شده است.';beep('bad');return;}");
  p=once(p,"window.storeNotice?.(state.textContent,'اسکن نامعتبر')","if(!hardware)window.storeNotice?.(state.textContent,'اسکن نامعتبر')");
  p=once(p,"done.disabled=mode==='pickup'&&n!==total;","done.disabled=(mode==='pickup'&&n!==total)||Boolean(reader?.busy());");

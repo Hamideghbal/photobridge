@@ -1713,4 +1713,5 @@ runR1314(process.execPath,['--test','scripts/test-r2155-archive-manual-invoices.
 await deployStep('./enable-r2164-store-finance.mjs', true);
 
 // R2167: tariff columns and persistence after the web and Lab Desktop payloads are finalized.
+runR1314(process.execPath,['--test','scripts/test-r2172-tariff-css-delivery.mjs'],{stdio:'inherit'});
 await deployStep('./enable-r2167-lab-tariff-extras.mjs');

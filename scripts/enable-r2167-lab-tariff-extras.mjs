@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
+import { ensureTariffCss, tariffCssName } from './r2172-tariff-css-delivery.mjs';
 import { patchProductOrderThumbnails, productImageFiles } from './r2169-product-order-thumbnails.mjs';
 import { patchPhotoTariffServer } from './r2168-photo-tariff-server.mjs';
 import { patchPhotoTariffManagement, patchPhotographerTariffs, patchPhotoTicketLabels } from './r2168-photo-tariff-ui.mjs';
@@ -164,16 +165,17 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         const html = read(htmlFile);
         const bundleUrl = /assets\/index-UIRefine-v655-r84\.js[^"'\s>]*/;
         if (!bundleUrl.test(html)) throw new Error('R2167 tariff bundle is missing from ' + htmlFile);
-        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2171'));
+        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2172'));
     }
 
-    const tariffCssName = 'photobridge-r1792-tariff-photo-options.css';
     const tariffCssFile = root + '/' + tariffCssName;
     if (root.endsWith('/lab-desktop-ui')) fs.copyFileSync('dist/web/' + tariffCssName, tariffCssFile);
     const html = read(htmlFile);
-    const cssUrl = /photobridge-r1792-tariff-photo-options\.css(?:\?[^"'\s>]*)?/;
-    if (!cssUrl.test(html)) throw new Error('R2171 tariff CSS missing from ' + htmlFile);
-    write(htmlFile, html.replace(cssUrl, tariffCssName + '?v=r2171'));
+    const nextHtml = ensureTariffCss(html, read(tariffCssFile), name => {
+        const bootFile = root + '/assets/' + name;
+        return fs.existsSync(bootFile) ? read(bootFile) : '';
+    });
+    write(htmlFile, nextHtml);
     const changed = [uiFile, htmlFile, tariffCssFile, ...refreshCompressedFiles(uiFile), ...refreshCompressedFiles(htmlFile), ...refreshCompressedFiles(tariffCssFile)];
     execFileSync(process.execPath, ['--check', uiFile], { stdio: 'inherit' });
     if (root.endsWith('/lab-desktop-ui')) {
@@ -192,8 +194,10 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
             const name = path.slice(root.length + 1);
             const file = manifest.files.find(file => file.name === name);
             if (file) file.sha256 = hash(fs.readFileSync(path));
+            else if (name === tariffCssName) manifest.files.push({ name, url: '/lab-desktop-ui/' + name, sha256: hash(fs.readFileSync(path)) });
             else if (!/\.(br|gz)$/.test(name)) throw new Error('R2167 Lab manifest entry is missing: ' + name);
         }
+        manifest.files.sort((a,b) => a.name.localeCompare(b.name, 'en'));
         manifest.build = hash(JSON.stringify(manifest.files));
         manifest.generatedAt = new Date().toISOString();
         write(manifestFile, JSON.stringify(manifest));

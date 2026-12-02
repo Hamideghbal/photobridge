@@ -6,11 +6,9 @@ function pb2155DayCounts(rows){
  for(const row of Array.isArray(rows)?rows:[]){if(row.invoice_id)invoices.add(String(row.invoice_id));if(row.order_id&&!pb2155IsManual(row))orders.add(String(row.order_id));}
  return {invoices:invoices.size,orders:orders.size};
 }
-function pb2155DayLabel(rows){
- const count=pb2155DayCounts(rows),parts=[];
- if(count.invoices)parts.push(V(count.invoices)+" فاکتور");
- if(count.orders)parts.push(V(count.orders)+" سفارش");
- return parts.join(" · ");
+// R2156: the calendar shows issued invoices only; order classification remains in rows.
+function pb2155DayLabel(rows,format=V){
+ return format(pb2155DayCounts(rows).invoices)+" فاکتور";
 }
 function patchServer(s){
  if(s.includes('/* PB2155 manual invoices in lab archive */'))return s;
@@ -31,10 +29,18 @@ function patchUi(s){
  p=once(p,'K.mode==="album"?" · آلبوم":" · چاپ"','t==="lab"&&pb2155IsManual(K)?" · بدون فایل عکس":K.mode==="album"?" · آلبوم":" · چاپ"','manual invoice row label');
  p=once(p,'t==="lab"&&e.jsx("button",{disabled:p===K.order_id,onClick:()=>$(K),children:p===K.order_id?"…":"فایل‌ها / چاپ مجدد"})','t==="lab"&&!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"&&e.jsx("button",{disabled:p===K.order_id,onClick:()=>$(K),children:p===K.order_id?"…":"فایل‌ها / چاپ مجدد"})','no file actions on manual or cancelled invoice');
  p=once(p,'V(Z)," سفارش"','t==="lab"?pb2155DayLabel(B.get(be)||[]):V(Z)+" سفارش"','calendar invoice count');
- p=once(p,'ae.length?'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','ae.length?t==="lab"?pb2155DayLabel(ae):'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','selected day counts');
+ p=once(p,'ae.length?'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','t==="lab"?(w?pb2155DayLabel(ae):""):ae.length?'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','selected day invoice count');
+ p=once(p,'onClick:()=>{F(be);if(t==="lab")window.dispatchEvent(new CustomEvent("pb1967-lab-archive-day",{detail:{day:be,role:t}}))},children:[e.jsx("b",{children:V(fe.day)})','onClick:()=>F(be),children:[e.jsx("b",{children:V(fe.day)})','R2156 calendar selects date without popup');
  s=s.slice(0,a)+p+s.slice(b);
  s=once(s,"+' سفارش در کل آرشیو'","+' مورد در کل آرشیو'",'total archive entries wording');
  s=once(s,"+' سفارش بدون تاریخ معتبر'","+' مورد بدون تاریخ معتبر'",'undated archive entries wording');
  return s+'\n'+[pb2155IsManual,pb2155DayCounts,pb2155DayLabel].map(f=>f.toString()).join('\n')+'\n/* PB2155 manual invoice archive UI */\n';
 }
-module.exports={patchServer,patchUi,pb2155DayCounts};
+function patchLegacyDayModal(s){
+ const delegated="document.addEventListener('click',pb1968ArchiveDayClick,true);";
+ const custom="window.addEventListener('pb1967-lab-archive-day',e=>{if(e.detail?.role==='lab')void show(String(e.detail.day||''));});";
+ if(s.includes('/* PB2156 inline archive day only */'))return s;
+ s=once(s,delegated,'/* PB2156 inline archive day only */','legacy capture click disabled');
+ return once(s,custom,'','legacy event popup disabled');
+}
+module.exports={patchServer,patchUi,pb2155DayCounts,pb2155DayLabel,patchLegacyDayModal};

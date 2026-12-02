@@ -33,7 +33,8 @@ function patchUi(s){
  p=once(p,'V(Z)," سفارش"','t==="lab"?pb2155DayLabel(B.get(be)||[]):V(Z)+" سفارش"','calendar invoice count');
  p=once(p,'ae.length?'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','ae.length?t==="lab"?pb2155DayLabel(ae):'+String.fromCharCode(96)+'$'+'{V(ae.length)} سفارش'+String.fromCharCode(96)+':""','selected day counts');
  s=s.slice(0,a)+p+s.slice(b);
- s=once(s,'+" سفارش در کل آرشیو"','+" مورد در کل آرشیو"','total archive entries wording');
+ s=once(s,"+' سفارش در کل آرشیو'","+' مورد در کل آرشیو'",'total archive entries wording');
+ s=once(s,"+' سفارش بدون تاریخ معتبر'","+' مورد بدون تاریخ معتبر'",'undated archive entries wording');
  return s+'\n'+[pb2155IsManual,pb2155DayCounts,pb2155DayLabel].map(f=>f.toString()).join('\n')+'\n/* PB2155 manual invoice archive UI */\n';
 }
 module.exports={patchServer,patchUi,pb2155DayCounts};

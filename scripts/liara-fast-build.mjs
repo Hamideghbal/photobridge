@@ -1705,3 +1705,6 @@ runR1314(process.execPath,['--test','scripts/test-r2153-archive-inline.cjs'],{st
 
 await deployStep('./enable-r2154-archive-authoritative.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2154-archive-authoritative.cjs'],{stdio:'inherit'});
+
+await deployStep('./enable-r2155-archive-manual-invoices.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2155-archive-manual-invoices.cjs'],{stdio:'inherit'});

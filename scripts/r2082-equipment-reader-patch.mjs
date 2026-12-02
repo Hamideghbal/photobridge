@@ -1,7 +1,12 @@
 // R2082: final Store portal and the existing frozen Windows UI snapshot only.
 export function patchPortal(s,helper,css){
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2082 portal anchor '+a.slice(0,100));return s.replace(a,()=>b)};
- if(s.includes('id="pb2082ReaderStyle"'))return s;
+ if(s.includes('id="pb2082ReaderStyle"')){
+  const styles=[...s.matchAll(/<style id="pb2082ReaderStyle">[\s\S]*?<\/style>/g)];
+  if(styles.length!==1)throw Error('R2082 reader style marker changed');
+  s=s.replace(styles[0][0],css);
+  if(s.includes('id="pb2082ReaderRuntime"'))return s;
+ }
  s=once(s,"const cleanCode=raw=>{let v=String(raw||'').trim();if(v.startsWith('PB|'))v=v.split('|')[1]||'';return v.replace(/^PB-/i,'').trim()};","const cleanCode=raw=>window.pb2082QrReader.normalizeCode(raw);");
  const script='<script id="pbR85AssetScanRuntime">';
  s=once(s,script,css+'\n<script id="pb2082ReaderRuntime">'+helper+'\n</script>\n'+script);

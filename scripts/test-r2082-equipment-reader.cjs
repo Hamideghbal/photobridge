@@ -24,10 +24,25 @@ test('USB scanner focus is restored after the app window returns without stealin
  doc.activeElement=inline;documentEvents.visibilitychange();await new Promise(resolve=>setTimeout(resolve,150));assert.equal(doc.activeElement,inline);
  reader.close();assert.equal(windowEvents.focus,undefined);assert.equal(documentEvents.visibilitychange,undefined);
 });
+test('Windows manual mode keeps the scanner test visible and restores USB scanner focus after returning to the app',async()=>{
+ const nodes=new Map(),listeners=new Map(),windowEvents={},documentEvents={},doc={body:{},activeElement:null,hidden:false,createElement:()=>panel,addEventListener:(name,fn)=>documentEvents[name]=fn,removeEventListener:name=>delete documentEvents[name]};
+ const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',hidden:false,textContent:'',dataset:{},addEventListener(name,fn){listeners.set(key+':'+name,fn)},focus(){doc.activeElement=this},matches:()=>false});return nodes.get(key)};
+ const panel={className:'',setAttribute(){},querySelector:node,remove(){}};
+ const win={addEventListener:(name,fn)=>windowEvents[name]=fn,removeEventListener:name=>delete windowEvents[name]};
+ const env={window:win,document:doc,navigator:{},localStorage:{getItem(){return 'manual'},setItem(){}},matchMedia:()=>({matches:false}),setTimeout,clearTimeout};vm.runInNewContext(helper,env);
+ const calls=[],reader=win.pb2082QrReader.mount({before:{before(){}},kind:'pickup',camera:true,onCode:async raw=>{calls.push(raw);return true}});
+ const input=node('[data-scan]'),testButton=node('[data-test]');assert.equal(reader.mode(),'manual');assert.equal(testButton.hidden,false);
+ testButton.onclick();assert.equal(doc.activeElement,input);assert.equal(testButton.textContent,'لغو آزمایش');
+ input.value='TEST';listeners.get('[data-scan]:keydown')({key:'Enter',preventDefault(){},stopPropagation(){}});assert.deepEqual(calls,[]);assert.equal(testButton.textContent,'آزمایش دستگاه');
+ doc.activeElement={matches:()=>false};windowEvents.focus();await new Promise(resolve=>setTimeout(resolve,150));assert.equal(doc.activeElement,input);
+ const inline=node('inline-code');inline.matches=()=>true;doc.activeElement=inline;windowEvents.focus();await new Promise(resolve=>setTimeout(resolve,150));assert.equal(doc.activeElement,inline);
+ reader.close();
+});
 test('scanned equipment uses calm green and desktop Store navigation has no lower shadow',()=>{
  const css=fs.readFileSync('scripts/r2082-equipment-reader.css.txt','utf8');
  assert.match(css,/\.pbR86OrderAsset\.scanned\{border:2px solid #27845f!important;background:#e8f4ec!important/);
  assert.match(css,/body\.rentalAppReady \.rentalDesktopPrimaryNav\{box-shadow:none!important\}/);
+ assert.match(css,/@media\(min-width:701px\) and \(max-width:850px\)\{body\.rentalAppReady \.pbR86OrderAssets\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
 });
 test('both Store portals have isolated reader mode, cleanup, explicit return and matching snapshot hashes',()=>{
  const root='dist/web/desktop-ui/',name='photobridge-r100f73-staff-desktop-return.js',portal='equipment-rental-portal.html';

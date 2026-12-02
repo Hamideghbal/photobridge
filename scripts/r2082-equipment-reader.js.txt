@@ -60,7 +60,7 @@
   let closed=false,testing=false,serialEpoch=0,activePort=null,activeReader=null;
   let restoreFocusTimer=0;
   const restoreScannerFocus=()=>{
-   if(closed||testing||mode!=='keyboard'||work.pending)return;
+   if(closed||testing||!['keyboard','manual'].includes(mode)||work.pending)return;
    const active=document.activeElement;
    if(active===input||active?.matches?.('input:not([data-scan]),textarea,select,[contenteditable="true"]'))return;
    input.focus({preventScroll:true});
@@ -106,14 +106,14 @@
    finally{if(epoch===serialEpoch){await release();if(!closed&&mode==='serial'&&reader)status('اتصال دستگاه قطع شد؛ دوباره انتخاب کنید.',true)}else{if(reader)try{reader.releaseLock()}catch{}if(port&&port!==activePort)try{await port.close()}catch{}}}
   }
   function display(focus=false){
-   selector.value=mode;q('[data-keyboard]').hidden=false;q('[data-serial]').hidden=mode!=='serial';test.hidden=!['keyboard','serial'].includes(mode);
+   selector.value=mode;q('[data-keyboard]').hidden=false;q('[data-serial]').hidden=mode!=='serial';test.hidden=!['keyboard','serial','manual'].includes(mode);
    if(mode==='keyboard'){status('آماده اسکن؛ کادر همان تجهیز را انتخاب کنید و کد را اسکن یا دستی وارد کنید. پایان کدخوان: Enter یا Tab.');}
    else if(mode==='serial')status('دستگاه COM را متصل کنید؛ ورود دستی هم فعال است.');
    else status('کد یا سریال تجهیز را وارد کنید.');
    if(focus)input.focus({preventScroll:true});
   }
   selector.addEventListener('change',()=>{if(!options.includes(selector.value)||work.pending){selector.value=mode;return}testing=false;test.textContent='آزمایش دستگاه';input.value='';if(mode==='serial')void release();mode=selector.value;try{localStorage.setItem(key,mode)}catch{}display(true);onMode(mode)});
-  test.onclick=()=>{if(work.pending)return;testing=!testing;test.textContent=testing?'لغو آزمایش':'آزمایش دستگاه';status(testing?'یک QR آزمایشی بخوانید؛ این کد در سفارش ثبت نمی‌شود.':'آزمایش لغو شد.');if(mode==='keyboard')input.focus({preventScroll:true})};
+  test.onclick=()=>{if(work.pending)return;testing=!testing;test.textContent=testing?'لغو آزمایش':'آزمایش دستگاه';status(testing?'یک QR آزمایشی بخوانید؛ این کد در سفارش ثبت نمی‌شود.':'آزمایش لغو شد.');if(['keyboard','manual'].includes(mode))input.focus({preventScroll:true})};
   connect.onclick=()=>void openPort();disconnect.onclick=()=>{void release();status('دستگاه قطع شد.')};
   display(mode!=='camera');
   return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;clearTimeout(restoreFocusTimer);window.removeEventListener?.('focus',scheduleScannerFocus);window.removeEventListener?.('pageshow',scheduleScannerFocus);document.removeEventListener?.('visibilitychange',onVisibilityChange);work.close();void release();panel.remove()}};

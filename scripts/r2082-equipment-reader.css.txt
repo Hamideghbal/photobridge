@@ -36,5 +36,7 @@ body.rentalAppReady .tabs button{font-size:13px!important;min-height:44px!import
  .pbR1069SourceMark{width:12px!important;height:12px!important;flex:0 0 12px!important}
  .pbR85Actions{padding-top:7px!important}
 }
+/* Electron may report a narrower CSS viewport on scaled Windows displays. Keep the delivery list compact there too. */
+@media(min-width:701px) and (max-width:850px){body.rentalAppReady .pbR86OrderAssets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;max-height:52dvh!important;overflow-y:auto!important;align-content:start!important}}
 @media(max-width:850px){.pbR85ScanHead h2{font-size:18px!important}.pbR85ScanBack .pbR85Btn,.pbR85ScanBack .pb2082Reader select,.pbR85ScanBack .pb2082Reader input,.pbR85ScanBack .pb2082Reader button{font-size:13px!important;min-height:42px!important}}
 </style>

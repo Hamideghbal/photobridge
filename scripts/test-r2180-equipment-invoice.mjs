@@ -21,3 +21,22 @@ test('final portal contains one scoped script and server has transaction, shop f
  assert.match(helper,/manual_invoice_id/);assert.match(helper,/ROLLBACK/);assert.doesNotMatch(helper,/INSERT INTO equipment_rental_bookings/);
  new vm.Script(fs.readFileSync('dist/web/photobridge-r2180-equipment-invoice.js','utf8'));
 });
+
+test('R2181 exact Tehran inclusive invoice dates, selected customer autofill and print content',()=>{
+ const source=fs.readFileSync('dist/web/photobridge-r2180-equipment-invoice.js','utf8');
+ const helper=source.slice(source.indexOf('function invoiceDay('),source.indexOf('const money='));
+ const ctx=vm.createContext({});vm.runInContext(helper,ctx);
+ assert.equal(ctx.invoiceDay('2026-12-02T21:00:00Z'),'2026-12-03');
+ assert.equal(ctx.invoiceDay('2026-12-03T20:29:59Z'),'2026-12-03');
+ assert.equal(ctx.invoiceDay('2026-12-03T20:30:00Z'),'2026-12-04');
+ assert.equal(ctx.withinRange({issued_at:'2026-12-02T21:00:00Z'},'2026-12-03','2026-12-03'),true);
+ assert.equal(ctx.withinRange({issued_at:'2026-12-03T20:30:00Z'},'2026-12-03','2026-12-03'),false);
+ const p=ctx.customerDetails([{user_id:'a',name:'عکاس',mobile:'09123456789'}],'a');assert.equal(p.name,'عکاس');assert.equal(p.mobile,'09123456789');
+ const paperSrc=source.slice(source.indexOf('function invoicePaper2181('),source.indexOf('const printStyle='));
+ const paperCtx=vm.createContext({money:n=>String(Number(n||0)),esc2180:v=>String(v),types:{service:'خدمات'},invoiceDate:v=>v||'—'});
+ vm.runInContext(paperSrc,paperCtx);
+ const html=paperCtx.invoicePaper2181({manual_invoice:true,invoice_number:'123',items:[{type:'service',title:'خدمت',quantity:2,unitPrice:25000,subtotal:50000}],total_amount:50000,invoice_paid_amount:10000,photographer_name:'عکاس'},{name:'فروشگاه'});
+ assert.match(html,/25000 تومان/);assert.match(html,/40000 تومان/);assert.match(html,/فاکتور دستی/);assert.doesNotMatch(html,/اجاره روزانه/);
+ assert.match(source,/frame\.srcdoc/);assert.doesNotMatch(source,/window\.print\(\)/);
+ const css=fs.readFileSync('dist/web/photobridge-r2180-equipment-invoice.css','utf8');assert.match(css,/grid-column:8!important/);assert.match(css,/linear-gradient\(180deg,#eaf0ff/);
+});

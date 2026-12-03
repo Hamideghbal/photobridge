@@ -41,3 +41,27 @@ body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb2180ManualOpen{margin
 @media print{body.pb2180Printing>*:not(#pb2180Dialog){display:none!important}body.pb2180Printing #pb2180Dialog{position:static!important;display:block!important;box-shadow:none!important;border:0!important;width:100%!important;max-height:none!important;margin:0!important}body.pb2180Printing #pb2180Dialog>header,body.pb2180Printing #pb2180Dialog>footer{display:none!important}body.pb2180Printing #pb2180Dialog::backdrop{display:none!important}}
 
 body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker]{flex:0 0 220px!important;width:220px!important;min-width:145px!important;max-width:220px!important}body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker] .pb892PickerShell{min-height:34px!important;height:34px!important;grid-template-columns:minmax(0,1fr) 32px!important}body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker] button{width:auto!important;min-width:0!important;padding:4px 8px!important;border:0!important;background:white!important}
+
+
+/* R2181: Lab-like blue fade and explicit left-aligned action group; never affect other finance tabs. */
+html body.rentalAppReady.pb2181InvoicesActive #accounting [data-pb842-pane="invoices"]{background:linear-gradient(180deg,#eaf0ff 0,#f6f8fc 56px,#fff 165px)!important;min-height:calc(100vh - 260px);padding:10px 12px 0!important;border:0!important;border-radius:0!important}
+html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices{background:transparent!important;padding:0!important;direction:rtl!important}
+html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow{direction:rtl!important;grid-auto-flow:row!important;background:transparent!important;cursor:pointer}
+html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb890AccountingRecorded{background:#f2faf5!important}
+html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow>.pb890AccountingAction{direction:rtl!important;justify-content:flex-end!important;justify-self:stretch!important;align-self:center!important;flex-wrap:nowrap!important;width:100%!important}
+@media(min-width:1101px){html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow>div{grid-row:1!important;grid-column:auto!important}html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow>.pb890AccountingAction{grid-column:8!important;grid-row:1!important;justify-content:flex-end!important}}
+@media(max-width:1100px){html body.rentalAppReady.pb2181InvoicesActive #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow>.pb890AccountingAction{grid-column:1/-1!important;grid-row:auto!important;flex-wrap:wrap!important;justify-content:flex-end!important}}
+#pb2180Dialog .pb2181Preview{background:#fff;color:#15243a;padding:14px;overflow:auto;line-height:1.75}
+#pb2180Dialog .pb2181Paper{width:100%;min-width:0}
+#pb2180Dialog .pb2181Paper>header{display:flex;justify-content:space-between;gap:12px;padding:0 0 10px;border-bottom:2px solid #315efb;position:static;height:auto;background:#fff}
+#pb2180Dialog .pb2181Paper h1,#pb2180Dialog .pb2181Paper h2,#pb2180Dialog .pb2181Paper p{margin:0}
+#pb2180Dialog .pb2181Paper h1{font-size:20px}#pb2180Dialog .pb2181Paper h2{font-size:16px}
+#pb2180Dialog .pb2181Facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0}
+#pb2180Dialog .pb2181Facts>div,#pb2180Dialog .pb2181Totals>div{display:flex;justify-content:space-between;gap:10px}
+#pb2180Dialog .pb2181Table{overflow-x:auto}#pb2180Dialog .pb2181Table table{min-width:480px}
+#pb2180Dialog .pb2181Table th{background:#edf2ff}
+#pb2180Dialog .pb2181Totals{margin:12px 0 0 auto;max-width:370px;display:grid;gap:3px}
+#pb2180Dialog .pb2181Totals>div{padding:4px 8px;border-bottom:1px solid #d5deeb}
+#pb2180Dialog .pb2181Sign{display:flex;justify-content:space-between;padding:22px 4px 30px}
+#pb2180Dialog .pb2181Paper>footer{display:block;border-top:1px solid #d5deeb;padding:8px 0;color:#64748b}
+@media(max-width:700px){#pb2180Dialog .pb2181Facts{grid-template-columns:1fr}#pb2180Dialog .pb2181Paper>header{flex-wrap:wrap}#pb2180Dialog .pb2181Preview{padding:4px}}

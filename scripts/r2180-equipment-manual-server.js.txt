@@ -1,0 +1,99 @@
+
+let pb2180SchemaPromise;
+async function pb2180EnsureSchema(){
+  if(!pb2180SchemaPromise)pb2180SchemaPromise=(async()=>{
+    await ensureEquipmentRentalV628Schema();
+    await pool.query("CREATE TABLE IF NOT EXISTS equipment_rental_manual_invoices (id uuid PRIMARY KEY,shop_id uuid NOT NULL REFERENCES equipment_rental_shops(id) ON DELETE RESTRICT,photographer_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,invoice_number text NOT NULL UNIQUE,items jsonb NOT NULL,note text NOT NULL DEFAULT '',total_amount bigint NOT NULL CHECK(total_amount>0),request_hash text NOT NULL,issued_at timestamptz NOT NULL DEFAULT now(),created_by uuid REFERENCES users(id) ON DELETE SET NULL)");
+    await pool.query("ALTER TABLE equipment_rental_accounting_entries ADD COLUMN IF NOT EXISTS payment_method text");
+    await pool.query("ALTER TABLE equipment_rental_accounting_entries ADD COLUMN IF NOT EXISTS manual_invoice_id uuid REFERENCES equipment_rental_manual_invoices(id) ON DELETE RESTRICT");
+    await pool.query("CREATE INDEX IF NOT EXISTS pb2180_manual_shop_date_idx ON equipment_rental_manual_invoices(shop_id,issued_at DESC)");
+    await pool.query("CREATE INDEX IF NOT EXISTS pb2180_manual_entry_idx ON equipment_rental_accounting_entries(manual_invoice_id) WHERE manual_invoice_id IS NOT NULL");
+  })().catch(e=>{pb2180SchemaPromise=null;throw e});
+  return pb2180SchemaPromise;
+}
+function pb2180Uuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''))}
+function pb2180Integer(v,max){
+  const str=normalizeDigits(String(v??'')).replace(/[,\u066c\s]/g,'');
+  if(!/^\d+$/.test(str))return null;
+  const n=Number(str);return Number.isSafeInteger(n)&&n<=max?n:null;
+}
+function pb2180InvoicePayload(b){
+  if(!Array.isArray(b.items)||!b.items.length||b.items.length>50)return null;
+  let total=0;const items=[];
+  for(const item of b.items){
+    const type=String(item.type||''),title=String(item.title||'').trim().slice(0,250),quantity=pb2180Integer(item.quantity,10000),unitPrice=pb2180Integer(item.unitPrice,100000000000);
+    if(!['rental','sale','service','other'].includes(type)||!title||!quantity||unitPrice===null)return null;
+    const subtotal=quantity*unitPrice;total+=subtotal;
+    if(!Number.isSafeInteger(total)||total>1000000000000)return null;
+    items.push({type,title,quantity,unitPrice,subtotal});
+  }
+  const received=pb2180Integer(b.received??0,1000000000000),method=String(b.method||'cash');
+  if(total<=0||received===null||!['cash','card','cheque','transfer','other'].includes(method))return null;
+  return {items,total,received,method,note:String(b.note||'').trim().slice(0,500)};
+}
+async function pb2180ManualRows(shopId){
+  const q=await pool.query("SELECT inv.id,inv.invoice_number,inv.photographer_id,inv.total_amount,inv.issued_at,inv.items,inv.note,COALESCE(pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile,0::bigint deposit_amount,true manual_invoice,COALESCE((SELECT sum(e.amount) FROM equipment_rental_accounting_entries e WHERE e.shop_id=inv.shop_id AND e.manual_invoice_id=inv.id AND e.entry_type='payment'),0)::bigint invoice_paid_amount,COALESCE((SELECT sum(e.amount) FROM equipment_rental_accounting_entries e WHERE e.shop_id=inv.shop_id AND e.manual_invoice_id=inv.id AND e.entry_type='adjustment_credit'),0)::bigint invoice_discount_amount FROM equipment_rental_manual_invoices inv JOIN users u ON u.id=inv.photographer_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id WHERE inv.shop_id=$1 ORDER BY inv.issued_at DESC,inv.id DESC",[shopId]);
+  return q.rows;
+}
+async function pb2180ManualRoute(req,res,url,a){
+  const root='/api/rental/accounting/manual-invoices';
+  if(req.method!=='POST'||(url.pathname!==root&&!url.pathname.startsWith(root+'/')))return false;
+  const shop=await equipmentRentalCurrentShop(a);
+  if(!shop||['frame','chassis','frame_chassis'].includes(shop.business_category)){sendJson(res,403,{error:'rental_auth_required'});return true}
+  await pb2180EnsureSchema();
+  const b=await bodyJson(req,120000),requestId=String(b.requestId||'');
+  const reject=(status,error)=>{sendJson(res,status,{error});return true};
+  if(url.pathname===root){
+    const payload=pb2180InvoicePayload(b),customerId=String(b.photographerId||''),name=String(b.name||'').trim().slice(0,140),mobile=normalizeMobile(String(b.mobile||''));
+    if(!payload||!pb2180Uuid(requestId))return reject(400,'manual_invoice_invalid');
+    if(customerId?!pb2180Uuid(customerId):(!name||!/^09\d{9}$/.test(mobile)))return reject(400,'manual_customer_required');
+    const fingerprint=crypto.createHash('sha256').update(JSON.stringify({payload,customerId,name,mobile})).digest('hex');
+    const c=await pool.connect();
+    try{
+      await c.query('BEGIN');
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[String(shop.id)+requestId]);
+      const old=await c.query('SELECT id,request_hash FROM equipment_rental_manual_invoices WHERE shop_id=$1 AND id=$2',[shop.id,requestId]);
+      if(old.rowCount){await c.query('ROLLBACK');if(old.rows[0].request_hash!==fingerprint)return reject(409,'manual_request_changed');sendJson(res,200,{ok:true,id:requestId});return true}
+      let uid=customerId;
+      if(uid){
+        const m=await c.query("SELECT 1 FROM equipment_rental_shop_memberships WHERE shop_id=$1 AND user_id=$2 AND role='photographer' AND active=true",[shop.id,uid]);
+        if(!m.rowCount){await c.query('ROLLBACK');return reject(404,'manual_customer_required')}
+      }else{
+        const person=await equipmentRentalEnsurePhotographerPreRegistration(c,shop.id,mobile,name);
+        if(!person){await c.query('ROLLBACK');return reject(409,'manual_customer_required')}
+        uid=person.id;
+      }
+      const inv=await c.query("INSERT INTO equipment_rental_manual_invoices(id,shop_id,photographer_id,invoice_number,items,note,total_amount,request_hash,created_by) VALUES($1,$2,$3,nextval('equipment_rental_invoice_number_seq')::text,$4::jsonb,$5,$6,$7,$8) RETURNING invoice_number",[requestId,shop.id,uid,JSON.stringify(payload.items),payload.note,payload.total,fingerprint,a.userId]);
+      const number=inv.rows[0].invoice_number;
+      await c.query("INSERT INTO equipment_rental_accounting_entries(shop_id,photographer_id,manual_invoice_id,entry_type,direction,amount,description,created_by) VALUES($1,$2,$3,'adjustment_debit','debit',$4,$5,$6)",[shop.id,uid,requestId,payload.total,'فاکتور دستی '+number+(payload.note?' · '+payload.note:''),a.userId]);
+      if(payload.received)await c.query("INSERT INTO equipment_rental_accounting_entries(shop_id,photographer_id,manual_invoice_id,entry_type,direction,amount,description,payment_method,created_by) VALUES($1,$2,$3,'payment','credit',$4,$5,$6,$7)",[shop.id,uid,requestId,payload.received,'دریافت فاکتور دستی '+number,payload.method,a.userId]);
+      await c.query('COMMIT');
+    }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+    await audit(a.userId,undefined,'equipment_rental.manual_invoice','equipment_rental_manual_invoice',requestId,{shopId:shop.id,total:payload.total}).catch(()=>{});
+    sendJson(res,201,{ok:true,id:requestId});return true;
+  }
+  const sub=url.pathname.slice(root.length+1).split('/'),id=sub[0],action=sub[1];
+  if(sub.length!==2||!pb2180Uuid(id)||!['mark','settle'].includes(action))return reject(404,'manual_invoice_not_found');
+  if(action==='mark'){
+    const found=await pool.query('SELECT id FROM equipment_rental_manual_invoices WHERE shop_id=$1 AND id=$2',[shop.id,id]);
+    if(!found.rowCount)return reject(404,'manual_invoice_not_found');
+    const invoice=await externalAccountingSetMark('rental',shop.id,id,b.recorded===true,a.userId);
+    sendJson(res,200,{ok:true,invoice});return true;
+  }
+  const amount=pb2180Integer(b.amount,1000000000000),kind=String(b.kind||''),method=String(b.method||'cash'),note=String(b.note||'').trim().slice(0,500);
+  if(!amount||!pb2180Uuid(requestId)||!['payment','discount'].includes(kind)||!['cash','card','cheque','transfer','other'].includes(method))return reject(400,'manual_invoice_invalid');
+  const c=await pool.connect();
+  try{
+    await c.query('BEGIN');
+    const iq=await c.query('SELECT * FROM equipment_rental_manual_invoices WHERE shop_id=$1 AND id=$2 FOR UPDATE',[shop.id,id]);
+    if(!iq.rowCount){await c.query('ROLLBACK');return reject(404,'manual_invoice_not_found')}
+    const inv=iq.rows[0],entryType=kind==='payment'?'payment':'adjustment_credit';
+    const old=await c.query('SELECT amount,entry_type,manual_invoice_id FROM equipment_rental_accounting_entries WHERE id=$1 AND shop_id=$2',[requestId,shop.id]);
+    if(old.rowCount){await c.query('ROLLBACK');if(String(old.rows[0].manual_invoice_id)!==id||Number(old.rows[0].amount)!==amount||old.rows[0].entry_type!==entryType)return reject(409,'manual_request_changed');sendJson(res,200,{ok:true,id:requestId});return true}
+    const paid=await c.query("SELECT COALESCE(sum(amount),0)::bigint total FROM equipment_rental_accounting_entries WHERE shop_id=$1 AND manual_invoice_id=$2 AND direction='credit'",[shop.id,id]);
+    if(kind==='discount'&&amount>Math.max(0,Number(inv.total_amount)-Number(paid.rows[0].total))){await c.query('ROLLBACK');return reject(409,'accounting_discount_exceeds_invoice_balance')}
+    await c.query("INSERT INTO equipment_rental_accounting_entries(id,shop_id,photographer_id,manual_invoice_id,entry_type,direction,amount,description,payment_method,created_by) VALUES($1,$2,$3,$4,$5,'credit',$6,$7,$8,$9)",[requestId,shop.id,inv.photographer_id,id,entryType,amount,(kind==='payment'?'دریافت فاکتور دستی ':'تخفیف فاکتور دستی ')+inv.invoice_number+(note?' · '+note:''),kind==='payment'?method:null,a.userId]);
+    await c.query('COMMIT');
+  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+  sendJson(res,201,{ok:true,id:requestId});return true;
+}

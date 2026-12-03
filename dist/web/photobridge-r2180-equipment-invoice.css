@@ -1,0 +1,43 @@
+
+/* R2180: equipment finance, same compact structure as Lab. */
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices{display:block!important;gap:0!important;margin:0!important;padding:0 12px!important;background:#fff!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow{display:grid!important;grid-template-columns: minmax(75px,.8fr) minmax(120px,1.3fr) minmax(130px,1.25fr) minmax(85px,.75fr) minmax(85px,.8fr) minmax(85px,.8fr) minmax(90px,.8fr) minmax(245px,2fr)!important;grid-template-rows:auto!important;align-items:center!important;gap:8px!important;min-height:57px!important;padding:9px 5px!important;border:0!important;border-bottom:1px solid #e1e6ef!important;border-radius:0!important;box-shadow:none!important;margin:0!important;background:white!important;text-align:center!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb890AccountingRecorded{background:#f2faf5!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow>div{grid-column:auto!important;grid-row:auto!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:3px!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important;border:0!important;text-align:center!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow .pb2180Cell small{font-size:10px!important;color:#8995a8!important;font-weight:500!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow .pb2180Cell b{font-size:13px!important;color:#172b4d!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow .pb2180Due b{color:#a84914!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow>.pb890AccountingAction{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:5px!important;justify-content:flex-end!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow .pb890AccountingAction button{width:auto!important;min-width:0!important;min-height:31px!important;border:1px solid #d5deeb!important;border-radius:8px!important;background:#f8fafc!important;color:#344054!important;font-size:10px!important;padding:5px 8px!important;box-shadow:none!important}
+body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow .pb890AccountingAction button.recorded{color:#147849!important;background:#e8f7ed!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]{gap:7px!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb890InvoiceRange{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:6px!important;padding:0!important;margin:0!important;width:auto!important;min-width:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb890InvoiceRange label{display:block!important;font-size:0!important;min-width:0!important;margin:0!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb890InvoiceRange input{width:128px!important;min-width:0!important;height:34px!important;min-height:34px!important;font-size:11px!important;padding:5px 8px!important;background:white!important;border:1px solid #d5deeb!important;border-radius:8px!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb855FinanceInvoiceCount{display:none!important}
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar #pb2180ManualOpen{margin-inline-start:auto!important;color:#fff!important;background:#315efb!important;border-color:#315efb!important;white-space:nowrap}
+#pb2180Dialog{box-sizing:border-box;width:min(940px,calc(100vw - 24px));max-height:calc(100vh - 28px);margin:14px auto auto;padding:16px;border:1px solid #dce5f0;border-radius:18px;background:#fff;color:#344054;font:12px/1.6 Vazirmatn,Tahoma,sans-serif;overflow:auto;box-shadow:0 25px 80px #10182835}
+#pb2180Dialog::backdrop{background:#10182880;backdrop-filter:blur(2px)}
+#pb2180Dialog>header{position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 0 16px;margin:0 0 8px;border-bottom:1px solid #e1e6ef;background:#fff;height:auto}
+#pb2180Dialog>header b{font-size:15px}
+#pb2180Dialog button,#pb2180Dialog input,#pb2180Dialog select{box-sizing:border-box;min-width:0;min-height:35px;border:1px solid #d6e0ef;border-radius:8px;padding:6px 9px;background:#fff;color:#344054;font:inherit}
+#pb2180Dialog button{cursor:pointer;font-weight:700}
+#pb2180Dialog button:disabled{opacity:.55;cursor:wait}
+#pb2180Dialog .pb2180Primary{background:#315efb;color:white;border-color:#315efb}
+#pb2180Dialog .pb2180Fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+#pb2180Dialog label{display:grid;gap:4px;font-weight:700;min-width:0}
+#pb2180Dialog label[hidden]{display:none}
+#pb2180Dialog .pb2180Help{color:#768397;font-size:11px}
+#pb2180Dialog .pb2180Line{display:grid;grid-template-columns:minmax(100px,1fr) minmax(120px,3.8fr) 64px minmax(95px,1fr) 34px;gap:6px;margin:6px 0}
+#pb2180Dialog [data-pb2180-remove]{color:#b42318}
+#pb2180Dialog #pb2180Add{background:#eef3ff;color:#315efb}
+#pb2180Dialog #pb2180Total{padding:9px 12px;background:#eef3ff;color:#244fc9;border-radius:8px;font-weight:800}
+#pb2180Dialog #pb2180Msg{color:#9a3412;min-height:20px;margin-top:5px}
+#pb2180Dialog footer{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+#pb2180Dialog table{width:100%;border-collapse:collapse}
+#pb2180Dialog td,#pb2180Dialog th{padding:7px;border:1px solid #dce5f0;text-align:right}
+@media(max-width:1100px){body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow{grid-template-columns:repeat(4,minmax(0,1fr))!important}body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow>.pb890AccountingAction{grid-column:span 2!important}}
+@media(max-width:700px){body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow.pb855FinanceInvoiceRow{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.pb2180EquipmentFinance #accounting #pb855FinanceInvoices .pb2180InvoiceRow>.pb890AccountingAction{grid-column:1/-1!important}body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]{overflow-x:auto!important}#pb2180Dialog .pb2180Fields{grid-template-columns:1fr}#pb2180Dialog .pb2180Line{grid-template-columns:1fr 1fr 38px}#pb2180Dialog .pb2180Line input[aria-label="شرح"]{grid-column:1/-1;grid-row:2}}
+@media print{body.pb2180Printing>*:not(#pb2180Dialog){display:none!important}body.pb2180Printing #pb2180Dialog{position:static!important;display:block!important;box-shadow:none!important;border:0!important;width:100%!important;max-height:none!important;margin:0!important}body.pb2180Printing #pb2180Dialog>header,body.pb2180Printing #pb2180Dialog>footer{display:none!important}body.pb2180Printing #pb2180Dialog::backdrop{display:none!important}}
+
+body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker]{flex:0 0 220px!important;width:220px!important;min-width:145px!important;max-width:220px!important}body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker] .pb892PickerShell{min-height:34px!important;height:34px!important;grid-template-columns:minmax(0,1fr) 32px!important}body.pb2180EquipmentFinance #accounting #pb1442StoreBar [data-pb2180-invoice-picker] button{width:auto!important;min-width:0!important;padding:4px 8px!important;border:0!important;background:white!important}

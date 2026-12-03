@@ -56,6 +56,13 @@ function PB2177TariffActions({children}){
             root.classList.remove('pb2177TariffPage');main.style.removeProperty('--pb2177-tariff-bottom');node.remove();
         };
     },[]);
-    const actions=e.jsx('div',{className:'headActions priceCatalogActions pb2173TariffActions pb2177RealTariffActions',children});
+    // The old fixed header displayed a compact Save label. Keep that contract
+    // while preserving the original React button, disabled state and handler.
+    const actionChildren=x.Children.map(children,child=>{
+        if(child?.type==='button'&&typeof child.props.children==='string'&&/^ذخیره تعرفه(?:\s|$)/.test(child.props.children))
+            return x.cloneElement(child,{children:'ذخیره',title:child.props.children});
+        return child;
+    });
+    const actions=e.jsx('div',{className:'headActions priceCatalogActions pb2173TariffActions pb2177RealTariffActions',children:actionChildren});
     return e.jsxs(e.Fragment,{children:[e.jsx('span',{ref:marker,className:'pb2177TariffMarker',hidden:true,'aria-hidden':true}),host?bi.createPortal(actions,host):actions]});
 }

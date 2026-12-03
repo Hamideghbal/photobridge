@@ -18,6 +18,7 @@ test('both tariff components render only one action portal and keep the original
  assert(result.includes('onClick:T'));assert(result.includes('onClick:h'));
  assert(result.includes('scroll.parentElement.insertBefore(node,scroll)'));
  assert(result.includes('host?bi.createPortal(actions,host):actions'));
+ assert(result.includes("x.cloneElement(child,{children:'ذخیره',title:child.props.children})"));
  assert.equal(patchIndependentTariffUi(result,once,region,component),result);
  assert.doesNotThrow(()=>new Function(result));
 });

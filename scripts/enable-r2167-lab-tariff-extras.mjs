@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
+import { patchCompactTariffHeader, versionCompactHeader } from './r2175-compact-tariff-header.mjs';
 import { legacyHeaderName, patchLegacyTariffHeader, versionLegacyHeader } from './r2174-tariff-single-toolbar.mjs';
 import { patchTariffHeader } from './r2173-tariff-header.mjs';
 import { ensureTariffCss, tariffCssName } from './r2172-tariff-css-delivery.mjs';
@@ -168,7 +169,7 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         const html = read(htmlFile);
         const bundleUrl = /assets\/index-UIRefine-v655-r84\.js[^"'\s>]*/;
         if (!bundleUrl.test(html)) throw new Error('R2167 tariff bundle is missing from ' + htmlFile);
-        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2174'));
+        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2175'));
     }
 
     const tariffCssFile = root + '/' + tariffCssName;
@@ -181,13 +182,13 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
     const legacyHeaderFile = root + '/' + legacyHeaderName;
     const headerFiles = [];
     if (fs.existsSync(legacyHeaderFile)) {
-        write(legacyHeaderFile, patchLegacyTariffHeader(read(legacyHeaderFile)));
+        write(legacyHeaderFile, patchCompactTariffHeader(patchLegacyTariffHeader(read(legacyHeaderFile))));
         execFileSync(process.execPath, ['--check', legacyHeaderFile], { stdio: 'inherit' });
         headerFiles.push(legacyHeaderFile, ...refreshCompressedFiles(legacyHeaderFile));
     } else if (nextHtml.includes(legacyHeaderName)) {
         throw new Error('R2174 legacy header referenced but missing: ' + root);
     }
-    write(htmlFile, versionLegacyHeader(nextHtml));
+    write(htmlFile, versionCompactHeader(versionLegacyHeader(nextHtml)));
     const changed = [uiFile, htmlFile, tariffCssFile, ...headerFiles, ...refreshCompressedFiles(uiFile), ...refreshCompressedFiles(htmlFile), ...refreshCompressedFiles(tariffCssFile)];
     execFileSync(process.execPath, ['--check', uiFile], { stdio: 'inherit' });
     if (root.endsWith('/lab-desktop-ui')) {

@@ -34,18 +34,24 @@ function pb2179ArchiveVerified(data,compact,metadata=pb2154ArchiveMeta){
 }
 async function pb2179LoadArchive(signal,allowFallback,request=Me,verify=pb2179ArchiveVerified){
  const read=(path,timeout)=>pb2179ArchiveRequest(request,path,signal,timeout);
- let failed;
+ let failed,cached;
  try{
   const fresh=await read('/api/lab/archive-snapshot?view=calendar');
   if(verify(fresh,true))return fresh;
+  if(allowFallback&&fresh?.pb2154Offline&&verify({...fresh,pb2154Offline:false},true))cached=fresh;
   failed=Error('archive_calendar_unverified');
  }catch(error){failed=error;}
  if(signal?.aborted||[401,403].includes(failed?.status))throw failed;
  // A live fallback can recover a failed refresh. An offline fallback is
  // accepted only when there is no prior list to preserve on this screen.
- const previous=await read('/api/lab/archive',30000);
- if(verify(previous,false))return previous;
- if(allowFallback&&Array.isArray(previous?.orders))return {...previous,pb2154Offline:true};
+ try{
+  const previous=await read('/api/lab/archive',30000);
+  if(verify(previous,false))return previous;
+  if(allowFallback&&!cached&&Array.isArray(previous?.orders))return {...previous,pb2154Offline:true};
+ }catch(error){
+  if(signal?.aborted||[401,403].includes(error?.status)||!cached)throw error;
+ }
+ if(cached)return cached;
  throw failed;
 }
 function patchArchiveInvoiceScope(source){

@@ -49,6 +49,17 @@ test('an unfinished archive request is aborted so refresh can retry',async()=>{
   signal.addEventListener('abort',()=>reject(Error('timed out')),{once:true});
  }),'/api/lab/archive-snapshot?view=calendar',new AbortController().signal,5),/timed out/);
 });
+test('a cold start can show a saved calendar when the legacy route is unavailable',async()=>{
+ const signal=new AbortController().signal;
+ const cached={...pb2176ArchiveLive(pb2154ArchiveSnapshot(counts(32,11)),'calendar'),pb2154Offline:true};
+ const request=async path=>{if(path.includes('snapshot'))return cached;throw Error('offline');};
+ assert.equal(await pb2179LoadArchive(signal,true,request,verify),cached);
+ await assert.rejects(pb2179LoadArchive(signal,false,request,verify),/offline/);
+ await assert.rejects(pb2179LoadArchive(signal,true,async path=>{
+  if(path.includes('snapshot'))return cached;
+  throw Object.assign(Error('forbidden'),{status:403});
+ },verify),/forbidden/);
+});
 test('both production clients and server use fresh archive endpoint',()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8');assert.equal(patchServer(server),server);assert(server.includes("url.pathname === '/api/lab/archive-snapshot'"));
  assert(server.includes('NOT visibility.operational) archive_invoice_only'));

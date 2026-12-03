@@ -26,21 +26,22 @@ export function patchPhotoTariffManagement(ui, once, region) {
 
 export function patchPhotographerTariffs(ui, once, region) {
     return region(ui, 'function ej(', 'function vh(', block => {
-        block = once(block, 'const ot=T.reduce', `const pb2168Retouch=pb1781Catalog.retouchPrice??null;
-const pb2168PaperLabel=key=>pb1781Catalog.papers?.find(paper=>'paper:'+paper.id===key)?.name||Da[key]||'کاغذ سفارشی';
-const pb2168PaperRate=(sizeId,key)=>pb1781Catalog.paperRates?.[sizeId]?.[key];
-const pb2168PaperOptions=(group,defaults)=>[...defaults,...Object.keys(pb1781Catalog.paperRates?.[group.sizeId]||{})];
+        block = once(block, 'const ot=T.reduce', `const pb2168Catalog=typeof pb1781Catalog==="undefined"?{}:pb1781Catalog;
+const pb2168Retouch=pb2168Catalog.retouchPrice??null;
+const pb2168PaperLabel=key=>pb2168Catalog.papers?.find(paper=>'paper:'+paper.id===key)?.name||Da[key]||'کاغذ سفارشی';
+const pb2168PaperRate=(sizeId,key)=>pb2168Catalog.paperRates?.[sizeId]?.[key];
+const pb2168PaperOptions=(group,defaults)=>[...defaults,...Object.keys(pb2168Catalog.paperRates?.[group.sizeId]||{})];
 const ot=T.reduce`);
         block = once(block, 'Nt=P==null?void 0:P[ge];', 'Nt=ge?.startsWith("paper:")?pb2168PaperRate(ue.sizeId,ge):P?.[ge];if(Ye.retouch&&!(Ye.withoutPrint&&(Be||bt))){if(pb2168Retouch===null)oe=!0;else b+=pb2168Retouch;}');
         block = once(block, 'printType:_t,chassis:yt,frame:Tt,', 'printType:_t,chassis:yt,frame:Tt,...(tt.retouch===true&&!(tt.withoutPrint&&(yt||Tt))?{retouch:true}:{}),');
-        block = once(block, 'V(js(ue).length||Kr(t).length)', 'V((js(ue).length||Kr(t).length)+Object.keys(pb1781Catalog.paperRates?.[ue.id]||{}).length)');
-        block = once(block, 'oe=js(ge)[0]||Kr(t)[0]||"luster"', 'oe=js(ge)[0]||Object.keys(pb1781Catalog.paperRates?.[ge.id]||{})[0]||Kr(t)[0]||"luster"');
+        block = once(block, 'V(js(ue).length||Kr(t).length)', 'V((js(ue).length||Kr(t).length)+Object.keys(pb2168Catalog.paperRates?.[ue.id]||{}).length)');
+        block = once(block, 'oe=js(ge)[0]||Kr(t)[0]||"luster"', 'oe=js(ge)[0]||Object.keys(pb2168Catalog.paperRates?.[ge.id]||{})[0]||Kr(t)[0]||"luster"');
         block = once(block, 'const b=Qv(ue,t),oe=', 'const b=pb2168PaperOptions(ue,Qv(ue,t)),oe=');
         block = once(block, 'Da[Be]||Be', 'pb2168PaperLabel(Be)');
         block = once(block, 'Da[tt]||tt', 'pb2168PaperLabel(tt)');
         block = block.replaceAll('Da[ue.paperType]||ue.paperType', 'pb2168PaperLabel(ue.paperType)');
         // Keep the existing chassis/frame row independent; retouch belongs beside the per-photo selector.
-        const retouchVisible = '(!Be.isAddonOnly&&(pb2168Retouch!==null||Be.retouch))';
+        const retouchVisible = '(typeof pb1781FileSet==="function"&&!Be.isAddonOnly&&(pb2168Retouch!==null||Be.retouch))';
         const retouchToggle = retouchVisible+'&&e.jsxs("label",{className:"simplePrintPhotoAddonCheck pb2171RetouchCheck "+(Be.retouch?"selected":""),children:[e.jsx("input",{type:"checkbox",checked:Be.retouch===true,disabled:!!(W||PB1854snapshot?.orderId||(Be.withoutPrint&&!Be.retouch)),onChange:tt=>pb1781FileSet(ue.id,Be.id,"retouch",tt.target.checked)}),e.jsx("span",{children:"روتوش"})]})';
         return region(block, 'className:"simplePrintPhotoCopies"', 'className:"simplePrintPhotoAddonOverrides"', controls => {
             controls = once(controls, 'e.jsxs("label",{className:"simplePrintPhotoPaper",children:[e.jsx("span",{children:"نوع کاغذ"}),',

@@ -52,7 +52,7 @@ test('public lab pages remove decorative diagonal action arrows and keep working
    assert.doesNotMatch(html,/class="link-arrow"|↗/);
    assert.match(html,/href="https:\/\/photobridge\.ir\/photographer"/);
    if(pathname==='/'){
-    assert.match(html,/href="\/walkin\/roshan"/);
+    assert.match(html,/href="\/walkin\/roshan\?returnTo=%2F"/);
     assert.match(html,/href="\/prices"/);
    }
   }

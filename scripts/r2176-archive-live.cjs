@@ -31,8 +31,27 @@ async function pb2176LoadArchive(signal,allowFallback,request=Me){
   return {...previous,pb2154Offline:true};
  }
 }
+function patchArchiveInvoiceScope(source){
+ const start=source.indexOf('async function archiveOrdersForLab(');
+ const end=source.indexOf('async function financeDocumentsForCustomer(',start);
+ if(start<0||end<=start)throw Error('R2178 archive query missing');
+ let query=source.slice(start,end);
+ const filterStart=query.indexOf('        (i.id IS NOT NULL AND (o.printed_at');
+ const filterEnd=query.indexOf('\n      )\n    ORDER BY completed_at',filterStart);
+ if(filterStart<0||filterEnd<=filterStart)throw Error('R2178 operational archive predicate missing');
+ const operational=query.slice(filterStart,filterEnd);
+ // Financial visibility uses the invoice issuance date. Retain the original
+ // workflow predicate for reprint actions and for the photographer archive.
+ query=once(query,operational,'        $'+'{customerId ? "FALSE" : "i.id IS NOT NULL"} OR visibility.operational');
+ query=once(query,'    LEFT JOIN invoices i ON i.order_id=o.id',
+  '    LEFT JOIN invoices i ON i.order_id=o.id\n    CROSS JOIN LATERAL (SELECT (\n'+operational+'\n    ) AS operational) visibility');
+ query=once(query,'i.pdf_ready invoice_pdf_ready,',
+  'i.pdf_ready invoice_pdf_ready,\n    (i.id IS NOT NULL AND NOT visibility.operational) archive_invoice_only,');
+ return source.slice(0,start)+query+source.slice(end);
+}
 function patchServer(s){
  if(s.includes('/* PB2176 live archive snapshot */'))return s;
+ s=patchArchiveInvoiceScope(s);
  s=once(s,"if (req.method === 'GET' && url.pathname === '/api/lab/archive') {","if (req.method === 'GET' && (url.pathname === '/api/lab/archive' || url.pathname === '/api/lab/archive-snapshot')) {");
  s=once(s,'return sendJson(res, 200, pb2154ArchiveSnapshot(await archiveOrdersForLab(c, labId)));',
  'const snapshot = pb2154ArchiveSnapshot(await archiveOrdersForLab(c, labId));\n                if (url.pathname === \'/api/lab/archive-snapshot\') {\n                    res.setHeader(\'Cache-Control\', \'no-store\');\n                    return sendJson(res, 200, pb2176ArchiveLive(snapshot));\n                }\n                return sendJson(res, 200, snapshot);');
@@ -42,8 +61,10 @@ function patchUi(s){
  if(s.includes('/* PB2176 live archive UI */'))return s;
  s=once(s,'const data=await Me(M,{signal:controller.signal});','const data=await pb2176LoadArchive(controller.signal,!loaded);');
  s=once(s,'if(t==="/api/lab/archive"&&p&&typeof p==="object")','if((t==="/api/lab/archive"||t==="/api/lab/archive-snapshot")&&p&&typeof p==="object")');
+ s=once(s,'!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"','!pb2155IsManual(K)&&K.raw_order_status!=="cancelled"&&!K.archive_invoice_only');
+ s=once(s,'K.mode==="album"?" · آلبوم":" · چاپ"','K.archive_invoice_only?" · سفارش در جریان":K.mode==="album"?" · آلبوم":" · چاپ"');
  s=once(s,"'آرشیو تأییدشده سرور'","'آرشیو زنده تأییدشده سرور'");
  s=once(s,"'اطلاعات ذخیره‌شده آفلاین؛ تعداد فعلی سرور تأیید نشده است.'","'نسخه غیرزنده آرشیو؛ ممکن است تعداد با سایت متفاوت باشد. بازخوانی کنید.'");
  return s+'\n'+[pb2176ArchiveInvoiceKeys,pb2176VerifyArchive,pb2176LoadArchive].map(f=>f.toString()).join('\n')+'\n/* PB2176 live archive UI */\n';
 }
-module.exports={patchServer,patchUi,pb2176ArchiveLive,pb2176VerifyArchive,pb2176LoadArchive};
+module.exports={patchArchiveInvoiceScope,patchServer,patchUi,pb2176ArchiveLive,pb2176VerifyArchive,pb2176LoadArchive};

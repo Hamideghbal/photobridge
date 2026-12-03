@@ -1718,5 +1718,6 @@ runR1314(process.execPath,['--test','scripts/test-r2173-tariff-header.mjs'],{std
 runR1314(process.execPath,['--test','scripts/test-r2174-tariff-single-toolbar.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2175-compact-tariff-header.mjs'],{stdio:'inherit'});
 await deployStep('./enable-r2167-lab-tariff-extras.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2177-independent-tariff-header.mjs'],{stdio:'inherit'});
 await deployStep('./enable-r2176-archive-live.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2176-archive-live.cjs'],{stdio:'inherit'});

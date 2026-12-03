@@ -177,3 +177,38 @@ html body #root .labRoleWorkspace .walkinPricingCard .pb1797TariffTable thead th
   padding-top:0!important;margin-top:0!important;
  }
 }
+
+/* R2177: independent third header, rendered by React outside the settings card. */
+html body #root .labRoleWorkspace .pb2177TariffMarker{display:none!important}
+@media(min-width:821px) and (hover:hover) and (pointer:fine){
+ html body #root .labRoleWorkspace.pb2177TariffPage .pb2177TariffThirdHeader{
+  position:fixed!important;inset-inline:0!important;left:0!important;right:0!important;
+  bottom:auto!important;inset-block-end:auto!important;transform:none!important;
+  width:100%!important;max-width:none!important;margin:0!important;
+  display:flex!important;align-items:center!important;box-sizing:border-box!important;
+  background:#fff!important;border-top:1px solid #e1e7f0;box-shadow:0 3px 8px -6px #223a5b66;
+  z-index:139!important;padding:0 12px!important;direction:rtl!important;overflow:hidden!important;
+ }
+ html body #root .labRoleWorkspace.pb2177TariffPage .pb2177TariffThirdHeader>.pb2177RealTariffActions{
+  display:flex!important;position:static!important;inset:auto!important;transform:none!important;
+  width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;
+  margin:0!important;padding:0!important;gap:6px!important;align-items:center!important;
+  flex-flow:row nowrap!important;justify-content:flex-end!important;overflow-x:auto!important;overflow-y:hidden!important;
+  scrollbar-width:none!important;direction:rtl!important;
+ }
+ html body #root .labRoleWorkspace.pb2177TariffPage .pb2177RealTariffActions>button{
+  flex:0 0 auto!important;min-height:0!important;height:calc(100% - 8px)!important;
+  padding:3px 10px!important;white-space:nowrap!important;font-size:12px!important;
+ }
+ html body #root .labRoleWorkspace.pb2177TariffPage :is(.labPrintPricingCard,.walkinPricingCard)>.panelHead:has(>.pb2177TariffMarker){
+  display:none!important;
+ }
+ html body #root .labRoleWorkspace.pb2177TariffPage :is(.labPrintPricingCard,.walkinPricingCard){
+  padding-top:0!important;margin-top:0!important;
+ }
+ html.pb1363OrderQueue body #root .labRoleWorkspace.pb2177TariffPage main.appWorkspacePage.pbFixedRoleHeader>.labRolePageScrollArea,
+ html body #root .labRoleWorkspace.pb2177TariffPage main.pbFixedRoleHeader>.labRolePageScrollArea{
+  top:var(--pb2177-tariff-bottom)!important;inset-block-start:var(--pb2177-tariff-bottom)!important;
+ }
+ html body #root .labRoleWorkspace.pb2177TariffPage .pb1148SecondaryHeader::after{display:none!important}
+}

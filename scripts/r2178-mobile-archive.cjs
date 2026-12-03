@@ -9,7 +9,12 @@ function patchUi(s,client){
   p=once(p,'const ae=dy();return','const ae=dy();if(pb2178Phone()&&pb2178TariffSection(ae))return "payment";return');
   return p;
  });
- s=section(s,'function Qj(','function Zj(',p=>once(p,'e.jsxs("section",{className:"card panel compactPanel pricingSettingsCard walkinPricingCard"','!pb2178Phone()&&e.jsxs("section",{className:"card panel compactPanel pricingSettingsCard walkinPricingCard"'));
+ s=section(s,'function Qj(','function Zj(',p=>{
+  // R1436 has already separated the customer QR page from the tariff page.
+  p=once(p,'pricingOnly&&e.jsxs("section",{className:"card panel pricingSettingsCard labPrintPricingCard walkinPricingCard"','pricingOnly&&!pb2178Phone()&&e.jsxs("section",{className:"card panel pricingSettingsCard labPrintPricingCard walkinPricingCard"');
+  p=once(p,'if(pb1777Catalog.pb2173Status||pb2167Papers.status!=="ready")return','if(pricingOnly&&!pb2178Phone()&&(pb1777Catalog.pb2173Status||pb2167Papers.status!=="ready"))return');
+  return p;
+ });
  s=section(s,'function hb(','function ',p=>{
   p=once(p,'const result=await pb1451RecoverOrder(detail,K,y.trim(),value=>S(value));','if(pb2178Phone()){await pb2178Queue(detail,K,y.trim(),"reprint");await pb1452ArchiveNotice("درخواست روی سرور ثبت شد. سیستم اصلی پس از اتصال، فایل‌ها را در مسیر ثبت‌شده آماده می‌کند. وضعیت را در آرشیو ببینید.",{title:"درخواست چاپ مجدد",tone:"success"});return;}const result=await pb1451RecoverOrder(detail,K,y.trim(),value=>S(value));');
   p=once(p,'else await pb1451RecoveryError(error);','else if(error?.data?.error==="remote_archive_primary_required")await pb1452ArchiveNotice("ابتدا سیستم اصلی و مسیر ذخیره‌سازی را در برنامه ویندوز فعال کنید.",{title:"سیستم اصلی در دسترس نیست",tone:"warning"});else await pb1451RecoveryError(error);');

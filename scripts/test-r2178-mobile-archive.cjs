@@ -6,7 +6,8 @@ test('R2178 final payloads: mobile-only pricing guard, selected restore and prim
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const ui=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8'),html=fs.readFileSync(root+'/index.html','utf8');
   assert.equal(patchUi(ui,client),ui);assert(ui.includes('if(pb2178Phone()&&pb2178TariffSection(ae))return "payment"'));
-  assert(ui.includes('await pb2178Queue(detail,K,y.trim(),"reprint")'));assert(html.includes('mobileArchive=r2178'));
+  assert(ui.includes('pricingOnly&&!pb2178Phone()&&e.jsxs("section"'));assert(ui.includes('if(pricingOnly&&!pb2178Phone()&&(pb1777Catalog.pb2173Status'));
+ assert(ui.includes('await pb2178Queue(detail,K,y.trim(),"reprint")'));assert(html.includes('mobileArchive=r2178'));
   assert(ui.includes('await pb1450Root(false)'));assert(ui.includes('await pb1451RestoreLocal(detail,job.invoice_required'));
  }
  assert.equal(patchServer(fs.readFileSync('dist/api/server.js','utf8'),server),fs.readFileSync('dist/api/server.js','utf8'));

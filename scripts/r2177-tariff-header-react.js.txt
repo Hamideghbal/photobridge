@@ -1,0 +1,68 @@
+// R2177: mount the same React buttons into their own sibling of the page viewport.
+// No cloned click handlers, no moving or injecting buttons into header two.
+function pb2177TariffGeometry(second, viewportHeight){
+    if(!second||!Number.isFinite(second.bottom)||!Number.isFinite(second.height)||second.height<=0||second.bottom<=0)return null;
+    const height=Math.ceil(second.height),top=Math.ceil(second.bottom),bottom=top+height;
+    if(bottom>=viewportHeight-100)return null;
+    return {top,height,bottom};
+}
+function PB2177TariffActions({children}){
+    const marker=x.useRef(null),[host,setHost]=x.useState(null);
+    x.useLayoutEffect(()=>{
+        const root=marker.current?.closest('.labRoleWorkspace'),main=marker.current?.closest('main'),scroll=main?.querySelector('.labRolePageScrollArea');
+        if(!root||!main||!scroll||!scroll.parentElement)return;
+        const media=matchMedia('(min-width:821px) and (hover:hover) and (pointer:fine)');
+        const node=document.createElement('nav');
+        node.className='pb2177TariffThirdHeader';
+        node.setAttribute('aria-label','عملیات تعرفه چاپ — ردیف سوم');
+        let active=false,frame=0,watched=null,disposed=false;
+        const ro=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>schedule());
+        const visible=el=>!!(el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().height>0);
+        const style=(el,key,value)=>{if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value,'important')};
+        function deactivate(){
+            if(!active)return;active=false;
+            root.classList.remove('pb2177TariffPage');main.style.removeProperty('--pb2177-tariff-bottom');
+            setHost(null);node.remove();
+        }
+        function sync(){
+            frame=0;if(disposed)return;
+            if(!media.matches){deactivate();return;}
+            const second=[...root.querySelectorAll('.pb1148SecondaryHeader')].find(visible)||[...root.querySelectorAll('.labSettingsSectionTabs')].find(visible);
+            if(second!==watched){if(watched)ro?.unobserve(watched);watched=second;if(second)ro?.observe(second);}
+            const geometry=pb2177TariffGeometry(second?.getBoundingClientRect(),innerHeight);
+            if(!geometry){deactivate();return;}
+            style(node,'position','fixed');style(node,'top',geometry.top+'px');style(node,'inset-block-start',geometry.top+'px');
+            style(node,'height',geometry.height+'px');style(node,'min-height',geometry.height+'px');style(node,'max-height',geometry.height+'px');
+            style(main,'--pb2177-tariff-bottom',geometry.bottom+'px');
+            if(!active){
+                // The nav is a separate sibling BEFORE the scroll viewport,
+                // never a descendant of the second header.
+                scroll.parentElement.insertBefore(node,scroll);
+                root.classList.add('pb2177TariffPage');active=true;setHost(node);
+            }
+            const table=marker.current?.closest('.pricingSettingsCard')?.querySelector('.priceScroller');
+            if(table){const available=Math.max(150,Math.floor(innerHeight-geometry.bottom-32));style(table,'--pb2175-table-height',available+'px');}
+        }
+        function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(sync);}
+        const observer=new MutationObserver(records=>{
+            if(records.some(record=>!node.contains(record.target)))schedule();
+        });
+        observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+        window.addEventListener('resize',schedule);media.addEventListener('change',schedule);
+        sync();
+        return ()=>{
+            disposed=true;if(frame)cancelAnimationFrame(frame);observer.disconnect();ro?.disconnect();
+            window.removeEventListener('resize',schedule);media.removeEventListener('change',schedule);
+            root.classList.remove('pb2177TariffPage');main.style.removeProperty('--pb2177-tariff-bottom');node.remove();
+        };
+    },[]);
+    // The old fixed header displayed a compact Save label. Keep that contract
+    // while preserving the original React button, disabled state and handler.
+    const actionChildren=x.Children.map(children,child=>{
+        if(child?.type==='button'&&typeof child.props.children==='string'&&/^ذخیره تعرفه(?:\s|$)/.test(child.props.children))
+            return x.cloneElement(child,{children:'ذخیره',title:child.props.children});
+        return child;
+    });
+    const actions=e.jsx('div',{className:'headActions priceCatalogActions pb2173TariffActions pb2177RealTariffActions',children:actionChildren});
+    return e.jsxs(e.Fragment,{children:[e.jsx('span',{ref:marker,className:'pb2177TariffMarker',hidden:true,'aria-hidden':true}),host?bi.createPortal(actions,host):actions]});
+}

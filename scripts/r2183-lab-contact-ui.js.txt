@@ -1,0 +1,14 @@
+e.jsxs("fieldset",{className:"pb2183LabLandlines",style:{gridColumn:"1/-1",minWidth:0},children:[
+ e.jsx("legend",{children:"تلفن ثابت"}),
+ e.jsx("small",{children:"شماره‌های ثابت با کد شهر در سایت اختصاصی نمایش داده می‌شوند."}),
+ ...(s.publicLandlines.length?s.publicLandlines:[""]).map((number,index)=>e.jsxs("div",{
+  style:{display:"flex",gap:8,alignItems:"center",marginBlock:8},children:[
+   e.jsx("input",{type:"tel",dir:"ltr",inputMode:"tel",maxLength:40,"aria-label":"تلفن ثابت "+(index+1),placeholder:"۰۲۱۱۲۳۴۵۶۷۸",value:number,onChange:event=>{
+    const publicLandlines=s.publicLandlines.length?[...s.publicLandlines]:[""];
+    publicLandlines[index]=event.target.value;r({...s,publicLandlines})
+   }}),
+   e.jsx("button",{type:"button",className:"pbActionButton secondary",disabled:!s.publicLandlines.length,onClick:()=>r({...s,publicLandlines:s.publicLandlines.filter((_,i)=>i!==index)}),children:"حذف"})
+  ]
+ },index)),
+ e.jsx("button",{type:"button",className:"pbActionButton secondary",disabled:s.publicLandlines.length>=20,onClick:()=>r({...s,publicLandlines:[...(s.publicLandlines.length?s.publicLandlines:[""]), ""]}),children:"افزودن تلفن ثابت"})
+]}),

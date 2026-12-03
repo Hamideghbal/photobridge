@@ -114,6 +114,10 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
   subscribe(fn){listeners.add(fn);fn(session?clone(session):null);return()=>listeners.delete(fn)},
   snapshot:()=>session?clone(session):null,
   isBusy:()=>!!busy,
+  whenIdle:()=>busy?.catch(()=>{}),
+  canResumeAutomatically:()=>Boolean(!busy&&session?.autoResume&&session.orderId&&
+   !['submitted','empty'].includes(session.state)&&session.error?.retryable!==false&&
+   all().every(file=>file.state==='done'||!file.missing&&file.error?.retryable!==false)),
   hasUnsavedAccess:()=>savingSelection>0||!!busy||!!session&&all().some(f=>f.state!=='done'&&!f.persisted),
   reset(){if(session&&!['submitted','empty'].includes(session.state))throw Error('selection_locked');session=null;bytes.clear();emit()},
   async pause(){activeController?.abort();if(busy)await busy.catch(()=>{})},
@@ -129,7 +133,9 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
     }
     session.excluded=[...(session.excluded||[]),{...file,state:'excluded',excludedAt:Date.now()}];
     session.groups=session.groups.map(group=>({...group,files:group.files.filter(f=>f.id!==id)})).filter(group=>group.files.length);
-    session.state=all().length?'paused':'empty';session.error=null;await save();
+    session.state=all().length?'paused':'empty';session.error=null;
+    if(session.autoResume)session.autoResume=false;
+    await save();
     bytes.delete(id);await store.deleteFile(id).catch(()=>{});return api.restoredGroups();
    };
    try{return await (locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return remove()}):remove())}
@@ -146,14 +152,16 @@ function createManager({store,request,transfer,verify,sleep=wait,hash=digest,onC
   },
   async restoredGroups(){if(!session||session.state==='submitted')return [];const out=[];for(const g of session.groups){const files=[];for(const f of g.files){let file;try{const blob=await original(f);file=blob instanceof root.File&&blob.name===f.name?blob:new root.File([blob],f.name,{type:f.type,lastModified:f.lastModified});bytes.set(f.id,file)}catch{file={name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}}files.push({...f,file,previewUrl:file instanceof root.Blob?root.URL.createObjectURL(file):'',thumbUrl:'',progress:f.state==='done'?100:0})}out.push({...g,files})}return out},
   async reselect(files){if(!session)return;for(const blob of files){const matches=all().filter(f=>f.missing&&f.name===blob.name&&f.size===blob.size);if(!matches.length)continue;const digest=await checksum(blob);for(const f of matches){if(!f.checksum||f.checksum!==digest){f.error=failure(Error('identity_mismatch'));continue}bytes.set(f.id,blob);try{await store.putFile(f.id,blob);f.persisted=true}catch{f.persisted=false}f.missing=false;f.error=null;f.state=f.state==='done'?'done':'queued'}}await save();return api.restoredGroups()},
-  run(makePayload,{signal,fileIds,prepare,onProgress=()=>{}}={}){
+  run(makePayload,{signal,fileIds,prepare,autoResume=false,onProgress=()=>{}}={}){
    if(busy)return busy;
    const externalSignal=signal,controller=new root.AbortController(),forwardAbort=()=>controller.abort();
+   controller.signal.addEventListener('abort',()=>{if(session?.autoResume)session.autoResume=false},{once:true});
    activeController=controller;if(externalSignal?.aborted)controller.abort();else externalSignal?.addEventListener('abort',forwardAbort,{once:true});signal=controller.signal;
    const execute=async()=>{
     if(prepare){assertActive(signal);await prepare()}
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
     session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
+    if(autoResume&&!fileIds&&!signal.aborted)session.autoResume=true;
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
     let freshOrder=false;
     if(!session.orderCreated){

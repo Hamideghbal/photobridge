@@ -4,6 +4,7 @@ async function pb2180EnsureSchema(){
   if(!pb2180SchemaPromise)pb2180SchemaPromise=(async()=>{
     await ensureEquipmentRentalV628Schema();
     await pool.query("CREATE TABLE IF NOT EXISTS equipment_rental_manual_invoices (id uuid PRIMARY KEY,shop_id uuid NOT NULL REFERENCES equipment_rental_shops(id) ON DELETE RESTRICT,photographer_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,invoice_number text NOT NULL UNIQUE,items jsonb NOT NULL,note text NOT NULL DEFAULT '',total_amount bigint NOT NULL CHECK(total_amount>0),request_hash text NOT NULL,issued_at timestamptz NOT NULL DEFAULT now(),created_by uuid REFERENCES users(id) ON DELETE SET NULL)");
+    await pool.query("ALTER TABLE equipment_rental_accounting_entries ADD COLUMN IF NOT EXISTS payment_method text");
     await pool.query("ALTER TABLE equipment_rental_accounting_entries ADD COLUMN IF NOT EXISTS manual_invoice_id uuid REFERENCES equipment_rental_manual_invoices(id) ON DELETE RESTRICT");
     await pool.query("CREATE INDEX IF NOT EXISTS pb2180_manual_shop_date_idx ON equipment_rental_manual_invoices(shop_id,issued_at DESC)");
     await pool.query("CREATE INDEX IF NOT EXISTS pb2180_manual_entry_idx ON equipment_rental_accounting_entries(manual_invoice_id) WHERE manual_invoice_id IS NOT NULL");
@@ -38,7 +39,7 @@ async function pb2180ManualRoute(req,res,url,a){
   const root='/api/rental/accounting/manual-invoices';
   if(req.method!=='POST'||(url.pathname!==root&&!url.pathname.startsWith(root+'/')))return false;
   const shop=await equipmentRentalCurrentShop(a);
-  if(!shop||shop.business_category==='frame_chassis'){sendJson(res,403,{error:'rental_auth_required'});return true}
+  if(!shop||['frame','chassis','frame_chassis'].includes(shop.business_category)){sendJson(res,403,{error:'rental_auth_required'});return true}
   await pb2180EnsureSchema();
   const b=await bodyJson(req,120000),requestId=String(b.requestId||'');
   const reject=(status,error)=>{sendJson(res,status,{error});return true};

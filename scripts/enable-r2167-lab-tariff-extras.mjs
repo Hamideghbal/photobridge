@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
+import { patchTariffHeader } from './r2173-tariff-header.mjs';
 import { ensureTariffCss, tariffCssName } from './r2172-tariff-css-delivery.mjs';
 import { patchProductOrderThumbnails, productImageFiles } from './r2169-product-order-thumbnails.mjs';
 import { patchPhotoTariffServer } from './r2168-photo-tariff-server.mjs';
@@ -159,13 +160,14 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         ui = patchPhotographerTariffs(ui, replaceOnce, patchRegion);
         ui = patchPhotoTicketLabels(ui);
     }
+    if (!ui.includes('pb2173TariffActions')) ui = patchTariffHeader(ui, replaceOnce, patchRegion);
     if (!ui.includes('function PB2169ProductImages(')) {
         ui = patchProductOrderThumbnails(ui, replaceOnce);
         write(uiFile, ui + '\n' + read('scripts/r2169-product-order-thumbnails.js.txt'));
         const html = read(htmlFile);
         const bundleUrl = /assets\/index-UIRefine-v655-r84\.js[^"'\s>]*/;
         if (!bundleUrl.test(html)) throw new Error('R2167 tariff bundle is missing from ' + htmlFile);
-        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2172'));
+        write(htmlFile, html.replace(bundleUrl, url => url + (url.includes('?') ? '&' : '?') + 'tariffExtras=r2173'));
     }
 
     const tariffCssFile = root + '/' + tariffCssName;

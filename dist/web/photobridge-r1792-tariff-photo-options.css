@@ -118,3 +118,17 @@ html body #root main.photographerMain .simplePrintPhotoCard .pb2170PaperRetouchR
  height:36px!important;min-height:36px!important;
  }
 }
+
+/* R2173: tariff actions have a full-width second row, aligned to the left. */
+html body #root .labRoleWorkspace :is(.labPrintPricingCard,.walkinPricingCard) .panelHead:has(>.pb2173TariffActions){
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;
+ align-items:start!important;gap:8px!important;width:100%!important;min-width:0!important;
+}
+html body #root .labRoleWorkspace :is(.labPrintPricingCard,.walkinPricingCard) .panelHead>.pb2173TariffActions{
+ grid-column:1/-1!important;grid-row:2!important;display:flex!important;position:static!important;
+ flex-flow:row wrap!important;justify-content:flex-end!important;align-items:center!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;gap:6px!important;direction:rtl!important;
+}
+html body #root .labRoleWorkspace :is(.labPrintPricingCard,.walkinPricingCard) .pb2173TariffActions>button{
+ flex:0 0 auto!important;max-width:100%!important;white-space:normal!important;
+}

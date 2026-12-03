@@ -1,19 +1,24 @@
 function pb2167UseTariffPapers() {
     const [papers, setPapers] = x.useState([]);
     const [retouchPrice, setRetouchPrice] = x.useState(null);
+    const [status, setStatus] = x.useState('loading');
+    const [attempt, setAttempt] = x.useState(0);
+    const retry = () => { setStatus('loading'); setAttempt(current => current + 1); };
     x.useEffect(() => {
         const controller = new AbortController();
         Me('/api/lab/tariff-papers', { signal: controller.signal }).then(result => {
             if (!controller.signal.aborted) {
+                if (!Array.isArray(result.papers)) throw new Error('invalid_tariff_catalog');
                 setRetouchPrice(result.retouchPrice ?? null);
                 setPapers(current => [
                     ...result.papers,
                     ...current.filter(paper => !result.papers.some(saved => saved.id === paper.id))
                 ]);
+                setStatus('ready');
             }
-        }).catch(() => {});
+        }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
         return () => controller.abort();
-    }, []);
+    }, [attempt]);
     const addPaper = () => pb1543CatalogDialog({
         title: 'افزودن نوع کاغذ',
         description: 'این کاغذ به هر دو جدول تعرفهٔ لابراتوار اضافه می‌شود.',
@@ -45,7 +50,7 @@ function pb2167UseTariffPapers() {
             setRetouchPrice(price);
         }
     });
-    return { papers, setPapers, addPaper, editRetouchPrice, retouchPrice };
+    return { papers, setPapers, addPaper, editRetouchPrice, retouchPrice, status, retry };
 }
 
 function pb2167TariffColumns(fields, papers) {
@@ -107,4 +112,8 @@ function PB2168PaperActions({ fieldKey, catalog }) {
                 confirmation: true, submitLabel: 'حذف کاغذ', onSubmit: () => update('DELETE')
             }), children: '×' })
     ] });
+}
+
+function PB2173TariffLoading({failed,retry}) {
+    return e.jsx("section",{className:"card panel pricingSettingsCard",children:e.jsxs("div",{className:"loadingBox",role:failed?"alert":"status",children:[failed?"دریافت اطلاعات کامل تعرفه انجام نشد.":"در حال دریافت اطلاعات کامل تعرفه…",failed&&e.jsx("button",{type:"button",className:"pbActionButton secondary",onClick:retry,children:"تلاش مجدد"})]})});
 }

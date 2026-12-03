@@ -6,7 +6,7 @@ const source = fs.readFileSync('dist/web/'+tariffCssName,'utf8');
 const direct = '<link rel="stylesheet" href="/'+tariffCssName+'?v=r1792">';
 const boot = '<link rel="stylesheet" href="/assets/photobridge-boot-0123456789abcdef.css">';
 const page = link => '<html><head>'+link+'</head><body></body></html>';
-const fallback = '<link rel="stylesheet" href="/'+tariffCssName+'?v=r2172">';
+const fallback = '<link rel="stylesheet" href="/'+tariffCssName+'?v=r2173">';
 test('R2172 optimized boot already includes tariff CSS: no extra link',()=>{
     assert.equal(ensureTariffCss(page(boot),source,()=> '/* bundle */\n'+source),page(boot));
 });

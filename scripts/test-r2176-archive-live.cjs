@@ -29,9 +29,12 @@ test('new live route and explicit non-live fallback',async()=>{
 });
 test('both production clients and server use fresh archive endpoint',()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8');assert.equal(patchServer(server),server);assert(server.includes("url.pathname === '/api/lab/archive-snapshot'"));
+ assert(server.includes('NOT visibility.operational) archive_invoice_only'));
+ assert(server.includes('customerId ? "FALSE" : "i.id IS NOT NULL"} OR visibility.operational'));
  for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const ui=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8');
   assert.equal(patchUi(ui),ui);assert(ui.includes('pb2176LoadArchive(controller.signal,!loaded)'));
-  assert(fs.readFileSync(root+'/index.html','utf8').includes('archiveLive=r2176'));
+  assert(ui.includes('!K.archive_invoice_only'));
+  assert(fs.readFileSync(root+'/index.html','utf8').includes('archiveLive=r2178'));
  }
 });

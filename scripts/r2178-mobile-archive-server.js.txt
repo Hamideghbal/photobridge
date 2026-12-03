@@ -1,0 +1,55 @@
+        // R2178: mobile requests are durable, and only the active locked workstation executes them.
+        if (url.pathname.startsWith('/api/lab/archive-remote/')) {
+            if(a.labRole!=='lab_admin')return sendJson(res,403,{error:'lab_admin_required'});
+            res.setHeader('Cache-Control','no-store');
+            const action=url.pathname.slice('/api/lab/archive-remote/'.length);
+            const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
+            if(action==='status/download'&&req.method==='GET'){
+                const q=await pool.query("SELECT id,source_order_id,kind,state,result_order_id,error_code,created_at,updated_at,claimed_at FROM lab_remote_archive_jobs WHERE lab_id=$1 ORDER BY created_at DESC LIMIT 20",[labId]);
+                return sendJson(res,200,{jobs:q.rows});
+            }
+            if(req.method!=='POST')return sendJson(res,405,{error:'method_not_allowed'});
+            const b=await bodyJson(req);
+            const lab=(await pool.query("SELECT primary_download_device_id,ui_preferences FROM labs WHERE id=$1",[labId])).rows[0]||{};
+            const targetId=lab.ui_preferences?.storageFolderPair?.lockOwner||lab.primary_download_device_id;
+            if(!/^pblab-[a-zA-Z0-9-]{20,110}$/.test(targetId||'')||targetId!==lab.primary_download_device_id)return sendJson(res,409,{error:'remote_archive_primary_required'});
+            const target=await storageTargetRequest({pool,labId,deviceId:targetId,user:a,method:'GET',action:'settings'});
+            if(!target.configured||!target.active||!target.isThisDevice)return sendJson(res,409,{error:'remote_archive_primary_required'});
+            const revision=String(target.revision||'');
+            if(action==='submit/download'){
+                if(!uuid(b.id)||!uuid(b.orderId)||!['restore','reprint'].includes(b.kind))return sendJson(res,400,{error:'archive_request_invalid'});
+                const existing=(await pool.query("SELECT id,source_order_id,kind,state FROM lab_remote_archive_jobs WHERE id=$1 AND lab_id=$2",[b.id,labId])).rows[0];
+                if(existing){if(existing.source_order_id!==b.orderId||existing.kind!==b.kind)return sendJson(res,409,{error:'archive_request_conflict'});return sendJson(res,200,{job:existing});}
+                const src=(await pool.query("SELECT * FROM orders WHERE id=$1 AND lab_id=$2 AND status<>'cancelled' AND (status IN ('completed','delivered','done','archived') OR (mode='album' AND COALESCE(album_stage,'') IN ('completed','delivered','done','archived')) OR EXISTS(SELECT 1 FROM order_status_events e WHERE e.order_id=orders.id AND e.status IN ('completed','delivered','done','archived')))",[b.orderId,labId])).rows[0];
+                if(!src)return sendJson(res,404,{error:'archived_order_not_found'});
+                const files=(await pool.query("SELECT * FROM order_files WHERE order_id=$1 AND lab_id=$2 ORDER BY created_at",[src.id,labId])).rows;
+                if(!files.length)return sendJson(res,409,{error:'archive_files_unavailable'});
+                const selection=b.selection??null,invoiceRequired=b.kind==='reprint'&&b.invoiceRequired!==false;
+                if(selection!==null){
+                    if(!Array.isArray(selection)||!selection.length||selection.length>files.length||new Set(selection.map(v=>v?.id)).size!==selection.length||selection.some(v=>!files.some(f=>String(f.id)===String(v?.id))))return sendJson(res,400,{error:'archive_selection_invalid'});
+                    if(b.kind==='reprint')try{await selectArchivePrintFiles(files,selection,{mode:src.mode,invoiceRequired,canUseSize:size=>labCanUsePrintSize(pool,labId,size),snapshotAddons:(item,size)=>pb1779Snapshot(labId,item,invoiceRequired?size:'',src.source==='walkin'||Boolean(src.walkin_customer_name||src.walkin_customer_mobile)?'walkin':'colleague')});}catch(error){if(error.status)return sendJson(res,error.status,{error:error.message});throw error;}
+                }else if(src.mode!=='album'&&b.kind==='reprint')return sendJson(res,400,{error:'archive_selection_invalid'});
+                const q=await pool.query("INSERT INTO lab_remote_archive_jobs(id,lab_id,source_order_id,device_id,target_revision,kind,invoice_required,note,selection) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id,source_order_id,kind,state",[b.id,labId,src.id,targetId,revision,b.kind,invoiceRequired,String(b.note||'').trim().slice(0,700)||null,JSON.stringify(selection)]);
+                const job=q.rows[0]||(await pool.query("SELECT id,source_order_id,kind,state FROM lab_remote_archive_jobs WHERE id=$1 AND lab_id=$2 AND source_order_id=$3 AND kind=$4",[b.id,labId,src.id,b.kind])).rows[0];
+                if(!job)return sendJson(res,409,{error:'archive_request_conflict'});
+                return sendJson(res,201,{job});
+            }
+            if(requestDeviceId!==targetId)return sendJson(res,403,{error:'not_primary_download_device'});
+            if(action==='claim/download'){
+                // Never automatically reclaim a running job: a crash can follow an already committed invoice.
+                // A changed target requires operator review rather than silently writing to another disk.
+                await pool.query("UPDATE lab_remote_archive_jobs SET state='review',error_code='storage_target_changed',updated_at=now() WHERE lab_id=$1 AND state='pending' AND (device_id<>$2 OR target_revision IS DISTINCT FROM $3)",[labId,targetId,revision]);
+                const token=crypto.randomUUID();
+                const q=await pool.query("UPDATE lab_remote_archive_jobs SET state='running',claim_token=$4,claimed_at=now(),updated_at=now() WHERE id=(SELECT id FROM lab_remote_archive_jobs WHERE lab_id=$1 AND device_id=$2 AND target_revision=$3 AND state='pending' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,source_order_id,kind,invoice_required,note,selection,claim_token,target_revision",[labId,targetId,revision,token]);
+                return sendJson(res,200,{job:q.rows[0]||null});
+            }
+            if(action==='finish/download'){
+                if(!uuid(b.id)||!uuid(b.claimToken)||!['done','review'].includes(b.state)||b.resultOrderId&&!uuid(b.resultOrderId))return sendJson(res,400,{error:'archive_request_invalid'});
+                const resultId=b.resultOrderId||null;
+                if(resultId&&!(await pool.query("SELECT id FROM orders WHERE id=$1 AND lab_id=$2",[resultId,labId])).rowCount)return sendJson(res,400,{error:'archive_request_invalid'});
+                const q=await pool.query("UPDATE lab_remote_archive_jobs SET state=$5,result_order_id=$6,error_code=$7,updated_at=now() WHERE id=$1 AND lab_id=$2 AND device_id=$3 AND claim_token=$4 AND state='running' AND target_revision=$8 RETURNING id,state",[b.id,labId,targetId,b.claimToken,b.state,resultId,String(b.errorCode||'').slice(0,120)||null,revision]);
+                if(!q.rowCount)return sendJson(res,409,{error:'archive_claim_invalid'});
+                return sendJson(res,200,{job:q.rows[0]});
+            }
+            return sendJson(res,404,{error:'not_found'});
+        }

@@ -97,6 +97,10 @@ component=once(component,'children:"هنوز فایلی اضافه نشده"','c
 component=once(component,'qe=()=>{','qe=()=>{if(PB1858retry){PB1858resume();return}');
 component=once(component,'children:"در حال ارسال به لابراتوار"','children:PB1854snapshot?.state==="verifying"?"در حال تأیید و ثبت سفارش…":"در حال انتقال عکس‌ها به لابراتوار"');
 component=once(component,'className:"simplePrintPilotOverall",children:', 'className:"simplePrintPilotOverall",role:"progressbar","aria-label":"پیشرفت تأیید ارسال","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":fe,children:');
+component=once(component,'e.jsx("i",{children:e.jsx("span",{style:{width:`${fe}%`}})})]})}),',
+    'e.jsx("i",{children:e.jsx("span",{style:{width:`${fe}%`}})}),PB2182notice]})}),');
+component=once(component,'e.jsx("button",{type:"button",className:"primary simplePrintMobileQuoteConfirm",',
+    'PB2182notice,e.jsx("button",{type:"button",className:"primary simplePrintMobileQuoteConfirm",');
 component=once(component,'className:"primary simplePrintPilotQuoteSubmit",','className:"primary simplePrintPilotQuoteSubmit","data-pb1858-primary":"true",');
 
 component=component.replaceAll('disabled:W||ie||!ot||c','disabled:W||!!PB1855action||ie||(!ot&&!PB1854initError)||c');
@@ -152,7 +156,12 @@ js=js.slice(0,orderStart)+orderUI+js.slice(orderEnd);
 js=fs.readFileSync('scripts/r1854-print-recovery.cjs','utf8')+'\n'+js;
 fs.writeFileSync(bundle,js);execFileSync(process.execPath,['--check',bundle]);
 fs.copyFileSync('scripts/r1854-print-recovery.css',directory+'/photobridge-print-recovery-r1854.css');
-let html=fs.readFileSync(directory+'/index.html','utf8');const prefix=directory==='dist/web'?'/':'./';html=once(html,'</head>',`<link rel="stylesheet" href="${prefix}photobridge-print-recovery-r1854.css?v=r1858"></head>`);html=html.replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,'$1&printRecovery=r1858');html=html.replace(/(photobridge-v904r100f40-mobile-polish\.js|photobridge-ui-fixes-v755\.js)(\?[^"']*)?/g,value=>value+(value.includes('?')?'&':'?')+'printActions=r1858');fs.writeFileSync(directory+'/index.html',html);
+let html=fs.readFileSync(directory+'/index.html','utf8');
+const web=directory==='dist/web',prefix=web?'/':'./';
+html=once(html,'</head>',`<link rel="stylesheet" href="${prefix}photobridge-print-recovery-r1854.css?v=${web?'r2182':'r1858'}"></head>`);
+html=html.replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,'$1&printRecovery='+(web?'r2182':'r1858'));
+html=html.replace(/(photobridge-v904r100f40-mobile-polish\.js|photobridge-ui-fixes-v755\.js)(\?[^"']*)?/g,value=>value+(value.includes('?')?'&':'?')+'printActions=r1858');
+fs.writeFileSync(directory+'/index.html',html);
 const mobilePath=directory+'/photobridge-v904r100f40-mobile-polish.js';let mobile=fs.readFileSync(mobilePath,'utf8');mobile=once(mobile,"r.querySelector('.pbF37Send').textContent=album?'ارسال آلبوم برای چاپ':'ارسال فایل برای چاپ'",`const label=album?'ارسال آلبوم برای چاپ':b?.dataset.pb1858Primary==='true'?b.textContent:'ارسال فایل برای چاپ';if(r.querySelector('.pbF37Send').textContent!==label)r.querySelector('.pbF37Send').textContent=label;window.PB1854PrintRecovery?.syncPrintActions(r,r.querySelector('.pbF37Send'),b,!album)`);fs.writeFileSync(mobilePath,mobile);execFileSync(process.execPath,['--check',mobilePath]);
 const actionsPath=directory+'/photobridge-ui-fixes-v755.js';let actions=fs.readFileSync(actionsPath,'utf8');actions=once(actions,"send.textContent=isAlbum?'ارسال آلبوم برای چاپ':'ارسال فایل برای چاپ';",`const retrySource=actionSource(w,mode,1),label=isAlbum?'ارسال آلبوم برای چاپ':retrySource?.dataset.pb1858Primary==='true'?retrySource.textContent:'ارسال فایل برای چاپ';if(send.textContent!==label)send.textContent=label;`);actions=once(actions,'const chooseSource=actionSource(w,mode,0), sendSource=actionSource(w,mode,1);','const chooseSource=actionSource(w,mode,0), sendSource=actionSource(w,mode,1);window.PB1854PrintRecovery?.syncPrintActions(row,send,sendSource,!isAlbum&&printCreate(w));');fs.writeFileSync(actionsPath,actions);execFileSync(process.execPath,['--check',actionsPath]);
 

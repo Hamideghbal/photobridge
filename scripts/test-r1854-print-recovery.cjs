@@ -26,6 +26,35 @@ for(const count of [1,5,9])test(`failed file after ${count} successful photos is
 test('refresh/browser closure/restart restores original bytes and keeps completed file identities',async()=>{
  const f=fixture();let m=f.manager();await m.selection(f.groups(5),{});f.fail('photo-2.jpg');await m.run(f.payload);const ids=[...f.rows.keys()];m=f.manager();await m.restore();assert.equal((await m.restoredGroups())[0].files.length,5);f.fail(null);await m.run(f.payload);assert.deepEqual([...f.rows.keys()],ids);assert.equal(f.orders.size,1);assert.equal(f.submits,1);for(const [name,n]of f.puts)assert.equal(n,name==='photo-2.jpg'?4:1);
 });
+test('a started mobile send is eligible to resume after reopening with the same order and photos',async()=>{
+ const f=fixture(),m=f.manager();
+ await m.selection(f.groups(3),{});
+ assert.equal(m.canResumeAutomatically(),false);
+ f.fail('photo-1.jpg');
+ await m.run(f.payload,{autoResume:true});
+ const orderId=m.snapshot().orderId;
+ const reopened=f.manager();
+ await reopened.restore();
+ assert.equal(reopened.canResumeAutomatically(),true);
+ assert.equal(reopened.snapshot().orderId,orderId);
+ f.fail(null);
+ await reopened.run(f.payload);
+ assert.equal(reopened.canResumeAutomatically(),false);
+ assert.deepEqual([...f.orders.keys()],[orderId]);
+ assert.equal(f.submits,1);
+ assert.equal(f.puts.get('photo-0.jpg'),1);
+ assert.equal(f.puts.get('photo-2.jpg'),1);
+});
+test('explicitly pausing a mobile send disables auto-resume across a reload',async()=>{
+ const f=fixture(),m=f.manager(),controller=new AbortController();
+ await m.selection(f.groups(3),{});
+ await m.run(f.payload,{autoResume:true,signal:controller.signal,onProgress:()=>controller.abort()});
+ assert.equal(f.record.autoResume,false);
+ const reopened=f.manager();
+ await reopened.restore();
+ assert.equal(reopened.canResumeAutomatically(),false);
+ assert.equal(f.submits,0);
+});
 test('ambiguous successful PUT is probed and verified without sending its bytes again',async()=>{
  const f=fixture(),m=f.manager();await m.selection(f.groups(1),{});f.fail('ack:photo-0.jpg');await m.run(f.payload);assert.equal(f.puts.get('photo-0.jpg'),1);assert.equal(f.submits,1);
 });

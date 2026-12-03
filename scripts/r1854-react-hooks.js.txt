@@ -1,4 +1,9 @@
 const PB1863progress=x.useRef({sessionId:null,files:{}});
+const PB2182retry=x.useRef(null);
+const PB2182mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const PB2182notice=PB2182mobile&&e.jsx('p',{className:'pb2182UploadNotice',
+ children:'تا پایان ارسال عکس‌ها، این صفحه را باز نگه دارید و به برنامهٔ دیگری نروید.'});
 const PB1855actionRef=x.useRef(null),[PB1855action,PB1855setAction]=x.useState(''),PB1854context=x.useRef(''),PB1854manager=x.useRef(null),PB1854persist=x.useRef(Promise.resolve()),[PB1854snapshot,PB1854setSnapshot]=x.useState(null),[PB1854ready,PB1854setReady]=x.useState(false),[PB1854initError,PB1854setInitError]=x.useState(''),[PB1854initVersion,PB1854setInitVersion]=x.useState(0);PB1854context.current=String(t?.lab?.id||'')+':'+PB1854initVersion;
 x.useEffect(()=>{
  let mounted=true,unsubscribe=()=>{};PB1854setReady(false);PB1854manager.current=null;PB1854setSnapshot(null);for(const group of E.current)for(const file of group.files)zs(file);k([]);Ce('pickup');Fe('normal');window.__PB1854PrintActive=true;
@@ -53,7 +58,7 @@ const PB1854retry=async(ids)=>{
   try{await PB1854persist.current}catch(error){if(!['session_changed_in_another_tab','upload_open_in_other_tab'].includes(error?.message))throw error}
   if(PB1854manager.current!==manager)return;
   if(controller.signal.aborted){Ze('ارسال متوقف شد؛ انتخاب عکس‌ها حفظ شده است.');return}
-  const result=await manager.run(PB1854payload,{signal:controller.signal,fileIds:ids,prepare:async()=>{
+  const result=await manager.run(PB1854payload,{signal:controller.signal,fileIds:ids,autoResume:PB2182mobile,prepare:async()=>{
    if(PB1854manager.current!==manager){controller.abort();throw Error('upload_paused')}
    if(!manager.snapshot()?.orderId)await manager.selection(E.current,{delivery:Z,priority:Se},{claim:true});
   },onProgress:(id,progress)=>{if(PB1854manager.current!==manager)return;const snapshot=manager.snapshot();if(PB1863progress.current.sessionId!==snapshot?.id)PB1863progress.current={sessionId:snapshot?.id,files:{}};PB1863progress.current.files[id]=progress;be(window.PB1854PrintRecovery.uploadProgress(snapshot,PB1863progress.current.files));const group=E.current.find(g=>g.files.some(photo=>photo.id===id));if(group)ke(group.id,id,progress)}});
@@ -61,6 +66,33 @@ const PB1854retry=async(ids)=>{
   if(PB1854manager.current!==manager)return;be(result?100:Math.min(99,Math.round(100*done/Math.max(1,total))));if(result)Ge(result);
  }catch(error){if(PB1854manager.current===manager)Ze(window.PB1854PrintRecovery.failure(error).reason)}finally{if(f.current===controller){f.current=null;h.current=false}if(PB1854manager.current===manager)O(false)}
 };
+PB2182retry.current=PB1854retry;
+x.useEffect(()=>{
+ if(!PB2182mobile||!s||!PB1854ready)return;
+ let stopped=false,checking=false;
+ const foreground=()=>!stopped&&document.visibilityState==='visible'&&navigator.onLine!==false;
+ const resume=async()=>{
+  const manager=PB1854manager.current;
+  if(!manager||checking||!foreground())return;
+  checking=true;
+  try{
+   await manager.whenIdle();
+   if(foreground()&&PB1854manager.current===manager&&!PB1855actionRef.current&&manager.canResumeAutomatically()){
+    await PB2182retry.current();
+   }
+  }finally{checking=false;}
+ };
+ document.addEventListener('visibilitychange',resume);
+ window.addEventListener('pageshow',resume);
+ window.addEventListener('online',resume);
+ void resume();
+ return()=>{
+  stopped=true;
+  document.removeEventListener('visibilitychange',resume);
+  window.removeEventListener('pageshow',resume);
+  window.removeEventListener('online',resume);
+ };
+},[PB2182mobile,PB1854ready,s,t?.lab?.id]);
 const PB1855preview=async id=>{
  const manager=PB1854manager.current;if(!manager||PB1855actionRef.current)return;
  const token=Symbol();let previewTimer;PB1855actionRef.current=token;PB1855setAction('preview:'+id);Ze('');

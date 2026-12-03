@@ -2,6 +2,23 @@
 
 .pb1854Files{max-height:260px;overflow:auto;overscroll-behavior:contain;margin:8px 0}.pb1854Queue>small{display:block;margin:6px 0;color:#526783}
 
+.pb2182UploadNotice {
+ margin: 0;
+ padding: 8px 10px;
+ border: 1px solid #e8ce9a;
+ border-radius: 9px;
+ background: #fff7e6;
+ color: #713e0e;
+ font-size: 13px;
+ line-height: 1.65;
+}
+.simplePrintMobileTransferStatus.sending:has(.pb2182UploadNotice) {
+ display: grid;
+ position: sticky;
+ top: 0;
+ z-index: 2;
+}
+
 .simplePrintPilotQuote .pb1854Queue,.simplePrintMobileQuoteModal .pb1854Queue{margin:8px 0;padding:8px 0;border:0;border-radius:0;background:transparent}.simplePrintPilotQuote .pb1854Files,.simplePrintMobileQuoteModal .pb1854Files{max-height:190px}
 
 .pb1858PhotoState{display:block!important;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.7;color:#536782;margin:4px 0}.simplePrintPhotoCard[data-upload-state="done"] .pb1858PhotoState{color:#167044}.simplePrintPhotoCard[data-upload-state="needs_attention"] .pb1858PhotoState{color:#a44c1a}.simplePrintPilotQuoteSend .simplePrintPilotCancel{display:block}

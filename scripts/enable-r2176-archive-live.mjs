@@ -11,8 +11,8 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const changed=[],write=(name,value)=>{const path=root+'/'+name,bytes=Buffer.from(value);fs.writeFileSync(path,bytes);changed.push(name);for(const [ext,encode] of [['.br',b=>zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5}})],['.gz',zlib.gzipSync]])if(fs.existsSync(path+ext)){fs.writeFileSync(path+ext,encode(bytes));changed.push(name+ext)}};
  write(asset,patchUi(read(root+'/'+asset)));execFileSync(process.execPath,['--check',root+'/'+asset],{stdio:'inherit'});
  let html=read(root+'/index.html');
- html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&archiveLive=r2178')?url:url+'&archiveLive=r2178');
- if(!html.includes('archiveLive=r2178'))throw Error('[R2176] missing cache key');
+ html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&archiveLive=r2179')?url:url+'&archiveLive=r2179');
+ if(!html.includes('archiveLive=r2179'))throw Error('[R2176] missing cache key');
  write('index.html',html);
  if(root.endsWith('/lab-desktop-ui')){
   const path=root+'/manifest.json',m=JSON.parse(read(path));

@@ -10,6 +10,7 @@ test('R2178 final payloads: mobile-only pricing guard, selected restore and prim
   assert(ui.includes('await pb1450Root(false)'));assert(ui.includes('await pb1451RestoreLocal(detail,job.invoice_required'));
  }
  assert.equal(patchServer(fs.readFileSync('dist/api/server.js','utf8'),server),fs.readFileSync('dist/api/server.js','utf8'));
+ assert(fs.readFileSync('scripts/r2178-mobile-archive.css','utf8').includes('body .modalBack .pb2153InlineArchive'));
  assert(server.includes("requestDeviceId!==targetId"));assert(server.includes("FOR UPDATE SKIP LOCKED"));assert(server.includes("AND state='running'"));assert(server.includes("ON CONFLICT(id) DO NOTHING"));
 });
 test('R2178 phone guard preserves desktop and native Windows',()=>{

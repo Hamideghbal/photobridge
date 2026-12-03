@@ -5,11 +5,12 @@ const pb2178RequestIds=new Map();
 async function pb2178Queue(detail,invoiceRequired,note,kind='reprint'){
  const selection=detail.pb2091Selection||null;
  const body={orderId:detail.order.id,kind,invoiceRequired:kind==='reprint'&&invoiceRequired!==false,note:note||null,selection};
- const key=JSON.stringify(body);let id=pb2178RequestIds.get(key);
- if(!id){id=crypto.randomUUID();pb2178RequestIds.set(key,id)}
+ const key=JSON.stringify(body),storageKey='pb2178-request:'+key;let id=pb2178RequestIds.get(key);
+ try{id=id||sessionStorage.getItem(storageKey)}catch{}
+ if(!id){id=crypto.randomUUID();pb2178RequestIds.set(key,id);try{sessionStorage.setItem(storageKey,id)}catch{}}
  const result=await Me('/api/lab/archive-remote/submit/download',{method:'POST',body:JSON.stringify({...body,id})});
  if(!result?.job?.id)throw Error('recovery_not_confirmed');
- pb2178RequestIds.delete(key);
+ pb2178RequestIds.delete(key);try{sessionStorage.removeItem(storageKey)}catch{}
  window.dispatchEvent(new Event('pb2178-archive-job'));
  return result.job;
 }
@@ -17,7 +18,7 @@ function pb2178JobLabel(job){
  if(job.state==='done')return 'فایل‌ها روی سیستم اصلی تأیید شدند';
  if(job.state==='pending')return 'در انتظار سیستم اصلی';
  if(job.state==='running')return Date.now()-Date.parse(job.claimed_at)>900000?'نیازمند بررسی سیستم اصلی؛ ثبت مجدد نکنید':'در حال بازیابی روی سیستم اصلی';
- return 'نیازمند بررسی سیستم اصلی'+(job.error_code?' · '+job.error_code:'');
+ const reason={storage_target_changed:'مسیر ذخیره تغییر کرده',archive_sources_incomplete:'فایل کامل پیدا نشد',archive_files_unavailable:'فایل کامل پیدا نشد',folder_permission_denied:'دسترسی پوشه تأیید نشد',local_download_incomplete:'تأیید فایل کامل نشد'}[job.error_code];return 'نیازمند بررسی سیستم اصلی'+(reason?' · '+reason:'');
 }
 function PB2178ArchiveJobs(){
  const [jobs,setJobs]=x.useState([]),[failed,setFailed]=x.useState(false);

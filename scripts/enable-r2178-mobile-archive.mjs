@@ -12,8 +12,8 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  write(asset,patchUi(read(root+'/'+asset),read('scripts/r2178-mobile-archive-ui.js.txt')));execFileSync(process.execPath,['--check',root+'/'+asset],{stdio:'inherit'});
  let html=read(root+'/index.html');
  if(!html.includes('id="pb2178MobileArchive"'))html=html.replace('</head>','<style id="pb2178MobileArchive">'+read('scripts/r2178-mobile-archive.css')+'</style></head>');
- html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&archiveLive=r2178')?url:url+'&archiveLive=r2178');
- if(!html.includes('archiveLive=r2178'))throw Error('[R2178] missing cache key');
+ html=html.replace(/index-UIRefine-v655-r84\.js\?[^"'\s>]*/g,url=>url.includes('&mobileArchive=r2178')?url:url+'&mobileArchive=r2178');
+ if(!html.includes('mobileArchive=r2178'))throw Error('[R2178] missing cache key');
  write('index.html',html);
  if(root.endsWith('/lab-desktop-ui')){
   const path=root+'/manifest.json',m=JSON.parse(read(path));

@@ -1732,3 +1732,6 @@ runR1314(process.execPath,["--test","scripts/test-r2180-equipment-invoice.mjs"],
 
 await deployStep('./enable-r2183-business-contact.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2183-business-contact.cjs'],{stdio:'inherit'});
+
+await deployStep('./enable-r2184-public-print.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2184-public-print.cjs'],{stdio:'inherit'});

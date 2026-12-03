@@ -1725,3 +1725,7 @@ await deployStep('./enable-r2178-mobile-archive.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2178-mobile-archive.cjs'],{stdio:'inherit'});
 await deployStep('./enable-r2179-lab-guide-archive.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2179-lab-guide-archive.cjs'],{stdio:'inherit'});
+
+// R2180 equipment invoice parity and atomic manual ledger after all portal writers.
+await deployStep("./enable-r2180-equipment-invoice.mjs", true);
+runR1314(process.execPath,["--test","scripts/test-r2180-equipment-invoice.mjs"],{stdio:"inherit"});

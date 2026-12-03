@@ -8,7 +8,7 @@
 
 .link-arrow{display:inline-block;flex:none;color:currentColor;vertical-align:middle}.text-link>.link-arrow,.guide-card>.link-arrow{color:var(--primary)}.guide-card>.link-arrow{align-self:flex-end;margin-top:auto}.brand-mark svg{display:block}
 
-.contact-details>div:has(.empty-field:empty){display:none}
+.contact-details>div:has(.empty-field:empty):not(:has(.business-contact-links)){display:none}
 
 .brand-logo:not([src]),.brand-logo[src]+svg{display:none}
 .brand-mark:has(.brand-logo[src]){background:transparent;width:48px;height:48px}
@@ -17,3 +17,8 @@
 .local-intro h2{font-size:calc(clamp(20px,2.6vw,32px) * var(--site-scale,1));margin:0}
 .local-intro p{margin:8px 0 0}
 .local-links{display:flex;flex-wrap:wrap;gap:8px 20px}
+
+.business-contact-links{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.business-contact-links a{line-height:1.55;white-space:nowrap}
+
+/* PB1364 softer blue shadows */

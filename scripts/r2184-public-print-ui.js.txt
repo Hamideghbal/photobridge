@@ -1,0 +1,43 @@
+function pb2184WalkinReturnLocation(){
+ const requested=new URLSearchParams(location.search).get("returnTo");
+ for(const candidate of [requested,document.referrer]){
+  if(!candidate)continue;
+  try{
+   const url=new URL(candidate,location.origin);
+   if(url.origin===location.origin&&!url.pathname.startsWith("//")&&!/^\/walkin(?:\/|$)/.test(url.pathname))return url.pathname+url.search+url.hash;
+  }catch{}
+ }
+ return "/";
+}
+
+function PB2184WalkinHeader({brand,title,description}){
+ const name=brand?.name||"سفارش چاپ عکس";
+ return e.jsxs("header",{className:"walkinPublicHead",style:{position:"relative",paddingInlineEnd:42},children:[
+  brand?.logo
+   ?e.jsx("img",{className:"pb2184WalkinLogo",src:brand.logo,alt:"لوگوی "+name,width:46,height:46,style:{objectFit:"contain",flex:"0 0 46px"}})
+   :e.jsx("span",{className:"pb2184WalkinInitial","aria-hidden":"true",style:{width:46,height:46,display:"grid",placeItems:"center",fontWeight:700,borderRadius:12,background:"#eef2f8",flex:"0 0 46px"},children:name.trim().slice(0,1)}),
+  e.jsxs("div",{children:[e.jsx("h1",{children:title||name}),title&&e.jsx("small",{children:name}),description&&e.jsx("p",{children:description})]}),
+  e.jsx("a",{className:"pb2184WalkinClose",href:pb2184WalkinReturnLocation(),"aria-label":"بستن سفارش و بازگشت به سایت",style:{position:"absolute",top:0,insetInlineEnd:0,width:32,height:32,display:"grid",placeItems:"center",borderRadius:8,border:"1px solid #d5deed",background:"#fff",color:"#36506f",fontSize:20,textDecoration:"none"},children:"×"})
+ ]});
+}
+
+function PB2184WalkinDetails({brand,customer,onChange,onNext}){
+ const [invalid,setInvalid]=x.useState(false);
+ const submit=event=>{
+  event.preventDefault();
+  const mobile=Sa(customer.mobile);
+  if(!/^09\d{9}$/.test(mobile)){setInvalid(true);return}
+  onNext({...customer,mobile});
+ };
+ return e.jsx("main",{className:"walkinPublicPage",dir:"rtl",children:e.jsxs("section",{className:"card walkinPublicCard",children:[
+  e.jsx(PB2184WalkinHeader,{brand,title:"سفارش چاپ عکس"}),
+  e.jsxs("form",{onSubmit:submit,children:[
+   e.jsxs("div",{className:"walkinContactGrid",children:[
+    e.jsxs("label",{children:["نام (اختیاری)",e.jsx("input",{value:customer.name,autoComplete:"name",onChange:event=>onChange({...customer,name:event.target.value}),placeholder:"مثلاً حمید"})]}),
+    e.jsxs("label",{children:["موبایل برای پیگیری",e.jsx("input",{type:"tel",dir:"ltr",inputMode:"tel",autoComplete:"tel",required:true,value:customer.mobile,"aria-invalid":invalid,onChange:event=>{setInvalid(false);onChange({...customer,mobile:event.target.value})},placeholder:"09xxxxxxxxx"})]})
+   ]}),
+   invalid&&e.jsx("p",{className:"alert error",role:"alert",children:"برای پیگیری سفارش، شمارهٔ موبایل معتبر وارد کنید."}),
+   e.jsx("button",{type:"submit",className:"walkinPickButton primary",children:"ادامه و انتخاب عکس‌ها"})
+  ]})
+ ]})});
+}

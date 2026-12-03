@@ -1,0 +1,19 @@
+function fillShopPublicLandlines(numbers){
+  const list=$('#shopPublicLandlines');
+  list.replaceChildren();
+  for(const number of numbers?.length?numbers:[''])addShopPublicLandline(number);
+  $('#addShopPublicLandline').disabled=list.children.length>=20;
+}
+function addShopPublicLandline(number){
+  const list=$('#shopPublicLandlines'),add=$('#addShopPublicLandline');
+  if(list.children.length>=20)return;
+  const row=document.createElement('div'),input=document.createElement('input'),remove=document.createElement('button');
+  row.style.cssText='display:flex;align-items:center;gap:8px;margin-block:8px';
+  input.type='tel';input.dir='ltr';input.inputMode='tel';input.maxLength=40;
+  input.placeholder='۰۲۱۱۲۳۴۵۶۷۸';input.setAttribute('aria-label','تلفن ثابت');input.dataset.publicLandline='';input.value=number;
+  remove.type='button';remove.className='secondary';remove.textContent='حذف';
+  remove.addEventListener('click',()=>{row.remove();add.disabled=false});
+  row.append(input,remove);list.append(row);add.disabled=list.children.length>=20;
+  return input;
+}
+$('#addShopPublicLandline').addEventListener('click',()=>addShopPublicLandline('')?.focus());

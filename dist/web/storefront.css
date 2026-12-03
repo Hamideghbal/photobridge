@@ -56,3 +56,8 @@ main{width:100%;margin:0 auto;padding:24px 24px 40px}.storeIntro{display:flex;ga
 .publicStorefront .saleItemPrice .pbSalePriceNew{color:#12865b!important;font-weight:900!important;font-size:calc(14px * var(--site-scale,1))!important}
 .publicStorefront .saleItemPrice .pbSalePriceOld{color:#98a2b3!important;font-weight:500!important;font-size:calc(10px * var(--site-scale,1))!important;text-decoration:line-through!important}
 .publicStorefront .frameDiscountBadge{display:none!important}
+
+.business-contact-links{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.business-contact-links a{line-height:1.55;white-space:nowrap}
+
+/* PB1364 softer blue shadows */

@@ -13,7 +13,7 @@ test('R2140: authoritative lab name scopes editorial design and preserves contac
  const html=renderLabPage(target,saved,'https://photobridge.ir',{hostname:'target.example',preview:true}).html;
  assert.match(html,/data-lab-theme="mosbat-one"/);assert.match(html,/صحافی در کارگاه خودمان/);assert.match(html,/۳۰/);
  assert.doesNotMatch(html,/<span class="sample-label"[^>]*>تصویر نمایشی<\/span>/);
- assert.match(html,/href="\/walkin\/mosbat-test"/);assert.match(html,/href="https:\/\/photobridge.ir\/photographer"/);
+ assert.match(html,/href="\/walkin\/mosbat-test\?returnTo=%2F"/);assert.match(html,/href="https:\/\/photobridge.ir\/photographer"/);
  assert.match(html,/عکس واقعی کارگاه مثبت یک نیستند/);assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
  const article=renderLabPage(target,saved,'https://photobridge.ir',{pathname:'/about'}).html;assert.match(article,/id="binding"/);
  const generic=renderLabPage(other,{displayName:'مثبت یک'},'https://photobridge.ir').html;

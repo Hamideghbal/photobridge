@@ -7,7 +7,9 @@ test('R2174 old header generator skips both tariff action rows and preserves oth
  const changed=patchLegacyTariffHeader(source);
  const start=changed.indexOf('function buttonSource(root){'),end=changed.indexOf('function clear(root)',start);
  assert(start>=0&&end>start);
- const select=new Function(changed.slice(start,end)+';return buttonSource')();
+ // The production build has already applied R1425; supply its external
+ // customer-nav helper and browser location to the isolated function.
+ const select=new Function('pb1425CustomersSource','location',changed.slice(start,end)+';return buttonSource')((root,native)=>native,{pathname:'/lab/settings/prices',hash:''});
  for(const kind of ['labPrintPricingCard','walkinPricingCard']){
   const root={querySelector:s=>s.includes('.'+kind+'>.panelHead>.pb2173TariffActions')?{}:s==='.labPrintPricingCard>.panelHead'?{}:null};
   assert.equal(select(root),null);

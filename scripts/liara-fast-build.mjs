@@ -1721,3 +1721,5 @@ await deployStep('./enable-r2167-lab-tariff-extras.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2177-independent-tariff-header.mjs'],{stdio:'inherit'});
 await deployStep('./enable-r2176-archive-live.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2176-archive-live.cjs'],{stdio:'inherit'});
+await deployStep('./enable-r2178-mobile-archive.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2178-mobile-archive.cjs'],{stdio:'inherit'});

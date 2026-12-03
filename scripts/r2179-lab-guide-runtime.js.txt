@@ -1,0 +1,41 @@
+  function pb2179GuideTargets(path,root){
+    const visible=n=>!!(n&&n.getClientRects().length&&getComputedStyle(n).display!=='none'&&getComputedStyle(n).visibility!=='hidden'&&n.getBoundingClientRect().height>0);
+    const second=[...root.querySelectorAll('.pb1148SecondaryHeader')].find(visible);
+    const third=[...root.querySelectorAll('.pb1372ThirdHeader')].find(visible);
+    const targets=[];
+    if(/^\/lab\/settings\/(?:customers|walkin)(?:\/|$)/.test(path)){
+      const row=third?._kind==='customers'?third:second;if(row)targets.push(['lab-cooperation',row]);
+    }
+    if(/^\/lab\/settings\/(?:prices|walkin-prices|album|payment|wallet|subscription)(?:\/|$)/.test(path)||path==='/lab/wallet'){
+      if(second)targets.push(['lab-tariffs',second]);
+      if(/^\/lab\/settings\/album(?:\/|$)/.test(path)&&third?._kind==='album')targets.push(['lab-album-settings',third]);
+    }
+    return targets;
+  }
+  function pb2179MountLabGuides(){
+    const root=document.querySelector('.labRoleWorkspace');
+    const targets=root&&/^\/lab(?:\/|$)/.test(location.pathname)?pb2179GuideTargets(location.pathname,root):[];
+    document.querySelectorAll('.pb2179LabGuide').forEach(button=>{if(!targets.some(([kind,row])=>button.dataset.pb2179Guide===kind&&button.parentElement===row))button.remove()});
+    const names={'lab-cooperation':'عکاسان و همکاری','lab-tariffs':'مالی و تعرفه‌ها','lab-album-settings':'تنظیمات آلبوم'};
+    for(const [kind,row] of targets){
+      if(row.querySelector('[data-pb2179-guide="'+kind+'"]'))continue;
+      const button=document.createElement('button');button.type='button';button.className='pb2179LabGuide';button.dataset.pb2179Guide=kind;
+      button.title='آموزش ویدیویی '+names[kind];button.setAttribute('aria-label',button.title);
+      button.textContent='▶ آموزش';row.append(button);
+    }
+  }
+  function pb2179LinkEditor(slot,guide,status,actions,refresh){
+      const url=document.createElement('input');url.type='url';url.placeholder='https://...';url.value=guide?.externalUrl||'';url.setAttribute('aria-label','لینک ویدیو '+slot.title);url.dir='ltr';url.className='pb2179GuideUrl';
+      const save=document.createElement('button');save.type='button';save.textContent='ذخیره لینک';save.className='pb2179SaveLink';
+      save.onclick=async()=>{save.disabled=true;try{const value=url.value.trim();if(value){const parsed=new URL(value);if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw Error('invalid_video_url')}const data=await request('/api/admin/video-guides');const current=await ensureSlotGuide(slot,data.guides||[]);await request('/api/admin/video-guides/'+encodeURIComponent(current.id),{method:'PATCH',body:JSON.stringify({externalUrl:value||null})});publicCache={at:0,guides:[]};await refresh()}catch{status.textContent='ثبت لینک انجام نشد؛ آدرس معتبر HTTPS وارد کنید.'}finally{save.disabled=false}};
+      actions.append(url,save);
+  }
+  window.addEventListener('click',event=>{
+    const button=event.target?.closest?.('button[data-pb2179-guide]');
+    if(!button||!button.isConnected||!/^\/lab(?:\/|$)/.test(location.pathname))return;
+    const kind=button.dataset.pb2179Guide;if(!['lab-cooperation','lab-tariffs','lab-album-settings'].includes(kind))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(button.dataset.pbGuideOpening==='1')return;button.dataset.pbGuideOpening='1';
+    publicCache={at:0,guides:[]};
+    void openContextGuide(kind,button).finally(()=>{delete button.dataset.pbGuideOpening});
+  },true);

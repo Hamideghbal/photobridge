@@ -1723,3 +1723,5 @@ await deployStep('./enable-r2176-archive-live.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2176-archive-live.cjs'],{stdio:'inherit'});
 await deployStep('./enable-r2178-mobile-archive.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2178-mobile-archive.cjs'],{stdio:'inherit'});
+await deployStep('./enable-r2179-lab-guide-archive.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2179-lab-guide-archive.cjs'],{stdio:'inherit'});

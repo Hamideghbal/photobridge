@@ -15,13 +15,16 @@ export function patch2186Portal(s){
  const anchor='async function loadFullLedger(force=false){';
  if(s.split(anchor).length!==2)throw Error('R2186 ledger anchor missing');
  s=s.replace(anchor,()=>anchor+'\n    if(window.pb2186?.active())return window.pb2186.loadLedger(force);');
+ const pickerAnchor='  function mountFinancePickers(){';
+ if(s.split(pickerAnchor).length!==2)throw Error('R2190 finance picker anchor missing');
+ s=s.replace(pickerAnchor,()=> '  window.pb2186EnhanceFinanceSelect=enhanceSelect;\n'+pickerAnchor);
  const end=s.lastIndexOf('</body>');if(end<0)throw Error('R2186 portal body missing');
  const css=fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.css','utf8'),js=fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.js','utf8');
  const legacy=fs.readFileSync('dist/web/photobridge-r1442-store-finance.js','utf8');
  const legacyCss=fs.readFileSync('dist/web/photobridge-r1442-store-finance.css','utf8');
  if(/<\/script/i.test(js+legacy)||/<\/style/i.test(css+legacyCss))throw Error('R2187 unsafe inline asset');
  const inline='<style id="pb2189EquipmentFinanceBaseStyle">'+legacyCss+'</style><script id="pb2189EquipmentFinanceBootstrap">'+legacy+'</script><style id="pb2187EquipmentFinanceStyle">'+css+'</style><script id="pb2187EquipmentFinanceRuntime">'+js+'</script>';
- return s.slice(0,end).replaceAll('photobridge-r1442-store-finance.js?v=r1442','photobridge-r1442-store-finance.js?v=r1442&r2187')+'<link rel="stylesheet" href="/photobridge-r2186-equipment-finance.css?v=r2186&r2189"><script defer src="/photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2189"></script>'+inline+s.slice(end);
+ return s.slice(0,end).replaceAll('photobridge-r1442-store-finance.js?v=r1442','photobridge-r1442-store-finance.js?v=r1442&r2187')+'<link rel="stylesheet" href="/photobridge-r2186-equipment-finance.css?v=r2186&r2190"><script defer src="/photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2190"></script>'+inline+s.slice(end);
 }
 function write(file,content){
  const bytes=Buffer.from(content);fs.writeFileSync(file,bytes);

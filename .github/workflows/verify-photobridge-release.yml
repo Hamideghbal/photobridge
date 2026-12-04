@@ -364,13 +364,13 @@ jobs:
             try{
               const portal=await get('/rental/sales');
               if(portal.revision!==expected)throw Error('Live revision '+portal.revision+'; expected '+expected);
-              // R2187: verify the exact equipment finance route before unrelated live checks.
+              // Verify the exact equipment finance route before unrelated live checks.
               const finance=await get('/rental/accounting');
-              if(finance.revision!==expected||!finance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!finance.text.includes('id="pb2187EquipmentFinanceStyle"')||!finance.text.includes('id="pb2189EquipmentFinanceBootstrap"')||!finance.text.includes('photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2189'))throw Error('Live equipment finance R2189 portal missing or stale');
-              const financeJs=await get('/photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2189'),financeCss=await get('/photobridge-r2186-equipment-finance.css?v=r2186&r2189');
-              if(!financeJs.text.includes('const equipmentCategory=')||!financeJs.text.includes('window.pb2186={active,equipmentCategory,schedule')||!financeJs.text.includes('ثبت دریافت از عکاسی')||!financeCss.text.includes('.pb2189FinanceDialog'))throw Error('Live equipment finance R2189 assets missing or stale');
-              const desktopFinance=await get('/desktop-ui/equipment-rental-portal.html?check=r2189');
-              if(!desktopFinance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!desktopFinance.text.includes('id="pb2187EquipmentFinanceStyle"')||!desktopFinance.text.includes('id="pb2189EquipmentFinanceBootstrap"'))throw Error('Live Windows equipment finance portal is stale');
+              if(finance.revision!==expected||!finance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!finance.text.includes('id="pb2187EquipmentFinanceStyle"')||!finance.text.includes('id="pb2189EquipmentFinanceBootstrap"')||!finance.text.includes('photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2190'))throw Error('Live equipment finance R2190 portal missing or stale');
+              const financeJs=await get('/photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2190'),financeCss=await get('/photobridge-r2186-equipment-finance.css?v=r2186&r2190');
+              if(!financeJs.text.includes('const equipmentCategory=')||!financeJs.text.includes('window.pb2186={active,equipmentCategory,schedule')||!financeJs.text.includes('/api/rental/accounting/invoice-payment')||!financeCss.text.includes('.pb2189FinanceDialog'))throw Error('Live equipment finance R2190 assets missing or stale');
+              const desktopFinance=await get('/desktop-ui/equipment-rental-portal.html?check=r2190');
+              if(!desktopFinance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!desktopFinance.text.includes('id="pb2187EquipmentFinanceStyle"')||!desktopFinance.text.includes('id="pb2189EquipmentFinanceBootstrap"')||!desktopFinance.text.includes('pb2186EnhanceFinanceSelect=enhanceSelect'))throw Error('Live Windows equipment finance portal is stale');
               console.log('LIVE EQUIPMENT FINANCE VERIFIED: '+expected+'; actual accounting route, inline assets, external assets and Windows portal present.');
               const buyer=await get('/equipment-rental/book');
               // The Liara fast-build legitimately rewrites frame-owner r1207 to

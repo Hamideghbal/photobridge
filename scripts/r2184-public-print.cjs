@@ -34,7 +34,8 @@ function patchPublicPrintUi(source, helpers) {
         'printSizeId:Z.sizeId==="__custom__"?null:Z.sizeId,customSize:Z.sizeId==="__custom__"?Z.customSize:undefined,printType:Z.printType');
     panel = once(panel, 'withoutPrint:!!(Z.withoutPrint&&(Z.chassis||Z.frame)),', '');
     panel = region(panel, 'e.jsxs("header",{className:"walkinPublicHead"', 'e.jsx("button",{className:"walkinPickButton primary"', () =>
-        'e.jsx(PB2184WalkinHeader,{brand:pb2184Brand,title:"انتخاب عکس‌ها"}),e.jsx("button",{type:"button",className:"secondary",disabled:p,onClick:()=>pb2184SetContact(true),children:"ویرایش نام و موبایل"}),');
+        'e.jsx(PB2184WalkinHeader,{brand:pb2184Brand,title:"انتخاب عکس‌ها"}),e.jsxs("div",{className:"pb2184WalkinActions",children:[e.jsx("button",{type:"button",className:"secondary pb2184WalkinEdit",disabled:p,onClick:()=>pb2184SetContact(true),children:"ویرایش نام و موبایل"}),');
+    panel = once(panel, 'children:"＋ انتخاب عکس"}),e.jsx("input",{ref:T', 'children:"＋ انتخاب عکس"})]}),e.jsx("input",{ref:T');
     panel = once(panel, 'v=js(ae),$=me.state', 'v=pb2184PaperOptions(me),$=me.state');
     panel = once(panel, '...a.prices.map(re=>({value:re.id,label:re.label}))],onChange:re=>C(me.id,re)',
         '...a.prices.map(re=>({value:re.id,label:re.label})),{value:"__custom__",label:me.customSize?"سایز دلخواه · "+me.customSize.label:"سایز دلخواه"}],disabled:p,onChange:re=>C(me.id,re)');

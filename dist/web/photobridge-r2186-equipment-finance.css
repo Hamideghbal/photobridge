@@ -68,3 +68,5 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2186Deta
 }
 
 #pb2186Receipts .pb2186Correction{background:#fffaf0;color:#a84914;border-color:#ffc56b;margin-inline-start:5px}
+
+body:not(.pb2186Equipment) :is(#pb2186Receipts,#pb2186Statement,#pb2186ReceiptFrom,#pb2186ReceiptTo,[data-r2186-range],.pb2186Left){display:none!important}

@@ -21,14 +21,16 @@ test('final portal includes new scoped assets and the desktop manifest contains 
  const p=read('dist/api/equipment-rental-portal.html'),s=read('dist/api/server.js'),helper=read('scripts/r2186-equipment-receipts-server.js.txt');
  assert.equal(patch2186Portal(p),p);assert.equal(patch2186Server(s,helper),s);
  assert.equal(p.split('photobridge-r2186-equipment-finance.js?v=r2186').length,2);
+ assert(p.includes('id="pb2187EquipmentFinanceRuntime"'));assert(p.includes('id="pb2187EquipmentFinanceStyle"'));
+ assert(p.includes('photobridge-r1442-store-finance.js?v=r1442&r2187'));
  const manifest=JSON.parse(read('dist/web/desktop-ui/manifest.json'));
  for(const name of ['photobridge-r2186-equipment-finance.js','photobridge-r2186-equipment-finance.css','equipment-rental-portal.html'])assert(manifest.files.some(x=>x.name===name),name);
  assert.match(helper,/e\.shop_id=\$1/);assert.match(helper,/document_type='receipt'/);assert.match(helper,/FOR UPDATE/);assert.match(helper,/receipt_correction_of/);assert.match(helper,/row\.booking_id\|\|row\.manual_invoice_id/);
  assert.match(read('dist/web/photobridge-r2186-equipment-finance.css'),/repeat\(4,minmax\(0,1fr\)\)/);
 });
 test('receipt list and mark API require a valid shop, apply scoped date filters and reject cross-shop ids',async()=>{
- const calls=[],id='11111111-1111-4111-8111-111111111111',shopId='22222222-2222-4222-8222-222222222222';let allowed=true,found=true;
- const ctx=vm.createContext({equipmentRentalCurrentShop:async()=>allowed?{id:shopId,business_category:'equipment_rental_sale'}:null,pb2180EnsureSchema:async()=>{},ensureExternalAccountingMarksSchema:async()=>{},equipmentRentalDate:v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null,pool:{query:async(sql,args)=>{calls.push({sql,args});return {rows:[],rowCount:found?1:0}}},bodyJson:async()=>({recorded:true}),audit:async()=>{},sendJson:(r,status,value)=>{r.status=status;r.value=value}});
+ const calls=[],id='11111111-1111-4111-8111-111111111111',shopId='22222222-2222-4222-8222-222222222222';let allowed=true,found=true,category='equipment_rental_sale';
+ const ctx=vm.createContext({equipmentRentalCurrentShop:async()=>allowed?{id:shopId,business_category:category}:null,pb2180EnsureSchema:async()=>{},ensureExternalAccountingMarksSchema:async()=>{},equipmentRentalDate:v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null,pool:{query:async(sql,args)=>{calls.push({sql,args});return {rows:[],rowCount:found?1:0}}},bodyJson:async()=>({recorded:true}),audit:async()=>{},sendJson:(r,status,value)=>{r.status=status;r.value=value}});
  vm.runInContext(read('scripts/r2186-equipment-receipts-server.js.txt'),ctx);
  const run=async(method,path)=>{const res={};await ctx.pb2186ReceiptsRoute({method},res,new URL('https://test'+path),{userId:'actor'});return res};
  const root='/api/rental/accounting/receipts';
@@ -39,5 +41,7 @@ test('receipt list and mark API require a valid shop, apply scoped date filters 
  found=false;assert.equal((await run('POST',root+'/'+id+'/mark')).status,404);
  found=true;assert.equal((await run('POST',root+'/'+id+'/mark')).status,200);
  assert(calls.some(x=>x.sql.includes("VALUES('rental',$1,'receipt'")&&x.args[0]===shopId));
+ for(const value of ['equipment_rental','equipment_sale','']){category=value;assert.equal((await run('GET',root)).status,200)}
+ category='frame_chassis';assert.equal((await run('GET',root)).status,403);
  allowed=false;assert.equal((await run('GET',root)).status,403);
 });

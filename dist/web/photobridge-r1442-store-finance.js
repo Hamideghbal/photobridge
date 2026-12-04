@@ -20,6 +20,7 @@ function mount(){queued=false;const root=q('#accounting'),tabs=q('#pb856FinanceH
  show(overview,active==='debtors');show(bar,active!=='debtors');all('[data-pb1442-mode]',bar).forEach(n=>show(n,n.dataset.pb1442Mode===active));
  const edge=Math.ceil(Math.max(0,...all('body>header.top,#rentalDesktopPrimaryNav,#rentalHeaderFilterHost').filter(visible).map(n=>n.getBoundingClientRect().bottom)));if(edge>0&&edge<innerHeight-80){const value=edge+'px';if(bar.style.getPropertyValue('--pb1442-top')!==value)bar.style.setProperty('--pb1442-top',value)}
  root.style.setProperty('--pb1442-space',active==='debtors'?'0px':'62px');
+ window.pb2186?.schedule();
 }
 function schedule(){if(!queued){queued=true;requestAnimationFrame(mount)}}
 function start(){const root=q('#accounting');if(!root)return;new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});addEventListener('resize',schedule);addEventListener('popstate',schedule);document.addEventListener('click',schedule);if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(schedule);all('body>header.top,#rentalDesktopPrimaryNav,#rentalHeaderFilterHost').forEach(n=>observer.observe(n))}schedule()}

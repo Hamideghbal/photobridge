@@ -118,5 +118,10 @@ test('public walk-in header and empty or populated photo toolbar use responsive 
     assert.match(css,/grid-template-columns:64px minmax\(0,1fr\) 44px/);
     assert.match(css,/\.pb2184WalkinClose\{position:static!important/);
     assert.match(css,/grid-template-columns:52px minmax\(0,1fr\) 44px/);
-    assert.match(read('dist/web/index.html'),/walkinLayout=r2184b/);
+    const html=read('dist/web/index.html');
+    assert.match(html,/walkinLayout=r2185/);
+    assert.match(html,/<link rel="stylesheet" href="\/photobridge-public-print-r2185\.css\?v=r2185">/);
+    const delivered=read('dist/web/photobridge-public-print-r2185.css');
+    assert.match(delivered,/\.pb2184WalkinHeading\{text-align:center!important/);
+    assert.match(delivered,/button\.pb2184WalkinEdit\{[^}]*background:#eef3ff!important/);
 });

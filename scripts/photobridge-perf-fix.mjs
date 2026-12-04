@@ -13,7 +13,18 @@ let oldHtml,oldServer;
 function ok(v,m){if(!v)throw new Error('PB_PERF_FIX_V1 '+m)}
 function asset(u){const relative=decodeURIComponent(u.split(/[?#]/)[0]).replace(/^\/+/,'');const p=path.resolve(web,relative);ok(p.startsWith(web+path.sep),'unsafe asset '+u);return p}
 function adjusted(u,from){if(/^(\/|#|data:|https?:|\/\/)/i.test(u))return u;const m=u.match(/^([^?#]*)(.*)$/);return path.posix.normalize(path.posix.join(path.posix.dirname('/'+path.relative(web,from).split(path.sep).join('/')),m[1]))+m[2]}
-function zipped(p){if(!fs.existsSync(p)||!/\.(js|css|html)$/i.test(p))return;const bytes=fs.readFileSync(p);if(bytes.length<256||bytes.length>16000000)return;fs.writeFileSync(p+'.gz',zlib.gzipSync(bytes,{level:bytes.length>256*1024?9:4}));fs.writeFileSync(p+'.br',zlib.brotliCompressSync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:bytes.length>256*1024?11:4}}))}
+// Every input is immutable during this compression pass. Avoid compressing
+// the same bundle through both the HTML links and the asset tree.
+const zippedPaths=new Set();
+function zipped(p){
+ p=path.resolve(p);
+ if(zippedPaths.has(p)||!fs.existsSync(p)||!/\.(js|css|html)$/i.test(p))return;
+ const bytes=fs.readFileSync(p);
+ if(bytes.length<256||bytes.length>16000000)return;
+ fs.writeFileSync(p+'.gz',zlib.gzipSync(bytes,{level:bytes.length>256*1024?6:4}));
+ fs.writeFileSync(p+'.br',zlib.brotliCompressSync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:bytes.length>256*1024?6:4}}));
+ zippedPaths.add(p);
+}
 function zipAssetTree(dir){
  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
   const file=path.join(dir,entry.name);

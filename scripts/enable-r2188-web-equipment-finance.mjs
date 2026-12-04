@@ -19,7 +19,7 @@ export function webRuntime(s){
  const on=!!(root.classList.contains('active')&&document.body.classList.contains('rentalAppReady'));
  const mode=on&&!payments.hidden&&payments.classList.contains('active')?'payments':on&&!ledger.hidden&&ledger.classList.contains('active')?'ledger':'';
  const shown=!!mode;
- document.body.classList.toggle('pb2188WebActive',shown);document.body.classList.toggle('pb2186Equipment',shown);
+ for(const name of ['pb2188WebActive','pb2186Equipment'])if(document.body.classList.contains(name)!==shown)document.body.classList.toggle(name,shown);
  if(bar.hidden===shown)bar.hidden=!shown;
  all('[data-pb1442-mode]',bar).forEach(n=>{const hidden=n.dataset.pb1442Mode!==mode;if(n.hidden!==hidden)n.hidden=hidden});
  if(!shown){was='';return}
@@ -43,9 +43,10 @@ export function webRuntime(s){
 `;
  s=s.slice(0,a)+code+s.slice(b);
  s=s.replaceAll('pb1442PaymentCustomer','pb2188PaymentCustomer').replaceAll('accountingLedgerPhotographer','pb2188LedgerCustomer').replaceAll('pb856AccountingFrom','pb2188LedgerFrom').replaceAll('pb856AccountingTo','pb2188LedgerTo');
- s=s.replace("if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}","if(!active()){document.body.classList.remove('pb2186Equipment','pb2188WebActive');const bar=q('#pb2188WebBar');if(bar&&!bar.hidden)bar.hidden=true;was='';return}");
+ s=s.replace("if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}","if(!active()){for(const name of ['pb2186Equipment','pb2188WebActive'])if(document.body.classList.contains(name))document.body.classList.remove(name);const bar=q('#pb2188WebBar');if(bar&&!bar.hidden)bar.hidden=true;was='';return}");
  // Only active web finance should render; do not intercept legacy invoice or frame views.
  s=s.replace("if(!uid){++ledgerToken;ledgerCache=null;ledgerKey='';h.innerHTML='<div class=\"pb2186Empty\">برای مشاهده حساب معین، عکاس را انتخاب کنید.</div>';return}","if(!uid){++ledgerToken;ledgerCache=null;ledgerKey='';if(h.innerHTML)h.innerHTML='';return}");
+ s=s.replace("host=q('[data-pb1442-mode=\"'+which+'\"]')", "host=q('#pb2188WebBar [data-pb1442-mode=\"'+which+'\"]')");
  s=s.replace("window.addEventListener('pageshow',schedule);","window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);");
  s=s.replace("if(e.target.id==='pb2188LedgerCustomer')void loadLedger()","if(e.target.id==='pb2188LedgerCustomer'){schedule();void loadLedger()}");
  // Invoice rows may lack photographer_id: resolve using the authoritative mobile as in R2180.

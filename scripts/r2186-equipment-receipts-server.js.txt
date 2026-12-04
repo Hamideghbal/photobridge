@@ -16,7 +16,7 @@ async function pb2186ReceiptsRoute(req,res,url,a){
  await ensureExternalAccountingMarksSchema();
  await pb2186EnsureCorrectionSchema();
  const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
- const predicate="(e.entry_type='payment' OR (e.entry_type='adjustment_credit' AND coalesce(e.description,'') LIKE 'تخفیف%'))";
+ const predicate="(e.entry_type='payment' OR e.receipt_correction_of IS NOT NULL OR (e.entry_type='adjustment_credit' AND coalesce(e.description,'') LIKE 'تخفیف%'))";
  if(req.method==='GET'&&url.pathname===root){
   const uid=String(url.searchParams.get('photographerId')||''),from=url.searchParams.get('from')||'',to=url.searchParams.get('to')||'';
   if(uid&&!uuid(uid)||from&&!equipmentRentalDate(from)||to&&!equipmentRentalDate(to)||from&&to&&from>to)return reply(400,{error:'invalid_receipt_filter'});

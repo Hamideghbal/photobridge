@@ -12,12 +12,12 @@ function pb2184WalkinReturnLocation(){
 
 function PB2184WalkinHeader({brand,title,description}){
  const name=brand?.name||"سفارش چاپ عکس";
- return e.jsxs("header",{className:"walkinPublicHead",style:{position:"relative",paddingInlineEnd:42},children:[
+ return e.jsxs("header",{className:"walkinPublicHead pb2184WalkinHead",dir:"rtl",children:[
   brand?.logo
-   ?e.jsx("img",{className:"pb2184WalkinLogo",src:brand.logo,alt:"لوگوی "+name,width:46,height:46,style:{objectFit:"contain",flex:"0 0 46px"}})
-   :e.jsx("span",{className:"pb2184WalkinInitial","aria-hidden":"true",style:{width:46,height:46,display:"grid",placeItems:"center",fontWeight:700,borderRadius:12,background:"#eef2f8",flex:"0 0 46px"},children:name.trim().slice(0,1)}),
-  e.jsxs("div",{children:[e.jsx("h1",{children:title||name}),title&&e.jsx("small",{children:name}),description&&e.jsx("p",{children:description})]}),
-  e.jsx("a",{className:"pb2184WalkinClose",href:pb2184WalkinReturnLocation(),"aria-label":"بستن سفارش و بازگشت به سایت",style:{position:"absolute",top:0,insetInlineEnd:0,width:32,height:32,display:"grid",placeItems:"center",borderRadius:8,border:"1px solid #d5deed",background:"#fff",color:"#36506f",fontSize:20,textDecoration:"none"},children:"×"})
+   ?e.jsx("img",{className:"pb2184WalkinLogo",src:brand.logo,alt:"لوگوی "+name,width:64,height:64})
+   :e.jsx("span",{className:"pb2184WalkinInitial","aria-hidden":"true",children:name.trim().slice(0,1)}),
+  e.jsxs("div",{className:"pb2184WalkinHeading",children:[e.jsx("h1",{children:title||name}),title&&e.jsx("small",{children:name}),description&&e.jsx("p",{children:description})]}),
+  e.jsx("a",{className:"pb2184WalkinClose",href:pb2184WalkinReturnLocation(),"aria-label":"بستن سفارش و بازگشت به سایت",children:"×"})
  ]});
 }
 

@@ -25,7 +25,7 @@ async function loadReceipts(append=false){
  const key=query.toString();if(append&&key!==receiptKey)return;
  const token=++receiptToken;query.set('offset',String(append?receiptRows.length:0));
  if(!append){receiptRows=[];receiptMore=false;h.innerHTML='<div class="pb2186Empty" role="status">در حال دریافت اطلاعات…</div>'}else q('#pb2186More')?.setAttribute('disabled','');
- try{const r=await api('/api/rental/accounting/receipts?'+query);if(token!==receiptToken||!active())return;receiptKey=key;receiptRows=append?[...receiptRows,...r.entries]:r.entries;receiptMore=!!r.hasMore;renderReceipts()}
+ try{const r=await api('/api/rental/accounting/receipts?'+query);if(token!==receiptToken||!active()||shopKey!==String(data.shop.id||''))return;receiptKey=key;receiptRows=append?[...receiptRows,...r.entries]:r.entries;receiptMore=!!r.hasMore;renderReceipts()}
  catch(e){if(token===receiptToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>'}
 }
 function selectRange(which,mode){
@@ -74,7 +74,7 @@ async function loadLedger(force=false){
  if(!force&&ledgerKey===key&&ledgerCache){ledgerRender();return}
  if(!force&&ledgerPending?.key===key)return ledgerPending.promise;
  const token=++ledgerToken;ledgerCache=null;h.innerHTML='<div class="pb2186Empty">در حال دریافت حساب معین…</div>';
- const promise=(async()=>{try{const r=await api('/api/rental/accounting/ledger?'+query);if(token!==ledgerToken||!active())return;ledgerCache={uid,rows:r.entries||[],openingBalance:r.openingBalance};ledgerKey=key;if(ledgerCache.rows.length>=5000){ledgerCache=null;ledgerKey='';h.innerHTML='<p class="pb2186Empty">برای مشاهده مانده دقیق و جلوگیری از گزارش ناقص، بازه تاریخ کوتاه‌تری انتخاب کنید.</p>';return}ledgerRender()}
+ const promise=(async()=>{try{const r=await api('/api/rental/accounting/ledger?'+query);if(token!==ledgerToken||!active()||shopKey!==String(data.shop.id||''))return;ledgerCache={uid,rows:r.entries||[],openingBalance:r.openingBalance};ledgerKey=key;if(ledgerCache.rows.length>=5000){ledgerCache=null;ledgerKey='';h.innerHTML='<p class="pb2186Empty">برای مشاهده مانده دقیق و جلوگیری از گزارش ناقص، بازه تاریخ کوتاه‌تری انتخاب کنید.</p>';return}ledgerRender()}
  catch(e){if(token===ledgerToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت حساب معین انجام نشد. <button type="button" id="pb2186LedgerRetry">تلاش مجدد</button></div>'}finally{if(ledgerPending?.token===token)ledgerPending=null}})();
  ledgerPending={key,token,promise};return promise;
 }
@@ -108,8 +108,11 @@ function openEntry(kind){
  finally{busy=false}
  };d.showModal();
 }
+let shopKey='';
 function mount(){
- scheduled=false;if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
+ scheduled=false;const nextShop=active()?String(data.shop.id||''):'';
+ if(nextShop!==shopKey){shopKey=nextShop;++receiptToken;++ledgerToken;receiptRows=[];receiptKey='';receiptMore=false;ledgerCache=null;ledgerKey='';ledgerPending=null;was='';lastData=null;if(receiptHost())receiptHost().innerHTML='';if(q('#pb2186Statement'))q('#pb2186Statement').innerHTML='';if(q('#pb1442PaymentCustomer'))q('#pb1442PaymentCustomer').value='';if(q('#accountingLedgerPhotographer'))q('#accountingLedgerPhotographer').value='';all('.pb2186EntryDialog').forEach(d=>d.close());q('#pb2186PrintFrame')?.remove()}
+ if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
  const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
  if(!document.body.classList.contains('pb2186Equipment'))document.body.classList.add('pb2186Equipment');
  const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar);if(!p||!l)return;
@@ -127,7 +130,7 @@ function mount(){
 }
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(mount)}}
 document.addEventListener('click',async e=>{
- if(!active())return;const b=e.target.closest('button');if(!b)return;
+ if(!active()||shopKey!==String(data.shop.id||''))return;const b=e.target.closest('button');if(!b)return;
  if(b.matches('[data-r2186-range]')){selectRange(b.closest('[data-pb1442-mode]').dataset.pb1442Mode,b.dataset.r2186Range);return}
  if(b.id==='pb2186Payment'||b.id==='pb2186Discount'){openEntry(b.id==='pb2186Discount'?'discount':'payment');return}
  if(b.id==='pb2186More'||b.id==='pb2186Retry'){void loadReceipts(b.id==='pb2186More');return}

@@ -16,7 +16,10 @@ export function patch2186Portal(s){
  if(s.split(anchor).length!==2)throw Error('R2186 ledger anchor missing');
  s=s.replace(anchor,()=>anchor+'\n    if(window.pb2186?.active())return window.pb2186.loadLedger(force);');
  const end=s.lastIndexOf('</body>');if(end<0)throw Error('R2186 portal body missing');
- return s.slice(0,end)+'<link rel="stylesheet" href="/photobridge-r2186-equipment-finance.css?v=r2186"><script defer src="/photobridge-r2186-equipment-finance.js?v=r2186"></script>'+s.slice(end);
+ const css=fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.css','utf8'),js=fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.js','utf8');
+ if(/<\/script/i.test(js)||/<\/style/i.test(css))throw Error('R2187 unsafe inline asset');
+ const inline='<style id="pb2187EquipmentFinanceStyle">'+css+'</style><script id="pb2187EquipmentFinanceRuntime">'+js+'</script>';
+ return s.slice(0,end).replaceAll('photobridge-r1442-store-finance.js?v=r1442','photobridge-r1442-store-finance.js?v=r1442&r2187')+'<link rel="stylesheet" href="/photobridge-r2186-equipment-finance.css?v=r2186&r2187"><script defer src="/photobridge-r2186-equipment-finance.js?v=r2186&r2187"></script>'+inline+s.slice(end);
 }
 function write(file,content){
  const bytes=Buffer.from(content);fs.writeFileSync(file,bytes);

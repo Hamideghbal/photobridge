@@ -1,0 +1,130 @@
+/* R2186 equipment receipts / statement: uses the existing shop ledger, never Lab financial data. */
+(()=>{
+'use strict';
+const q=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
+const active=()=>typeof data!=='undefined'&&data?.shop?.business_category==='equipment_rental_sale';
+const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const num=v=>Number(v||0),cash=v=>num(v).toLocaleString('fa-IR'),balance=v=>num(v)===0?'تسویه':cash(Math.abs(num(v)))+(num(v)>0?' بدهکار':' بستانکار');
+const methods={cash:'نقدی',card:'کارت‌خوان',cheque:'چک',transfer:'کارت‌به‌کارت / انتقال بانکی',other:'سایر'};
+const date=(v)=>{if(!v)return '—';const s=String(v).slice(0,10);return typeof isoToJalaliInput==='function'?isoToJalaliInput(s)||'—':s};
+const people=()=>{const m=new Map();for(const p of [...(data?.photographers||[]),...(accountingData?.balances||[])])if(p.user_id&&p.active!==false)m.set(String(p.user_id),{...m.get(String(p.user_id)),...p});return [...m.values()]};
+const getPerson=id=>people().find(p=>String(p.user_id)===String(id));
+const options=(id,allPeople=false)=>(allPeople?'<option value="">همه عکاسی‌ها</option>':'<option value="">انتخاب عکاس</option>')+people().map(p=>'<option value="'+esc(p.user_id)+'"'+(String(p.user_id)===String(id)?' selected':'')+'>'+esc(p.name||p.mobile||'عکاس')+'</option>').join('');
+const btn=(id,label,cls='')=>'<button type="button" id="'+id+'" class="'+cls+'">'+label+'</button>';
+const day=id=>{const el=q('#'+id);return el?.value?jalaliInputToIso(el.value):''};
+const today=()=>pbR17TehranIsoDate();
+function setDate(id,iso){const n=q('#'+id);if(n)n.value=iso?isoToJalaliInput(iso):''}
+function markActive(host,mode){all('[data-r2186-range]',host).forEach(b=>b.classList.toggle('pb2186Selected',b.dataset.r2186Range===mode))}
+let receiptRows=[],receiptToken=0,receiptKey='',receiptMore=false,receiptRange={from:'',to:'',mode:'all'},ledgerRange={from:'',to:'',mode:'all'},details=false,was='',scheduled=false,lastData=null;
+const receiptHost=()=>q('#pb2186Receipts');
+function receiptMarkup(rows){return '<div class="pb2186TableWrap"><table class="pb2186ReceiptTable"><thead><tr><th>عکاس / شرح</th><th>تاریخ</th><th>روش دریافت</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.photographer_name||r.photographer_mobile||'بدون عکاس')+'</b><small>'+esc(r.description||'—')+'</small></td><td>'+esc(date(r.receipt_day||r.entry_date))+'</td><td>'+esc(r.entry_type==='adjustment_credit'?'تخفیف':methods[r.payment_method]||'—')+'</td><td><b>'+cash(r.amount)+'</b></td><td><button type="button" class="pb2186Mark '+(r.external_accounting_recorded?'pb2186Recorded':'')+'" data-r2186-mark="'+esc(r.id)+'">'+(r.external_accounting_recorded?'ثبت‌شده در حسابداری':'ثبت در حسابداری')+'</button></td></tr>').join('')+(rows.length?'':'<tr><td colspan="5" class="pb2186Empty">دریافتی یا تخفیفی در این بازه ثبت نشده است.</td></tr>')+'</tbody></table></div>'}
+function renderReceipts(){const h=receiptHost();if(!h)return;h.innerHTML=receiptMarkup(receiptRows)+(receiptMore?'<button type="button" id="pb2186More">نمایش موارد بیشتر</button>':'')}
+async function loadReceipts(append=false){
+ const h=receiptHost(),sel=q('#pb1442PaymentCustomer');if(!h||!sel||!active())return;
+ const query=new URLSearchParams({photographerId:sel.value,from:receiptRange.from,to:receiptRange.to});
+ const key=query.toString();if(append&&key!==receiptKey)return;
+ const token=++receiptToken;query.set('offset',String(append?receiptRows.length:0));
+ if(!append){receiptRows=[];receiptMore=false;h.innerHTML='<div class="pb2186Empty" role="status">در حال دریافت اطلاعات…</div>'}else q('#pb2186More')?.setAttribute('disabled','');
+ try{const r=await api('/api/rental/accounting/receipts?'+query);if(token!==receiptToken||!active())return;receiptKey=key;receiptRows=append?[...receiptRows,...r.entries]:r.entries;receiptMore=!!r.hasMore;renderReceipts()}
+ catch(e){if(token===receiptToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>'}
+}
+function selectRange(which,mode){
+ const isLedger=which==='ledger',host=q('[data-pb1442-mode="'+which+'"]'),fromId=isLedger?'pb856AccountingFrom':'pb2186ReceiptFrom',toId=isLedger?'pb856AccountingTo':'pb2186ReceiptTo';
+ let from='',to='';
+ if(mode==='range'){from=day(fromId);to=day(toId);if((q('#'+fromId)?.value&&!from)||(q('#'+toId)?.value&&!to)||from&&to&&from>to){storeNotice('بازه تاریخ معتبر نیست.','فیلتر تاریخ');return}}
+ if(mode==='today')from=to=today();
+ if(mode==='month'){to=today();from=pbR17AddIsoDays(to,-30)}
+ if(mode!=='range'){setDate(fromId,from);setDate(toId,to)}
+ markActive(host,mode);
+ if(isLedger){ledgerRange={from,to,mode};void loadLedger(true)}else{receiptRange={from,to,mode};void loadReceipts()}
+}
+function entryTitle(r){
+ if(r.entry_type==='booking_charge')return 'صدور فاکتور / آفیش';
+ if(r.entry_type==='booking_reversal')return 'برگشت مبلغ آفیش';
+ if(r.entry_type==='payment')return 'دریافت / پرداخت مشتری';
+ if(r.entry_type==='opening_debt')return 'مانده اولیه';
+ if(r.entry_type==='adjustment_credit'&&String(r.description||'').startsWith('تخفیف'))return 'تخفیف / تعدیل حساب مشتری';
+ return r.direction==='debit'?'بدهکار / تعدیل حساب':'بستانکار / تعدیل حساب';
+}
+function documentNo(r,invoices){
+ const inv=invoices.find(x=>r.manual_invoice_id&&String(x.id)===String(r.manual_invoice_id)||r.booking_id&&String(x.booking_id)===String(r.booking_id));
+ return inv?.invoice_number?'#'+inv.invoice_number:r.id?'#'+String(r.id).slice(0,8).toUpperCase():'—';
+}
+function statementModel(cache){
+ let running=num(cache.openingBalance),debit=0,credit=0;
+ const rows=(cache.rows||[]).map(r=>{const amount=num(r.amount);if(r.direction==='debit'){debit+=amount;running+=amount}else{credit+=amount;running-=amount}return {...r,running}});
+ return {opening:num(cache.openingBalance),debit,credit,ending:running,rows:rows.reverse()};
+}
+function statementHtml(cache,person,invoices,brand,showDetails){
+ const m=statementModel(cache);
+ const cards=[['مانده اول دوره',balance(m.opening)],['جمع بدهکار',cash(m.debit)],['جمع بستانکار',cash(m.credit)],['مانده پایان دوره',balance(m.ending)]];
+ let table=m.rows.map((r,i)=>{
+  const row='<tr><td>'+cash(i+1)+'</td><td>'+esc(date(r.entry_date))+'</td><td><b>'+esc(entryTitle(r))+'</b><small>'+esc(r.description||'')+'</small></td><td>'+esc(documentNo(r,invoices))+'</td><td>'+(r.direction==='debit'?cash(r.amount):'—')+'</td><td>'+(r.direction==='credit'?cash(r.amount):'—')+'</td><td class="'+(r.running>0?'pb2186Debt':r.running<0?'pb2186Credit':'')+'">'+esc(balance(r.running))+'</td></tr>';
+  const items=Array.isArray(r.items)?r.items:[];
+  return row+(showDetails&&r.entry_type==='booking_charge'&&items.length?items.map(x=>'<tr class="pb2186Detail"><td></td><td></td><td>'+esc(x.title||'تجهیز')+' · '+cash(x.quantity)+' عدد</td><td colspan="4">مبلغ قلم: '+cash(x.subtotal)+'</td></tr>').join(''):'');
+ }).join('');
+ return '<article class="pb2186StatementPaper"><header class="pb2186StatementHead"><div><b class="pb2186Brand">'+esc(brand||'PhotoBridge')+'</b><h2>حساب معین</h2></div><div><small>طرف حساب</small><b>'+esc(person?.name||person?.mobile||'عکاس')+'</b><small dir="ltr">'+esc(person?.mobile||'')+'</small></div></header><div class="pb2186Cards">'+cards.map(([label,value])=>'<div><small>'+label+'</small><b>'+esc(value)+'</b></div>').join('')+'</div><div class="pb2186TableWrap"><table class="pb2186StatementTable"><thead><tr><th>ردیف</th><th>تاریخ</th><th>شرح</th><th>شماره سند</th><th>بدهکار</th><th>بستانکار</th><th>باقیمانده</th></tr></thead><tbody>'+(table||'<tr><td colspan="7" class="pb2186Empty">در این بازه گردش حسابی وجود ندارد.</td></tr>')+'</tbody></table></div></article>';
+}
+let ledgerToken=0,ledgerCache=null,ledgerKey='',ledgerPending=null;
+function ledgerRender(){const h=q('#pb2186Statement');if(!h||!ledgerCache)return;h.innerHTML=statementHtml(ledgerCache,getPerson(ledgerCache.uid),accountingData?.invoices||[],data?.shop?.name,details)}
+async function loadLedger(force=false){
+ const sel=q('#accountingLedgerPhotographer'),h=q('#pb2186Statement');if(!sel||!h||!active())return;
+ const uid=sel.value,query=new URLSearchParams({photographerId:uid,from:ledgerRange.from,to:ledgerRange.to}),key=query.toString();
+ if(!uid){++ledgerToken;ledgerCache=null;ledgerKey='';h.innerHTML='<div class="pb2186Empty">برای مشاهده حساب معین، عکاس را انتخاب کنید.</div>';return}
+ if(!force&&ledgerKey===key&&ledgerCache){ledgerRender();return}
+ if(!force&&ledgerPending?.key===key)return ledgerPending.promise;
+ const token=++ledgerToken;ledgerCache=null;h.innerHTML='<div class="pb2186Empty">در حال دریافت حساب معین…</div>';
+ const promise=(async()=>{try{const r=await api('/api/rental/accounting/ledger?'+query);if(token!==ledgerToken||!active())return;ledgerCache={uid,rows:r.entries||[],openingBalance:r.openingBalance};ledgerKey=key;ledgerRender();if(ledgerCache.rows.length>=5000)h.insertAdjacentHTML('beforeend','<p class="pb2186Empty">برای بررسی کامل، بازه تاریخ کوتاه‌تری انتخاب کنید.</p>')}
+ catch(e){if(token===ledgerToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت حساب معین انجام نشد. <button type="button" id="pb2186LedgerRetry">تلاش مجدد</button></div>'}finally{if(ledgerPending?.token===token)ledgerPending=null}})();
+ ledgerPending={key,token,promise};return promise;
+}
+function printStatement(){if(!ledgerCache||ledgerCache.rows.length>=5000)return storeNotice('ابتدا حساب معین کامل را دریافت کنید.','چاپ');const old=q('#pb2186PrintFrame');old?.remove();const frame=document.createElement('iframe');frame.id='pb2186PrintFrame';frame.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';frame.onload=()=>{const w=frame.contentWindow;w.document.fonts.ready.then(()=>{w.focus();w.print()})};frame.srcdoc='<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><style>body{font:12px Tahoma,sans-serif;color:#142039;margin:15mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #142039;padding:10px 0}header div{display:grid;gap:4px}small{display:block;color:#637083}.pb2186Cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.pb2186Cards>div{border:1px solid #ddd;padding:8px;border-radius:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;text-align:center;padding:6px}th{background:#edf1f7}td:nth-child(3){text-align:right}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>'+statementHtml(ledgerCache,getPerson(ledgerCache.uid),accountingData?.invoices||[],data?.shop?.name,details)+'</body></html>';document.body.append(frame)}
+function openEntry(kind){
+ const uid=q('#pb1442PaymentCustomer')?.value||'',d=document.createElement('dialog');d.className='pb2186EntryDialog';d.innerHTML='<header><b>'+(kind==='discount'?'ثبت تخفیف':'ثبت پرداخت')+'</b><button type="button" data-close aria-label="بستن">×</button></header><form><label>عکاس<select name="person" required>'+options(uid)+'</select></label><label>فاکتور<select name="invoice"></select></label><label>مبلغ (تومان)<input name="amount" inputmode="numeric" required></label><label '+(kind==='discount'?'hidden':'')+'>روش دریافت<select name="method">'+Object.entries(methods).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label><label>تاریخ<input name="entryDate" class="jalaliDateInput" readonly inputmode="none" value="'+esc(isoToJalaliInput(today()))+'"></label><label>شرح<input name="note"></label><p role="status"></p><footer><button type="submit" class="pb2186Selected">'+(kind==='discount'?'ثبت تخفیف':'ثبت پرداخت')+'</button></footer></form>';document.body.append(d);
+ const form=q('form',d),f=form.elements;let busy=false,requestId=crypto.randomUUID?.();
+ function refreshInvoices(){const id=f.person.value,items=(accountingData?.invoices||[]).filter(x=>String(x.photographer_id)===id);f.invoice.innerHTML=(kind==='discount'?'<option value="">انتخاب فاکتور</option>':'<option value="">پرداخت روی حساب</option>')+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoice_number||'فاکتور')+' · مانده '+cash(Math.max(0,num(x.total_amount)-num(x.invoice_paid_amount)-num(x.invoice_discount_amount)))+'</option>').join('');f.invoice.required=kind==='discount'}
+ refreshInvoices();f.person.addEventListener('change',refreshInvoices);
+ q('[data-close]',d).onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;const amount=Number(normalizeDigits(f.amount.value).replace(/[,\u066c\s]/g,'')),entryDate=jalaliInputToIso(f.entryDate.value),inv=(accountingData?.invoices||[]).find(x=>String(x.id)===f.invoice.value),status=q('[role=status]',d),submit=q('[type=submit]',d);
+ if(!f.person.value||!Number.isSafeInteger(amount)||amount<=0||!entryDate||kind==='discount'&&!inv){status.textContent='عکاس، مبلغ، تاریخ و فاکتور لازم را بررسی کنید.';return}
+ if(inv?.manual_invoice&&!requestId){status.textContent='ثبت امن این سند در این مرورگر در دسترس نیست.';return}
+ if(inv?.manual_invoice&&entryDate!==today()){status.textContent='برای فاکتور دستی، تاریخ دریافت باید امروز باشد.';return}
+ busy=true;submit.disabled=true;status.textContent='در حال ثبت…';
+ try{if(inv?.manual_invoice)await api('/api/rental/accounting/manual-invoices/'+encodeURIComponent(inv.id)+'/settle',{method:'POST',body:JSON.stringify({requestId,kind,amount,method:f.method.value,note:f.note.value})});else await api('/api/rental/accounting/entries',{method:'POST',body:JSON.stringify({photographerId:f.person.value,invoiceId:f.invoice.value,kind,amount,entryDate,paymentMethod:f.method.value,note:f.note.value})});status.textContent='ثبت شد.';d.close();void loadReceipts();try{await loadAccounting()}catch{}}
+ catch(err){status.textContent=err?.error==='accounting_discount_exceeds_invoice_balance'?'مبلغ تخفیف بیشتر از مانده فاکتور است.':'ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.';if(!err?.status||err.status>=500){submit.disabled=true;busy=false;return}}
+ finally{busy=false;if(d.open&&status.textContent!=='ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.')submit.disabled=false}
+ };d.showModal();
+}
+function mount(){
+ scheduled=false;if(!active()){document.body.classList.remove('pb2186Equipment');was='';return}
+ const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
+ document.body.classList.add('pb2186Equipment');
+ const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar);if(!p||!l)return;
+ if(!q('#pb2186Receipts')){
+  const host=document.createElement('div');host.id='pb2186Receipts';payments.append(host);
+  p.insertAdjacentHTML('beforeend','<input id="pb2186ReceiptFrom" class="jalaliDateInput" readonly inputmode="none" placeholder="از تاریخ" aria-label="از تاریخ"><input id="pb2186ReceiptTo" class="jalaliDateInput" readonly inputmode="none" placeholder="تا تاریخ" aria-label="تا تاریخ"><button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="today">امروز</button><button type="button" data-r2186-range="all" class="pb2186Selected">نمایش همه</button><div class="pb2186Left">'+btn('pb2186Payment','＋ ثبت پرداخت')+btn('pb2186Discount','＋ ثبت تخفیف')+'</div>');
+ }
+ if(!q('#pb2186Statement')){
+  const host=document.createElement('div');host.id='pb2186Statement';ledger.append(host);
+  const toolbar=q('.pb856StatementToolbar',l);if(toolbar){toolbar.insertAdjacentHTML('beforeend','<button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="all" class="pb2186Selected">نمایش همه</button><button type="button" data-r2186-range="month">نمایش ماه آخر</button><div class="pb2186Left">'+btn('pb2186Summary','نمایش خلاصه','pb2186Selected')+btn('pb2186Details','نمایش با جزئیات')+btn('pb2186Print','چاپ','pb2186Primary')+'</div>');q('#pb856AccountingFrom').placeholder='از تاریخ';q('#pb856AccountingTo').placeholder='تا تاریخ'}
+ }
+ const sel=q('#accountingLedgerPhotographer');if(sel&&people().length){const val=sel.value,html=options(val);if(sel.dataset.pb2186People!==html){sel.innerHTML=html;sel.dataset.pb2186People=html}}
+ const mode=!q('#accounting')?.classList.contains('active')&&!document.body.classList.contains('pb1442StoreFinance')?'':!payments.hidden&&payments.classList.contains('active')?'payments':!ledger.hidden&&ledger.classList.contains('active')?'ledger':'';
+ if(mode!==was||lastData!==accountingData){const changed=lastData!==accountingData;lastData=accountingData;was=mode;if(mode==='payments')void loadReceipts();if(mode==='ledger')void loadLedger(changed)}
+}
+function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(mount)}}
+document.addEventListener('click',async e=>{
+ if(!active())return;const b=e.target.closest('button');if(!b)return;
+ if(b.matches('[data-r2186-range]')){selectRange(b.closest('[data-pb1442-mode]').dataset.pb1442Mode,b.dataset.r2186Range);return}
+ if(b.id==='pb2186Payment'||b.id==='pb2186Discount'){openEntry(b.id==='pb2186Discount'?'discount':'payment');return}
+ if(b.id==='pb2186More'||b.id==='pb2186Retry'){void loadReceipts(b.id==='pb2186More');return}
+ if(b.id==='pb2186LedgerRetry'){void loadLedger(true);return}
+ if(b.id==='pb2186Summary'||b.id==='pb2186Details'){details=b.id==='pb2186Details';q('#pb2186Summary').classList.toggle('pb2186Selected',!details);q('#pb2186Details').classList.toggle('pb2186Selected',details);ledgerRender();return}
+ if(b.id==='pb2186Print'){printStatement();return}
+ if(b.dataset.r2186Mark){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Mark);if(!row||b.disabled)return;if(!confirm(row.external_accounting_recorded?'وضعیت ثبت در حسابداری برداشته شود؟':'این دریافت در حسابداری ثبت شده است؟'))return;b.disabled=true;try{const out=await api('/api/rental/accounting/receipts/'+encodeURIComponent(row.id)+'/mark',{method:'POST',body:JSON.stringify({recorded:!row.external_accounting_recorded})});row.external_accounting_recorded=out.recorded;renderReceipts()}catch{b.disabled=false;storeNotice('ثبت وضعیت انجام نشد.','حسابداری')}}
+});
+document.addEventListener('change',e=>{if(!active())return;if(e.target.id==='pb1442PaymentCustomer')void loadReceipts();if(e.target.id==='accountingLedgerPhotographer')void loadLedger()});
+function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});schedule()}
+window.pb2186={statementModel,statementHtml,receiptMarkup};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();

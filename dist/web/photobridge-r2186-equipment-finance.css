@@ -1,0 +1,68 @@
+/* R2186: Lab finance presentation, equipment shop only. */
+html body.rentalAppReady.pb2186Equipment #accounting [data-pb842-pane="payments"] .pb856PaymentsList,
+html body.rentalAppReady.pb2186Equipment #accounting [data-pb842-pane="ledger"] :is(#pb856AccountingMeta,#accountingLedgerSummary,#accountingLedgerEntries,#pb922LedgerMode),
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442NewPayment,
+html body.rentalAppReady.pb2186Equipment #accounting [data-pb1442-mode="ledger"] .pb856ExportActions{display:none!important}
+html body.rentalAppReady.pb2186Equipment #accounting :is([data-pb842-pane="payments"],[data-pb842-pane="ledger"]):not([hidden]){background:linear-gradient(180deg,#edf2ff 0,#f6f8fc 65px,#fff 180px)!important;padding:12px 24px!important;border:0!important;border-radius:0!important;min-width:0!important;box-sizing:border-box!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"],
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] .pb856StatementToolbar{display:flex!important;direction:rtl!important;gap:6px!important;align-items:center!important;flex-wrap:nowrap!important;width:100%!important;min-width:0!important;overflow:visible!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"][hidden]{display:none!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"] input,
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] input{box-sizing:border-box!important;width:116px!important;min-width:105px!important;height:34px!important;min-height:34px!important;padding:5px 8px!important;border:1px solid #d3def2!important;border-radius:8px!important;background:#fff!important;font-size:11px!important;text-align:right!important;cursor:pointer}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb2186Left{display:flex!important;align-items:center!important;margin-inline-start:auto!important;gap:5px!important;flex:0 0 auto!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb2186Left button{background:#fff!important;color:#315efb!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(button.pb2186Selected,button.pb2186Primary){background:#315efb!important;color:#fff!important;border-color:#315efb!important}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2186Summary.pb2186Selected,
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2186Details.pb2186Selected{background:#e8efff!important;color:#315efb!important;border-color:#c4d2ff!important}
+#pb2186Receipts,#pb2186Statement{direction:rtl!important;color:#142039;font:12px/1.6 Vazirmatn,Tahoma,sans-serif;min-width:0}
+#pb2186Receipts,.pb2186StatementPaper{background:#fff;border:1px solid #e6ebf2;border-radius:20px;padding:12px 14px;box-shadow:0 5px 22px #14203905}
+.pb2186TableWrap{width:100%;overflow:auto;min-width:0}
+#pb2186Receipts table,#pb2186Statement table{display:table!important;width:100%!important;border-collapse:collapse!important;border-spacing:0!important;direction:rtl!important;text-align:center!important;table-layout:fixed!important;font:inherit!important}
+#pb2186Receipts thead,#pb2186Statement thead{display:table-header-group!important;background:#f1f5f9!important}
+#pb2186Receipts tbody,#pb2186Statement tbody{display:table-row-group!important}
+#pb2186Receipts tr,#pb2186Statement tr{display:table-row!important;background:#fff!important;border:0!important}
+#pb2186Receipts :is(th,td),#pb2186Statement :is(th,td){display:table-cell!important;vertical-align:middle!important;text-align:center!important;padding:10px 12px!important;border-bottom:1px solid #e1e6ef!important;overflow-wrap:anywhere!important;font-size:12px!important;line-height:1.55!important}
+#pb2186Receipts th,#pb2186Statement th{background:#f1f5f9!important;color:#42516a!important;font-weight:650!important;white-space:nowrap!important}
+#pb2186Receipts :is(th,td):first-child{text-align:right!important;width:38%!important}
+#pb2186Receipts td:last-child{text-align:left!important}
+#pb2186Receipts td{height:56px!important}
+#pb2186Receipts td b,#pb2186Statement td b{display:block;color:#142039;font-weight:750}
+#pb2186Receipts td small,#pb2186Statement td small{display:block;margin-top:3px;color:#8b98ad;font-size:10px;line-height:1.5}
+#pb2186Receipts button,.pb2186EntryDialog button{font:650 11px/1.5 Vazirmatn,Tahoma,sans-serif;border:1px solid #d0daea;border-radius:8px;padding:6px 12px;background:#f6f8fb;color:#263a58;cursor:pointer;min-height:30px}
+#pb2186Receipts .pb2186Recorded{color:#147849;background:#e8f7ed;border-color:#b9e2c6}
+.pb2186StatementHead{display:flex!important;justify-content:space-between!important;align-items:start!important;gap:12px!important;position:static!important;height:auto!important;padding:3px 24px 14px!important;margin:0 0 12px!important;border-bottom:2px solid #172132!important;background:#fff!important;box-shadow:none!important}
+.pb2186StatementHead>div{display:grid!important;gap:5px!important;text-align:right!important}
+.pb2186StatementHead h2{margin:0;font-size:15px;color:#142039}
+.pb2186StatementHead b{font-size:15px}
+.pb2186StatementHead .pb2186Brand{font-size:12px;color:#315efb}
+.pb2186StatementHead small,.pb2186Cards small{color:#748197;font-size:10px}
+.pb2186Cards{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin:0 0 12px!important}
+.pb2186Cards>div{background:#f7f8fa;border:1px solid #e1e6ef;border-radius:12px;padding:10px 12px;min-width:0;display:grid;gap:5px}
+.pb2186Cards>div:last-child{background:#edf2ff;color:#315efb;border-color:#c8d6ff}
+.pb2186Cards b{font-size:15px;overflow-wrap:anywhere}
+#pb2186Statement :is(th,td){border:1px solid #e1e6ef!important;font-size:11px!important;padding:8px 10px!important}
+#pb2186Statement :is(th,td):nth-child(3){text-align:right!important;width:32%!important}
+#pb2186Statement :is(th,td):nth-child(1){width:6%!important}
+#pb2186Statement :is(th,td):nth-child(7){width:20%!important}
+#pb2186Statement .pb2186Debt{color:#bd5a20!important}
+#pb2186Statement .pb2186Credit{color:#147849!important}
+#pb2186Statement .pb2186Detail td{background:#f7f9fc!important;color:#67768b!important}
+.pb2186Empty{text-align:center!important;padding:18px!important;color:#667085}
+.pb2186EntryDialog{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #dce5ef;border-radius:18px;padding:16px;background:white;color:#142039;font:12px Vazirmatn,Tahoma,sans-serif;direction:rtl}
+.pb2186EntryDialog::backdrop{background:#10182866}
+.pb2186EntryDialog header{position:static!important;display:flex!important;justify-content:space-between!important;height:auto!important;background:#fff!important;padding:0 0 12px!important;border-bottom:1px solid #e1e6ef}
+.pb2186EntryDialog form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:12px}
+.pb2186EntryDialog label{display:grid;gap:5px;min-width:0}.pb2186EntryDialog label[hidden]{display:none!important}
+.pb2186EntryDialog :is(input,select){min-width:0;width:100%;box-sizing:border-box;height:38px;border:1px solid #d5deeb;border-radius:8px;background:#fff;color:#142039;font:inherit;padding:5px 8px}
+.pb2186EntryDialog :is(footer,p){grid-column:1/-1;margin:0}.pb2186EntryDialog footer{display:flex;justify-content:flex-end}
+.pb2186EntryDialog .pb2186Selected{background:#315efb;color:white;border-color:#315efb}
+@media(max-width:850px){
+ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"],
+ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"]{overflow-x:auto!important;overflow-y:hidden!important}
+ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] .pb856StatementToolbar{width:max-content!important}
+ html body.rentalAppReady.pb2186Equipment #accounting :is([data-pb842-pane="payments"],[data-pb842-pane="ledger"]):not([hidden]){padding:8px 5px!important}
+ #pb2186Receipts,.pb2186StatementPaper{padding:8px;border-radius:12px}
+ #pb2186Receipts table{min-width:670px!important}#pb2186Statement table{min-width:760px!important}
+ .pb2186Cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .pb2186StatementHead{padding:5px 8px 10px!important}
+}

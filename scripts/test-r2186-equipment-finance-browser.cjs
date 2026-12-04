@@ -84,3 +84,89 @@ test('R2187 real final portal markup plus real finance toolbar lifecycle activat
  await page.close();
  }finally{await browser.close()}
 });
+
+test('equipment accounting route renders the Lab-style finance controls and entry dialogs in the full portal', async () => {
+ const browser = await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium', args:['--no-sandbox']});
+ try {
+  const page = await browser.newPage({viewport:{width:1600,height:950}});
+  const requests = [];
+  const portal = fs.readFileSync('dist/api/equipment-rental-portal.html');
+  const shop = {id:shopId,name:'تجهیزات',business_category:'equipment_rental_sale',sale_enabled:true,rental_enabled:true};
+  const photographer = {user_id:id,name:'عکاسی آزمایشی',active:true};
+  const entry = {id,photographer_id:id,photographer_name:photographer.name,entry_date:'2026-12-04',entry_type:'payment',direction:'credit',amount:45000};
+  await page.route('**/*', async route => {
+   const url = new URL(route.request().url());
+   if(url.hostname!=='test.photobridge.local')return route.abort();
+   if(url.pathname==='/rental/accounting')return route.fulfill({contentType:'text/html; charset=utf-8',body:portal});
+   // The shipped portal must open even when separately cached finance files are unavailable.
+   const asset = url.pathname.match(/^\/(?:assets\/)?[\w.-]+\.(css|js|woff2)$/);
+   if(asset&&!/photobridge-r(?:1442-store|2186-equipment)-finance/.test(url.pathname)){
+    const file = path.join('dist/web',url.pathname);
+    if(fs.existsSync(file))return route.fulfill({path:file});
+   }
+   if(!url.pathname.startsWith('/api/'))return route.fulfill({status:404});
+   requests.push(url);
+   const payloads = {
+    '/api/auth/me':{user:{id},rentalShop:shop},
+    '/api/rental/overview':{shop,photographers:[photographer],items:[],bookings:[],saleItems:[]},
+    '/api/rental/accounting':{entries:[entry],invoices:[],balances:[{...photographer,balance:45000}]},
+    '/api/rental/accounting/receipts':{entries:[entry]},
+    '/api/rental/accounting/ledger':{entries:[entry],openingBalance:800}
+   };
+   return route.fulfill({json:payloads[url.pathname]||{}});
+  });
+  await page.goto('https://test.photobridge.local/rental/accounting');
+  const tabs = page.locator('#pb856FinanceHeaderContext');
+  await tabs.getByRole('button',{name:'دریافتی‌ها'}).click();
+  const bar = page.locator('#pb1442StoreBar');
+  const payments = bar.locator('[data-pb1442-mode="payments"]');
+  await page.locator('#pb2186Receipts').getByText(photographer.name).waitFor();
+  const photographerBox = await payments.locator('#pb1442PaymentCustomer').boundingBox();
+  const paymentBox = await payments.getByRole('button',{name:/ثبت دریافت/}).boundingBox();
+  assert(photographerBox.x > paymentBox.x + paymentBox.width);
+  await Promise.all([
+   page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/receipts')),
+   payments.getByRole('button',{name:'امروز',exact:true}).click()
+  ]);
+  assert(requests.some(r=>r.pathname.endsWith('/receipts')&&r.searchParams.get('from')&&r.searchParams.get('from')===r.searchParams.get('to')));
+  await payments.getByRole('button',{name:/ثبت دریافت/}).click();
+  const dialog = page.getByRole('dialog',{name:'ثبت دریافت از عکاسی'});
+  await dialog.getByLabel('فاکتور (اختیاری)').waitFor();
+  assert(await dialog.getByLabel('روش دریافت').isVisible());
+  assert(await dialog.getByLabel('یادداشت').isVisible());
+  const closeBox = await dialog.getByRole('button',{name:'بستن'}).boundingBox();
+  const headingBox = await dialog.getByRole('heading').boundingBox();
+  assert(closeBox.x < headingBox.x);
+  await dialog.getByRole('button',{name:'انصراف'}).click();
+  await payments.locator('#pb1442PaymentCustomer').selectOption(id);
+  await payments.getByRole('button',{name:/ثبت دریافت/}).click();
+  await dialog.getByLabel('مبلغ',{exact:true}).fill('۱۲٬۰۰۰');
+  const [submitted] = await Promise.all([
+   page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/rental/accounting/entries'),
+   dialog.getByRole('button',{name:'ثبت دریافت',exact:true}).click()
+  ]);
+  assert.equal(submitted.postDataJSON().photographerId,id);
+  assert.equal(submitted.postDataJSON().amount,12000);
+  assert.equal(submitted.postDataJSON().invoiceId,'');
+  await dialog.waitFor({state:'hidden'});
+  await payments.getByRole('button',{name:/ثبت تخفیف/}).click();
+  const discount = page.getByRole('dialog',{name:'ثبت تخفیف حساب'});
+  assert(await discount.getByLabel('شرح تخفیف').isVisible());
+  assert.equal(await discount.getByLabel('روش دریافت').isVisible(),false);
+  await discount.getByRole('button',{name:'بستن'}).click();
+  await tabs.getByRole('button',{name:'حساب معین'}).click();
+  const ledger = bar.locator('[data-pb1442-mode="ledger"]');
+  await ledger.getByRole('button',{name:'نمایش بازه'}).waitFor();
+  const picker = ledger.locator('#accountingLedgerPhotographer + .pb892Picker .pb892PickerButton');
+  if(await picker.isVisible()){
+   await picker.click();
+   await page.getByRole('listbox').getByRole('option',{name:photographer.name}).click();
+  }else await ledger.locator('#accountingLedgerPhotographer').selectOption(id);
+  await page.locator('#pb2186Statement .pb2186Cards').waitFor();
+  assert(await ledger.getByRole('button',{name:'چاپ',exact:true}).isVisible());
+  await ledger.getByRole('button',{name:'نمایش با جزئیات'}).click();
+  assert(await ledger.getByRole('button',{name:'نمایش با جزئیات'}).evaluate(el=>el.classList.contains('pb2186Selected')));
+ } finally {
+  await browser.close();
+ }
+});

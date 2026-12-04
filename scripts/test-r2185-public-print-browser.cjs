@@ -49,7 +49,8 @@ test('R2185 actual public print page centers both headers and delivers the style
     assert.equal(style.background,'rgb(238, 243, 255)');
     assert.equal(style.border,'solid');
     assert(style.radius>=10&&style.height>=44);
-    assert.equal(style.display,'inline-flex');
+    // Flex items are blockified by CSS; Chromium computes inline-flex as flex.
+    assert(['flex','inline-flex'].includes(style.display));
     await edit.click();
     assert.equal(await page.locator('.walkinContactGrid input').nth(0).inputValue(),'آزمایش');
     assert.equal(await page.locator('.walkinContactGrid input').nth(1).inputValue(),'09121234567');

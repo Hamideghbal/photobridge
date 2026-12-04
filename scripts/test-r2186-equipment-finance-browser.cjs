@@ -38,7 +38,7 @@ test('R2187 real final portal markup plus real finance toolbar lifecycle activat
  try{
  const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- const html=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8');
+ const html=fs.readFileSync('dist/web/desktop-ui/equipment-rental-portal.html','utf8');
  // Use the real final accounting section, not a precreated pb1442 toolbar.
  const a=html.indexOf('<section class="panel pb855FinancePanel pb856FinancePanel" id="accounting">');
  const b=html.indexOf('</section>',a);

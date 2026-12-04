@@ -1,0 +1,32 @@
+/* R2188: independent web-only Lab-parity toolbar. Desktop bundle is generated before this patch. */
+#pb2188WebBar[hidden],#pb2188WebBar>[hidden]{display:none!important}
+#pb2188WebBar{display:none}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting{padding-top:var(--pb2188-space,52px)!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb1442StoreBar{display:none!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar:not([hidden]){
+ display:block!important;position:fixed!important;inset:auto 0 auto 0!important;top:var(--pb2188-top,148px)!important;width:100%!important;max-width:none!important;height:auto!important;min-height:44px!important;margin:0!important;padding:5px 10px!important;box-sizing:border-box!important;z-index:191!important;background:white!important;border:0!important;border-top:1px solid #dfe5ef!important;border-bottom:1px solid #dfe5ef!important;border-radius:0!important;box-shadow:0 7px 14px #315efb0b!important;overflow:visible!important;
+}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar>[data-pb1442-mode]:not([hidden]){display:flex!important;direction:rtl!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;flex-wrap:wrap!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2188Filters,
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2186Left{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:wrap!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2186Left{margin-inline-start:auto!important;justify-content:flex-end!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar :is(button,input,select){
+ box-sizing:border-box!important;height:34px!important;min-height:34px!important;max-height:34px!important;margin:0!important;border:1px solid #d3def2!important;border-radius:8px!important;background:#fff!important;color:#344054!important;font:700 11px/1.35 Vazirmatn,Tahoma,sans-serif!important;padding:4px 8px!important;box-shadow:none!important;white-space:nowrap!important;position:static!important;inset:auto!important;transform:none!important;flex:0 0 auto!important;
+}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar button{width:auto!important;min-width:0!important;cursor:pointer!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar select{width:220px!important;min-width:140px!important;max-width:220px!important;direction:rtl!important;text-align:right!important;padding-inline:10px!important;appearance:auto!important;display:block!important;opacity:1!important;visibility:visible!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2188Date{position:relative!important;display:block!important;width:116px!important;min-width:104px!important;flex:0 0 auto!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2188Date input{width:100%!important;text-align:right!important;padding-inline-end:23px!important;cursor:pointer!important}
+.pb2188Date::after{content:"⌄";position:absolute;left:8px;top:8px;color:#315efb;pointer-events:none}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar .pb2188Date input::placeholder{color:#315efb;opacity:1}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar :is(#pb2186Payment,#pb2186Discount){color:#315efb!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar :is(.pb2186Selected,.pb2186Primary){background:#315efb!important;color:#fff!important;border-color:#315efb!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar :is(#pb2186Summary,#pb2186Details).pb2186Selected{background:#e8efff!important;color:#315efb!important;border-color:#c4d2ff!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar button:disabled{opacity:.52!important;cursor:default!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting .pb856FinanceShell{padding:0!important;max-width:none!important;width:100%!important;background:transparent!important;box-shadow:none!important;border:0!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting :is([data-pb842-pane="payments"],[data-pb842-pane="ledger"]){padding:12px 24px!important}
+html body.rentalAppReady.pb2188WebActive #rentalHeaderFilterHost #pb856FinanceHeaderContext .pb856FinanceTabs>button{height:42px!important;min-height:42px!important;padding:5px 12px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#465873!important;font:700 12px/1.4 Vazirmatn,Tahoma,sans-serif!important}
+html body.rentalAppReady.pb2188WebActive #rentalHeaderFilterHost #pb856FinanceHeaderContext .pb856FinanceTabs>button.active{color:#2859bd!important;box-shadow:inset 0 -2px #5278d5!important}
+html body.rentalAppReady.pb2188WebActive #accounting#accounting [data-pb842-pane="ledger"] #pb2186Statement:has(>.pb2186Empty){background:transparent!important;border:0!important;box-shadow:none!important}
+@media(min-width:1050px){html body.rentalAppReady.pb2188WebActive #accounting#accounting #pb2188WebBar>[data-pb1442-mode]:not([hidden]){flex-wrap:nowrap!important}.pb2188Filters,.pb2186Left{flex-wrap:nowrap}}
+@media(max-width:850px){html body.rentalAppReady.pb2188WebActive #accounting#accounting :is([data-pb842-pane="payments"],[data-pb842-pane="ledger"]){padding:8px 5px!important}}

@@ -1739,3 +1739,7 @@ runR1314(process.execPath,['--test','scripts/test-r2184-public-print.cjs'],{stdi
 // R2186: final equipment receipt and statement layout after all store portal writers.
 await deployStep('./enable-r2186-equipment-finance.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2186-equipment-finance.mjs'],{stdio:'inherit'});
+
+// R2188 website only: after the desktop manifest and R2186/R2187 regression checks.
+await deployStep('./enable-r2188-web-equipment-finance.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2188-web-equipment-finance.mjs'],{stdio:'inherit'});

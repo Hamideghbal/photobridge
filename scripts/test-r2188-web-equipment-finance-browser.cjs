@@ -39,10 +39,10 @@ test('R2188 website final toolbar works without old toolbar and matches lab arra
  await bar.locator('[data-pb1442-mode=payments] [data-r2186-range=today]').click();
  await page.waitForFunction(()=>requests.some(x=>x.includes('from=2026-12-04')&&x.includes('to=2026-12-04')));
  await page.locator('[data-pb842-tab=ledger]').click();
- assert(await page.locator('#pb2186Print').isVisible());assert(await page.locator('#pb2186Print').isDisabled());
+ await page.locator('#pb2186Print').waitFor({state:'visible'});assert(await page.locator('#pb2186Print').isDisabled());
  await page.locator('#pb2188LedgerCustomer').selectOption(id);
  await page.locator('#pb2186Statement .pb2186Cards').waitFor();
- assert.equal(await page.locator('.pb2186Cards>div').count(),4);assert(await page.locator('#pb2186Print').isEnabled());
+ assert.equal(await page.locator('.pb2186Cards>div').count(),4);await page.waitForFunction(()=>!document.querySelector('#pb2186Print').disabled);assert(await page.locator('#pb2186Print').isEnabled());
  assert.equal(await page.locator('#pb2188LedgerFrom').inputValue(),'۱۴۰۵/۰۹/۰۱');
  assert.equal(await page.locator('#pb2188LedgerTo').inputValue(),'۱۴۰۵/۰۹/۱۳');
  await bar.locator('[data-pb1442-mode=ledger] [data-r2186-range=all]').click();

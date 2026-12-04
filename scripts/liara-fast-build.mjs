@@ -1739,3 +1739,6 @@ runR1314(process.execPath,['--test','scripts/test-r2184-public-print.cjs'],{stdi
 // R2186: final equipment receipt and statement layout after all store portal writers.
 await deployStep('./enable-r2186-equipment-finance.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2186-equipment-finance.mjs'],{stdio:'inherit'});
+
+// R2191 final portal CSS after all finance and header writers.
+await deployStep('./enable-r2191-store-scroll-header.mjs', true);

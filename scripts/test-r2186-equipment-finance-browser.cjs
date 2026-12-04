@@ -124,6 +124,8 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   const photographerBox = await payments.locator('#pb1442PaymentCustomer').boundingBox();
   const paymentBox = await payments.getByRole('button',{name:/ثبت دریافت/}).boundingBox();
   assert(photographerBox.x > paymentBox.x + paymentBox.width);
+  const allButton = payments.getByRole('button',{name:'نمایش همه'});
+  assert.equal(await allButton.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(49, 94, 251)');
   await Promise.all([
    page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/receipts')),
    payments.getByRole('button',{name:'امروز',exact:true}).click()

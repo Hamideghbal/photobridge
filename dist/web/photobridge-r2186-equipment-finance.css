@@ -205,3 +205,16 @@ html body .pb2189FinanceDialog > header {
     padding: 12px;
   }
 }
+
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode] button[data-r2186-range].pb2186Selected {
+  background: #315efb !important;
+  border-color: #315efb !important;
+  color: #fff !important;
+}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar[data-equipment-finance-view="payments"] .pb2186Left > button {
+  color: #315efb !important;
+}
+#pb2186Receipts :is(th,td):last-child {
+  width: 18%;
+  white-space: nowrap;
+}

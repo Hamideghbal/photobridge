@@ -129,7 +129,8 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   const payments = bar.locator('[data-pb1442-mode="payments"]');
   await page.locator('#pb2186Receipts').getByText(photographer.name).waitFor();
   const photographerBox = await payments.locator('.pb892PickerShell').boundingBox();
-  assert.deepEqual([photographerBox.width,photographerBox.height],[invoicePickerBox.width,invoicePickerBox.height]);
+  assert(photographerBox&&invoicePickerBox,'Both customer pickers must be visible');
+  assert(Math.abs(photographerBox.width-invoicePickerBox.width)<0.1&&Math.abs(photographerBox.height-invoicePickerBox.height)<0.1,'Customer picker size must match within subpixel rounding');
   const paymentBox = await payments.getByRole('button',{name:/ثبت دریافت/}).boundingBox();
   assert(photographerBox.x > paymentBox.x + paymentBox.width);
   const allButton = payments.getByRole('button',{name:'نمایش همه'});
@@ -185,14 +186,15 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   const range=ledger.getByRole('button',{name:'نمایش بازه'});
   await range.waitFor();
   const statementPickerBox=await ledger.locator('.pb892PickerShell').boundingBox();
-  assert.deepEqual([statementPickerBox.width,statementPickerBox.height],[invoicePickerBox.width,invoicePickerBox.height]);
+  assert(statementPickerBox&&invoicePickerBox,'Both customer pickers must be visible');
+  assert(Math.abs(statementPickerBox.width-invoicePickerBox.width)<0.1&&Math.abs(statementPickerBox.height-invoicePickerBox.height)<0.1,'Customer picker size must match within subpixel rounding');
   const fields=['از تاریخ','تا تاریخ'];
   const positions=await Promise.all([
    ...fields.map(name=>ledger.getByLabel(name,{exact:true}).boundingBox()),
    ...['نمایش بازه','امروز','نمایش همه','نمایش ماه آخر','نمایش خلاصه'].map(name=>ledger.getByRole('button',{name,exact:true}).boundingBox())
   ]);
   assert(positions.every((box,index)=>!index||box.x<positions[index-1].x));
-  assert(positions.every(box=>box.height===43&&box.x>=0));
+  assert(positions.every(box=>Math.abs(box.height-43)<0.1&&box.x>=0));
   const picker = ledger.locator('#accountingLedgerPhotographer + .pb892Picker .pb892PickerButton');
   if(await picker.isVisible()){
    await picker.click();

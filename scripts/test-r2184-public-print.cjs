@@ -97,3 +97,26 @@ test('public custom dimensions share a scoped size and save atomically without a
     allowed=false;
     assert.equal((await presign(request)).status,403);
 });
+
+test('public walk-in header and empty or populated photo toolbar use responsive non-overlapping layout', () => {
+    const helpers=read('scripts/r2184-public-print-ui.js.txt');
+    const header=between(helpers,'function PB2184WalkinHeader(', 'function PB2184WalkinDetails(');
+    const tree=vm.runInNewContext(header+'\nPB2184WalkinHeader({brand:{name:"Lab",logo:"/logo.png"},title:"Photos"})',{
+        e:{jsx:(tag,props)=>({tag,props}),jsxs:(tag,props)=>({tag,props})},pb2184WalkinReturnLocation:()=>'/prices'
+    });
+    assert.equal(tree.props.dir,'rtl');
+    assert.equal(tree.props.children.length,3);
+    const [logo,title,close]=tree.props.children;
+    assert.equal(logo.props.width,64);
+    assert.equal(title.props.className,'pb2184WalkinHeading');
+    assert.equal(close.props.href,'/prices');
+    assert.equal(close.props.style,undefined);
+    const panel=between(read('dist/web/assets/index-UIRefine-v655-r84.js'),'function sw({slug:t})','function ');
+    assert.match(panel,/className:"pb2184WalkinActions"/);
+    assert.match(panel,/className:"secondary pb2184WalkinEdit"/);
+    const css=read('dist/web/assets/index-UIRefine-v586.css');
+    assert.match(css,/grid-template-columns:64px minmax\(0,1fr\) 44px/);
+    assert.match(css,/\.pb2184WalkinClose\{position:static!important/);
+    assert.match(css,/grid-template-columns:52px minmax\(0,1fr\) 44px/);
+    assert.match(read('dist/web/index.html'),/walkinLayout=r2184b/);
+});

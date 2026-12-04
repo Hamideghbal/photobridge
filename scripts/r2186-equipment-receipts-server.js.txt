@@ -11,7 +11,7 @@ async function pb2186ReceiptsRoute(req,res,url,a){
  if(url.pathname!==root&&!url.pathname.startsWith(root+'/'))return false;
  const shop=await equipmentRentalCurrentShop(a);
  const reply=(status,value)=>{sendJson(res,status,value);return true};
- if(!shop||shop.business_category!=='equipment_rental_sale')return reply(403,{error:'rental_auth_required'});
+ if(!shop||!['equipment_rental','equipment_sale','equipment_rental_sale',''].includes(String(shop.business_category||'').trim().toLowerCase()))return reply(403,{error:'rental_auth_required'});
  await pb2180EnsureSchema();
  await ensureExternalAccountingMarksSchema();
  await pb2186EnsureCorrectionSchema();

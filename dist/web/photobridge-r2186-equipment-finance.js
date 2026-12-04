@@ -1,8 +1,9 @@
 /* R2186 equipment receipts / statement: uses the existing shop ledger, never Lab financial data. */
 (()=>{
-'use strict';
+'use strict';if(window.pb2186)return;
 const q=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
-const active=()=>typeof data!=='undefined'&&data?.shop?.business_category==='equipment_rental_sale';
+const equipmentCategory=shop=>!!shop&&['equipment_rental','equipment_sale','equipment_rental_sale',''].includes(String(shop.business_category||'').trim().toLowerCase());
+const active=()=>typeof data!=='undefined'&&!data?.staffMode&&equipmentCategory(data?.shop);
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const num=v=>Number(v||0),cash=v=>num(v).toLocaleString('fa-IR'),balance=v=>num(v)===0?'تسویه':cash(Math.abs(num(v)))+(num(v)>0?' بدهکار':' بستانکار');
 const methods={cash:'نقدی',card:'کارت‌خوان',cheque:'چک',transfer:'کارت‌به‌کارت / انتقال بانکی',other:'سایر'};
@@ -118,14 +119,16 @@ function mount(){
  const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar);if(!p||!l)return;
  if(!q('#pb2186Receipts')){
   const host=document.createElement('div');host.id='pb2186Receipts';payments.append(host);
+ }
+ if(!q('#pb2186Payment',p)){
   p.insertAdjacentHTML('beforeend','<input id="pb2186ReceiptFrom" class="jalaliDateInput" readonly inputmode="none" placeholder="از تاریخ" aria-label="از تاریخ"><input id="pb2186ReceiptTo" class="jalaliDateInput" readonly inputmode="none" placeholder="تا تاریخ" aria-label="تا تاریخ"><button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="today">امروز</button><button type="button" data-r2186-range="all" class="pb2186Selected">نمایش همه</button><div class="pb2186Left">'+btn('pb2186Payment','＋ ثبت پرداخت')+btn('pb2186Discount','＋ ثبت تخفیف')+'</div>');
  }
  if(!q('#pb2186Statement')){
   const host=document.createElement('div');host.id='pb2186Statement';ledger.append(host);
-  const toolbar=q('.pb856StatementToolbar',l);if(toolbar){toolbar.insertAdjacentHTML('beforeend','<button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="all" class="pb2186Selected">نمایش همه</button><button type="button" data-r2186-range="month">نمایش ماه آخر</button><div class="pb2186Left">'+btn('pb2186Summary','نمایش خلاصه','pb2186Selected')+btn('pb2186Details','نمایش با جزئیات')+btn('pb2186Print','چاپ','pb2186Primary')+'</div>');q('#pb856AccountingFrom').placeholder='از تاریخ';q('#pb856AccountingTo').placeholder='تا تاریخ'}
  }
+ const toolbar=q('.pb856StatementToolbar',l);if(toolbar&&!q('#pb2186Print',toolbar)){toolbar.insertAdjacentHTML('beforeend','<button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="all" class="pb2186Selected">نمایش همه</button><button type="button" data-r2186-range="month">نمایش ماه آخر</button><div class="pb2186Left">'+btn('pb2186Summary','نمایش خلاصه','pb2186Selected')+btn('pb2186Details','نمایش با جزئیات')+btn('pb2186Print','چاپ','pb2186Primary')+'</div>');q('#pb856AccountingFrom').placeholder='از تاریخ';q('#pb856AccountingTo').placeholder='تا تاریخ'}
  const sel=q('#accountingLedgerPhotographer');if(sel&&people().length){const val=sel.value,html=options(val);if(sel.dataset.pb2186People!==html){sel.innerHTML=html;sel.dataset.pb2186People=html}}
- const mode=!q('#accounting')?.classList.contains('active')&&!document.body.classList.contains('pb1442StoreFinance')?'':!payments.hidden&&payments.classList.contains('active')?'payments':!ledger.hidden&&ledger.classList.contains('active')?'ledger':'';
+ const mode=(!q('#accounting')?.classList.contains('active')||!document.body.classList.contains('pb1442StoreFinance'))?'':!payments.hidden&&payments.classList.contains('active')?'payments':!ledger.hidden&&ledger.classList.contains('active')?'ledger':'';
  if(mode!==was||lastData!==accountingData){const changed=lastData!==accountingData;lastData=accountingData;was=mode;if(mode==='payments')void loadReceipts();if(mode==='ledger')void loadLedger(changed)}
 }
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(mount)}}
@@ -141,7 +144,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.r2186Mark){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Mark);if(!row||b.disabled)return;if(!await window.pb920Confirm(row.external_accounting_recorded?'وضعیت ثبت در حسابداری برداشته شود؟':'این دریافت در حسابداری ثبت شده است؟',{title:'ثبت در حسابداری'}))return;b.disabled=true;try{const out=await api('/api/rental/accounting/receipts/'+encodeURIComponent(row.id)+'/mark',{method:'POST',body:JSON.stringify({recorded:!row.external_accounting_recorded})});row.external_accounting_recorded=out.recorded;renderReceipts()}catch{b.disabled=false;storeNotice('ثبت وضعیت انجام نشد.','حسابداری')}}
 });
 document.addEventListener('change',e=>{if(!active())return;if(e.target.id==='pb1442PaymentCustomer')void loadReceipts();if(e.target.id==='accountingLedgerPhotographer')void loadLedger()});
-function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});schedule()}
-window.pb2186={active,loadLedger,statementModel,statementHtml,receiptMarkup};
+function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});document.addEventListener('click',schedule,true);window.addEventListener('pageshow',schedule);schedule()}
+window.pb2186={active,equipmentCategory,schedule,loadLedger,statementModel,statementHtml,receiptMarkup};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

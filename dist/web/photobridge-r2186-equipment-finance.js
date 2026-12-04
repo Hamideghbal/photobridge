@@ -94,7 +94,7 @@ function openCorrection(row){
 }
 function openEntry(kind){
  const uid=q('#pb1442PaymentCustomer')?.value||'',d=document.createElement('dialog');d.className='pb2186EntryDialog';d.innerHTML='<header><b>'+(kind==='discount'?'ثبت تخفیف':'ثبت پرداخت')+'</b><button type="button" data-close aria-label="بستن">×</button></header><form><label>عکاس<select name="person" required>'+options(uid)+'</select></label><label>فاکتور<select name="invoice"></select></label><label>مبلغ (تومان)<input name="amount" inputmode="numeric" required></label><label '+(kind==='discount'?'hidden':'')+'>روش دریافت<select name="method">'+Object.entries(methods).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label><label>تاریخ<input name="entryDate" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۱۳" value="'+esc(isoToJalaliInput(today()))+'"></label><label>شرح<input name="note"></label><p role="status"></p><footer><button type="submit" class="pb2186Selected">'+(kind==='discount'?'ثبت تخفیف':'ثبت پرداخت')+'</button></footer></form>';document.body.append(d);
- const form=q('form',d),f=form.elements;let busy=false,requestId=crypto.randomUUID?.();
+ const form=q('form',d),f=form.elements;let busy=false,requestId=crypto.randomUUID?.();if(!requestId&&crypto.getRandomValues){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;const h=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');requestId=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
  function refreshInvoices(){const id=f.person.value,items=(accountingData?.invoices||[]).filter(x=>String(x.photographer_id)===id);f.invoice.innerHTML=(kind==='discount'?'<option value="">انتخاب فاکتور</option>':'<option value="">پرداخت روی حساب</option>')+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoice_number||'فاکتور')+' · مانده '+cash(Math.max(0,num(x.total_amount)-num(x.invoice_paid_amount)-num(x.invoice_discount_amount)))+'</option>').join('');f.invoice.required=kind==='discount'}
  refreshInvoices();f.person.addEventListener('change',refreshInvoices);
  q('[data-close]',d).onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});
@@ -104,12 +104,12 @@ function openEntry(kind){
  if(inv?.manual_invoice&&entryDate!==today()){status.textContent='برای فاکتور دستی، تاریخ دریافت باید امروز باشد.';return}
  busy=true;submit.disabled=true;status.textContent='در حال ثبت…';
  try{if(inv?.manual_invoice)await api('/api/rental/accounting/manual-invoices/'+encodeURIComponent(inv.id)+'/settle',{method:'POST',body:JSON.stringify({requestId,kind,amount,method:f.method.value,note:f.note.value})});else await api('/api/rental/accounting/entries',{method:'POST',body:JSON.stringify({photographerId:f.person.value,invoiceId:f.invoice.value,kind,amount,entryDate,paymentMethod:f.method.value,note:f.note.value})});status.textContent='ثبت شد.';d.close();void loadReceipts();try{await loadAccounting()}catch{}}
- catch(err){status.textContent=err?.error==='accounting_discount_exceeds_invoice_balance'?'مبلغ تخفیف بیشتر از مانده فاکتور است.':'ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.';if(!err?.status||err.status>=500){submit.disabled=true;busy=false;return}}
- finally{busy=false;if(d.open&&status.textContent!=='ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.')submit.disabled=false}
+ catch(err){status.textContent=err?.error==='accounting_discount_exceeds_invoice_balance'?'مبلغ تخفیف بیشتر از مانده فاکتور است.':'ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.';if(err?.status&&err.status<500)submit.disabled=false}
+ finally{busy=false}
  };d.showModal();
 }
 function mount(){
- scheduled=false;if(!active()){document.body.classList.remove('pb2186Equipment');was='';return}
+ scheduled=false;if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
  const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
  if(!document.body.classList.contains('pb2186Equipment'))document.body.classList.add('pb2186Equipment');
  const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar);if(!p||!l)return;
@@ -135,7 +135,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='pb2186Summary'||b.id==='pb2186Details'){details=b.id==='pb2186Details';q('#pb2186Summary').classList.toggle('pb2186Selected',!details);q('#pb2186Details').classList.toggle('pb2186Selected',details);ledgerRender();return}
  if(b.id==='pb2186Print'){printStatement();return}
  if(b.dataset.r2186Correct){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Correct);if(row&&!row.corrected&&!row.booking_id&&!row.manual_invoice_id)openCorrection(row);return}
- if(b.dataset.r2186Mark){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Mark);if(!row||b.disabled)return;if(!confirm(row.external_accounting_recorded?'وضعیت ثبت در حسابداری برداشته شود؟':'این دریافت در حسابداری ثبت شده است؟'))return;b.disabled=true;try{const out=await api('/api/rental/accounting/receipts/'+encodeURIComponent(row.id)+'/mark',{method:'POST',body:JSON.stringify({recorded:!row.external_accounting_recorded})});row.external_accounting_recorded=out.recorded;renderReceipts()}catch{b.disabled=false;storeNotice('ثبت وضعیت انجام نشد.','حسابداری')}}
+ if(b.dataset.r2186Mark){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Mark);if(!row||b.disabled)return;if(!await window.pb920Confirm(row.external_accounting_recorded?'وضعیت ثبت در حسابداری برداشته شود؟':'این دریافت در حسابداری ثبت شده است؟',{title:'ثبت در حسابداری'}))return;b.disabled=true;try{const out=await api('/api/rental/accounting/receipts/'+encodeURIComponent(row.id)+'/mark',{method:'POST',body:JSON.stringify({recorded:!row.external_accounting_recorded})});row.external_accounting_recorded=out.recorded;renderReceipts()}catch{b.disabled=false;storeNotice('ثبت وضعیت انجام نشد.','حسابداری')}}
 });
 document.addEventListener('change',e=>{if(!active())return;if(e.target.id==='pb1442PaymentCustomer')void loadReceipts();if(e.target.id==='accountingLedgerPhotographer')void loadLedger()});
 function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});schedule()}

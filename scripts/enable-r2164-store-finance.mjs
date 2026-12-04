@@ -8,9 +8,13 @@ function patchServer(s){
   const start="    if (req.method === 'POST' && url.pathname === '/api/rental/accounting/entries') {";
   const end="    if (req.method === 'POST' && url.pathname === '/api/rental/accounting/settlement-sms') {";
   const a=s.indexOf(start),b=s.indexOf(end,a);if(a<0||b<a)throw new Error('[R2164] accounting route bounds missing');
-  const route=String.raw`    if (req.method === 'POST' && url.pathname === '/api/rental/accounting/entries') {
+  const route=String.raw`    if (req.method === 'POST' && (url.pathname === '/api/rental/accounting/entries' || url.pathname === '/api/rental/accounting/invoice-payment')) {
+        // The Windows host queues the legacy entries path without an invoice link.
+        const linkedReceipt = url.pathname === '/api/rental/accounting/invoice-payment';
         const shop = await equipmentRentalCurrentShop(a);
         if (!shop) return sendJson(res, 401, { error: 'rental_auth_required' });
+        if (linkedReceipt && !['equipment_rental', 'equipment_sale', 'equipment_rental_sale', ''].includes(String(shop.business_category || '').trim().toLowerCase()))
+            return sendJson(res, 403, { error: 'forbidden' });
         await ensureEquipmentRentalV620Schema();
         const b = await bodyJson(req, 120_000), kind = String(b.kind || 'payment'), amount = equipmentRentalMoney(b.amount), note = String(b.note || '').trim().slice(0, 500);
         if (!amount) return sendJson(res, 400, { error: 'accounting_amount_required' });
@@ -28,6 +32,7 @@ function patchServer(s){
         if (!mapped) return sendJson(res, 400, { error: 'invalid_accounting_entry_kind' });
         const entryDate = equipmentRentalDate(b.entryDate) || new Date().toISOString().slice(0,10), id = crypto.randomUUID();
         const invoiceId=String(b.invoiceId||'').trim(),method=String(b.paymentMethod||'cash'),methods=['cash','card','cheque','transfer','other'];
+        if(linkedReceipt&&(kind!=='payment'||!invoiceId))return sendJson(res,400,{error:'accounting_invoice_required'});
         if(kind==='payment'&&!methods.includes(method))return sendJson(res,400,{error:'invalid_payment_method'});
         if(kind==='discount'&&!invoiceId)return sendJson(res,400,{error:'accounting_invoice_required'});
         const c=await pool.connect();let invoice=null,bookingId=null,remaining=null;

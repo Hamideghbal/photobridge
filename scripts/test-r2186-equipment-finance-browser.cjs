@@ -93,6 +93,8 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   const portal = fs.readFileSync('dist/api/equipment-rental-portal.html');
   const shop = {id:shopId,name:'تجهیزات',business_category:'equipment_rental_sale',sale_enabled:true,rental_enabled:true};
   const photographer = {user_id:id,name:'عکاسی آزمایشی',active:true};
+  const invoiceId='33333333-3333-4333-8333-333333333333';
+  const invoice={id:invoiceId,photographer_id:id,invoice_number:'42',total_amount:15000,invoice_paid_amount:2000,invoice_discount_amount:3000};
   const entry = {id,photographer_id:id,photographer_name:photographer.name,entry_date:'2026-12-04',entry_type:'payment',direction:'credit',amount:45000};
   await page.route('**/*', async route => {
    const url = new URL(route.request().url());
@@ -109,7 +111,7 @@ test('equipment accounting route renders the Lab-style finance controls and entr
    const payloads = {
     '/api/auth/me':{user:{id},rentalShop:shop},
     '/api/rental/overview':{shop,photographers:[photographer],items:[],bookings:[],saleItems:[]},
-    '/api/rental/accounting':{entries:[entry],invoices:[],balances:[{...photographer,balance:45000}]},
+    '/api/rental/accounting':{entries:[entry],invoices:[invoice],balances:[{...photographer,balance:45000}]},
     '/api/rental/accounting/receipts':{entries:[entry]},
     '/api/rental/accounting/ledger':{entries:[entry],openingBalance:800}
    };
@@ -117,11 +119,17 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   });
   await page.goto('https://test.photobridge.local/rental/accounting');
   const tabs = page.locator('#pb856FinanceHeaderContext');
-  await tabs.getByRole('button',{name:'دریافتی‌ها'}).click();
   const bar = page.locator('#pb1442StoreBar');
+  await tabs.getByRole('button',{name:'فاکتورها'}).click();
+  const invoiceToolbar = bar.locator('[data-pb1442-mode="invoices"]');
+  const invoicePicker = invoiceToolbar.locator('.pb892PickerShell');
+  await invoicePicker.waitFor();
+  const invoicePickerBox = await invoicePicker.boundingBox();
+  await tabs.getByRole('button',{name:'دریافتی‌ها'}).click();
   const payments = bar.locator('[data-pb1442-mode="payments"]');
   await page.locator('#pb2186Receipts').getByText(photographer.name).waitFor();
-  const photographerBox = await payments.locator('#pb1442PaymentCustomer').boundingBox();
+  const photographerBox = await payments.locator('.pb892PickerShell').boundingBox();
+  assert.deepEqual([photographerBox.width,photographerBox.height],[invoicePickerBox.width,invoicePickerBox.height]);
   const paymentBox = await payments.getByRole('button',{name:/ثبت دریافت/}).boundingBox();
   assert(photographerBox.x > paymentBox.x + paymentBox.width);
   const allButton = payments.getByRole('button',{name:'نمایش همه'});
@@ -140,25 +148,51 @@ test('equipment accounting route renders the Lab-style finance controls and entr
   const headingBox = await dialog.getByRole('heading').boundingBox();
   assert(closeBox.x < headingBox.x);
   await dialog.getByRole('button',{name:'انصراف'}).click();
-  await payments.locator('#pb1442PaymentCustomer').selectOption(id);
+  await payments.locator('.pb892PickerButton').click();
+  await page.getByRole('listbox').getByRole('option',{name:photographer.name}).click();
   await payments.getByRole('button',{name:/ثبت دریافت/}).click();
-  await dialog.getByLabel('مبلغ',{exact:true}).fill('۱۲٬۰۰۰');
+  const amount=dialog.getByLabel('مبلغ',{exact:true});
+  await dialog.getByLabel('فاکتور (اختیاری)').selectOption(invoiceId);
+  assert.equal(await amount.inputValue(),'۱۰٬۰۰۰');
+  await amount.fill('۱۲٬۰۰۰');
   const [submitted] = await Promise.all([
-   page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/rental/accounting/entries'),
+   page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/rental/accounting/invoice-payment'),
    dialog.getByRole('button',{name:'ثبت دریافت',exact:true}).click()
   ]);
   assert.equal(submitted.postDataJSON().photographerId,id);
   assert.equal(submitted.postDataJSON().amount,12000);
-  assert.equal(submitted.postDataJSON().invoiceId,'');
+  assert.equal(submitted.postDataJSON().invoiceId,invoiceId);
   await dialog.waitFor({state:'hidden'});
   await payments.getByRole('button',{name:/ثبت تخفیف/}).click();
   const discount = page.getByRole('dialog',{name:'ثبت تخفیف حساب'});
   assert(await discount.getByLabel('شرح تخفیف').isVisible());
   assert.equal(await discount.getByLabel('روش دریافت').isVisible(),false);
-  await discount.getByRole('button',{name:'بستن'}).click();
+  assert.equal(await discount.locator('select[name="invoice"]').count(),0);
+  await discount.getByLabel('مبلغ تخفیف').fill('۵۰۰');
+  const [discountRequest] = await Promise.all([
+   page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/rental/accounting/entries'),
+   discount.getByRole('button',{name:'ثبت تخفیف',exact:true}).click()
+  ]);
+  const discountBody=discountRequest.postDataJSON();
+  assert.equal(discountBody.kind,'credit');
+  assert.equal(discountBody.amount,500);
+  assert.equal(discountBody.photographerId,id);
+  assert.equal(discountBody.invoiceId,undefined);
+  assert.equal(discountBody.note,'تخفیف حساب');
+  await discount.waitFor({state:'hidden'});
   await tabs.getByRole('button',{name:'حساب معین'}).click();
   const ledger = bar.locator('[data-pb1442-mode="ledger"]');
-  await ledger.getByRole('button',{name:'نمایش بازه'}).waitFor();
+  const range=ledger.getByRole('button',{name:'نمایش بازه'});
+  await range.waitFor();
+  const statementPickerBox=await ledger.locator('.pb892PickerShell').boundingBox();
+  assert.deepEqual([statementPickerBox.width,statementPickerBox.height],[invoicePickerBox.width,invoicePickerBox.height]);
+  const fields=['از تاریخ','تا تاریخ'];
+  const positions=await Promise.all([
+   ...fields.map(name=>ledger.getByLabel(name,{exact:true}).boundingBox()),
+   ...['نمایش بازه','امروز','نمایش همه','نمایش ماه آخر','نمایش خلاصه'].map(name=>ledger.getByRole('button',{name,exact:true}).boundingBox())
+  ]);
+  assert(positions.every((box,index)=>!index||box.x<positions[index-1].x));
+  assert(positions.every(box=>box.height===43&&box.x>=0));
   const picker = ledger.locator('#accountingLedgerPhotographer + .pb892Picker .pb892PickerButton');
   if(await picker.isVisible()){
    await picker.click();

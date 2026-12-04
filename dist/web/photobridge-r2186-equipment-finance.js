@@ -11,6 +11,15 @@ const date=(v)=>{if(!v)return '—';const s=String(v).slice(0,10);return typeof 
 const people=()=>{const m=new Map();for(const p of [...(data?.photographers||[]),...(accountingData?.balances||[])])if(p.user_id&&p.active!==false)m.set(String(p.user_id),{...m.get(String(p.user_id)),...p});return [...m.values()]};
 const getPerson=id=>people().find(p=>String(p.user_id)===String(id));
 const options=(id,allPeople=false)=>(allPeople?'<option value="">همه عکاسی‌ها</option>':'<option value="">انتخاب عکاس</option>')+people().map(p=>'<option value="'+esc(p.user_id)+'"'+(String(p.user_id)===String(id)?' selected':'')+'>'+esc(p.name||p.mobile||'عکاس')+'</option>').join('');
+function invoiceOutstanding(invoice){
+ const linked=(accountingData?.entries||[]).filter(entry=>
+  invoice.manual_invoice ? entry.manual_invoice_id===invoice.id : invoice.booking_id&&entry.booking_id===invoice.booking_id
+ );
+ const sum=predicate=>linked.reduce((total,entry)=>total+(predicate(entry)?num(entry.amount):0),0);
+ const paid=invoice.invoice_paid_amount??sum(entry=>entry.entry_type==='payment');
+ const discounted=invoice.invoice_discount_amount??sum(entry=>entry.entry_type==='adjustment_credit'&&String(entry.description||'').startsWith('تخفیف فاکتور'));
+ return Math.max(0,num(invoice.total_amount)-num(paid)-num(discounted));
+}
 const btn=(id,label,cls='')=>'<button type="button" id="'+id+'" class="'+cls+'">'+label+'</button>';
 const day=id=>{const el=q('#'+id);return el?.value?jalaliInputToIso(el.value):''};
 const today=()=>pbR17TehranIsoDate();
@@ -107,11 +116,12 @@ function openEntry(kind){
    </header>
    <form>
      <label class="pb2189Customer">عکاسی<select name="person" required>${options(uid)}</select></label>
-     <label>فاکتور${discount?'':' (اختیاری)'}<select name="invoice"></select></label>
+     ${discount?'':'<label>فاکتور (اختیاری)<select name="invoice"></select></label>'}
      <label>${discount?'مبلغ تخفیف':'مبلغ'}<input name="amount" inputmode="numeric" required></label>
-     <label ${discount?'hidden':''}>روش دریافت<select name="method">${Object.entries(methods).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')}</select></label>
+     ${discount?'':'<label>روش دریافت<select name="method">'+Object.entries(methods).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>'}
      <label>تاریخ<input name="entryDate" inputmode="numeric" value="${esc(isoToJalaliInput(today()))}"></label>
      <label class="pb2189Note">${discount?'شرح تخفیف':'یادداشت'}<input name="note" placeholder="${discount?'شرح تخفیف':'شماره پیگیری، توضیح پرداخت…'}"></label>
+     ${discount?'':'<p>مبلغ مازاد بر بدهی به‌عنوان بستانکاری در حساب عکاسی ثبت می‌شود.</p>'}
      <p role="status"></p>
      <footer>
        <button type="button" data-cancel>انصراف</button>
@@ -120,18 +130,75 @@ function openEntry(kind){
    </form>`;
  document.body.append(d);
  const form=q('form',d),f=form.elements;let busy=false,requestId=crypto.randomUUID?.();if(!requestId&&crypto.getRandomValues){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;const h=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');requestId=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
- function refreshInvoices(){const id=f.person.value,items=(accountingData?.invoices||[]).filter(x=>String(x.photographer_id)===id);f.invoice.innerHTML=(kind==='discount'?'<option value="">انتخاب فاکتور</option>':'<option value="">پرداخت علی‌الحساب / بدون اتصال به فاکتور</option>')+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoice_number||'فاکتور')+' · مانده '+cash(Math.max(0,num(x.total_amount)-num(x.invoice_paid_amount)-num(x.invoice_discount_amount)))+'</option>').join('');f.invoice.required=kind==='discount'}
- refreshInvoices();f.person.addEventListener('change',refreshInvoices);
+ const availableInvoices=()=>(accountingData?.invoices||[]).filter(invoice=>String(invoice.photographer_id)===f.person.value);
+ const selectedInvoice=()=>availableInvoices().find(invoice=>String(invoice.id)===f.invoice?.value);
+ if(!discount){
+  function refreshInvoices(){
+   f.invoice.innerHTML='<option value="">پرداخت علی‌الحساب / بدون اتصال به فاکتور</option>'+
+    availableInvoices().map(invoice=>'<option value="'+esc(invoice.id)+'">'+esc(invoice.invoice_number||'فاکتور')+' · مانده '+cash(invoiceOutstanding(invoice))+'</option>').join('');
+  }
+  let autoFilled=false;
+  f.amount.addEventListener('input',()=>{autoFilled=false});
+  f.invoice.addEventListener('change',()=>{
+   const invoice=selectedInvoice();
+   if(invoice){
+    f.amount.value=cash(invoiceOutstanding(invoice));
+    autoFilled=true;
+   }else if(autoFilled){
+    f.amount.value='';
+    autoFilled=false;
+   }
+  });
+  f.person.addEventListener('change',()=>{
+   if(autoFilled)f.amount.value='';
+   autoFilled=false;
+   refreshInvoices();
+  });
+  refreshInvoices();
+ }
  for(const button of all('[data-close],[data-cancel]',d))button.onclick=()=>{if(!busy)d.close()};
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});
- form.onsubmit=async e=>{e.preventDefault();if(busy)return;const amount=Number(normalizeDigits(f.amount.value).replace(/[,\u066c\s]/g,'')),entryDate=jalaliInputToIso(f.entryDate.value),inv=(accountingData?.invoices||[]).find(x=>String(x.id)===f.invoice.value),status=q('[role=status]',d),submit=q('[type=submit]',d);
- if(!f.person.value||!Number.isSafeInteger(amount)||amount<=0||!entryDate||kind==='discount'&&!inv){status.textContent='عکاس، مبلغ، تاریخ و فاکتور لازم را بررسی کنید.';return}
- if(inv?.manual_invoice&&!requestId){status.textContent='ثبت امن این سند در این مرورگر در دسترس نیست.';return}
- if(inv?.manual_invoice&&entryDate!==today()){status.textContent='برای فاکتور دستی، تاریخ دریافت باید امروز باشد.';return}
- busy=true;submit.disabled=true;status.textContent='در حال ثبت…';
- try{if(inv?.manual_invoice)await api('/api/rental/accounting/manual-invoices/'+encodeURIComponent(inv.id)+'/settle',{method:'POST',body:JSON.stringify({requestId,kind,amount,method:f.method.value,note:f.note.value})});else await api('/api/rental/accounting/entries',{method:'POST',body:JSON.stringify({photographerId:f.person.value,invoiceId:f.invoice.value,kind,amount,entryDate,paymentMethod:f.method.value,note:f.note.value})});status.textContent='ثبت شد.';d.close();void loadReceipts();try{await loadAccounting()}catch{}}
- catch(err){status.textContent=err?.error==='accounting_discount_exceeds_invoice_balance'?'مبلغ تخفیف بیشتر از مانده فاکتور است.':'ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.';if(err?.status&&err.status<500)submit.disabled=false}
- finally{busy=false}
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy)return;
+  const amount=Number(normalizeDigits(f.amount.value).replace(/[,\u066c\s]/g,''));
+  const entryDate=jalaliInputToIso(f.entryDate.value),inv=selectedInvoice();
+  const status=q('[role=status]',d),submit=q('[type=submit]',d);
+  if(!f.person.value||!Number.isSafeInteger(amount)||amount<=0||!entryDate||f.invoice?.value&&!inv){
+   status.textContent='عکاسی، مبلغ و تاریخ را بررسی کنید.';
+   return;
+  }
+  if(inv?.manual_invoice&&!requestId){status.textContent='ثبت امن این سند در این مرورگر در دسترس نیست.';return}
+  if(inv?.manual_invoice&&entryDate!==today()){status.textContent='برای فاکتور دستی، تاریخ دریافت باید امروز باشد.';return}
+  busy=true;
+  submit.disabled=true;
+  status.textContent='در حال ثبت…';
+  try{
+   const note=f.note.value.trim();
+   if(inv?.manual_invoice){
+    await api('/api/rental/accounting/manual-invoices/'+encodeURIComponent(inv.id)+'/settle',{
+     method:'POST',body:JSON.stringify({requestId,kind,amount,method:f.method.value,note})
+    });
+   }else if(discount){
+    // Both the web ledger and the desktop sync already support account credits.
+    await api('/api/rental/accounting/entries',{
+     method:'POST',body:JSON.stringify({photographerId:f.person.value,kind:'credit',amount,entryDate,note:'تخفیف حساب'+(note?' · '+note:'')})
+    });
+   }else{
+    const path=inv?'/api/rental/accounting/invoice-payment':'/api/rental/accounting/entries';
+    await api(path,{
+     method:'POST',body:JSON.stringify({photographerId:f.person.value,invoiceId:f.invoice.value,kind,amount,entryDate,paymentMethod:f.method.value,note})
+    });
+   }
+   status.textContent='ثبت شد.';
+   d.close();
+   void loadReceipts();
+   try{await loadAccounting()}catch{}
+  }catch(err){
+   status.textContent=err?.error==='online_connection_required'?'برای ثبت دریافت روی فاکتور، اتصال به سرور لازم است.':'ثبت تأیید نشد؛ پیش از تلاش دوباره، لیست دریافتی‌ها را بررسی کنید.';
+   if(err?.status&&err.status<500||err?.error==='online_connection_required')submit.disabled=false;
+  }
+  finally{busy=false}
  };d.showModal();
 }
 let shopKey='';
@@ -141,7 +208,9 @@ function mount(){
  if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
  const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
  if(!document.body.classList.contains('pb2186Equipment'))document.body.classList.add('pb2186Equipment');
- const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar);if(!p||!l)return;
+ const p=q('[data-pb1442-mode="payments"]',bar),l=q('[data-pb1442-mode="ledger"]',bar),i=q('[data-pb1442-mode="invoices"]',bar);
+ if(!p||!l)return;
+ window.pb2186EnhanceFinanceSelect?.(q('#pb1442PaymentCustomer',p),{searchable:true,placeholder:'جستجو یا انتخاب عکاسی'});
  if(!q('#pb2186Receipts')){
   const host=document.createElement('div');host.id='pb2186Receipts';payments.append(host);
  }
@@ -154,8 +223,11 @@ function mount(){
  const toolbar=q('.pb856StatementToolbar',l);
  if(toolbar&&!q('#pb2186Print',toolbar)){
   toolbar.insertAdjacentHTML('beforeend','<button type="button" data-r2186-range="range">نمایش بازه</button><button type="button" data-r2186-range="today">امروز</button><button type="button" data-r2186-range="all">نمایش همه</button><button type="button" data-r2186-range="month">نمایش ماه آخر</button><div class="pb2186Left">'+btn('pb2186Summary','نمایش خلاصه','pb2186Selected')+btn('pb2186Details','نمایش با جزئیات')+btn('pb2186Print','چاپ','pb2186Primary')+'</div>');
-  q('#pb856AccountingFrom').placeholder='از تاریخ';
-  q('#pb856AccountingTo').placeholder='تا تاریخ';
+  for(const [field,label] of [['#pb856AccountingFrom','از تاریخ'],['#pb856AccountingTo','تا تاریخ']]){
+   const input=q(field,toolbar);
+   input.placeholder=label;
+   input.setAttribute('aria-label',label);
+  }
   const to=today();
   const from=jalaliInputToIso(isoToJalaliInput(to).replace(/[^/]+$/,'۱'))||to;
   ledgerRange={from,to,mode:'range'};
@@ -164,7 +236,7 @@ function mount(){
   markActive(l,'range');
  }
  const sel=q('#accountingLedgerPhotographer');if(sel&&people().length){const val=sel.value,html=options(val);if(sel.dataset.pb2186People!==html){sel.innerHTML=html;sel.dataset.pb2186People=html}}
- const mode=bar.hidden||!document.body.classList.contains('pb1442StoreFinance')?'':!p.hidden&&!payments.hidden?'payments':!l.hidden&&!ledger.hidden?'ledger':'';
+ const mode=bar.hidden||!document.body.classList.contains('pb1442StoreFinance')?'':!p.hidden&&!payments.hidden?'payments':!l.hidden&&!ledger.hidden?'ledger':i&&!i.hidden?'invoices':'';
  if(mode)bar.dataset.equipmentFinanceView=mode;
  else delete bar.dataset.equipmentFinanceView;
  if(mode!==was||lastData!==accountingData){const changed=lastData!==accountingData;lastData=accountingData;was=mode;if(mode==='payments')void loadReceipts();if(mode==='ledger')void loadLedger(changed)}

@@ -45,3 +45,56 @@ test('receipt list and mark API require a valid shop, apply scoped date filters 
  category='frame_chassis';assert.equal((await run('GET',root)).status,403);
  allowed=false;assert.equal((await run('GET',root)).status,403);
 });
+
+test('equipment receipts retain full overpayments and post discounts as unlinked account credits',async()=>{
+ const source=read('dist/api/server.js');
+ const start=source.indexOf("    if (req.method === 'POST' && (url.pathname === '/api/rental/accounting/entries' ||");
+ const stop=source.indexOf("    if (req.method === 'POST' && url.pathname === '/api/rental/accounting/settlement-sms')",start);
+ assert(start>=0&&stop>start,'built accounting entry route missing');
+ const route=vm.runInNewContext('(async (req,res,url,a)=>{'+source.slice(start,stop)+'})',{
+  equipmentRentalCurrentShop:async()=>({id:'shop',business_category:category}),
+  ensureEquipmentRentalV620Schema:async()=>{},
+  bodyJson:async()=>payload,
+  equipmentRentalMoney:Number,
+  equipmentRentalDate:value=>value,
+  crypto:{randomUUID:()=> 'entry'},
+  pool:{
+   query:async()=>({rowCount:1}),
+   connect:async()=>({
+    async query(sql,args){
+     if(sql.includes('FROM equipment_rental_invoices'))return {rowCount:1,rows:[{id:invoiceId,booking_id:'booking',photographer_id:owner,total_amount:10000}]};
+     if(sql.includes('FILTER(WHERE'))return {rows:[{paid:2000,discounted:0}]};
+     if(sql.includes('INSERT INTO equipment_rental_accounting_entries'))writes.push(Array.from(args));
+     return {rows:[]};
+    },
+    release(){}
+   })
+  },
+  audit:async()=>{},
+  sendJson:(res,status,body)=>Object.assign(res,{status,body})
+ });
+ const uid='11111111-1111-4111-8111-111111111111';
+ const invoiceId='33333333-3333-4333-8333-333333333333';
+ const writes=[];
+ let category='equipment_rental_sale',owner=uid,payload;
+ const send=async(path,body)=>{
+  payload={photographerId:uid,entryDate:'2026-12-04',...body};
+  const res={};
+  await route({method:'POST'},res,new URL('https://test/api/rental/accounting/'+path),{userId:'actor'});
+  return res;
+ };
+ const paid=await send('invoice-payment',{kind:'payment',amount:12000,invoiceId});
+ assert.equal(paid.status,201);
+ assert.equal(paid.body.remaining,0);
+ assert.deepEqual(writes[0].slice(2,7),[uid,'booking','payment','credit',12000]);
+
+ const discount=await send('entries',{kind:'credit',amount:500,note:'تخفیف حساب · نمونه'});
+ assert.equal(discount.status,201);
+ assert.deepEqual(writes[1].slice(2,8),[uid,null,'adjustment_credit','credit',500,'تخفیف حساب · نمونه']);
+ assert.equal((await send('invoice-payment',{kind:'payment',amount:12000})).status,400);
+ owner=invoiceId;
+ assert.equal((await send('invoice-payment',{kind:'payment',amount:12000,invoiceId})).status,409);
+ category='frame_chassis';
+ assert.equal((await send('invoice-payment',{kind:'payment',amount:12000,invoiceId})).status,403);
+ assert.equal(writes.length,2);
+});

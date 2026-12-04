@@ -7,7 +7,7 @@ html body.rentalAppReady.pb2186Equipment #accounting :is([data-pb842-pane="payme
 html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"],
 html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] .pb856StatementToolbar{display:flex!important;direction:rtl!important;gap:6px!important;align-items:center!important;flex-wrap:nowrap!important;width:100%!important;min-width:0!important;overflow:visible!important}
 html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"][hidden]{display:none!important}
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is([data-pb1442-mode="payments"], .pb856StatementToolbar) :is(select:not(.pb892NativeSelect), input, button:not(.pb892PickerButton, .pb892PickerArrow)) {
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is([data-pb1442-mode="payments"], [data-pb1442-mode="invoices"], .pb856StatementToolbar) :is(select:not(.pb892NativeSelect), input, button:not(.pb892PickerButton, .pb892PickerArrow)) {
   box-sizing: border-box !important;
   height: 43px !important;
   min-height: 43px !important;
@@ -19,26 +19,28 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is([data-p
   font-size: 13px !important;
   white-space: nowrap !important;
 }
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(#pb1442PaymentCustomer, #accountingLedgerPhotographer):not(.pb892NativeSelect),
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #accountingLedgerPhotographer + .pb892Picker {
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(#pb1442PaymentCustomer, #accountingLedgerPhotographer, #pb855FinanceInvoicePhotographer):not(.pb892NativeSelect),
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb892Picker {
   width: 275px !important;
   min-width: 275px !important;
   max-width: 275px !important;
   flex: 0 0 275px !important;
 }
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #accountingLedgerPhotographer + .pb892Picker .pb892PickerShell {
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb892Picker .pb892PickerShell {
   height: 43px !important;
+  min-height: 43px !important;
+  grid-template-columns: minmax(0, 1fr) 42px !important;
   border-color: #d3def2 !important;
 }
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #accountingLedgerPhotographer + .pb892Picker :is(.pb892PickerButton, .pb892PickerArrow) {
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb892Picker :is(.pb892PickerButton, .pb892PickerArrow) {
   height: 100% !important;
   border: 0 !important;
   background: #fff !important;
   font-size: 13px !important;
 }
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(#pb2186ReceiptFrom, #pb2186ReceiptTo, #pb856AccountingFrom, #pb856AccountingTo) {
-  width: 145px !important;
-  min-width: 145px !important;
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(#pb2186ReceiptFrom, #pb2186ReceiptTo, #pb856AccountingFrom, #pb856AccountingTo, #pb890InvoiceFrom, #pb890InvoiceTo) {
+  width: 127px !important;
+  min-width: 127px !important;
   padding-inline: 12px 30px !important;
   background:
     linear-gradient(45deg, transparent 50%, #315efb 50%) left 14px center / 3px 4px no-repeat,
@@ -46,10 +48,6 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(#pb2186
     #fff !important;
   text-align: right !important;
   cursor: pointer;
-}
-html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .pb856StatementToolbar :is(#pb856AccountingFrom, #pb856AccountingTo) {
-  width: 127px !important;
-  min-width: 127px !important;
 }
 html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar .jalaliDateInput::placeholder {
   color: #315efb;
@@ -102,10 +100,9 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2186Deta
 .pb2186EntryDialog :is(input,select){min-width:0;width:100%;box-sizing:border-box;height:38px;border:1px solid #d5deeb;border-radius:8px;background:#fff;color:#142039;font:inherit;padding:5px 8px}
 .pb2186EntryDialog :is(footer,p){grid-column:1/-1;margin:0}.pb2186EntryDialog footer{display:flex;justify-content:flex-end}
 .pb2186EntryDialog .pb2186Selected{background:#315efb;color:white;border-color:#315efb}
-@media(max-width:1050px){
- html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="payments"],
- html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"]{overflow-x:auto!important;overflow-y:hidden!important}
- html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] .pb856StatementToolbar{width:max-content!important}
+@media(max-width:1250px){
+ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar > [data-pb1442-mode]{overflow-x:auto!important;overflow-y:hidden!important}
+ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="ledger"] .pb856StatementToolbar{width:max-content!important;min-width:100%!important}
 }
 @media(max-width:850px){
  html body.rentalAppReady.pb2186Equipment #accounting :is([data-pb842-pane="payments"],[data-pb842-pane="ledger"]):not([hidden]){padding:8px 5px!important}
@@ -217,4 +214,15 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar[data-equipm
 #pb2186Receipts :is(th,td):last-child {
   width: 18%;
   white-space: nowrap;
+}
+
+/* Keep dates and shortcuts together while the statement output actions stay at the left. */
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar :is(.pb856StatementToolbar, #pb890InvoiceRange) > label {
+  flex: 0 0 auto !important;
+  width: auto !important;
+}
+html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2180ManualOpen {
+  background: #315efb !important;
+  border-color: #315efb !important;
+  color: #fff !important;
 }

@@ -1,0 +1,62 @@
+let pb2186CorrectionSchema;
+async function pb2186EnsureCorrectionSchema(){
+ if(!pb2186CorrectionSchema)pb2186CorrectionSchema=(async()=>{
+  await pool.query("ALTER TABLE equipment_rental_accounting_entries ADD COLUMN IF NOT EXISTS receipt_correction_of uuid");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS pb2186_receipt_correction_unique ON equipment_rental_accounting_entries(shop_id,receipt_correction_of) WHERE receipt_correction_of IS NOT NULL");
+ })().catch(e=>{pb2186CorrectionSchema=null;throw e});
+ return pb2186CorrectionSchema;
+}
+async function pb2186ReceiptsRoute(req,res,url,a){
+ const root='/api/rental/accounting/receipts';
+ if(url.pathname!==root&&!url.pathname.startsWith(root+'/'))return false;
+ const shop=await equipmentRentalCurrentShop(a);
+ const reply=(status,value)=>{sendJson(res,status,value);return true};
+ if(!shop||shop.business_category!=='equipment_rental_sale')return reply(403,{error:'rental_auth_required'});
+ await pb2180EnsureSchema();
+ await ensureExternalAccountingMarksSchema();
+ await pb2186EnsureCorrectionSchema();
+ const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
+ const predicate="(e.entry_type='payment' OR e.receipt_correction_of IS NOT NULL OR (e.entry_type='adjustment_credit' AND coalesce(e.description,'') LIKE 'تخفیف%'))";
+ if(req.method==='GET'&&url.pathname===root){
+  const uid=String(url.searchParams.get('photographerId')||''),from=url.searchParams.get('from')||'',to=url.searchParams.get('to')||'';
+  if(uid&&!uuid(uid)||from&&!equipmentRentalDate(from)||to&&!equipmentRentalDate(to)||from&&to&&from>to)return reply(400,{error:'invalid_receipt_filter'});
+  const args=[shop.id],filters=['e.shop_id=$1',predicate];
+  if(uid){args.push(uid);filters.push('e.photographer_id=$'+args.length)}
+  if(from){args.push(from);filters.push('e.entry_date >= $'+args.length+'::date')}
+  if(to){args.push(to);filters.push('e.entry_date <= $'+args.length+'::date')}
+  const offset=Math.max(0,Math.min(10000000,Math.floor(Number(url.searchParams.get('offset'))||0)));
+  args.push(offset);
+  const sql="SELECT e.*,to_char(e.entry_date,'YYYY-MM-DD') receipt_day,COALESCE(pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile,COALESCE(m.recorded,false) external_accounting_recorded,EXISTS(SELECT 1 FROM equipment_rental_accounting_entries c WHERE c.shop_id=e.shop_id AND c.receipt_correction_of=e.id) corrected FROM equipment_rental_accounting_entries e LEFT JOIN users u ON u.id=e.photographer_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id LEFT JOIN external_accounting_marks m ON m.owner_type='rental' AND m.owner_id=e.shop_id AND m.document_type='receipt' AND m.document_id=e.id WHERE "+filters.join(' AND ')+" ORDER BY e.entry_date DESC,e.created_at DESC,e.id DESC LIMIT 101 OFFSET $"+args.length;
+  const q=await pool.query(sql,args);
+  return reply(200,{entries:q.rows.slice(0,100),hasMore:q.rows.length>100});
+ }
+ const id=url.pathname.slice(root.length+1).split('/')[0];
+ if(req.method==='POST'&&uuid(id)&&url.pathname===root+'/'+id+'/correction'){
+  const b=await bodyJson(req,4000),newAmount=Number(b.amount),reason=String(b.reason||'').trim().slice(0,400);
+  if(!Number.isSafeInteger(newAmount)||newAmount<0||newAmount>1000000000000||!reason)return reply(400,{error:'invalid_correction'});
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   const found=await client.query("SELECT * FROM equipment_rental_accounting_entries WHERE shop_id=$1 AND id=$2 AND entry_type='payment' AND direction='credit' FOR UPDATE",[shop.id,id]);
+   const row=found.rows[0];
+   if(!row||row.booking_id||row.manual_invoice_id||!row.photographer_id){await client.query('ROLLBACK');return reply(409,{error:'receipt_correction_unavailable'})}
+   const previous=await client.query('SELECT id FROM equipment_rental_accounting_entries WHERE shop_id=$1 AND receipt_correction_of=$2',[shop.id,id]);
+   if(previous.rowCount){await client.query('ROLLBACK');return reply(409,{error:'receipt_already_corrected'})}
+   const delta=newAmount-Number(row.amount);
+   if(!delta){await client.query('ROLLBACK');return reply(400,{error:'invalid_correction'})}
+   const direction=delta>0?'credit':'debit',kind=delta>0?'adjustment_credit':'adjustment_debit';
+   await client.query("INSERT INTO equipment_rental_accounting_entries(shop_id,photographer_id,entry_type,direction,amount,description,entry_date,created_by,receipt_correction_of) VALUES($1,$2,$3,$4,$5,$6,(now() AT TIME ZONE 'Asia/Tehran')::date,$7,$8)",[shop.id,row.photographer_id,kind,direction,Math.abs(delta),'اصلاحیه دریافت · '+String(id).slice(0,8)+' · '+reason,a.userId,id]);
+   await client.query('COMMIT');
+   await audit(a.userId,undefined,'equipment_rental.receipt_correction','equipment_rental_accounting_entry',id,{shopId:shop.id,previousAmount:Number(row.amount),newAmount,reason}).catch(()=>{});
+   return reply(201,{ok:true});
+  }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error}finally{client.release()}
+ }
+ if(req.method!=='POST'||!uuid(id)||url.pathname!==root+'/'+id+'/mark')return reply(404,{error:'receipt_not_found'});
+ const b=await bodyJson(req,4000);
+ if(typeof b.recorded!=='boolean')return reply(400,{error:'invalid_receipt_mark'});
+ const q=await pool.query("SELECT e.id FROM equipment_rental_accounting_entries e WHERE e.shop_id=$1 AND e.id=$2 AND "+predicate,[shop.id,id]);
+ if(!q.rowCount)return reply(404,{error:'receipt_not_found'});
+ await pool.query("INSERT INTO external_accounting_marks(owner_type,owner_id,document_type,document_id,recorded,recorded_at,recorded_by,updated_at) VALUES('rental',$1,'receipt',$2,$3,CASE WHEN $3 THEN now() ELSE NULL END,$4,now()) ON CONFLICT(owner_type,owner_id,document_type,document_id) DO UPDATE SET recorded=EXCLUDED.recorded,recorded_at=EXCLUDED.recorded_at,recorded_by=EXCLUDED.recorded_by,updated_at=now()",[shop.id,id,b.recorded,a.userId]);
+ await audit(a.userId,undefined,'equipment_rental.receipt_accounting_mark','equipment_rental_accounting_entry',id,{shopId:shop.id,recorded:b.recorded}).catch(()=>{});
+ return reply(200,{ok:true,recorded:b.recorded});
+}

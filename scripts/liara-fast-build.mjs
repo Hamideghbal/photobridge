@@ -1735,3 +1735,7 @@ runR1314(process.execPath,['--test','scripts/test-r2183-business-contact.cjs'],{
 
 await deployStep('./enable-r2184-public-print.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2184-public-print.cjs'],{stdio:'inherit'});
+
+// R2186: final equipment receipt and statement layout after all store portal writers.
+await deployStep('./enable-r2186-equipment-finance.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2186-equipment-finance.mjs'],{stdio:'inherit'});

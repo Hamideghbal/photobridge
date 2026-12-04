@@ -1,0 +1,33 @@
+async function pb2186ReceiptsRoute(req,res,url,a){
+ const root='/api/rental/accounting/receipts';
+ if(url.pathname!==root&&!url.pathname.startsWith(root+'/'))return false;
+ const shop=await equipmentRentalCurrentShop(a);
+ const reply=(status,value)=>{sendJson(res,status,value);return true};
+ if(!shop||shop.business_category!=='equipment_rental_sale')return reply(403,{error:'rental_auth_required'});
+ await pb2180EnsureSchema();
+ await ensureExternalAccountingMarksSchema();
+ const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
+ const predicate="(e.entry_type='payment' OR (e.entry_type='adjustment_credit' AND coalesce(e.description,'') LIKE 'تخفیف%'))";
+ if(req.method==='GET'&&url.pathname===root){
+  const uid=String(url.searchParams.get('photographerId')||''),from=url.searchParams.get('from')||'',to=url.searchParams.get('to')||'';
+  if(uid&&!uuid(uid)||from&&!equipmentRentalDate(from)||to&&!equipmentRentalDate(to)||from&&to&&from>to)return reply(400,{error:'invalid_receipt_filter'});
+  const args=[shop.id],filters=['e.shop_id=$1',predicate];
+  if(uid){args.push(uid);filters.push('e.photographer_id=$'+args.length)}
+  if(from){args.push(from);filters.push('e.entry_date >= $'+args.length+'::date')}
+  if(to){args.push(to);filters.push('e.entry_date <= $'+args.length+'::date')}
+  const offset=Math.max(0,Math.min(10000000,Math.floor(Number(url.searchParams.get('offset'))||0)));
+  args.push(offset);
+  const sql="SELECT e.*,to_char(e.entry_date,'YYYY-MM-DD') receipt_day,COALESCE(pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile,COALESCE(m.recorded,false) external_accounting_recorded FROM equipment_rental_accounting_entries e LEFT JOIN users u ON u.id=e.photographer_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id LEFT JOIN external_accounting_marks m ON m.owner_type='rental' AND m.owner_id=e.shop_id AND m.document_type='receipt' AND m.document_id=e.id WHERE "+filters.join(' AND ')+" ORDER BY e.entry_date DESC,e.created_at DESC,e.id DESC LIMIT 101 OFFSET $"+args.length;
+  const q=await pool.query(sql,args);
+  return reply(200,{entries:q.rows.slice(0,100),hasMore:q.rows.length>100});
+ }
+ const id=url.pathname.slice(root.length+1).split('/')[0];
+ if(req.method!=='POST'||!uuid(id)||url.pathname!==root+'/'+id+'/mark')return reply(404,{error:'receipt_not_found'});
+ const b=await bodyJson(req,4000);
+ if(typeof b.recorded!=='boolean')return reply(400,{error:'invalid_receipt_mark'});
+ const q=await pool.query("SELECT e.id FROM equipment_rental_accounting_entries e WHERE e.shop_id=$1 AND e.id=$2 AND "+predicate,[shop.id,id]);
+ if(!q.rowCount)return reply(404,{error:'receipt_not_found'});
+ await pool.query("INSERT INTO external_accounting_marks(owner_type,owner_id,document_type,document_id,recorded,recorded_at,recorded_by,updated_at) VALUES('rental',$1,'receipt',$2,$3,CASE WHEN $3 THEN now() ELSE NULL END,$4,now()) ON CONFLICT(owner_type,owner_id,document_type,document_id) DO UPDATE SET recorded=EXCLUDED.recorded,recorded_at=EXCLUDED.recorded_at,recorded_by=EXCLUDED.recorded_by,updated_at=now()",[shop.id,id,b.recorded,a.userId]);
+ await audit(a.userId,undefined,'equipment_rental.receipt_accounting_mark','equipment_rental_accounting_entry',id,{shopId:shop.id,recorded:b.recorded}).catch(()=>{});
+ return reply(200,{ok:true,recorded:b.recorded});
+}

@@ -66,3 +66,5 @@ html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb2186Deta
  .pb2186Cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .pb2186StatementHead{padding:5px 8px 10px!important}
 }
+
+#pb2186Receipts .pb2186Correction{background:#fffaf0;color:#a84914;border-color:#ffc56b;margin-inline-start:5px}

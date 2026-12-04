@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {patchWeb,toolbar,webRuntime} from './enable-r2188-web-equipment-finance.mjs';
+test('R2188 final web toolbar is static, independent of legacy creation, and not in Windows payload',()=>{
+ const html=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8'),desktop=fs.readFileSync('dist/web/desktop-ui/equipment-rental-portal.html','utf8');
+ const script=html.match(/<script id="pb2187EquipmentFinanceRuntime">([\s\S]*?)<\/script>/)?.[1];
+ assert(script);new vm.Script(script);
+ assert(html.includes('id="pb2188WebBar"')&&html.includes('id="pb2188WebFinanceStyle"'));
+ assert(!desktop.includes('pb2188WebBar'));
+ assert.equal(html.split('id="pb2186Payment"').length,2);
+ assert.equal(html.split('id="pb2186Print"').length,2);
+ assert(!html.includes('src="/photobridge-r2186-equipment-finance.js?v=r2186&r2187"'));
+ assert(desktop.includes('src="/photobridge-r2186-equipment-finance.js?v=r2186&r2187"'));
+ assert(script.includes("q('#pb2188WebBar [data-pb1442-mode="));
+ assert(script.includes('pb2188LedgerCustomer'));
+ assert(!script.includes("const bar=q('#pb1442StoreBar')"));
+ assert.equal(patchWeb(html,'',''),html);
+ for(const label of ['همه عکاسی‌ها','انتخاب عکاسی','از تاریخ','تا تاریخ','نمایش بازه','امروز','نمایش همه','نمایش ماه آخر','ثبت پرداخت','ثبت تخفیف','نمایش خلاصه','نمایش با جزئیات','چاپ'])assert(toolbar().includes(label),label);
+});

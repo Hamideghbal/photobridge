@@ -19,6 +19,8 @@ export function patchPortal(s){
  }
  s=once(s,"el.hidden=!(categoryOk&&brandOk)","if(el.hidden===(categoryOk&&brandOk))el.hidden=!(categoryOk&&brandOk)");
  s=once(s,"function pb839SyncOneFilterIndicator(row,activeSelector){","function pb839SyncOneFilterIndicator(row,activeSelector){if(pb2206NativeCamera())return;");
+ s=once(s,"function pb837MountHeaderFilters(tab=pb837ActiveDesktopTab()){","function pb837MountHeaderFilters(tab=pb837ActiveDesktopTab()){if(pb2206NativeCamera()&&typeof window.pb917SyncSubnavigation==='function')return;");
+ s=once(s,"if(!needsRender)pb842ObserveImages($('#'+tab)||document);","if(!needsRender){if(!pb2206NativeCamera()||!pb842ImageObserver)pb842ObserveImages($('#'+tab)||document);}");
  s=once(s,"function pb838SyncDesktopTabIndicator(){","function pb838SyncDesktopTabIndicator(){if(pb2206NativeCamera())return;");
  s=once(s,"if(tab==='sales')pb842RenderTabContent('sales',true);","if(tab==='sales'&&(!pb2206NativeCamera()||!pb842RenderedTabs.has('sales')))pb842RenderTabContent('sales',true);");
  s=block(s,'pbR100F1028SubnavMotionRuntime',p=>once(p,"function sync(){for(const [rowSelector,activeSelector] of rows){","function sync(){for(const [rowSelector,activeSelector] of rows){if(pb2206NativeCamera())continue;"));

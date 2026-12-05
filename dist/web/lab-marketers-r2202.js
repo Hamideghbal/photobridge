@@ -31,11 +31,19 @@
     let statementRequest = 0;
 
     async function api(path = '', method = 'GET', body) {
-        const response = await fetch(root + path, {
-            method,
-            headers: body ? { 'Content-Type': 'application/json' } : undefined,
-            body: body ? JSON.stringify(body) : undefined
-        }).catch(() => { throw new Error('ارتباط برقرار نشد. دوباره تلاش کنید.'); });
+        let response;
+        try {
+            response = await fetch(root + path, {
+                method,
+                cache: 'no-store',
+                signal: AbortSignal.timeout(15000),
+                headers: body ? { 'Content-Type': 'application/json' } : undefined,
+                body: body ? JSON.stringify(body) : undefined
+            });
+        } catch (error) {
+            if (error.name === 'TimeoutError') throw new Error('پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.');
+            throw new Error('ارتباط برقرار نشد. دوباره تلاش کنید.');
+        }
         if (!response.ok) {
             const result = await response.json().catch(() => ({}));
             throw new Error(messages[result.error] || 'عملیات انجام نشد. دوباره تلاش کنید.');
@@ -201,6 +209,7 @@
     async function refresh(message) {
         try {
             data = await api();
+            byId('retry-load').hidden = true;
             directory();
             byId('workspace').hidden = false;
             byId('new-profile').disabled = false;
@@ -211,6 +220,7 @@
             }
             status.textContent = message;
         } catch (error) {
+            byId('retry-load').hidden = false;
             status.textContent = [message, error.message].filter(Boolean).join(' ');
         }
     }

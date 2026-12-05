@@ -1,0 +1,10 @@
+#pb2194AssetToolbar{display:flex;justify-content:flex-end;align-items:center;padding:5px 8px;margin:0 0 5px}
+#pb2194AllAssetLabels{min-height:36px;border:1px solid #315efb;border-radius:8px;background:#315efb;color:white;padding:6px 15px;font:800 12px/1.4 Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+#pb2194AllAssetLabels:disabled{opacity:.6;cursor:wait}
+body.pbStoreFrameOwner #pb2194AssetToolbar,body.pbR100F9StaffMode #pb2194AssetToolbar{display:none!important}
+#pb2194LabelPreview{position:fixed;inset:0;z-index:2147483000;background:#10182888;display:grid;place-items:center;padding:12px;direction:rtl}
+#pb2194LabelPreview>section{width:min(960px,100%);height:94vh;background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+#pb2194LabelPreview header{position:static!important;display:flex;align-items:center;gap:8px;padding:10px 12px;background:white;border-bottom:1px solid #dce5ef;flex-wrap:wrap}
+#pb2194LabelPreview header>div{flex:1;min-width:180px}#pb2194LabelPreview header small{display:block;font:11px/1.7 Tahoma;color:#475467}
+#pb2194LabelPreview header button{border:1px solid #cbd5e1;border-radius:8px;padding:9px 13px;background:white;font:700 12px Tahoma;cursor:pointer}
+#pb2194LabelPreview header [data-print]{background:#315efb;color:white}#pb2194LabelPreview iframe{flex:1;min-height:0;width:100%;border:0}

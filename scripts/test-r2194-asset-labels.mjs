@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import jsQR from 'jsqr';
+import {patch2194} from './enable-r2194-asset-labels.mjs';
+import '../dist/web/photobridge-r2194-asset-labels.js';
+const {matrix,collect,pages,sheetCSS}=globalThis.pb2194AssetLabels;
+test('R2194 QR decodes to the existing system code format with leading zeroes',()=>{
+ for(const code of ['00000001','12345678','99999999','00000000']){
+  const m=matrix(code),scale=8,width=29*scale,rgba=new Uint8ClampedArray(width*width*4).fill(255);
+  for(let y=0;y<width;y++)for(let x=0;x<width;x++){if(m[Math.floor(y/scale)-4]?.[Math.floor(x/scale)-4]){const i=(y*width+x)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0}}
+  assert.equal(jsQR(rgba,width,width)?.data,'PB|'+code+'|');
+ }
+});
+test('R2194 60 per A4, all units including inactive, no deleted or missing codes',()=>{
+ const assets=Array.from({length:121},(_,i)=>({id:String(i),system_code:String(i).padStart(8,'0'),item_title:'Battery <test>',active:i!==0}));
+ const r=collect([...assets,{id:'missing'},{id:'deleted',deleted_at:'2026',system_code:'99999999'}]);
+ assert.equal(r.rows.length,121);assert.equal(r.skipped,1);assert.equal(r.inactive,1);
+ const html=pages(r.rows);assert.equal((html.match(/class="pb2194Sheet"/g)||[]).length,3);assert.equal((html.match(/class="pb2194Label"/g)||[]).length,121);assert(html.includes('Battery &lt;test&gt;'));
+ assert.throws(()=>collect([assets[0],assets[0]]),/duplicate_asset_code/);assert(sheetCSS.includes('size:A4 portrait'));assert(sheetCSS.includes('18mm'));
+});
+test('R2194 output is wired once into shared portal and desktop manifest build',()=>{
+ const html=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8'),js=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.js','utf8'),css=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.css','utf8');
+ const patched=patch2194(html,js,css);assert.equal(patch2194(patched,js,css),patched);assert(patched.includes('id="pb2194AllAssetLabels"'));assert(js.includes("api('/api/rental/assets')"));assert(!js.includes('api.qrserver.com'));assert(js.includes('contentWindow.print()'));
+});

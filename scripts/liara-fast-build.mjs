@@ -1746,3 +1746,7 @@ await deployStep('./enable-r2192-store-release-upload.mjs', true);
 // R2193: final Store header alignment and hash-pinned Windows hot-update snapshot.
 await deployStep('./enable-r2193-store-secondary-center.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2193-store-secondary-center.mjs'],{stdio:'inherit'});
+
+// R2194: one A4 QR label export for every physical equipment unit.
+await deployStep('./enable-r2194-asset-labels.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2194-asset-labels.mjs'],{stdio:'inherit'});

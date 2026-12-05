@@ -23,3 +23,12 @@ test('R2198 final source uses admin-only date, fresh installer readback and matc
  assert(a.includes('/grant-until'));assert(i.includes('/api/rental/desktop-release'));assert(!i.includes('1.0.3-x64.zip'));assert(u.includes('release_readback_failed'));
  assert(read('dist/api/equipment-rental-portal.html').includes('pb2198StoreExpiryRuntime'));assert.equal(read('dist/api/equipment-rental-portal.html'),read('dist/web/desktop-ui/equipment-rental-portal.html'));
 });
+
+test('R2199 retains first-party ZIP only as no-managed-release fallback',()=>{
+ const s=read('dist/api/server.js'),a=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-release')"),b=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-ui-manifest')",a);
+ const route=s.slice(a,b);
+ assert(route.includes("PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip"));
+ assert(route.includes("version:localAvailable?'1.0.3':externalVersion"));
+ assert(route.indexOf("if(managed?.objectKey)")<route.indexOf("const file="));
+ assert(route.includes('release_download_unavailable'));
+});

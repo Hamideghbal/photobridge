@@ -31,8 +31,23 @@ for await(const chunk of fs.createReadStream(zip,{start:dataStart,end:dataStart+
   insideSha.update(chunk);
 assert.equal(insideSha.digest('hex'),manifest.sha256,'installer inside ZIP must match verified EXE exactly');
 const js=fs.readFileSync(path.join(root,'dist','web','photobridge-store-desktop-install-r60.js'),'utf8');
-assert(js.includes('/downloads/store-desktop/'+zipName),'the store settings must link first-party ZIP');
-assert(!js.includes('/downloads/store-desktop/'+file+"'"),'the store settings must not download EXE directly');
+// The persistent ZIP is still verified byte-for-byte above. It is now only
+// the server's fallback when no managed release exists.
+assert(js.includes("fetch('/api/rental/desktop-release'"),'settings must request the current release');
+assert(js.includes("cache:'no-store'"),'release lookup must bypass browser cache');
+assert(!js.includes('/downloads/store-desktop/'+zipName),'settings must not pin the old ZIP');
+assert(js.includes('link.href=u.href'),'download URL must be taken from the server');
+const server=fs.readFileSync(path.join(root,'dist','api','server.js'),'utf8');
+const start=server.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-release')"),end=server.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-ui-manifest')",start);
+assert(start>=0&&end>start,'release route missing');
+const run=new Function('req','url','a','res','equipmentRentalCurrentShop','storeDesktopReleaseSetting','storageConfigured','storagePresign','sendJson','fs','path','process','return (async()=>{'+server.slice(start,end)+'})()');
+async function release(managed,configured=true,fail=false){
+ return run({method:'GET'},{pathname:'/api/rental/desktop-release'},{},{setHeader(){}},async()=>({id:'shop'}),async()=>managed,configured,async(kind,key)=>{if(fail)throw Error('storage_error');return 'https://storage.example/'+key},(_r,status,body)=>({status,body}),fs,path,process);
+}
+const current={objectKey:'new-installer.exe',version:'9.8.7',name:'new-installer.exe'};
+const fresh=await release(current);assert.equal(fresh.status,200);assert.equal(fresh.body.version,'9.8.7');assert.equal(fresh.body.source,'admin-upload');assert.equal(fresh.body.url,'https://storage.example/new-installer.exe');
+for(const [configured,fail] of [[false,false],[true,true]])assert.equal((await release(current,configured,fail)).status,503,'managed failure must never return stale fallback');
+const fallback=await release(null);assert.equal(fallback.body.version,'1.0.3');assert.equal(fallback.body.url,'/downloads/store-desktop/'+zipName);assert.equal(fallback.body.source,'local');
 assert(!js.includes('نسخه آزمایشی'),'remove trial banner text from compact installer card');
 assert(!js.includes('actions/runs/38084340638/artifacts'),'no expiring GitHub artifact links');
 const portal=fs.readFileSync(path.join(root,'dist','api','equipment-rental-portal.html'),'utf8');

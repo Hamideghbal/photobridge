@@ -13,6 +13,9 @@ export function patchServer(s,route){
  part=once(part,'const managed=await storeDesktopReleaseSetting().catch(()=>null);','res.setHeader("Cache-Control","private, no-store");const managed=await storeDesktopReleaseSetting();');
  part=once(part,'if(managed?.objectKey&&storageConfigured){try{','if(managed?.objectKey){if(!storageConfigured)return sendJson(res,503,{error:"release_storage_unavailable"});try{');
  part=once(part,'}catch{}}const file=','}catch{return sendJson(res,503,{error:"release_download_unavailable"});}}const file=');
+ // R2199: retain the checksum-verified first-party ZIP strictly as the no-managed-release fallback.
+ part=once(part,"const file='PhotoBridge-Store-R60-Setup-1.0.0-x64.exe'","const file='PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip'");
+ part=once(part,"version:localAvailable?'1.0.0':externalVersion","version:localAvailable?'1.0.3':externalVersion");
  s=s.slice(0,a)+part+s.slice(b);
  return s;
 }

@@ -23,6 +23,6 @@ function mount(){queued=false;const root=q('#accounting'),tabs=q('#pb856FinanceH
  window.pb2186?.schedule();
 }
 function schedule(){if(!queued){queued=true;requestAnimationFrame(mount)}}
-function start(){const root=q('#accounting');if(!root)return;new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});addEventListener('resize',schedule);addEventListener('popstate',schedule);document.addEventListener('click',schedule);if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(schedule);all('body>header.top,#rentalDesktopPrimaryNav,#rentalHeaderFilterHost').forEach(n=>observer.observe(n))}schedule()}
+function start(){const root=q('#accounting');if(!root)return;new MutationObserver(records=>{if(records.some(r=>r.target===document.body&&r.type==='attributes'||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')&&!r.target.closest?.('#pb2186Receipts,#pb2186Statement')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});addEventListener('resize',schedule);addEventListener('popstate',schedule);document.addEventListener('click',schedule);if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(schedule);all('body>header.top,#rentalDesktopPrimaryNav,#rentalHeaderFilterHost').forEach(n=>observer.observe(n))}schedule()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

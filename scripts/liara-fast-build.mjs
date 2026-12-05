@@ -1765,3 +1765,6 @@ runR1314(process.execPath,['--test','scripts/test-r2198-store-expiry-release.mjs
 
 // R2205: final stable Windows Store equipment cards, and publish the exact UI payload.
 await deployStep('./enable-r2205-store-stable-views.mjs', true);
+
+// R2206: final native Store header responsiveness and stable filter nodes.
+await deployStep('./enable-r2206-store-smooth-header.mjs', true);

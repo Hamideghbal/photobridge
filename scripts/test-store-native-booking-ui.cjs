@@ -24,8 +24,9 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             };
             const shop = { id: 'shop', name: 'Sofia', business_category: 'equipment_rental', active: true,
                 rental_enabled: true, sale_enabled: true, activation_status: 'approved' };
-            const item = { id: 'item-camera', title: 'Camera', category: 'camera', active: true,
+            const item = { id: 'item-camera', title: 'Camera', category: 'camera', brand:'Sony', active: true,
                 stock_total: 1, daily_price: 100, deposit_amount: 0 };
+            const saleItem={id:'sale-lens',title:'Lens',category:'lens',brand:'Canon',active:true,stock_total:1,sale_price:1000};
             let revision = 1;
             let overviewReads = 0;
             let reverseKeys = false;
@@ -61,7 +62,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
                     const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
-                        items: [item], saleItems: [], photographers: [], collaborationRequests: [],
+                        items: [item], saleItems: [saleItem], photographers: [], collaborationRequests: [],
                         saleOrders: [], shortages: [], returnShortages: [] };
                     return route.fulfill({ json: reverseKeys ? Object.fromEntries(Object.entries(payload).reverse()) : payload });
                 }
@@ -147,9 +148,28 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 window.testImage = window.testCard.querySelector('img');
                 if (!window.testImage) throw Error('Expected equipment image');
                 // Exercise even explicit repeated renderer calls, not only the overlay guard.
+                window.testCategoryChip=document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]');
+                window.testBrandChip=document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]');
+                if(!window.testCategoryChip||!window.testBrandChip)throw Error('Missing category or brand chip');
                 for(let i=0;i<5;i++)renderItems();
+                if(window.testCategoryChip!==document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]')||window.testBrandChip!==document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]'))throw Error('Repeated inventory renderer replaced header buttons');
                 if(window.testCard!==document.querySelector('#itemsList .rentalItemCard')||window.testImage!==document.querySelector('#itemsList .rentalItemCard img'))throw Error('Repeated inventory renderer replaced loaded nodes');
             });
+            await page.locator('#itemsCategoryFilters [data-category-filter="camera"]').click();
+            await page.waitForFunction(()=>window.testCategoryChip.classList.contains('active'));
+            assert.equal(await page.evaluate(()=>window.testBrandChip===document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]')),true);
+            await page.waitForTimeout(350);
+            assert.equal(await page.evaluate(()=>getComputedStyle(window.testCategoryChip).animationName),'none');
+            await page.evaluate(()=>selectRentalTab('sales',{reloadExtra:false}));
+            await page.locator('#saleItemsList .saleCard').waitFor();
+            await page.evaluate(()=>{window.savedSale=document.querySelector('#saleItemsList .saleCard');selectRentalTab('items',{reloadExtra:false});});
+            await page.locator('#itemsList .rentalItemCard').waitFor();
+            await page.evaluate(()=>selectRentalTab('sales',{reloadExtra:false}));
+            await page.locator('#saleItemsList .saleCard').waitFor();
+            assert.equal(await page.evaluate(()=>window.savedSale===document.querySelector('#saleItemsList .saleCard')),true);
+            await page.evaluate(()=>selectRentalTab('items',{reloadExtra:false}));
+            await page.locator('#itemsList .rentalItemCard').waitFor();
+            assert.equal(await page.evaluate(()=>window.testCategoryChip===document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]')&&window.testCategoryChip.classList.contains('active')),true);
             async function waitForRead() {
                 const before = overviewReads;
                 revision++;
@@ -196,9 +216,10 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             await waitForRead();
             await page.waitForFunction(() => data.items[0].daily_price === 250 && window.testCard !== document.querySelector('#itemsList .rentalItemCard'));
             assert.equal(await page.evaluate(() => window.testImage === document.querySelector('#itemsList .rentalItemCard img')), true, 'price-only change must retain the loaded photo');
+            assert.equal(await page.evaluate(()=>window.testCategoryChip===document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]')&&window.testBrandChip===document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]')),true,'price update must preserve category and brand button identity');
             await page.evaluate(() => selectRentalTab('settings', { reloadExtra: false }));
             await page.locator('#settings #desktopState').waitFor({ state: 'visible' });
-            assert.match(await page.locator('#desktopSyncDetail').innerText(),/r2205/);
+            assert.match(await page.locator('#desktopSyncDetail').innerText(),/r2206/);
             await page.close();
         }
     } finally {

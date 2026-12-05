@@ -37,6 +37,12 @@ export function createStoreDesktopSync(d){
    await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['equipment-rental:'+shop.id]);
    const prior=(await c.query('SELECT payload_hash,result FROM equipment_store_desktop_operations WHERE shop_id=$1 AND operation_id=$2',[shop.id,op.id])).rows[0];
    if(prior){if(prior.payload_hash!==hash)fail('operation_id_reused',409);await c.query('COMMIT');sendJson(res,200,{...prior.result,replayed:true});return true}
+   const liveShop=(await c.query(`SELECT * FROM equipment_rental_shops
+     WHERE id=$1 AND deleted_at IS NULL FOR SHARE`,[shop.id])).rows[0];
+   if(!d.subscriptionActive(liveShop)||liveShop.active_until&&Date.parse(liveShop.active_until)<=Date.now()){
+    const reason=d.subscriptionBlocked(liveShop);
+    fail(reason.error,423,{message:reason.message});
+   }
    const idMap=Object.fromEntries((await c.query('SELECT local_id,server_id FROM equipment_store_desktop_ids WHERE shop_id=$1',[shop.id])).rows.map(x=>[x.local_id,x.server_id]));
    const map=x=>typeof x==='string'?(idMap[x]||x):Array.isArray(x)?x.map(map):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,map(v)])):x;
    const p=map(op.payload||{}),id=map(op.entityId),table=TABLES[op.entity],mapping={};let row=null;

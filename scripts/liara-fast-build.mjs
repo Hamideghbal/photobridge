@@ -1768,3 +1768,6 @@ await deployStep('./enable-r2205-store-stable-views.mjs', true);
 
 // R2206: final native Store header responsiveness and stable filter nodes.
 await deployStep('./enable-r2206-store-smooth-header.mjs', true);
+
+// Guard existing Store installations through the hot-update portal.
+await deployStep('./enable-r2208-store-write-guard.mjs', true);

@@ -4,23 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers-r2202.css">
-  <script defer src="/lab-marketers-r2202.js"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2207.css">
+  <script defer src="/lab-marketers-r2207.js"></script>
 </head>
 <body>
 <main>
   <header class="page-header">
-    <div><a href="/lab">بازگشت به لابراتوار</a><h1>بازاریاب‌ها</h1></div>
-    <button id="new-profile" type="button" disabled>افزودن بازاریاب</button>
+    <div><a href="/lab/finance/statement">بازگشت به امور مالی</a><h1>بازاریاب‌ها</h1></div>
   </header>
   <p id="status" role="status">در حال دریافت اطلاعات…</p>
   <a id="retry-load" href="/lab/marketers" hidden>تلاش دوباره</a>
   <noscript><p>برای باز کردن فهرست بازاریاب‌ها، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
   <div id="workspace" hidden>
-    <section aria-labelledby="directory-title">
+    <nav id="marketer-nav" class="section-nav" aria-label="بخش‌های بازاریاب‌ها">
+      <a href="#statement" data-view="statement">حساب معین</a>
+      <a href="#payments" data-view="payments">واریزی‌ها</a>
+      <a href="#management" data-view="management" aria-current="page">مدیریت بازاریاب‌ها</a>
+    </nav>
+    <section id="management-view" aria-labelledby="directory-title">
       <div class="section-header">
         <h2 id="directory-title">فهرست بازاریاب‌ها</h2>
-        <label class="search">جست‌وجو <input id="search" type="search" placeholder="نام، موبایل یا کد ملی"></label>
+        <div class="actions">
+          <label class="search">جست‌وجو <input id="search" type="search" placeholder="نام، موبایل یا کد ملی"></label>
+          <button id="new-profile" type="button" disabled>افزودن بازاریاب</button>
+        </div>
       </div>
       <div class="scroll">
         <table>
@@ -28,48 +35,54 @@
           <tbody id="directory"></tbody>
         </table>
       </div>
+      <div id="assignment-panel" hidden>
+        <div class="section-header"><h3 id="assignment-heading" tabindex="-1"></h3><button id="add-assignment" class="secondary" type="button">اتصال عکاس</button></div>
+        <p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>عملیات</th></tr></thead>
+            <tbody id="assignments"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
+    <div id="account-toolbar" class="actions toolbar" hidden>
+      <label>انتخاب بازاریاب <select id="account-selector"></select></label>
+      <button id="add-payment" type="button" disabled hidden>ثبت واریزی</button>
+    </div>
     <section id="account" aria-labelledby="account-title" hidden>
       <div class="section-header">
         <h2 id="account-title" tabindex="-1">حساب بازاریاب</h2>
-        <div class="actions">
-          <button id="add-assignment" class="secondary" type="button">اتصال عکاس</button>
-          <button id="add-payment" type="button">ثبت واریزی</button>
+      </div>
+      <div id="statement-view">
+        <dl class="totals">
+          <div><dt>مجموع پورسانت</dt><dd id="total"></dd></div>
+          <div><dt>مجموع واریزی</dt><dd id="paid"></dd></div>
+          <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
+        </dl>
+        <h3>پورسانت فاکتورها</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
+            <tbody id="lines"></tbody>
+          </table>
         </div>
+        <nav id="invoice-pager" aria-label="صفحه‌های فاکتورها" hidden>
+          <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+        </nav>
       </div>
-      <dl class="totals">
-        <div><dt>مجموع پورسانت</dt><dd id="total"></dd></div>
-        <div><dt>مجموع واریزی</dt><dd id="paid"></dd></div>
-        <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
-      </dl>
-      <h3>عکاس‌های متصل</h3>
-      <p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>عملیات</th></tr></thead>
-          <tbody id="assignments"></tbody>
-        </table>
+      <div id="payments-view" hidden>
+        <h3>واریزی‌ها</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>تاریخ</th><th>مبلغ</th><th>روش پرداخت</th><th>شماره پیگیری</th><th>توضیحات</th></tr></thead>
+            <tbody id="payment-rows"></tbody>
+          </table>
+        </div>
+        <nav id="payment-pager" aria-label="صفحه‌های واریزی‌ها" hidden>
+          <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+        </nav>
       </div>
-      <h3>پورسانت فاکتورها</h3>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
-          <tbody id="lines"></tbody>
-        </table>
-      </div>
-      <nav id="invoice-pager" aria-label="صفحه‌های فاکتورها" hidden>
-        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
-      </nav>
-      <h3>واریزی‌ها</h3>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>تاریخ</th><th>مبلغ</th><th>روش پرداخت</th><th>شماره پیگیری</th><th>توضیحات</th></tr></thead>
-          <tbody id="payments"></tbody>
-        </table>
-      </div>
-      <nav id="payment-pager" aria-label="صفحه‌های واریزی‌ها" hidden>
-        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
-      </nav>
     </section>
   </div>
 </main>

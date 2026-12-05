@@ -220,6 +220,7 @@ export async function handleLabMarketers(req, res, url, actor, { pool, sendJson,
     const method = req.method;
     if (method !== 'GET' && !sameOrigin(req)) return reply(403, { error: 'origin_required' });
     try {
+        if (path.length === 1 && path[0] === 'access' && method === 'GET') return reply(200, { available: true });
         if (!path.length && method === 'GET') return reply(200, await list(pool, labId));
         if ((!path.length && method === 'POST') || (path.length === 1 && uuid.test(path[0]) && method === 'PUT')) {
             return reply(method === 'POST' ? 201 : 200, await saveMarketer(pool, labId, path[0], await bodyJson(req, 8192) || {}));

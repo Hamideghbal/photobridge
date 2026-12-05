@@ -57,3 +57,12 @@ dialog::backdrop { background: rgb(18 36 57 / .5); }
   .totals, .form-row { grid-template-columns: 1fr; }
   .totals div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 }
+
+.section-nav { gap: 1.25rem; border-bottom: 1px solid var(--line); margin: 0 0 1rem; }
+.section-nav a { padding: .65rem .15rem; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; }
+.section-nav a[aria-current="page"] { color: var(--blue); border-bottom-color: var(--blue); font-weight: 700; }
+.toolbar { justify-content: space-between; padding-block-end: 1rem; }
+.toolbar label { display: flex; flex-wrap: wrap; align-items: center; }
+.toolbar select { min-width: min(14rem, 55vw); }
+#assignment-panel { margin-top: 1.25rem; }
+#assignment-panel h3 { margin: 0; }

@@ -1742,3 +1742,7 @@ runR1314(process.execPath,['--test','scripts/test-r2186-equipment-finance.mjs'],
 
 // R2192 final signed Store admin release upload; keep independent of Lab.
 await deployStep('./enable-r2192-store-release-upload.mjs', true);
+
+// R2193: apply last, so both web and final Store Windows manifest contain the single edit action.
+await deployStep('./enable-r2193-camera-office-polish.mjs', true);
+

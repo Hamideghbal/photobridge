@@ -211,6 +211,8 @@
     // Compare against a detached server snapshot as renderers may enrich the live data object.
     const before=lastAppliedOverview&&String(lastAppliedOverview.shop?.id)===String(next?.shop?.id)?lastAppliedOverview:data;
     const changed=!camera||!sameSnapshot(contentSnapshot(before),contentSnapshot(next));
+    // Clone only when accepting a new snapshot, before renderers can mutate it.
+    const accepted=camera&&(changed||!lastAppliedOverview)?JSON.parse(JSON.stringify(next)):lastAppliedOverview;
     if(changed){
      const scroll=camera?pb1829CaptureScroll():null;
      if(camera){
@@ -223,7 +225,7 @@
       requestAnimationFrame(()=>{if(state?.shopId&&String(state.shopId)===String(next?.shop?.id))pb1829RestoreScroll(scroll)});
      }
     }
-    if(camera)lastAppliedOverview=JSON.parse(JSON.stringify(next));else lastAppliedOverview=null;
+    lastAppliedOverview=camera?accepted:null;
     applyBusinessMode();
     if(activeFinance()&&typeof loadAccounting==='function'&&(!camera||requestedFinance||changed)){
      // Financial changes may exist only in the accounting endpoint. Keep its normal
@@ -231,7 +233,7 @@
      if(camera&&typeof renderAccounting==='function'){
       const previousAccounting=typeof accountingData==='undefined'?null:accountingData;
       const original=renderAccounting;
-      renderAccounting=function(...args){if(!sameSnapshot(previousAccounting,accountingData))return original.apply(this,args)};
+      renderAccounting=function(...args){if(accountingData===previousAccounting||!sameSnapshot(previousAccounting,accountingData))return original.apply(this,args)};
       try{await loadAccounting()}finally{renderAccounting=original}
      }else await loadAccounting();
     }

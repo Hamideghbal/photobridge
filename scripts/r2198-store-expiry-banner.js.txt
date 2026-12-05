@@ -1,0 +1,15 @@
+(()=>{
+ if(window.pb2198StoreExpiryBanner)return;window.pb2198StoreExpiryBanner=true;
+ function render(){
+  const s=typeof data!=='undefined'?data?.shop:null,sub=typeof data!=='undefined'?data?.subscription:null;
+  let box=document.getElementById('pb2198StoreExpiry');
+  const end=Date.parse(sub?.activeUntil||s?.active_until),left=end-Date.now(),visible=!!(s?.id&&s.active&&!s.suspended&&!data?.staffMode&&document.body.classList.contains('rentalAppReady')&&!document.body.classList.contains('pbR100F9StaffMode')&&Number.isFinite(end)&&left<=3*86400000);
+  if(!visible){box?.remove();return}
+  if(!box){box=document.createElement('aside');box.id='pb2198StoreExpiry';box.setAttribute('role','status');box.style.cssText='position:fixed;bottom:18px;left:18px;z-index:1500;display:flex;align-items:center;gap:12px;padding:12px 16px;max-width:calc(100vw - 36px);box-sizing:border-box;border:1px solid #e8c989;border-radius:12px;background:#fff8e8;color:#714709;direction:rtl;font:13px Tahoma;box-shadow:0 4px 20px #28344b18';const txt=document.createElement('span'),btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent='تمدید اعتبار';btn.onclick=()=>{if(typeof selectRentalTab==='function')selectRentalTab('subscription');else location.href='/equipment-rental/portal?tab=subscription'};box.append(txt,btn);document.body.append(box)}
+  const message=left<=0?'اعتبار فروشگاه به پایان رسیده است. برای ادامه فعالیت اعتبار را تمدید کنید.':Math.ceil(left/86400000).toLocaleString('fa-IR')+' روز تا پایان اعتبار فروشگاه باقی مانده است.';
+  if(box.firstChild.textContent!==message)box.firstChild.textContent=message;
+ }
+ let frame=0;function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
+ const start=()=>{new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});setInterval(schedule,60000);schedule()};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();

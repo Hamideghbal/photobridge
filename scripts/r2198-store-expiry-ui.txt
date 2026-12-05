@@ -1,0 +1,27 @@
+async function pb2198RenewUntil(s,button){
+ const persian=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tehran'});
+ const parts=d=>Object.fromEntries(persian.formatToParts(d).map(p=>[p.type,p.value]));
+ const isoFormat=d=>{const p=parts(d);return p.year+'/'+p.month+'/'+p.day};
+ const defaultDate=s.active_until?new Date(Math.max(Date.now(),Date.parse(s.active_until)-1)):new Date();
+ const dialog=document.createElement('dialog');dialog.dir='rtl';dialog.style.cssText='max-width:min(420px,90vw);border:1px solid #d5deeb;border-radius:14px;padding:20px;color:#142039;font:14px Tahoma;box-shadow:0 12px 40px #0003';
+ const title=document.createElement('h3');title.textContent='تعیین تاریخ اعتبار '+String(s.name||'فروشگاه');dialog.append(title);
+ const label=document.createElement('label');label.textContent='آخرین روز اعتبار (شمسی)';const input=document.createElement('input');input.type='text';input.dir='ltr';input.placeholder='1405/12/29';input.value=isoFormat(defaultDate);input.style.cssText='display:block;width:100%;margin:12px 0;padding:9px;box-sizing:border-box';label.append(input);dialog.append(label);
+ const msg=document.createElement('p');msg.textContent='اعتبار تا پایان روز انتخابی به وقت تهران خواهد بود. این کار وضعیت تعلیق را تغییر نمی‌دهد.';dialog.append(msg);
+ const save=document.createElement('button'),cancel=document.createElement('button');save.type=cancel.type='button';save.textContent='ثبت تاریخ';cancel.textContent='انصراف';dialog.append(save,cancel);document.body.append(dialog);
+ cancel.onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ function toIso(raw){
+  const v=String(raw).trim().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+  const match=/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(v);if(!match)return null;
+  const [y,m,d]=match.slice(1).map(Number);if(y<1300||y>1600||m<1||m>12||d<1||d>31)return null;
+  for(let n=Date.UTC(y+621,2,18,12),i=0;i<370;i++,n+=86400000){const t=new Date(n),p=parts(t);if(+p.year===y&&+p.month===m&&+p.day===d)return t.toISOString().slice(0,10)}return null;
+ }
+ save.onclick=async()=>{const untilDate=toIso(input.value);if(!untilDate){msg.textContent='تاریخ شمسی معتبر وارد کنید.';return}
+  const shorten=s.active_until===null||Date.parse(untilDate+'T20:30:00Z')<Date.parse(s.active_until);
+  if(shorten&&!confirm('تاریخ جدید اعتبار فعلی را کوتاه یا نامحدود بودن را حذف می‌کند. تأیید می‌کنید؟'))return;
+  save.disabled=true;cancel.disabled=true;if(button)button.disabled=true;
+  try{const out=await api('/api/admin/equipment-rental/shops/'+encodeURIComponent(s.id)+'/grant-until',{method:'POST',body:JSON.stringify({untilDate,confirmShorten:shorten})});if(!out?.ok||out.untilDate!==untilDate)throw Error('expiry_write_unverified');await load();const current=S.shops.find(x=>String(x.id)===String(s.id));if(!current||Date.parse(current.active_until)!==Date.parse(out.activeUntil))throw Error('expiry_readback_failed');dialog.close();alert('اعتبار تا پایان '+isoFormat(new Date(Date.parse(out.activeUntil)-1))+' ثبت شد.')}
+  catch(e){msg.textContent='ثبت یا بازخوانی اعتبار انجام نشد: '+(e?.data?.error||e?.message||'خطای نامشخص')}
+  finally{save.disabled=false;cancel.disabled=false;if(button)button.disabled=false}
+ };
+ dialog.showModal();input.focus();
+}

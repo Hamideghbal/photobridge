@@ -1,0 +1,20 @@
+    // R2198: admin-only explicit expiry. The selected day is inclusive in Tehran.
+    const pb2198Expiry=url.pathname.match(/^\/api\/admin\/equipment-rental\/shops\/([0-9a-f-]{36})\/grant-until$/i);
+    if(req.method==='POST'&&pb2198Expiry){
+        if(!requireRole(a,'platform_admin'))return sendJson(res,403,{error:'forbidden'});
+        const b=await bodyJson(req,10000),day=expiryDate(b.untilDate);
+        if(!day)return sendJson(res,400,{error:'invalid_expiry_date'});
+        const c=await pool.connect();try{
+            await c.query('BEGIN');
+            const shop=(await c.query('SELECT id,business_category,active_until,deleted_at FROM equipment_rental_shops WHERE id=$1 FOR UPDATE',[pb2198Expiry[1]])).rows[0];
+            if(!shop||shop.deleted_at){await c.query('ROLLBACK');return sendJson(res,404,{error:'rental_shop_not_found'});}
+            if(!['equipment_rental','equipment_sale','equipment_rental_sale','frame','chassis','frame_chassis'].includes(String(shop.business_category||''))){await c.query('ROLLBACK');return sendJson(res,400,{error:'unsupported_store_category'});}
+            const boundary=(await c.query("SELECT (($1::date+1)::timestamp AT TIME ZONE 'Asia/Tehran') AS expiry",[day])).rows[0].expiry;
+            if(new Date(boundary)<=new Date()){await c.query('ROLLBACK');return sendJson(res,400,{error:'expiry_in_past'});}
+            if((shop.active_until===null||new Date(boundary)<new Date(shop.active_until))&&b.confirmShorten!==true){await c.query('ROLLBACK');return sendJson(res,409,{error:'expiry_shortening_requires_confirmation'});}
+            const changed=(await c.query('UPDATE equipment_rental_shops SET active_until=$2,updated_at=now() WHERE id=$1 RETURNING active_until',[shop.id,boundary])).rows[0];
+            await c.query('COMMIT');
+            await audit(a.userId,undefined,'platform_admin.store_expiry_set','equipment_rental_shop',shop.id,{selectedDate:day,previousActiveUntil:shop.active_until,newActiveUntil:changed.active_until,free:true}).catch(()=>{});
+            return sendJson(res,200,{ok:true,activeUntil:changed.active_until,untilDate:day,free:true});
+        }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+    }

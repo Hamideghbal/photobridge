@@ -1758,3 +1758,7 @@ runR1314(process.execPath,['--test','scripts/test-r2195-instant-equipment-scan.m
 // R2197: final camera Store UI scroll and action/picker parity.
 await deployStep('./enable-r2197-store-ui.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2197-store-ui.mjs'],{stdio:'inherit'});
+
+// R2198: final Store expiry and installer release consistency.
+await deployStep('./enable-r2198-store-expiry-release.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2198-store-expiry-release.mjs'],{stdio:'inherit'});

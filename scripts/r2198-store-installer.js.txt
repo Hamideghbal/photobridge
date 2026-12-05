@@ -1,0 +1,14 @@
+(()=>{
+ 'use strict';if(location.hostname==='127.0.0.1'||window.__PB2198StoreInstaller)return;window.__PB2198StoreInstaller=true;
+ let busy=false;
+ function mount(){
+  const settings=document.getElementById('settings');if(!settings||settings.classList.contains('hidden')||busy)return;
+  let box=document.getElementById('pbStoreDesktopCandidate');if(!box){box=document.createElement('section');box.id='pbStoreDesktopCandidate';box.className='panel';box.style.cssText='display:block;padding:16px;margin:14px 0;border:1px solid #d0d5dd;border-radius:12px;direction:rtl';settings.append(box)}
+  if(box.dataset.loading==='1')return;
+  busy=true;box.dataset.loading='1';box.replaceChildren();const h=document.createElement('h3'),status=document.createElement('p'),link=document.createElement('a'),refresh=document.createElement('button');h.textContent='برنامه ویندوز فروشگاه';status.textContent='در حال دریافت نسخه فعال…';link.className='btn';link.hidden=true;refresh.type='button';refresh.textContent='بازخوانی نسخه';refresh.onclick=mount;box.append(h,status,link,refresh);
+  const token=(()=>{try{return sessionStorage.getItem('lablink_test_session')||''}catch{return ''}})();
+  fetch('/api/rental/desktop-release',{credentials:'include',cache:'no-store',headers:{'x-photobridge-portal':'rental',...(token?{authorization:'Bearer '+token}:{})}}).then(async r=>{const d=await r.json();if(!r.ok||!d.available||!d.url||!d.version)throw Error('release_unavailable');const u=new URL(d.url,location.origin);if(!['http:','https:'].includes(u.protocol))throw Error('invalid_url');h.textContent='برنامه ویندوز فروشگاه — نسخه '+d.version;status.textContent=d.source==='admin-upload'?'نسخه فعال ثبت‌شده توسط ادمین':'نسخه جایگزین (هنوز فایل ادمین ثبت نشده است)';link.href=u.href;link.textContent='دانلود نسخه '+d.version;link.hidden=false}).catch(()=>{status.textContent='دریافت نسخه فعال ناموفق بود. دوباره بازخوانی کنید؛ نسخه قدیمی جایگزین نمی‌شود.'}).finally(()=>{busy=false;delete box.dataset.loading});
+ }
+ document.addEventListener('click',e=>{if(e.target.closest('[data-rental-desktop-tab="settings"],[data-rental-tab="settings"],[data-rental-bottom-tab="settings"]'))setTimeout(mount,150)});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(mount,700),{once:true});else setTimeout(mount,700);
+})();

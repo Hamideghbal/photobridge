@@ -9,5 +9,19 @@ if(!source.includes(boot)){if(!source.includes(anchor))throw Error('Unsupported 
 const block="if(url.pathname==='/desktop/status'){";
 const extra="if(url.pathname==='/desktop/frame-manual-status'&&req.method==='GET'){const snap=store.snapshot(),shop=snap?.entities?.shop?.[0]||snap?.meta?.shop,frame=['frame','chassis','frame_chassis'].includes(String(shop?.business_category||''));return json(res,200,{supported:true,signedIn:!!store.get('auth'),shopId:store.get('shopId'),enabled:frame&&shop?.sale_enabled!==false});}\n  ";
 if(!source.includes("url.pathname==='/desktop/frame-manual-status'")){if(!source.includes(block))throw Error('Native status route not found');source=source.replace(block,extra+block)}
+// Guard the native host before local mutation, outbox reconciliation or upload.
+const guardImport="const subscriptionGuard=require('./subscription-guard.cjs');";
+const beforePrint="  if(url.pathname==='/desktop/print-commitment'&&req.method==='POST'){";
+const guard=`  if(store.get('auth')&&subscriptionGuard.protectedWrite(req.method,url.pathname)){
+   const snapshot=store.snapshot(),shop=snapshot?.entities?.shop?.[0]||snapshot?.meta?.shop;
+   const now=Math.max(Date.now(),Date.parse(snapshot?.serverTime)||0);
+   const blocked=subscriptionGuard.blocked(shop,snapshot?.meta?.subscription,now);
+   if(blocked)return json(res,423,blocked);
+  }
+`;
+if(!source.includes(guardImport)){
+ if(!source.includes(boot)||source.split(beforePrint).length!==2)throw Error('Native Store subscription guard anchor missing');
+ source=source.replace(boot,boot+'\n'+guardImport).replace(beforePrint,guard+beforePrint);
+}
 fs.writeFileSync(hostFile,source);
 console.log('Native store: offline frame order support enabled in restored sources');

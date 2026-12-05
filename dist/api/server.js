@@ -15190,6 +15190,18 @@ async function api(req, res, url) {
     if(req.method==='GET'&&url.pathname==='/api/rental/desktop-release'){const shop=await equipmentRentalCurrentShop(a);if(!shop)return sendJson(res,401,{error:'rental_auth_required'});const managed=await storeDesktopReleaseSetting().catch(()=>null);if(managed?.objectKey&&storageConfigured){try{const downloadUrl=await storagePresign('download',managed.objectKey);return sendJson(res,200,{available:true,version:managed.version||'1.0.0',url:downloadUrl,source:'admin-upload',name:managed.name||null,bytes:Number(managed.bytes||0),uploadedAt:managed.uploadedAt||null});}catch{}}const file='PhotoBridge-Store-R60-Setup-1.0.0-x64.exe',localPath=path.join(process.cwd(),'dist/web/downloads/store-desktop',file),localAvailable=fs.existsSync(localPath);let external='';try{const raw=String(process.env.STORE_DESKTOP_INSTALLER_URL||'').trim();if(raw){const u=new URL(raw);if(/^https?:$/.test(u.protocol))external=u.toString();}}catch{}const declared=String(process.env.STORE_DESKTOP_INSTALLER_VERSION||'').trim(),urlVersion=(()=>{try{return /(\d+\.\d+\.\d+)/.exec(decodeURIComponent(new URL(external).pathname.split('/').pop()||''))?.[1]||'';}catch{return'';}})(),externalVersion=declared||urlVersion||'1.0.0',externalOk=!!external;return sendJson(res,200,{available:localAvailable||externalOk,version:localAvailable?'1.0.0':externalVersion,url:localAvailable?'/downloads/store-desktop/'+file:(externalOk?external:null),source:localAvailable?'local':(externalOk?'external':'unavailable')});}
     if(req.method==='GET'&&url.pathname==='/api/rental/desktop-ui-manifest'){const shop=await equipmentRentalCurrentShop(a);if(!shop)return sendJson(res,401,{error:'rental_auth_required'});return sendJson(res,200,JSON.parse(fs.readFileSync(path.join(process.cwd(),'dist/web/desktop-ui/manifest.json'),'utf8')));}
     if (url.pathname.startsWith('/api/rental/desktop/') && await storeDesktopSync(req,res,url,a)) return;
+    // The local Store host proxies some writes directly instead of using the outbox.
+    // Apply the same subscription rule before either booking or finance handlers.
+    if (['POST','PUT','PATCH','DELETE'].includes(req.method) &&
+        /^\/api\/rental\/(?:bookings|accounting)(?:\/|$)/.test(url.pathname) &&
+        !/\/edit\/availability$/.test(url.pathname)) {
+        const shop = await equipmentRentalHandoverShop(a);
+        if (shop && (!equipmentRentalShopSubscriptionActive(shop) ||
+            shop.active_until && Date.parse(shop.active_until) <= Date.now())) {
+            return sendJson(res, 423, rentalShopActionBlocked(shop));
+        }
+    }
+
     const rentalHandoverStaffRoute=url.pathname.match(/^\/api\/rental\/handover-staff(?:\/([0-9a-f-]{36}))?$/i);
     if(req.method==='GET'&&url.pathname==='/api/rental/handover-staff'){
         const shop=await equipmentRentalCurrentShop(a);if(!shop)return sendJson(res,401,{error:'rental_auth_required'});
@@ -26494,5 +26506,5 @@ async function bootstrap() {
 }
 bootstrap().catch(e => { console.error(e); process.exit(1); });
 
-const storeDesktopSync=createStoreDesktopSync({pool,shopFor:equipmentRentalCurrentShop,sendJson,bodyJson,overview:equipmentRentalShopOverview,preRegister:equipmentRentalEnsurePhotographerPreRegistration,createBooking:equipmentRentalCreateBooking,refund:equipmentRentalRefundWalletPayment,clearDraft:equipmentRentalClearBookingFinancialDraft,charge:equipmentRentalRecordBookingCharge,invoice:equipmentRentalEnsureInvoice,date:equipmentRentalDate});
+const storeDesktopSync=createStoreDesktopSync({pool,shopFor:equipmentRentalCurrentShop,subscriptionActive:equipmentRentalShopSubscriptionActive,subscriptionBlocked:rentalShopActionBlocked,sendJson,bodyJson,overview:equipmentRentalShopOverview,preRegister:equipmentRentalEnsurePhotographerPreRegistration,createBooking:equipmentRentalCreateBooking,refund:equipmentRentalRefundWalletPayment,clearDraft:equipmentRentalClearBookingFinancialDraft,charge:equipmentRentalRecordBookingCharge,invoice:equipmentRentalEnsureInvoice,date:equipmentRentalDate});
 

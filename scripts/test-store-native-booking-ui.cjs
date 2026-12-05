@@ -22,7 +22,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 id: 'test-booking', status: 'pending_approval', customer_name: 'Studio',
                 rental_start: today, rental_end: today, item_titles: 'Camera', items: [{ itemId: 'item-camera', quantity: 1, title: 'Camera' }]
             };
-            const shop = { id: 'shop', name: 'Sofia', business_category: 'equipment_rental', active: true,
+            const shop = { active_until: null, id: 'shop', name: 'Sofia', business_category: 'equipment_rental', active: true,
                 rental_enabled: true, sale_enabled: true, activation_status: 'approved' };
             const item = { id: 'item-camera', title: 'Camera', category: 'camera', brand:'Sony', active: true,
                 stock_total: 1, daily_price: 100, deposit_amount: 0 };
@@ -30,15 +30,18 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             let revision = 1;
             let overviewReads = 0;
             let reverseKeys = false;
-            let liveVersion = 'sync-1';
             let liveReads = 0;
             let availabilityReads = 0;
+            let businessWrites = 0;
+            const imageUrl = expiry => '/api/album-asset/' + Buffer.from(JSON.stringify({
+                k:'test/camera.jpg',n:'camera.jpg',c:'image/jpeg',e:expiry
+            })).toString('base64url') + '.signature';
             let generatedAt = 'sync-1';
             await page.route('**/*', route => {
                 const url = new URL(route.request().url());
                 if (url.pathname === '/rental/bookings') {
                     const end = portal.lastIndexOf('</body>');
-                    const html = (portal.slice(0,end) + '<script src="/desktop-overlay.js"></script>' + portal.slice(end)).replace(/<head([^>]*)>/i, '<head$1><script>window.__PB_DESKTOP_APP__=true;</script>');
+                    const html = (portal.slice(0,end) + '<script src="/desktop-overlay.js"></script>' + portal.slice(end)).replace(/<head([^>]*)>/i, '<head$1><script>window.__PB_DESKTOP_APP__=true;window.__PB_DESKTOP_PRINT__=async()=>({ok:true});</script>');
                     return route.fulfill({ contentType: 'text/html', body: html });
                 }
                 if (url.pathname === '/desktop-overlay.js') {
@@ -53,7 +56,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 }
                 if (url.pathname === '/api/rental/live') {
                     liveReads++;
-                    return route.fulfill({ json: { version: liveVersion, pendingCount: 1, pending: [], activeCount: 0 } });
+                    return route.fulfill({ json: { version: String(revision), pendingCount: 1, pending: [], activeCount: 0 } });
                 }
                 if (url.pathname === '/api/rental/availability') {
                     availabilityReads++;
@@ -62,10 +65,11 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
                     const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
-                        items: [item], saleItems: [saleItem], photographers: [], collaborationRequests: [],
+                        items: [{...item,image_urls:[imageUrl(revision)],thumbnail_urls:[imageUrl(revision)]}], saleItems: [saleItem], photographers: [], collaborationRequests: [],
                         saleOrders: [], shortages: [], returnShortages: [] };
                     return route.fulfill({ json: reverseKeys ? Object.fromEntries(Object.entries(payload).reverse()) : payload });
                 }
+                if (['/api/rental/bookings','/api/rental/accounting/manual-invoices','/api/rental/subscription/renewals'].includes(url.pathname) && route.request().method()==='POST') businessWrites++;
                 if (url.pathname.startsWith('/api/')) return route.fulfill({ json: {} });
                 const file = path.join(root, 'dist/web', url.pathname);
                 if (fs.existsSync(file) && fs.statSync(file).isFile()) return route.fulfill({ path: file });
@@ -190,17 +194,14 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 window.testOverviewRenders = 0;
                 window.render = function(...args) { window.testOverviewRenders++; return original.apply(this, args); };
             });
-            // Legacy desktop live version is a sync timestamp, not a content version.
-            // Two successive timestamp ticks must not request or paint the overview.
-            for (const tick of ['sync-2','sync-3']) {
-                const reads = overviewReads;
-                const liveBefore = liveReads;
-                liveVersion = tick;
-                await page.waitForFunction(() => !rentalLiveBusy);
-                await page.evaluate(() => fetchRentalLive());
-                assert(liveReads > liveBefore);
-                assert.equal(overviewReads, reads);
-            }
+            // Native counts come from the already-synchronized overview.
+            // Neither the periodic timer nor a forced poll should rebuild it.
+            const reads = overviewReads;
+            const liveBefore = liveReads;
+            await page.evaluate(() => fetchRentalLive());
+            await page.waitForTimeout(2600);
+            assert.equal(liveReads, liveBefore);
+            assert.equal(overviewReads, reads);
             assert.equal(await page.evaluate(() => window.testOverviewRenders), 0);
             reverseKeys = true;
             generatedAt = 'sync-4';
@@ -219,7 +220,26 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             assert.equal(await page.evaluate(()=>window.testCategoryChip===document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]')&&window.testBrandChip===document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]')),true,'price update must preserve category and brand button identity');
             await page.evaluate(() => selectRentalTab('settings', { reloadExtra: false }));
             await page.locator('#settings #desktopState').waitFor({ state: 'visible' });
-            assert.match(await page.locator('#desktopSyncDetail').innerText(),/r2206/);
+            const visibleRevision = await page.evaluate(() => window.__PB_STORE_UI_REVISION__.match(/r[0-9]+/)?.[0]);
+            assert(visibleRevision);
+            assert((await page.locator('#desktopSyncDetail').innerText()).includes(visibleRevision));
+            shop.active_until = '2000-01-01T00:00:00Z';
+            await waitForRead();
+            await page.waitForFunction(() => data.shop.active_until === '2000-01-01T00:00:00Z');
+            const expired = await page.evaluate(async () => {
+                const post = path => fetch(path,{method:'POST',body:'{}'});
+                const booking = await post('/api/rental/bookings');
+                const invoice = await post('/api/rental/accounting/manual-invoices');
+                const renew = await post('/api/rental/subscription/renewals');
+                return [booking.status,invoice.status,renew.status,(await booking.json()).error];
+            });
+            assert.deepEqual(expired,[423,423,200,'subscription_inactive']);
+            assert.equal(businessWrites,1,'only renewal may reach the local host');
+            shop.active_until = null;
+            await waitForRead();
+            await page.waitForFunction(() => data.shop.active_until === null);
+            assert.equal(await page.evaluate(async () => (await fetch('/api/rental/bookings',{method:'POST',body:'{}'})).status),200);
+            assert.equal(businessWrites,2);
             await page.close();
         }
     } finally {

@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('Windows equipment Store reserves header space and keeps one action row through refreshes', async () => {
+test('Windows equipment Store hides sync header, anchors active tab and keeps cards and actions through refreshes', async () => {
     const browser = await chromium.launch({
         executablePath: process.env.PB_BROWSER_EXECUTABLE || '/usr/bin/chromium',
         args: ['--no-sandbox']
@@ -24,8 +24,11 @@ test('Windows equipment Store reserves header space and keeps one action row thr
             };
             const shop = { id: 'shop', name: 'Sofia', business_category: 'equipment_rental', active: true,
                 rental_enabled: true, sale_enabled: true, activation_status: 'approved' };
+            const item = { id: 'item-camera', title: 'Camera', category: 'camera', active: true,
+                stock_total: 1, daily_price: 100, deposit_amount: 0 };
             let revision = 1;
             let overviewReads = 0;
+            let reverseKeys = false;
             await page.route('**/*', route => {
                 const url = new URL(route.request().url());
                 if (url.pathname === '/rental/bookings') {
@@ -45,9 +48,10 @@ test('Windows equipment Store reserves header space and keeps one action row thr
                 }
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
-                    return route.fulfill({ json: { shop, bookings: [booking], stats: {}, subscription: {},
-                        items: [], saleItems: [], photographers: [], collaborationRequests: [],
-                        saleOrders: [], shortages: [], returnShortages: [] } });
+                    const payload = { shop, bookings: [booking], stats: {}, subscription: {},
+                        items: [item], saleItems: [], photographers: [], collaborationRequests: [],
+                        saleOrders: [], shortages: [], returnShortages: [] };
+                    return route.fulfill({ json: reverseKeys ? Object.fromEntries(Object.entries(payload).reverse()) : payload });
                 }
                 if (url.pathname.startsWith('/api/')) return route.fulfill({ json: {} });
                 const file = path.join(root, 'dist/web', url.pathname);
@@ -67,15 +71,28 @@ test('Windows equipment Store reserves header space and keeps one action row thr
             await row.waitFor();
             const checkLabels = async () => assert.deepEqual(await row.locator('button').allTextContents(), ['فاکتور','ویرایش آفیش']);
             await checkLabels();
-            const geometry = await page.evaluate(() => {
-                const bar = document.getElementById('desktopState').getBoundingClientRect();
-                const buttons = [...document.querySelectorAll('#rentalDesktopPrimaryNav button[data-rental-desktop-tab]')]
-                    .filter(button => button.getClientRects().length);
-                return { top: bar.top, bottom: bar.bottom, navBottom: Math.max(...buttons.map(button => button.getBoundingClientRect().bottom)),
-                    headerBottom: document.querySelector('header.top').getBoundingClientRect().bottom };
-            });
-            assert(geometry.top >= geometry.navBottom - 1, JSON.stringify(geometry));
-            assert(geometry.bottom <= geometry.headerBottom + 1, JSON.stringify(geometry));
+            const checkHeader = async () => {
+                const geometry = await page.evaluate(() => {
+                    const bar = document.getElementById('desktopState');
+                    const active = document.querySelector('#rentalDesktopPrimaryNav [data-rental-desktop-tab].active');
+                    const line = getComputedStyle(active, '::after');
+                    const moving = document.querySelector('#rentalDesktopPrimaryNav .pbR100F96MovingIndicator');
+                    return { barInHeader: Boolean(bar.closest('header.top')), barVisible: Boolean(bar.getClientRects().length),
+                        barInSettings: bar.parentElement.id === 'settings', position: getComputedStyle(active).position,
+                        lineDisplay: line.display, lineBottom: line.bottom, lineLeft: line.left, lineRight: line.right,
+                        movingDisplay: moving ? getComputedStyle(moving).display : 'none' };
+                });
+                assert.equal(geometry.barInHeader, false);
+                assert.equal(geometry.barVisible, false);
+                assert.equal(geometry.barInSettings, true);
+                assert.equal(geometry.position, 'relative');
+                assert.equal(geometry.lineDisplay, 'block');
+                assert.equal(geometry.lineBottom, '2px');
+                assert.equal(geometry.lineLeft, '7px');
+                assert.equal(geometry.lineRight, '7px');
+                assert.equal(geometry.movingDisplay, 'none');
+            };
+            await checkHeader();
             await row.locator('[data-extension-booking-id]').click();
             assert.equal(await page.evaluate(() => window.testEdited), booking.id);
             await row.locator('[data-pb1830-invoice-id]').click();
@@ -104,6 +121,43 @@ test('Windows equipment Store reserves header space and keeps one action row thr
                 return actions?.children.length === 1 && actions.firstElementChild.dataset.officeAction === 'invoice';
             });
             assert.equal(await page.evaluate(() => window.testRawCard), false);
+            // An unchanged equipment view must retain its actual card and image nodes,
+            // including across unrelated booking updates and differently ordered JSON.
+            await page.evaluate(() => selectRentalTab('items', { reloadExtra: false }));
+            await page.locator('#itemsList .rentalItemCard').waitFor();
+            await checkHeader();
+            await page.evaluate(() => {
+                window.testCard = document.querySelector('#itemsList .rentalItemCard');
+                window.testImage = window.testCard.querySelector('img');
+                if (!window.testImage) throw Error('Expected equipment image');
+            });
+            async function waitForRead() {
+                const before = overviewReads;
+                revision++;
+                await page.waitForFunction(() => true);
+                await assert.doesNotReject(async () => {
+                    const deadline = Date.now() + 8000;
+                    while (overviewReads <= before && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+                    assert(overviewReads > before);
+                });
+                // Ensure the asynchronous overview handler has applied its result.
+                await page.waitForFunction(() => {
+                    const bar = document.getElementById('desktopState');
+                    return !bar.title.includes('نمایش پس از بستن فرم');
+                });
+            }
+            reverseKeys = true;
+            await waitForRead();
+            booking.notes = 'Unrelated booking update';
+            await waitForRead();
+            await page.waitForFunction(() => data.bookings[0].notes === 'Unrelated booking update');
+            assert.equal(await page.evaluate(() => window.testCard === document.querySelector('#itemsList .rentalItemCard')), true);
+            assert.equal(await page.evaluate(() => window.testImage === document.querySelector('#itemsList .rentalItemCard img')), true);
+            item.daily_price = 250;
+            await waitForRead();
+            await page.waitForFunction(() => data.items[0].daily_price === 250 && window.testCard !== document.querySelector('#itemsList .rentalItemCard'));
+            await page.evaluate(() => selectRentalTab('settings', { reloadExtra: false }));
+            await page.locator('#settings #desktopState').waitFor({ state: 'visible' });
             await page.close();
         }
     } finally {

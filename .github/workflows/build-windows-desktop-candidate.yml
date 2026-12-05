@@ -1,23 +1,7 @@
 name: Build Windows desktop candidate
 
 on:
-  pull_request:
-    paths:
-      - "desktop-sources/**"
-      - "apps/store-desktop/**"
-      - "apps/lab-desktop/**"
-      - "scripts/integrate-r1386-native-storage.cjs"
-      - "scripts/test-r1386-*.cjs"
-      - "dist/api/lab-storage-target.js"
-      - "scripts/enable-r1296-native-alerts.mjs"
-      - "scripts/enable-r1342-lab-ui-update.mjs"
-      - "scripts/prepare-lab-installer-assets.mjs"
-      - "scripts/test-r1343-lab-installer-build.cjs"
-      - "scripts/test-r1342-lab-ui-update.cjs"
-      - "scripts/test-r1342-native-integration.cjs"
-      - "scripts/test-r1296-native-alerts.cjs"
-      - "scripts/enable-r1263-desktop-frame-orders.mjs"
-      - ".github/workflows/build-windows-desktop-candidate.yml"
+  # Installer builds are deliberately manual; online UI releases use the separate verification workflow.
   workflow_dispatch:
     inputs:
       target:
@@ -32,7 +16,7 @@ permissions:
 
 jobs:
   store-windows-x64:
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'lab'
+    if: inputs.target != 'lab'
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
@@ -75,7 +59,7 @@ jobs:
 
 
   lab-windows-x64:
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'store'
+    if: inputs.target != 'store'
     runs-on: windows-2022
     timeout-minutes: 50
     steps:

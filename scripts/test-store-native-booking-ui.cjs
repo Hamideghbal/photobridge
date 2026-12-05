@@ -20,7 +20,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             page.setDefaultTimeout(10000);
             const booking = {
                 id: 'test-booking', status: 'pending_approval', customer_name: 'Studio',
-                rental_start: today, rental_end: today, item_titles: 'Camera'
+                rental_start: today, rental_end: today, item_titles: 'Camera', items: [{ itemId: 'item-camera', quantity: 1, title: 'Camera' }]
             };
             const shop = { id: 'shop', name: 'Sofia', business_category: 'equipment_rental', active: true,
                 rental_enabled: true, sale_enabled: true, activation_status: 'approved' };
@@ -29,11 +29,15 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             let revision = 1;
             let overviewReads = 0;
             let reverseKeys = false;
+            let liveVersion = 'sync-1';
+            let liveReads = 0;
+            let availabilityReads = 0;
+            let generatedAt = 'sync-1';
             await page.route('**/*', route => {
                 const url = new URL(route.request().url());
                 if (url.pathname === '/rental/bookings') {
                     const end = portal.lastIndexOf('</body>');
-                    const html = portal.slice(0,end) + '<script src="/desktop-overlay.js"></script>' + portal.slice(end);
+                    const html = (portal.slice(0,end) + '<script src="/desktop-overlay.js"></script>' + portal.slice(end)).replace(/<head([^>]*)>/i, '<head$1><script>window.__PB_DESKTOP_APP__=true;</script>');
                     return route.fulfill({ contentType: 'text/html', body: html });
                 }
                 if (url.pathname === '/desktop-overlay.js') {
@@ -46,9 +50,17 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 if (url.pathname === '/api/auth/me') {
                     return route.fulfill({ json: { user: { id: 'user', name: 'Manager' }, rentalShop: shop } });
                 }
+                if (url.pathname === '/api/rental/live') {
+                    liveReads++;
+                    return route.fulfill({ json: { version: liveVersion, pendingCount: 1, pending: [], activeCount: 0 } });
+                }
+                if (url.pathname === '/api/rental/availability') {
+                    availabilityReads++;
+                    return route.fulfill({ json: { items: [] } });
+                }
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
-                    const payload = { shop, bookings: [booking], stats: {}, subscription: {},
+                    const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
                         items: [item], saleItems: [], photographers: [], collaborationRequests: [],
                         saleOrders: [], shortages: [], returnShortages: [] };
                     return route.fulfill({ json: reverseKeys ? Object.fromEntries(Object.entries(payload).reverse()) : payload });
@@ -93,6 +105,10 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 assert.equal(geometry.movingDisplay, 'none');
             };
             await checkHeader();
+            const stockBefore = availabilityReads;
+            await page.evaluate(() => window.dispatchEvent(new Event('pb:store-stock-changed')));
+            await page.waitForTimeout(400);
+            assert.equal(availabilityReads, stockBefore, 'hidden pending pane must not query availability');
             await row.locator('[data-extension-booking-id]').click();
             assert.equal(await page.evaluate(() => window.testEdited), booking.id);
             await row.locator('[data-pb1830-invoice-id]').click();
@@ -146,8 +162,28 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                     return !bar.title.includes('نمایش پس از بستن فرم');
                 });
             }
+            await page.evaluate(() => {
+                const original = window.render;
+                window.testOverviewRenders = 0;
+                window.render = function(...args) { window.testOverviewRenders++; return original.apply(this, args); };
+            });
+            // Legacy desktop live version is a sync timestamp, not a content version.
+            // Two successive timestamp ticks must not request or paint the overview.
+            for (const tick of ['sync-2','sync-3']) {
+                const reads = overviewReads;
+                const liveBefore = liveReads;
+                liveVersion = tick;
+                await page.waitForFunction(() => !rentalLiveBusy);
+                await page.evaluate(() => fetchRentalLive());
+                assert(liveReads > liveBefore);
+                assert.equal(overviewReads, reads);
+            }
+            assert.equal(await page.evaluate(() => window.testOverviewRenders), 0);
             reverseKeys = true;
+            generatedAt = 'sync-4';
             await waitForRead();
+            await page.waitForTimeout(150);
+            assert.equal(await page.evaluate(() => window.testOverviewRenders), 0, 'metadata-only revision must not render');
             booking.notes = 'Unrelated booking update';
             await waitForRead();
             await page.waitForFunction(() => data.bookings[0].notes === 'Unrelated booking update');

@@ -12,7 +12,9 @@ const style=document.createElement('style');style.textContent=
 '.pbR1095StockDetails.bad{color:#b42318!important;border-top-color:#fda29b;font-weight:800}'+
 '.pbR1095StockDetails.ok{color:#087f5b!important;font-weight:700}';
 document.head.append(style);
-let settingsLast='',shopId='',store=new Map(),working=new Set(),timer;
+let settingsLast='',shopId='',store=new Map(),working=new Set(),timer,updating=false,dirty=false;
+const native=()=>window.__PB_DESKTOP_APP__===true&&!document.body.classList.contains('pbStoreFrameOwner')||document.body.classList.contains('pb1830CameraDesktop');
+function visiblePending(){const host=q('[data-pb843-office-pane="pending"]');return !document.hidden&&Boolean(q('#bookings.panel.active')&&host?.getClientRects().length&&getComputedStyle(host).visibility!=='hidden')}
 function mountSettings(){
  const strict=typeof data!=='undefined'&&data?.shop?.customer_rental_stock_mode==='strict';
  document.body.classList.toggle('pbR1097StrictStock',strict);
@@ -38,7 +40,7 @@ function mountSettings(){
 function stamp(b){return [b.id,b.status,b.rental_start,b.rental_end,(b.items||[]).map(x=>x.itemId+':'+x.quantity).join(',')].join('|')}
 async function fetchOne(b){
  const id=String(b.id),key=stamp(b),cache=store.get(id);
- if(cache?.key===key&&Date.now()-cache.time<18000)return cache.value;
+ if(cache?.key===key&&Date.now()-cache.time<(native()?60000:18000))return cache.value;
  if(working.has(id))return cache?.value||null;
  working.add(id);
  try{
@@ -74,7 +76,11 @@ function cards(){
  }).filter(Boolean);
 }
 async function update(){
+ if(updating){dirty=true;return}
  mountSettings();
+ if(native()&&!visiblePending())return;
+ updating=true;
+ try{
  const shop=typeof data!=='undefined'?String(data?.shop?.id||''):'';
  if(shop!==shopId){shopId=shop;store.clear()}
  const pairs=cards();
@@ -82,16 +88,22 @@ async function update(){
  const pending=pairs.filter(({b})=>(b.items||[]).length).slice(0,50);
  // Requests are examined in small batches to avoid a burst of heavy daily-availability queries.
  for(let i=0;i<pending.length;i+=4){
-  const group=pending.slice(i,i+4);await Promise.all(group.map(async({card,b})=>{const res=await fetchOne(b);if(card.isConnected)apply(card,b,res)}));
+  if(native()&&!visiblePending())break;
+  const group=pending.slice(i,i+4);await Promise.all(group.map(async({card,b})=>{const res=await fetchOne(b);if(card.isConnected&&(!native()||visiblePending()))apply(card,b,res)}));
  }
+ }finally{updating=false;if(dirty){dirty=false;schedule()}}
 }
 function schedule(){if(timer)return;timer=setTimeout(()=>{timer=null;void update()},240)}
 function start(){
  mountSettings();
  const host=q('[data-pb843-office-pane="pending"]');
- if(host)new MutationObserver(schedule).observe(host,{childList:true,subtree:false});
+ if(host)new MutationObserver(schedule).observe(host,{childList:true,subtree:false,attributes:true,attributeFilter:['class','hidden']});
+ const bookings=q('#bookings');if(bookings)new MutationObserver(()=>{if(native()&&visiblePending())schedule()}).observe(bookings,{attributes:true,attributeFilter:['class','hidden']});
+ window.addEventListener('pb:store-stock-changed',()=>{if(native()){store.clear();if(visiblePending())schedule()}});
+ document.addEventListener('visibilitychange',()=>{if(native()&&visiblePending())schedule()});
  void update();
- setInterval(schedule,17000);
+ setInterval(()=>{if(!native())schedule()},17000);
+ setInterval(()=>{if(native()&&visiblePending())schedule()},60000);
  setInterval(mountSettings,1400);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();

@@ -7,7 +7,7 @@ test('R1829: refresh suppression and viewport restoration are camera-only',async
  const a=source.indexOf(' const pb1829Camera='),b=source.indexOf(' async function refresh(){',a);
  assert(a>=0&&b>a,'isolated refresh functions available');
  const make=new Function('ctx',
-  "let data=ctx.initial,refreshPending=true,painting=false,state={signedIn:true,shopId:'1'};"+
+  "let data=ctx.initial,refreshPending=true,painting=false,financePending=false,lastAppliedOverview=null,state={signedIn:true,shopId:'1'};"+
   "const fetch=ctx.fetch,document=ctx.document,window=ctx.window,render=ctx.render,"+
   "paint=()=>{},applyBusinessMode=()=>{},requestAnimationFrame=fn=>fn(),formOpen=()=>false;"+
   source.slice(a,b)+";return {refresh:refreshPage,retry:()=>{refreshPending=true}}");
@@ -20,7 +20,7 @@ test('R1829: refresh suppression and viewport restoration are camera-only',async
   const win={scrollX:0,scrollY:120,scrollTo(x,y){this.scrollX=x;this.scrollY=y}};
   let next=initial,count=0;
   const api=make({initial,window:win,document:{
-   body:{classList:{contains:()=>true}},
+   body:{classList:{contains:()=>true}},querySelector:()=>null,
    getElementById:id=>id==='app'?root:root.children.find(x=>x.id===id)},
    fetch:async()=>({ok:true,json:async()=>JSON.parse(JSON.stringify(next))}),
    render:()=>{count++;child().scrollTop=0;win.scrollY=0}});
@@ -29,6 +29,9 @@ test('R1829: refresh suppression and viewport restoration are camera-only',async
  const camera=run('equipment_sale');
  await camera.api.refresh();
  assert.equal(camera.count,0,'unchanged camera overview must not redraw');
+ camera.setNext({...camera.initial,generatedAt:'new-sync-time'});
+ camera.api.retry();await camera.api.refresh();
+ assert.equal(camera.count,0,'sync timestamp alone must not redraw');
  camera.setNext({...camera.initial,photographers:[{id:1,name:'ب'}]});
  camera.api.retry();await camera.api.refresh();
  assert.equal(camera.count,1,'changed photographer list redraws exactly once');

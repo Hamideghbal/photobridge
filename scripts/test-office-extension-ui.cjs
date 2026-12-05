@@ -98,6 +98,17 @@ test('mobile/desktop extension calendar selects a chain and blocks unavailable e
    await page.waitForFunction(()=>document.querySelector('#state-0 .pbOfficeExtendButton'));
    assert.equal(await page.locator('#state-0 .pbOfficeExtendButton').count(),1);assert.equal(await page.locator('#state-0 .pbOfficeExtendButton').textContent(),'ویرایش آفیش');
    assert.equal(await page.locator('#state-1 .pbOfficeExtendButton').count(),1);assert.equal(await page.locator('#state-1 .pbOfficeExtendButton').textContent(),'تمدید آفیش');
+   // Regression: a daily card may have a toolbar without a booking-id marker
+   // and a stale edit control inside the description after a redraw.
+   await page.evaluate(()=>{
+    const group=document.createElement('article');group.id='duplicateOfficeFixture';group.className='pbR1052DayGroup';
+    group.innerHTML='<div data-pb904r5-booking-id="state-0"><div class="pbR1076CardActions"><button class="pbOfficeExtendButton">ویرایش آفیش</button></div></div><div class="pbR1052DayActions"><button class="pbOfficeExtendButton">ویرایش آفیش</button></div>';
+    document.body.append(group);
+   });
+   await page.waitForFunction(()=>{const g=document.getElementById('duplicateOfficeFixture');return g.querySelectorAll('.pbOfficeExtendButton').length===1&&g.querySelector('.pbR1052DayActions > .pbOfficeExtendButton[data-extension-booking-id="state-0"]')});
+   assert.equal(await page.locator('#duplicateOfficeFixture [data-pb904r5-booking-id] .pbOfficeExtendButton').count(),0);
+   assert.equal(await page.locator('#duplicateOfficeFixture .pbR1052DayActions > .pbOfficeExtendButton').textContent(),'ویرایش آفیش');
+   await page.evaluate(()=>document.getElementById('duplicateOfficeFixture').remove());
    await page.evaluate(()=>{const host=document.createElement('div');host.id='sharedActionFixture';host.innerHTML=pbR100F86Card(data.bookings.find(b=>b.id==='state-1'),'in','','',{manager:true});document.body.append(host)});
    await page.waitForSelector('#sharedActionFixture .pbOfficeExtendButton');
    const stacked=await page.locator('#sharedActionFixture .pbR100F86ActionButtons>button').evaluateAll(bs=>bs.map(b=>({label:b.textContent,rect:b.getBoundingClientRect().toJSON()})));

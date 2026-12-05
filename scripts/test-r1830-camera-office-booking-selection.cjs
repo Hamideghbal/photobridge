@@ -84,6 +84,10 @@ test('R1830: blue wash hidden only on Windows camera store; lab and frame shop r
  const overlay=read('apps/store-desktop/desktop-overlay.js');
  assert(overlay.includes('body.rentalAppReady.pb1830CameraDesktop::before{display:none!important;content:none!important;background:none!important}'));
  assert(overlay.includes("document.body.classList.toggle('pb1830CameraDesktop',!frame)"));
+ assert(overlay.includes('html body.rentalAppReady.pb1830CameraDesktop header.top::after'));
+ assert(overlay.includes('html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav{'));
+ assert(overlay.includes('background:#fff!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important'));
+ assert(!overlay.includes('pb1830CameraDesktop #rentalDesktopPrimaryNav button[data-rental-desktop-tab]:after'),'keep active tab underline');
  assert(overlay.includes("classList.remove('pb1830CameraDesktop'"));
  const deploy=read('scripts/enable-r1830-camera-office-booking-selection.mjs');
  assert(!/dist\/api\/server.js|lab-desktop-ui|lab-[a-z]+\.js/.test(deploy));

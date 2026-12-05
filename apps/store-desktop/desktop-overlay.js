@@ -4,6 +4,23 @@
  const style=document.createElement('style');style.textContent=`
  /* R1830: remove only the camera Windows app's blue header wash. Keep the selected-tab underline. */
  body.rentalAppReady.pb1830CameraDesktop::before{display:none!important;content:none!important;background:none!important}
+ /* The Windows camera store uses a flat white header; remove legacy washes,
+    gradients and shadows without disabling the active button's underline. */
+ html body.rentalAppReady.pb1830CameraDesktop::before,
+ html body.rentalAppReady.pb1830CameraDesktop header.top::before,
+ html body.rentalAppReady.pb1830CameraDesktop header.top::after,
+ html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav::before,
+ html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav::after{
+  display:none!important;content:none!important;background:none!important;box-shadow:none!important;filter:none!important
+ }
+ html body.rentalAppReady.pb1830CameraDesktop header.top,
+ html body.rentalAppReady.pb1830CameraDesktop #rentalHeaderFilterHost,
+ html body.rentalAppReady.pb1830CameraDesktop #rentalHeaderFilterHost.rentalHeaderFilterHost.pb848ContextActive{
+  background:#fff!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+ }
+ html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav{
+  background:transparent!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+ }
  body:not(.rentalAppReady) #rentalHeaderFilterHost{display:none!important}
  #desktopState{position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(230px,32vw,450px);max-width:calc(100% - 570px);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;color:#475467;direction:rtl;font:11px/1.5 Vazirmatn,Tahoma,sans-serif;z-index:8;background:transparent;border:0;box-shadow:none;padding:0}
  #desktopState[hidden]{display:none!important}#desktopState button{all:unset;cursor:pointer;font:inherit;color:#315efb;white-space:nowrap}#desktopState button:focus-visible{outline:2px solid #315efb;outline-offset:3px;border-radius:3px}#desktopState button:disabled{opacity:.55;cursor:wait}#desktopState button[hidden]{display:none}

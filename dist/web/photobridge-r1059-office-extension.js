@@ -151,17 +151,27 @@
  const cardId=card=>card.dataset.officeBookingId||card.dataset.pb915BookingId||card.dataset.pb904r5BookingId;
  function mount(){
    if(document.body.classList.contains('pbR100F9StaffMode')){document.querySelectorAll('.pbOfficeExtendButton').forEach(button=>button.remove());return;}
+   const handledGroups=new Set();
    document.querySelectorAll(cardSelector).forEach(card=>{
      if(card.closest('#pbOfficeExtension'))return;
-     // Desktop day cards and their action toolbar are siblings in the same group.
-     const group=card.closest('.pbR1052DayGroup'),toolbar=group?.querySelector('[data-office-booking-id]');
-     if(toolbar&&cardId(toolbar)===cardId(card)&&card!==toolbar)return;
-     const parent=card.parentElement?.closest(cardSelector);if(parent&&cardId(parent)===cardId(card))return;
-     const id=card.dataset.officeBookingId||card.dataset.pb915BookingId||card.dataset.pb904r5BookingId,b=find(id);if(!b)return;
+     // A daily booking has one action owner: the sibling action column.
+     // Even when a renderer drops the toolbar's data attribute, never mount
+     // an edit/extend button in the booking description itself.
+     const group=card.closest('.pbR1052DayGroup'),toolbar=group?.querySelector(':scope > .pbR1052DayActions');
+     if(toolbar&&handledGroups.has(group))return;
+     const parent=card.parentElement?.closest(cardSelector);if(!toolbar&&parent&&cardId(parent)===cardId(card))return;
+     const id=cardId(toolbar||card)||cardId(group?.querySelector(':scope > [data-pb904r5-booking-id]')||card),b=find(id);if(!b)return;
+     if(toolbar)handledGroups.add(group);
      const extend=b.status==='picked_up'&&(b.handover_serials||[]).some(x=>!x.extendedToBookingId),edit=['reserved','pending_approval','payment_pending'].includes(b.status)&&!b.has_invoice&&!b.invoice_id&&b.payment_status!=='paid';
-     const buttons=[...card.querySelectorAll('.pbOfficeExtendButton')];let button=buttons.shift();buttons.forEach(x=>x.remove());
+     const scope=toolbar?group:card;
+     const buttons=[...scope.querySelectorAll('.pbOfficeExtendButton')];
+     let button=toolbar?buttons.find(x=>x.parentElement===toolbar)||buttons[0]:buttons[0];
+     buttons.filter(x=>x!==button).forEach(x=>x.remove());
+     // Remove only empty, previously injected action containers.
+     if(toolbar)scope.querySelectorAll('.pbR1076CardActions:not(.pbR1052DayActions)').forEach(x=>{if(!x.children.length&&!x.textContent.trim())x.remove()});
      if(!extend&&!edit){button?.remove();return;}
-     const actionSelector='.pbR100F86ActionButtons,.pbR1052DayActions,.actions';let actions=card.matches(actionSelector)?card:card.querySelector(actionSelector);if(!actions&&card.querySelector('.pbR100F86Actions')){actions=document.createElement('div');actions.className='pbR100F86ActionButtons';card.querySelector('.pbR100F86Actions').prepend(actions)}if(!actions){actions=document.createElement('div');actions.className='pbR1076CardActions';card.append(actions)}actions.classList.add('pbR1076CardActions');if(!button){button=document.createElement('button');button.type='button';button.className='pbOfficeExtendButton'}if(button.parentElement!==actions||button!==actions.lastElementChild)actions.append(button)
+     const actionSelector='.pbR100F86ActionButtons,.pbR1052DayActions,.actions';let actions=toolbar||(card.matches(actionSelector)?card:card.querySelector(actionSelector));if(!actions&&card.querySelector('.pbR100F86Actions')){actions=document.createElement('div');actions.className='pbR100F86ActionButtons';card.querySelector('.pbR100F86Actions').prepend(actions)}if(!actions){actions=document.createElement('div');actions.className='pbR1076CardActions';card.append(actions)}actions.classList.add('pbR1076CardActions');if(!button){button=document.createElement('button');button.type='button';button.className='pbOfficeExtendButton'}if(button.parentElement!==actions||button!==actions.lastElementChild)actions.append(button);
+     if(toolbar)scope.querySelectorAll('.pbR1076CardActions:not(.pbR1052DayActions)').forEach(x=>{if(!x.children.length&&!x.textContent.trim())x.remove()});
      if(button.disabled)button.disabled=false;
      const label=extend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;
      if(button.dataset.bookingAction!==(extend?'extend':'edit'))button.dataset.bookingAction=extend?'extend':'edit';

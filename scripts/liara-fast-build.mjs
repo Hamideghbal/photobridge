@@ -1754,3 +1754,7 @@ runR1314(process.execPath,['--test','scripts/test-r2194-asset-labels.mjs'],{stdi
 // R2195: local scan index after all web and Windows portal writers.
 await deployStep('./enable-r2195-instant-equipment-scan.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2195-instant-equipment-scan.mjs'],{stdio:'inherit'});
+
+// R2197: final camera Store UI scroll and action/picker parity.
+await deployStep('./enable-r2197-store-ui.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2197-store-ui.mjs'],{stdio:'inherit'});

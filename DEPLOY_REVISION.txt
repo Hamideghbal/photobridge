@@ -1,1 +1,1 @@
-2026-12-05-r2196-equipment-scanner-normalization
+2026-12-05-r2197-store-scroll-office-picker

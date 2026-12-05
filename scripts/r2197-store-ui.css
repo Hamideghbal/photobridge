@@ -1,0 +1,25 @@
+/* R2197: retain fixed finance headers; make the document the real vertical scroll owner. */
+html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app>.panel#accounting.active,
+html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #accounting .pb856FinanceShell,
+html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #accounting .pb842SubPane.active:not([hidden]){
+ height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #accounting :is(#pb855FinanceInvoices,#pb2186Receipts,#pb2186Statement){
+ height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #accounting .pb2186TableWrap{
+ max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important;
+}
+@media(min-width:851px){
+ html.pb1824CameraScroll body.rentalAppReady.pb2186Equipment.pb1442StoreFinance:not(.storeNoticeOpen):not(.rentalItemModalOpen):not(.saleItemModalOpen){
+  max-height:none!important;touch-action:pan-y;
+ }
+}
+/* A check belongs to an open option, never the closed photographer trigger. */
+html body.rentalAppReady :is(#pb862PhotographerPickerBtn,#pb904r24PickerBtn)::before{content:none!important;display:none!important}
+html body.rentalAppReady :is(#pb862PhotographerPickerBtn,#pb904r24PickerBtn)::after{content:'⌄'!important;display:inline-block!important}
+html body.rentalAppReady .pb892PickerButton::before,
+html body.rentalAppReady .pb892PickerButton::after{content:none!important;display:none!important}
+html body.rentalAppReady .pb892PickerButton>i{display:none!important}
+html body.rentalAppReady .pb892PickerButton>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rentalAppReady :is(#pb862PhotographerMenu.open button[data-value].active,#pb904r24PickerMenu.open #pb904r24PickerList button.active)::after{content:'✓';margin-inline-start:8px;color:#315efb}

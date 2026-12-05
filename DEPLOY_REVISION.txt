@@ -1,1 +1,1 @@
-2026-12-05-r2203-store-native-refresh-stability
+2026-12-05-r2204-store-no-periodic-repaint

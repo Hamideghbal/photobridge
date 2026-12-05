@@ -382,6 +382,7 @@ jobs:
                   if(manifest.files.find(file=>file.name===name)?.sha256!==sha(source))throw Error('Live Store UI file hash differs: '+name);
                 }
                 if(sha(overlay)!==sha(fs.readFileSync('apps/store-desktop/desktop-overlay.js','utf8'))||sha(nativeFinance)!==sha(fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.js','utf8'))||!desktopFinance.text.includes('id="pb2205StoreRevision"')||!desktopFinance.text.includes(expected)||!desktopFinance.text.includes('pb2205StableCards'))throw Error('Live Store R2205 hot-update files are stale');
+                if(Number(expected.match(/-r(\d+)-/)?.[1]||0)>=2206&&!desktopFinance.text.includes('id="pb2206StableFilterStyle"'))throw Error('Live Store stable header patch missing');
                 console.log('LIVE STORE UI VERIFIED: '+expected+'; build '+manifest.build+'; portal, overlay and finance files match manifest.');
               }
               const buyer=await get('/equipment-rental/book');

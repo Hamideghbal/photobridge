@@ -1,0 +1,21 @@
+/* R2195: local, account-scoped equipment scan index. No network for known codes. */
+(()=>{'use strict';
+function index(rows,shopId){
+ const byCode=new Map(),bySerial=new Map();
+ function add(map,key,a){if(!key)return;const list=map.get(key)||[];list.push(a);map.set(key,list)}
+ for(const a of Array.isArray(rows)?rows:[]){
+  if(!a||a.deleted_at||!a.system_code||!a.item_id||(a.shop_id&&shopId&&String(a.shop_id)!==String(shopId)))continue;
+  add(byCode,String(a.system_code).trim(),a);add(bySerial,String(a.serial_number||'').trim(),a);
+ }
+ function lookup(code,systemOnly=false){
+  const key=String(code||'').trim(),found=byCode.get(key)||(!systemOnly?bySerial.get(key):null)||[];
+  if(found.length>1)return {error:'ambiguous'};
+  if(!found.length)return {error:'unknown'};
+  const a=found[0];if(a.active===false)return {error:'inactive'};
+  if(a.current_booking_id||a.already_out)return {error:'already-out'};
+  return {asset:a};
+ }
+ return {lookup};
+}
+globalThis.pb2195ScanIndex={index};
+})();

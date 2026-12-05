@@ -1750,3 +1750,7 @@ runR1314(process.execPath,['--test','scripts/test-r2193-store-secondary-center.m
 // R2194: one A4 QR label export for every physical equipment unit.
 await deployStep('./enable-r2194-asset-labels.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2194-asset-labels.mjs'],{stdio:'inherit'});
+
+// R2195: local scan index after all web and Windows portal writers.
+await deployStep('./enable-r2195-instant-equipment-scan.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2195-instant-equipment-scan.mjs'],{stdio:'inherit'});

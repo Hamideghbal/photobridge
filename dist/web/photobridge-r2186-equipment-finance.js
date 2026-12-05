@@ -43,13 +43,14 @@ async function loadReceipts(append=false,background=false){
  if(background&&receiptPending?.key===key)return receiptPending.promise;
  const token=++receiptToken,owner=shopKey,keep=!append&&receiptKey===key&&!!h.querySelector('table');
  // Refresh the already loaded range rather than losing paginated rows.
- const limit=keep?Math.max(1,receiptRows.length):0;
+ const priorCount=keep?receiptRows.length:0;
  query.set('offset',String(append?receiptRows.length:0));
- if(limit)query.set('limit',String(limit));
  if(!append&&!keep){receiptRows=[];receiptMore=false;writeStable(h,'<div class="pb2186Empty" role="status">در حال دریافت اطلاعات…</div>')}else if(append)q('#pb2186More')?.setAttribute('disabled','');
- const promise=(async()=>{try{const r=await api('/api/rental/accounting/receipts?'+query);if(token!==receiptToken||!active()||owner!==shopKey||owner!==String(data.shop.id||''))return;
- receiptKey=key;receiptRows=append?[...receiptRows,...(r.entries||[])]:r.entries||[];receiptMore=!!r.hasMore;renderReceipts();q('#pb2186More')?.removeAttribute('disabled')}
- catch(e){if(token===receiptToken&&!keep)writeStable(h,'<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>');if(token===receiptToken)q('#pb2186More')?.removeAttribute('disabled')}
+ const promise=(async()=>{try{let r=await api('/api/rental/accounting/receipts?'+query);let rows=r.entries||[];const current=()=>token===receiptToken&&active()&&owner===shopKey&&owner===String(data.shop.id||'');if(!current())return;
+ // The server returns fixed pages of 100; preserve the user's expanded list.
+ while(keep&&r.hasMore&&rows.length<priorCount&&rows.length){query.set('offset',String(rows.length));r=await api('/api/rental/accounting/receipts?'+query);if(!current())return;if(!r.entries?.length)break;rows=[...rows,...r.entries]}
+ receiptKey=key;receiptRows=append?[...receiptRows,...rows]:rows;receiptMore=!!r.hasMore;renderReceipts();q('#pb2186More')?.removeAttribute('disabled')}
+ catch(e){if(token===receiptToken&&!keep&&!append)writeStable(h,'<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>');if(token===receiptToken)q('#pb2186More')?.removeAttribute('disabled')}
  finally{if(receiptPending?.token===token)receiptPending=null}})();
  receiptPending={key,token,promise};return promise;
 }

@@ -27,16 +27,32 @@ function setDate(id,iso){const n=q('#'+id);if(n)n.value=iso?isoToJalaliInput(iso
 function markActive(host,mode){all('[data-r2186-range]',host).forEach(b=>b.classList.toggle('pb2186Selected',b.dataset.r2186Range===mode))}
 let receiptRows=[],receiptToken=0,receiptKey='',receiptMore=false,receiptRange={from:'',to:'',mode:'all'},ledgerRange={from:'',to:'',mode:'all'},details=false,was='',scheduled=false,lastData=null;
 const receiptHost=()=>q('#pb2186Receipts');
+// A new JSON object is not a new financial record. Keep the existing table visible
+// while a background request runs, and do not write identical markup twice.
+const painted=new WeakMap();
+function writeStable(h,html){if(!h)return;const old=painted.get(h);if(old?.html===html&&old.first===h.firstChild)return;h.innerHTML=html;painted.set(h,{html,first:h.firstChild})}
+function canonical(v){if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}'}
+function financeSignature(d){return canonical([d?.entries||[],d?.invoices||[],d?.balances||[],d?.summary||{}])}
+let lastFinanceSignature='',receiptPending=null;
 function receiptMarkup(rows){return '<div class="pb2186TableWrap"><table class="pb2186ReceiptTable"><thead><tr><th>عکاس / شرح</th><th>تاریخ</th><th>روش دریافت</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.photographer_name||r.photographer_mobile||'بدون عکاس')+'</b><small>'+esc(r.description||'—')+'</small></td><td>'+esc(date(r.receipt_day||r.entry_date))+'</td><td>'+esc(r.receipt_correction_of?'اصلاحیه':r.entry_type==='adjustment_credit'?'تخفیف':methods[r.payment_method]||'—')+'</td><td><b>'+(r.receipt_correction_of&&r.direction==='debit'?'− ':'')+cash(r.amount)+'</b></td><td><button type="button" class="pb2186Mark '+(r.external_accounting_recorded?'pb2186Recorded':'')+'" data-r2186-mark="'+esc(r.id)+'">'+(r.external_accounting_recorded?'ثبت‌شده در حسابداری':'ثبت در حسابداری')+'</button>'+(r.entry_type==='payment'&&!r.booking_id&&!r.manual_invoice_id?(r.corrected?'<small>اصلاحیه ثبت شده</small>':' <button type="button" class="pb2186Correction" data-r2186-correct="'+esc(r.id)+'">اصلاحیه</button>'):'')+'</td></tr>').join('')+(rows.length?'':'<tr><td colspan="5" class="pb2186Empty">دریافتی یا تخفیفی در این بازه ثبت نشده است.</td></tr>')+'</tbody></table></div>'}
-function renderReceipts(){const h=receiptHost();if(!h)return;h.innerHTML=receiptMarkup(receiptRows)+(receiptMore?'<button type="button" id="pb2186More">نمایش موارد بیشتر</button>':'')}
-async function loadReceipts(append=false){
+function renderReceipts(){const h=receiptHost();if(!h)return;writeStable(h,receiptMarkup(receiptRows)+(receiptMore?'<button type="button" id="pb2186More">نمایش موارد بیشتر</button>':''))}
+async function loadReceipts(append=false,background=false){
  const h=receiptHost(),sel=q('#pb1442PaymentCustomer');if(!h||!sel||!active())return;
  const query=new URLSearchParams({photographerId:sel.value,from:receiptRange.from,to:receiptRange.to});
  const key=query.toString();if(append&&key!==receiptKey)return;
- const token=++receiptToken;query.set('offset',String(append?receiptRows.length:0));
- if(!append){receiptRows=[];receiptMore=false;h.innerHTML='<div class="pb2186Empty" role="status">در حال دریافت اطلاعات…</div>'}else q('#pb2186More')?.setAttribute('disabled','');
- try{const r=await api('/api/rental/accounting/receipts?'+query);if(token!==receiptToken||!active()||shopKey!==String(data.shop.id||''))return;receiptKey=key;receiptRows=append?[...receiptRows,...r.entries]:r.entries;receiptMore=!!r.hasMore;renderReceipts()}
- catch(e){if(token===receiptToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>'}
+ if(background&&receiptPending?.key===key)return receiptPending.promise;
+ const token=++receiptToken,owner=shopKey,keep=!append&&receiptKey===key&&!!h.querySelector('table');
+ // Refresh the already loaded range rather than losing paginated rows.
+ const priorCount=keep?receiptRows.length:0;
+ query.set('offset',String(append?receiptRows.length:0));
+ if(!append&&!keep){receiptRows=[];receiptMore=false;writeStable(h,'<div class="pb2186Empty" role="status">در حال دریافت اطلاعات…</div>')}else if(append)q('#pb2186More')?.setAttribute('disabled','');
+ const promise=(async()=>{try{let r=await api('/api/rental/accounting/receipts?'+query);let rows=r.entries||[];const current=()=>token===receiptToken&&active()&&owner===shopKey&&owner===String(data.shop.id||'');if(!current())return;
+ // The server returns fixed pages of 100; preserve the user's expanded list.
+ while(keep&&r.hasMore&&rows.length<priorCount&&rows.length){query.set('offset',String(rows.length));r=await api('/api/rental/accounting/receipts?'+query);if(!current())return;if(!r.entries?.length)break;rows=[...rows,...r.entries]}
+ receiptKey=key;receiptRows=append?[...receiptRows,...rows]:rows;receiptMore=!!r.hasMore;renderReceipts();q('#pb2186More')?.removeAttribute('disabled')}
+ catch(e){if(token===receiptToken&&!keep&&!append)writeStable(h,'<div class="pb2186Empty" role="alert">دریافت اطلاعات انجام نشد. <button type="button" id="pb2186Retry">تلاش مجدد</button></div>');if(token===receiptToken)q('#pb2186More')?.removeAttribute('disabled')}
+ finally{if(receiptPending?.token===token)receiptPending=null}})();
+ receiptPending={key,token,promise};return promise;
 }
 function selectRange(which,mode){
  const isLedger=which==='ledger',host=q('[data-pb1442-mode="'+which+'"]'),fromId=isLedger?'pb856AccountingFrom':'pb2186ReceiptFrom',toId=isLedger?'pb856AccountingTo':'pb2186ReceiptTo';
@@ -76,16 +92,17 @@ function statementHtml(cache,person,invoices,brand,showDetails){
  return '<article class="pb2186StatementPaper"><header class="pb2186StatementHead"><div><b class="pb2186Brand">'+esc(brand||'PhotoBridge')+'</b><h2>حساب معین</h2></div><div><small>طرف حساب</small><b>'+esc(person?.name||person?.mobile||'عکاس')+'</b><small dir="ltr">'+esc(person?.mobile||'')+'</small></div></header><div class="pb2186Cards">'+cards.map(([label,value])=>'<div><small>'+label+'</small><b>'+esc(value)+'</b></div>').join('')+'</div><div class="pb2186TableWrap"><table class="pb2186StatementTable"><thead><tr><th>ردیف</th><th>تاریخ</th><th>شرح</th><th>شماره سند</th><th>بدهکار</th><th>بستانکار</th><th>باقیمانده</th></tr></thead><tbody>'+(table||'<tr><td colspan="7" class="pb2186Empty">در این بازه گردش حسابی وجود ندارد.</td></tr>')+'</tbody></table></div></article>';
 }
 let ledgerToken=0,ledgerCache=null,ledgerKey='',ledgerPending=null;
-function ledgerRender(){const h=q('#pb2186Statement');if(!h||!ledgerCache)return;h.innerHTML=statementHtml(ledgerCache,getPerson(ledgerCache.uid),accountingData?.invoices||[],data?.shop?.name,details)}
+function ledgerRender(){const h=q('#pb2186Statement');if(!h||!ledgerCache)return;writeStable(h,statementHtml(ledgerCache,getPerson(ledgerCache.uid),accountingData?.invoices||[],data?.shop?.name,details))}
 async function loadLedger(force=false){
  const sel=q('#accountingLedgerPhotographer'),h=q('#pb2186Statement');if(!sel||!h||!active())return;
  const uid=sel.value,query=new URLSearchParams({photographerId:uid,from:ledgerRange.from,to:ledgerRange.to}),key=query.toString();
- if(!uid){++ledgerToken;ledgerCache=null;ledgerKey='';h.innerHTML='<div class="pb2186Empty">برای مشاهده حساب معین، عکاس را انتخاب کنید.</div>';return}
+ if(!uid){++ledgerToken;ledgerCache=null;ledgerKey='';writeStable(h,'<div class="pb2186Empty">برای مشاهده حساب معین، عکاس را انتخاب کنید.</div>');return}
  if(!force&&ledgerKey===key&&ledgerCache){ledgerRender();return}
- if(!force&&ledgerPending?.key===key)return ledgerPending.promise;
- const token=++ledgerToken;ledgerCache=null;h.innerHTML='<div class="pb2186Empty">در حال دریافت حساب معین…</div>';
- const promise=(async()=>{try{const r=await api('/api/rental/accounting/ledger?'+query);if(token!==ledgerToken||!active()||shopKey!==String(data.shop.id||''))return;ledgerCache={uid,rows:r.entries||[],openingBalance:r.openingBalance};ledgerKey=key;if(ledgerCache.rows.length>=5000){ledgerCache=null;ledgerKey='';h.innerHTML='<p class="pb2186Empty">برای مشاهده مانده دقیق و جلوگیری از گزارش ناقص، بازه تاریخ کوتاه‌تری انتخاب کنید.</p>';return}ledgerRender()}
- catch(e){if(token===ledgerToken)h.innerHTML='<div class="pb2186Empty" role="alert">دریافت حساب معین انجام نشد. <button type="button" id="pb2186LedgerRetry">تلاش مجدد</button></div>'}finally{if(ledgerPending?.token===token)ledgerPending=null}})();
+ if(ledgerPending?.key===key)return ledgerPending.promise;
+ const token=++ledgerToken,owner=shopKey,keep=ledgerKey===key&&!!ledgerCache;
+ if(!keep){ledgerCache=null;writeStable(h,'<div class="pb2186Empty">در حال دریافت حساب معین…</div>')}
+ const promise=(async()=>{try{const r=await api('/api/rental/accounting/ledger?'+query);if(token!==ledgerToken||!active()||owner!==shopKey||owner!==String(data.shop.id||''))return;ledgerCache={uid,rows:r.entries||[],openingBalance:r.openingBalance};ledgerKey=key;if(ledgerCache.rows.length>=5000){ledgerCache=null;ledgerKey='';h.innerHTML='<p class="pb2186Empty">برای مشاهده مانده دقیق و جلوگیری از گزارش ناقص، بازه تاریخ کوتاه‌تری انتخاب کنید.</p>';return}ledgerRender()}
+ catch(e){if(token===ledgerToken&&!keep)writeStable(h,'<div class="pb2186Empty" role="alert">دریافت حساب معین انجام نشد. <button type="button" id="pb2186LedgerRetry">تلاش مجدد</button></div>')}finally{if(ledgerPending?.token===token)ledgerPending=null}})();
  ledgerPending={key,token,promise};return promise;
 }
 function printStatement(){if(!ledgerCache||ledgerCache.rows.length>=5000)return storeNotice('ابتدا حساب معین کامل را دریافت کنید.','چاپ');const old=q('#pb2186PrintFrame');old?.remove();const frame=document.createElement('iframe');frame.id='pb2186PrintFrame';frame.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';frame.onload=()=>{const w=frame.contentWindow;w.document.fonts.ready.then(()=>{w.focus();w.print()})};frame.srcdoc='<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><style>body{font:12px Tahoma,sans-serif;color:#142039;margin:15mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #142039;padding:10px 0}header div{display:grid;gap:4px}small{display:block;color:#637083}.pb2186Cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.pb2186Cards>div{border:1px solid #ddd;padding:8px;border-radius:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;text-align:center;padding:6px}th{background:#edf1f7}td:nth-child(3){text-align:right}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>'+statementHtml(ledgerCache,getPerson(ledgerCache.uid),accountingData?.invoices||[],data?.shop?.name,details)+'</body></html>';document.body.append(frame)}
@@ -204,7 +221,7 @@ function openEntry(kind){
 let shopKey='';
 function mount(){
  scheduled=false;const nextShop=active()?String(data.shop.id||''):'';
- if(nextShop!==shopKey){shopKey=nextShop;++receiptToken;++ledgerToken;receiptRows=[];receiptKey='';receiptMore=false;ledgerCache=null;ledgerKey='';ledgerPending=null;was='';lastData=null;if(receiptHost())receiptHost().innerHTML='';if(q('#pb2186Statement'))q('#pb2186Statement').innerHTML='';if(q('#pb1442PaymentCustomer'))q('#pb1442PaymentCustomer').value='';if(q('#accountingLedgerPhotographer'))q('#accountingLedgerPhotographer').value='';all('.pb2186EntryDialog').forEach(d=>d.close());q('#pb2186PrintFrame')?.remove()}
+ if(nextShop!==shopKey){shopKey=nextShop;++receiptToken;++ledgerToken;receiptRows=[];receiptKey='';receiptMore=false;receiptPending=null;ledgerCache=null;ledgerKey='';ledgerPending=null;was='';lastData=null;lastFinanceSignature='';if(receiptHost())receiptHost().innerHTML='';if(q('#pb2186Statement'))q('#pb2186Statement').innerHTML='';if(q('#pb1442PaymentCustomer'))q('#pb1442PaymentCustomer').value='';if(q('#accountingLedgerPhotographer'))q('#accountingLedgerPhotographer').value='';all('.pb2186EntryDialog').forEach(d=>d.close());q('#pb2186PrintFrame')?.remove()}
  if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
  const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
  if(!document.body.classList.contains('pb2186Equipment'))document.body.classList.add('pb2186Equipment');
@@ -239,7 +256,9 @@ function mount(){
  const mode=bar.hidden||!document.body.classList.contains('pb1442StoreFinance')?'':!p.hidden&&!payments.hidden?'payments':!l.hidden&&!ledger.hidden?'ledger':i&&!i.hidden?'invoices':'';
  if(mode)bar.dataset.equipmentFinanceView=mode;
  else delete bar.dataset.equipmentFinanceView;
- if(mode!==was||lastData!==accountingData){const changed=lastData!==accountingData;lastData=accountingData;was=mode;if(mode==='payments')void loadReceipts();if(mode==='ledger')void loadLedger(changed)}
+ let changed=false;if(lastData!==accountingData){lastData=accountingData;const signature=financeSignature(accountingData);changed=signature!==lastFinanceSignature;lastFinanceSignature=signature}
+ const entered=mode!==was;was=mode;
+ if(entered||changed){if(mode==='payments')void loadReceipts(false,true);if(mode==='ledger')void loadLedger(changed)}
 }
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(mount)}}
 document.addEventListener('click',async e=>{
@@ -254,7 +273,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.r2186Mark){const row=receiptRows.find(r=>String(r.id)===b.dataset.r2186Mark);if(!row||b.disabled)return;if(!await window.pb920Confirm(row.external_accounting_recorded?'وضعیت ثبت در حسابداری برداشته شود؟':'این دریافت در حسابداری ثبت شده است؟',{title:'ثبت در حسابداری'}))return;b.disabled=true;try{const out=await api('/api/rental/accounting/receipts/'+encodeURIComponent(row.id)+'/mark',{method:'POST',body:JSON.stringify({recorded:!row.external_accounting_recorded})});row.external_accounting_recorded=out.recorded;renderReceipts()}catch{b.disabled=false;storeNotice('ثبت وضعیت انجام نشد.','حسابداری')}}
 });
 document.addEventListener('change',e=>{if(!active())return;if(e.target.id==='pb1442PaymentCustomer')void loadReceipts();if(e.target.id==='accountingLedgerPhotographer')void loadLedger()});
-function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});document.addEventListener('click',schedule,true);window.addEventListener('pageshow',schedule);schedule()}
+function start(){if(window.pb2186Mounted)return;window.pb2186Mounted=true;new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'&&r.target===document.body||r.target.closest?.('#accounting,#pb856FinanceHeaderContext')&&!r.target.closest?.('#pb2186Receipts,#pb2186Statement')))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});document.addEventListener('click',schedule,true);window.addEventListener('pageshow',schedule);schedule()}
 window.pb2186={active,equipmentCategory,schedule,loadLedger,statementModel,statementHtml,receiptMarkup};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

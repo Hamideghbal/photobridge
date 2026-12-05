@@ -1762,3 +1762,6 @@ runR1314(process.execPath,['--test','scripts/test-r2197-store-ui.mjs'],{stdio:'i
 // R2198: final Store expiry and installer release consistency.
 await deployStep('./enable-r2198-store-expiry-release.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2198-store-expiry-release.mjs'],{stdio:'inherit'});
+
+// R2205: final stable Windows Store equipment cards, and publish the exact UI payload.
+await deployStep('./enable-r2205-store-stable-views.mjs', true);

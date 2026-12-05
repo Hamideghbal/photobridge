@@ -146,6 +146,9 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 window.testCard = document.querySelector('#itemsList .rentalItemCard');
                 window.testImage = window.testCard.querySelector('img');
                 if (!window.testImage) throw Error('Expected equipment image');
+                // Exercise even explicit repeated renderer calls, not only the overlay guard.
+                for(let i=0;i<5;i++)renderItems();
+                if(window.testCard!==document.querySelector('#itemsList .rentalItemCard')||window.testImage!==document.querySelector('#itemsList .rentalItemCard img'))throw Error('Repeated inventory renderer replaced loaded nodes');
             });
             async function waitForRead() {
                 const before = overviewReads;
@@ -192,8 +195,10 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             item.daily_price = 250;
             await waitForRead();
             await page.waitForFunction(() => data.items[0].daily_price === 250 && window.testCard !== document.querySelector('#itemsList .rentalItemCard'));
+            assert.equal(await page.evaluate(() => window.testImage === document.querySelector('#itemsList .rentalItemCard img')), true, 'price-only change must retain the loaded photo');
             await page.evaluate(() => selectRentalTab('settings', { reloadExtra: false }));
             await page.locator('#settings #desktopState').waitFor({ state: 'visible' });
+            assert.match(await page.locator('#desktopSyncDetail').innerText(),/r2205/);
             await page.close();
         }
     } finally {

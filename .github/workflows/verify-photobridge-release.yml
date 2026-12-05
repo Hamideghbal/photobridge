@@ -372,6 +372,18 @@ jobs:
               const desktopFinance=await get('/desktop-ui/equipment-rental-portal.html?check=r2190');
               if(!desktopFinance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!desktopFinance.text.includes('id="pb2187EquipmentFinanceStyle"')||!desktopFinance.text.includes('id="pb2189EquipmentFinanceBootstrap"')||!desktopFinance.text.includes('pb2186EnhanceFinanceSelect=enhanceSelect'))throw Error('Live Windows equipment finance portal is stale');
               console.log('LIVE EQUIPMENT FINANCE VERIFIED: '+expected+'; actual accounting route, inline assets, external assets and Windows portal present.');
+              if(Number(expected.match(/-r(\d+)-/)?.[1]||0)>=2205){
+                const manifest=JSON.parse((await get('/api/desktop-ui/store-manifest?check='+encodeURIComponent(expected))).text);
+                const sha=source=>crypto.createHash('sha256').update(source).digest('hex');
+                if(manifest.protocol!==1||manifest.channel!=='store'||sha(JSON.stringify(manifest.files))!==manifest.build)throw Error('Live Store UI manifest invalid');
+                const overlay=(await get('/desktop-ui/desktop-overlay.js?check='+encodeURIComponent(expected))).text;
+                const nativeFinance=(await get('/desktop-ui/photobridge-r2186-equipment-finance.js?check='+encodeURIComponent(expected))).text;
+                for(const [name,source] of [['equipment-rental-portal.html',desktopFinance.text],['desktop-overlay.js',overlay],['photobridge-r2186-equipment-finance.js',nativeFinance]]){
+                  if(manifest.files.find(file=>file.name===name)?.sha256!==sha(source))throw Error('Live Store UI file hash differs: '+name);
+                }
+                if(sha(overlay)!==sha(fs.readFileSync('apps/store-desktop/desktop-overlay.js','utf8'))||sha(nativeFinance)!==sha(fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.js','utf8'))||!desktopFinance.text.includes('id="pb2205StoreRevision"')||!desktopFinance.text.includes(expected)||!desktopFinance.text.includes('pb2205StableCards'))throw Error('Live Store R2205 hot-update files are stale');
+                console.log('LIVE STORE UI VERIFIED: '+expected+'; build '+manifest.build+'; portal, overlay and finance files match manifest.');
+              }
               const buyer=await get('/equipment-rental/book');
               // The Liara fast-build legitimately rewrites frame-owner r1207 to
               // r1216-mobile; accepting only r1207 made every healthy deploy

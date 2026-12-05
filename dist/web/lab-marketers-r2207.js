@@ -21,6 +21,7 @@
     const account = byId('account');
     let data;
     let selected;
+    let view = '';
     let profileId;
     let editingAssignment;
     let editAccount;
@@ -83,7 +84,7 @@
                 const cell = row.insertCell();
                 if (value instanceof HTMLElement) cell.append(value);
                 else cell.textContent = value ?? '—';
-                if ((id === 'directory' && index === 3) || (id === 'payments' && index === 4)) cell.className = 'multiline';
+                if ((id === 'directory' && index === 3) || (id === 'payment-rows' && index === 4)) cell.className = 'multiline';
             });
         }
     }
@@ -97,7 +98,14 @@
         renderRows('directory', matches.map(row => ({ id: row.id, values: [
             row.name, row.mobile, row.national_id, row.address || '—', number.format(counts.get(row.id) ?? 0),
             money(row.total), money(row.paid), money(row.balance),
-            actions(action('حساب و عکاس‌ها', () => openAccount(row.id)), action('ویرایش', () => openProfile(row)))
+            actions(action('حساب معین', () => {
+                selectMarketer(row.id);
+                location.hash = 'statement';
+            }), action('عکاس‌ها', () => {
+                selectMarketer(row.id);
+                assignments();
+                byId('assignment-heading').focus();
+            }), action('ویرایش', () => openProfile(row)))
         ] })), 9, search ? 'بازاریابی با این مشخصات پیدا نشد.' : 'هنوز بازاریابی ثبت نشده است.');
     }
 
@@ -151,6 +159,10 @@
     }
 
     function assignments() {
+        const panel = byId('assignment-panel');
+        panel.hidden = !selected;
+        if (!selected) return;
+        byId('assignment-heading').textContent = 'عکاس‌های متصل به ' + data.marketers.find(row => row.id === selected).name;
         const linked = new Set(data.assignments.map(item => item.photographer_id));
         byId('add-assignment').disabled = !data.photographers.some(item => !linked.has(item.id));
         renderRows('assignments', data.assignments.filter(row => row.marketer_id === selected).map(row => ({ values: [
@@ -177,7 +189,7 @@
             date.format(new Date(line.issued_at)), line.photographer, number.format(line.rate) + '٪',
             money(line.invoice_total), money(line.commission)
         ] })), 7, 'پورسانتی برای این بازاریاب ثبت نشده است.');
-        renderRows('payments', result.payments.map(line => ({ values: [
+        renderRows('payment-rows', result.payments.map(line => ({ values: [
             date.format(new Date(line.paid_on + 'T12:00:00Z')), money(line.amount),
             methods[line.method], line.reference || '—', line.note || '—'
         ] })), 5, 'واریزی ثبت نشده است.');
@@ -186,23 +198,53 @@
         account.hidden = false;
     }
 
-    async function openAccount(id) {
+    function selectMarketer(id) {
+        if (selected === id) return;
         selected = id;
         page = paymentPage = 1;
-        account.hidden = true;
-        status.textContent = 'در حال دریافت صورت‌حساب…';
-        const title = byId('account-title');
-        title.textContent = 'حساب ' + data.marketers.find(row => row.id === id).name;
+        byId('account-selector').value = id || '';
         directory();
-        assignments();
+    }
+
+    async function openAccount() {
+        const id = selected;
+        ++statementRequest;
+        account.hidden = true;
+        byId('add-payment').disabled = !id;
+        if (!id) {
+            status.textContent = data.marketers.length ? 'یک بازاریاب را انتخاب کنید.' : 'ابتدا یک بازاریاب اضافه کنید.';
+            return;
+        }
+        status.textContent = 'در حال دریافت اطلاعات…';
+        byId('account-title').textContent = 'حساب ' + data.marketers.find(row => row.id === id).name;
         try {
             await statement();
-            if (selected === id) {
-                status.textContent = '';
-                title.focus();
-            }
+            if (selected === id && view !== 'management') status.textContent = '';
         } catch (error) {
-            if (selected === id) status.textContent = error.message;
+            if (selected === id && view !== 'management') status.textContent = error.message;
+        }
+    }
+
+    function showView() {
+        const requested = location.hash.slice(1);
+        view = ['statement','payments'].includes(requested) ? requested : 'management';
+        for (const link of byId('marketer-nav').querySelectorAll('a')) {
+            if (link.dataset.view === view) link.setAttribute('aria-current','page');
+            else link.removeAttribute('aria-current');
+        }
+        const management = view === 'management';
+        byId('management-view').hidden = !management;
+        byId('account-toolbar').hidden = management;
+        byId('add-payment').hidden = view !== 'payments';
+        byId('statement-view').hidden = view !== 'statement';
+        byId('payments-view').hidden = view !== 'payments';
+        if (management) {
+            ++statementRequest;
+            account.hidden = true;
+            status.textContent = '';
+            assignments();
+        } else {
+            void openAccount();
         }
     }
 
@@ -210,15 +252,21 @@
         try {
             data = await api();
             byId('retry-load').hidden = true;
+            const select = byId('account-selector');
+            select.replaceChildren(new Option('انتخاب بازاریاب', ''), ...data.marketers.map(row => new Option(row.name, row.id)));
+            if (!data.marketers.some(row => row.id === selected)) selected = '';
+            select.value = selected;
             directory();
             byId('workspace').hidden = false;
             byId('new-profile').disabled = false;
-            if (selected && !account.hidden) {
+            if (!view) showView();
+            else if (view === 'management') {
                 assignments();
-                byId('account-title').textContent = 'حساب ' + data.marketers.find(row => row.id === selected).name;
-                await statement();
+                status.textContent = message;
+            } else {
+                await openAccount();
+                if (message && !account.hidden) status.textContent = message;
             }
-            status.textContent = message;
         } catch (error) {
             byId('retry-load').hidden = false;
             status.textContent = [message, error.message].filter(Boolean).join(' ');
@@ -266,6 +314,11 @@
         };
     }
 
+    addEventListener('hashchange', () => { if (data) showView(); });
+    byId('account-selector').onchange = event => {
+        selectMarketer(event.target.value);
+        void openAccount();
+    };
     byId('new-profile').onclick = () => openProfile();
     byId('add-assignment').onclick = () => openAssignment();
     byId('add-payment').onclick = openPayment;

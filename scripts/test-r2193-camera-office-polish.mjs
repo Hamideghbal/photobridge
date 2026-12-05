@@ -30,7 +30,7 @@ test('camera Office has exactly one edit button even when the day card renders b
   dataset:{officeBookingId:row.id},children:[],classList:{add(){}},
   get lastElementChild(){return this.children.at(-1)},
   matches:s=>s.includes('.pbR1052DayActions'),closest:s=>s==='.pbR1052DayGroup'?group:null,
-  querySelectorAll:s=>s==='.pbOfficeExtendButton'?this.children.filter(x=>x.className==='pbOfficeExtendButton'):[],
+  querySelectorAll(s){return s==='.pbOfficeExtendButton'?this.children.filter(x=>x.className==='pbOfficeExtendButton'):[]},
   append(button){button.remove();this.children.push(button);button.parentElement=this}
  };
  const document={

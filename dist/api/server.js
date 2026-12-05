@@ -1,3 +1,4 @@
+import { canUseLabMarketers, handleLabMarketers } from './lab-marketers.js';
 import {beginMerchantZibal,handleMerchantZibalSettings,merchantZibalCheckout,merchantZibalSettings,reconcileMerchantZibal,verifyMerchantZibal} from './merchant-zibal.js';
 import {deliverAppointmentReminders,reminderCopy} from './customer-appointments.js';
 import {createGalleryMessaging} from './gallery-messaging.js';
@@ -9120,7 +9121,7 @@ function requestPortal(req) {
     const pathname = String(req.url || '').split('?')[0];
     if (pathname.startsWith('/api/admin/') || pathname === '/api/auth/admin-login' || pathname === '/admin' || pathname.startsWith('/admin/'))
         return 'admin';
-    if (pathname.startsWith('/api/lab/') || pathname === '/api/auth/lab-login' || pathname === '/lab/site-editor' || pathname === '/lab/site-preview')
+    if (pathname.startsWith('/api/lab/') || pathname === '/api/auth/lab-login' || pathname === '/lab/site-editor' || pathname === '/lab/site-preview' || pathname === '/lab/marketers')
         return 'lab';
     if (pathname.startsWith('/api/customer/') || pathname === '/api/auth/customer-login')
         return 'photographer';
@@ -19770,6 +19771,7 @@ ${inviteUrl}`;
             c.release();
         }
     }
+    if (await handleLabMarketers(req, res, url, a, { pool, sendJson, bodyJson })) return;
     // Lab admin
     if (url.pathname.startsWith('/api/lab/')) {
         if (!requireRole(a, 'lab_admin') || !a?.labId)
@@ -26422,6 +26424,19 @@ async function bootstrap() {
             const actor=await auth(req),shop=await equipmentRentalCurrentShop(actor);if(!shop||isProductionShop(shop))return sendJson(res,403,{error:'forbidden'});
             if(url.pathname==='/rental/site-editor'){const html=fs.readFileSync(path.join(DIST_ROOT,'web','lab-site-editor.html'),'utf8').replace('<body>','<body data-site-kind="equipment">').replaceAll('لابراتوار','فروشگاه').replaceAll('/lab/settings','/rental/settings').replaceAll('/lab/site-preview','/rental/site-preview');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'"});res.end(html);return;}
             const state=await getEquipmentSiteState(pool,shop),nonce=crypto.randomBytes(16).toString('base64'),page=renderEquipmentPage(shop,state.config,new URL(PUBLIC_APP_URL).origin,{preview:true,nonce,pathname:url.searchParams.get('page')||'/',hostname:new URL(PUBLIC_APP_URL).hostname});res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; frame-ancestors 'self'"});res.end(page.html);return;
+        }
+        if (req.method === 'GET' && url.pathname === '/lab/marketers') {
+            const actor = await auth(req);
+            if (!await canUseLabMarketers(pool, actor)) return sendJson(res, 404, { error: 'not_found' });
+            const html = fs.readFileSync(path.join(DIST_ROOT, 'api', 'lab-marketers.html'));
+            res.writeHead(200, {
+                'content-type': 'text/html; charset=utf-8',
+                'cache-control': 'no-store',
+                'x-robots-tag': 'noindex, nofollow',
+                'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            });
+            res.end(html);
+            return;
         }
         if(req.method==='GET'&&['/lab/site-editor','/lab/site-preview'].includes(url.pathname)){
             const actor=await auth(req);if(actor?.labRole!=='lab_admin'||!actor.labId)return sendJson(res,403,{error:'forbidden'});

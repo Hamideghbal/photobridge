@@ -1,0 +1,25 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url('/assets/photobridge-handover-vazirmatn.woff2') format('woff2');
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f5f7fb; color: #14233a; font: 1rem Vazirmatn, sans-serif; }
+main { width: min(100% - 2rem, 64rem); margin: 2rem auto; }
+h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+h2 { font-size: 1.15rem; margin: 0 0 1rem; }
+a { color: #2252a8; }
+.forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+section { min-width: 0; background: white; border: 1px solid #dbe3ef; border-radius: 1rem; padding: 1.25rem; margin-bottom: 1rem; }
+form, label { display: grid; gap: .5rem; }
+label { max-width: 30rem; }
+input, textarea, select, button { font: inherit; border: 1px solid #aab8cb; border-radius: .5rem; padding: .5rem .75rem; min-width: 0; }
+input, textarea, select { background: white; color: inherit; }
+button { cursor: pointer; background: #2252a8; color: white; justify-self: start; }
+button:disabled { opacity: .55; cursor: default; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: start; white-space: nowrap; }
+th, td { border-bottom: 1px solid #dbe3ef; padding: .625rem; text-align: start; }
+nav { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; }
+#status { min-height: 1.5em; }

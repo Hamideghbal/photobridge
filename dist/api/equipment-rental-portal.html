@@ -5189,13 +5189,23 @@ body.saleItemModalOpen #rentalItemModalBackdrop{
     else alert('اطلاعات این آفیش پیدا نشد.');
   }
   const oldDayRenderer=window.pb904r2RenderDayPanel||((typeof pb904r2RenderDayPanel==='function')?pb904r2RenderDayPanel:null);
+  let nativeDayView=null;
   const renderDay=function(iso){
     if(!matchMedia('(min-width:851px)').matches)return false;
     const panel=q('#pb904r2DayPanel'),title=q('#pb904r2DayPanelTitle'),count=q('#pb904r2DayPanelCount'),body=q('#pb904r2DayPanelBody');if(!panel||!body)return false;
     window.pb904r2SelectedDay=iso;try{pb904r2SelectedDay=iso}catch{}
     const rows=typeof pb843BookingsForIso==='function'?pb843BookingsForIso(iso):[];
     if(title)title.textContent=`آفیش‌های ${dateFa(iso)}`;if(count)count.textContent=rows.length?`${fa(rows.length)} آفیش`:'بدون آفیش';
-    body.innerHTML=rows.length?rows.map(b=>`<button type="button" class="pb904r2DayBooking" data-pb904r5-booking-id="${esc(b.id)}"><b>${esc(pb843BookingName(b))}</b><small>${esc(statusLabel(b.status))}</small><small>${esc(b.item_titles||'بدون شرح تجهیزات')}</small>${b.notes?`<small>${esc(b.notes)}</small>`:''}</button>`).join(''):'<div class="empty">برای این روز آفیشی ثبت نشده است.</div>';
+    const markup=rows.length?rows.map(b=>`<button type="button" class="pb904r2DayBooking" data-pb904r5-booking-id="${esc(b.id)}"><b>${esc(pb843BookingName(b))}</b><small>${esc(statusLabel(b.status))}</small><small>${esc(b.item_titles||'بدون شرح تجهیزات')}</small>${b.notes?`<small>${esc(b.notes)}</small>`:''}</button>`).join(''):'<div class="empty">برای این روز آفیشی ثبت نشده است.</div>';
+    const native=typeof window.pbR1052IsNativeCameraDay==='function'&&window.pbR1052IsNativeCameraDay();
+    const previous=nativeDayView;
+    const same=native&&previous?.body===body&&previous.markup===markup&&
+      previous.nodes.length===body.children.length&&previous.nodes.every((node,index)=>node===body.children[index]);
+    if(!same)body.innerHTML=markup;
+    if(native){
+      window.pbR1052SyncDesktopDayActions();
+      nativeDayView={body,markup,nodes:Array.from(body.children)};
+    }else nativeDayView=null;
     qa('#pb843CalendarGrid [data-pb843-cal-day]').forEach(x=>x.classList.toggle('pb904r2SelectedDay',x.dataset.pb843CalDay===iso));
     placeBatchBar();return true;
   };
@@ -8815,7 +8825,7 @@ html body.pbR100F64ManagerDatesPinned #pbR100F64ManagerDateHost .pb100rManagerDa
 <link rel="stylesheet" href="/photobridge-r100f89-auth-fit.css?v=r100f89">
 <script src="/photobridge-r100f89-staff-desktop-calendar.js?v=r1080"></script>
 <!-- R100F90: compact desktop handover parity + stable mobile rental login. -->
-<script src="/photobridge-r100f91-manager-office-calendar.js?v=r1086"></script>
+<script src="/photobridge-r100f91-manager-office-calendar.js?v=r2201"></script>
 
 <style id="pb1010StoreHandoverCalendarLayout">
 @media(min-width:851px){

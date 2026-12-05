@@ -34,7 +34,7 @@
   // Add Invoice into its existing action row; never wrap or replace booking cards.
   document.querySelectorAll('#pb904r2DayPanelBody [data-pb904r5-booking-id]').forEach(card=>{
    const actions=card.closest?.('.pbR1052DayGroup')?.querySelector?.('.pbR1052DayActions');
-   if(!actions||actions.querySelector('[data-pb1830-invoice-id],[data-office-action="invoice"]'))return;
+   if(!actions||actions.dataset.pbNativeDayActions||actions.querySelector('[data-pb1830-invoice-id],[data-office-action="invoice"]'))return;
    const invoice=document.createElement('button');
    invoice.type='button';invoice.className='pb1830InvoiceAction';
    invoice.dataset.pb1830InvoiceId=card.dataset.pb904r5BookingId;

@@ -373,7 +373,7 @@ jobs:
               if(!desktopFinance.text.includes('id="pb2187EquipmentFinanceRuntime"')||!desktopFinance.text.includes('id="pb2187EquipmentFinanceStyle"')||!desktopFinance.text.includes('id="pb2189EquipmentFinanceBootstrap"')||!desktopFinance.text.includes('pb2186EnhanceFinanceSelect=enhanceSelect'))throw Error('Live Windows equipment finance portal is stale');
               console.log('LIVE EQUIPMENT FINANCE VERIFIED: '+expected+'; actual accounting route, inline assets, external assets and Windows portal present.');
               if(Number(expected.match(/-r(\d+)-/)?.[1]||0)>=2205){
-                const manifest=JSON.parse((await get('/desktop-ui/manifest.json?check='+encodeURIComponent(expected))).text);
+                const manifest=JSON.parse((await get('/api/desktop-ui/store-manifest?check='+encodeURIComponent(expected))).text);
                 const sha=source=>crypto.createHash('sha256').update(source).digest('hex');
                 if(manifest.protocol!==1||manifest.channel!=='store'||sha(JSON.stringify(manifest.files))!==manifest.build)throw Error('Live Store UI manifest invalid');
                 const overlay=(await get('/desktop-ui/desktop-overlay.js?check='+encodeURIComponent(expected))).text;

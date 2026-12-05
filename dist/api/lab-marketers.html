@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بازاریاب‌های لابراتوار</title>
+  <link rel="stylesheet" href="/lab-marketers.css?v=1">
+  <script defer src="/lab-marketers.js?v=1"></script>
+</head>
+<body>
+<main>
+  <header><a href="/lab">بازگشت به لابراتوار</a><h1>بازاریاب‌های لابراتوار</h1></header>
+  <p id="status" role="status"></p>
+  <div id="workspace" hidden>
+    <div class="forms">
+      <section>
+        <h2>مشخصات بازاریاب</h2>
+        <form id="marketer">
+          <label>بازاریاب <select id="profile"></select></label>
+          <label>نام و نام خانوادگی <input name="fullName" required maxlength="120"></label>
+          <label>شماره موبایل <input name="mobile" type="tel" required maxlength="20" dir="ltr"></label>
+          <label>یادداشت <textarea name="notes" maxlength="500" rows="2"></textarea></label>
+          <button>ذخیره مشخصات</button>
+        </form>
+      </section>
+      <section>
+        <h2>انتساب عکاس</h2>
+        <form id="assign">
+          <label>عکاس <select id="photographer" required></select></label>
+          <label>بازاریاب <select id="referrer"></select></label>
+          <label>درصد پورسانت <input name="rate" type="text" inputmode="decimal" maxlength="6" dir="ltr"></label>
+          <button>ذخیره انتساب</button>
+        </form>
+        <p>درصد جدید از زمان ذخیره برای فاکتورهای تازه اعمال می‌شود.</p>
+        <ul id="assignments"></ul>
+      </section>
+    </div>
+    <section>
+      <h2>صورت‌حساب پورسانت</h2>
+      <label>بازاریاب <select id="account"></select></label>
+      <p id="total"></p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>فاکتور</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+      </div>
+      <nav id="pager" aria-label="صفحه‌های صورت‌حساب" hidden>
+        <button id="prev" type="button">قبلی</button>
+        <span id="page"></span>
+        <button id="next" type="button">بعدی</button>
+      </nav>
+    </section>
+  </div>
+</main>
+</body>
+</html>

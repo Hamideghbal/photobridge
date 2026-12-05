@@ -4,54 +4,112 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers.css?v=1">
-  <script defer src="/lab-marketers.js?v=1"></script>
+  <link rel="stylesheet" href="/lab-marketers.css?v=2200">
+  <script defer src="/lab-marketers.js?v=2200"></script>
 </head>
 <body>
 <main>
-  <header><a href="/lab">بازگشت به لابراتوار</a><h1>بازاریاب‌های لابراتوار</h1></header>
-  <p id="status" role="status"></p>
+  <header class="page-header">
+    <div><a href="/lab">بازگشت به لابراتوار</a><h1>بازاریاب‌ها</h1></div>
+    <button id="new-profile" type="button" disabled>افزودن بازاریاب</button>
+  </header>
+  <p id="status" role="status">در حال دریافت اطلاعات…</p>
   <div id="workspace" hidden>
-    <div class="forms">
-      <section>
-        <h2>مشخصات بازاریاب</h2>
-        <form id="marketer">
-          <label>بازاریاب <select id="profile"></select></label>
-          <label>نام و نام خانوادگی <input name="fullName" required maxlength="120"></label>
-          <label>شماره موبایل <input name="mobile" type="tel" required maxlength="20" dir="ltr"></label>
-          <label>یادداشت <textarea name="notes" maxlength="500" rows="2"></textarea></label>
-          <button>ذخیره مشخصات</button>
-        </form>
-      </section>
-      <section>
-        <h2>انتساب عکاس</h2>
-        <form id="assign">
-          <label>عکاس <select id="photographer" required></select></label>
-          <label>بازاریاب <select id="referrer"></select></label>
-          <label>درصد پورسانت <input name="rate" type="text" inputmode="decimal" maxlength="6" dir="ltr"></label>
-          <button>ذخیره انتساب</button>
-        </form>
-        <p>درصد جدید از زمان ذخیره برای فاکتورهای تازه اعمال می‌شود.</p>
-        <ul id="assignments"></ul>
-      </section>
-    </div>
-    <section>
-      <h2>صورت‌حساب پورسانت</h2>
-      <label>بازاریاب <select id="account"></select></label>
-      <p id="total"></p>
+    <section aria-labelledby="directory-title">
+      <div class="section-header">
+        <h2 id="directory-title">فهرست بازاریاب‌ها</h2>
+        <label class="search">جست‌وجو <input id="search" type="search" placeholder="نام، موبایل یا کد ملی"></label>
+      </div>
       <div class="scroll">
         <table>
-          <thead><tr><th>فاکتور</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
+          <thead><tr><th>نام</th><th>موبایل</th><th>کد ملی</th><th>نشانی</th><th>عکاس‌ها</th><th>پورسانت</th><th>واریزی</th><th>مانده</th><th>عملیات</th></tr></thead>
+          <tbody id="directory"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="account" aria-labelledby="account-title" hidden>
+      <div class="section-header">
+        <h2 id="account-title" tabindex="-1">حساب بازاریاب</h2>
+        <div class="actions">
+          <button id="add-assignment" class="secondary" type="button">اتصال عکاس</button>
+          <button id="add-payment" type="button">ثبت واریزی</button>
+        </div>
+      </div>
+      <dl class="totals">
+        <div><dt>مجموع پورسانت</dt><dd id="total"></dd></div>
+        <div><dt>مجموع واریزی</dt><dd id="paid"></dd></div>
+        <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
+      </dl>
+      <h3>عکاس‌های متصل</h3>
+      <p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>عملیات</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table>
+      </div>
+      <h3>پورسانت فاکتورها</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
           <tbody id="lines"></tbody>
         </table>
       </div>
-      <nav id="pager" aria-label="صفحه‌های صورت‌حساب" hidden>
-        <button id="prev" type="button">قبلی</button>
-        <span id="page"></span>
-        <button id="next" type="button">بعدی</button>
+      <nav id="invoice-pager" aria-label="صفحه‌های فاکتورها" hidden>
+        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+      </nav>
+      <h3>واریزی‌ها</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>تاریخ</th><th>مبلغ</th><th>روش پرداخت</th><th>شماره پیگیری</th><th>توضیحات</th></tr></thead>
+          <tbody id="payments"></tbody>
+        </table>
+      </div>
+      <nav id="payment-pager" aria-label="صفحه‌های واریزی‌ها" hidden>
+        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
       </nav>
     </section>
   </div>
 </main>
+<dialog id="profile-dialog" aria-labelledby="profile-title">
+  <form id="profile-form">
+    <h2 id="profile-title"></h2>
+    <label>نام و نام خانوادگی <input name="fullName" required maxlength="120"></label>
+    <div class="form-row">
+      <label>شماره موبایل <input name="mobile" type="tel" required maxlength="24" dir="ltr"></label>
+      <label>کد ملی <input name="nationalId" inputmode="numeric" maxlength="10" dir="ltr"></label>
+    </div>
+    <label>نشانی <textarea name="address" maxlength="500" rows="2"></textarea></label>
+    <label>یادداشت <textarea name="notes" maxlength="500" rows="2"></textarea></label>
+    <p class="form-status" role="status"></p>
+    <div class="actions"><button>ذخیره</button><button class="secondary" type="button" data-close>انصراف</button></div>
+  </form>
+</dialog>
+<dialog id="assignment-dialog" aria-labelledby="assignment-title">
+  <form id="assignment-form">
+    <h2 id="assignment-title"></h2>
+    <label>عکاس <select name="photographer" required></select></label>
+    <label>درصد پورسانت <input name="rate" inputmode="decimal" maxlength="6" dir="ltr" required></label>
+    <p class="form-status" role="status"></p>
+    <div class="actions"><button>ذخیره</button><button class="secondary" type="button" data-close>انصراف</button></div>
+  </form>
+</dialog>
+<dialog id="payment-dialog" aria-labelledby="payment-title">
+  <form id="payment-form">
+    <h2 id="payment-title">ثبت واریزی</h2>
+    <p class="hint">مبلغی را که قبلاً به بازاریاب پرداخت شده وارد کنید.</p>
+    <div class="form-row">
+      <label>مبلغ (تومان) <input name="amount" inputmode="numeric" maxlength="20" dir="ltr" required></label>
+      <label>تاریخ میلادی <input name="paidOn" type="date" required></label>
+    </div>
+    <div class="form-row">
+      <label>روش پرداخت <select name="method"><option value="transfer">انتقال بانکی</option><option value="cash">نقدی</option><option value="card">کارتخوان</option><option value="cheque">چک</option><option value="other">سایر</option></select></label>
+      <label>شماره پیگیری <input name="reference" maxlength="120"></label>
+    </div>
+    <label>توضیحات <textarea name="note" maxlength="500" rows="2"></textarea></label>
+    <p class="form-status" role="status"></p>
+    <div class="actions"><button>ثبت واریزی</button><button class="secondary" type="button" data-close>انصراف</button></div>
+  </form>
+</dialog>
 </body>
 </html>

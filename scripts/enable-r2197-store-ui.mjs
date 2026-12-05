@@ -14,7 +14,7 @@ export function patchPortal(s,css){
  s=once(s,"btn.textContent=selected?.value?selected.textContent.trim():'انتخاب عکاس';","btn.textContent=selected?.value?selected.textContent.trim().replace(/^\\s*[✓✔☑]\\s*|\\s*[✓✔☑]\\s*$/g,''):'انتخاب عکاس';");
  const office=/photobridge-r1059-office-extension\.js(?:\?[^"'<>\s]*)?/g;
  const hits=[...s.matchAll(office)];if(!hits.length)throw Error('R2197 office extension URL missing');
- s=s.replace(office,'photobridge-r1059-office-extension.js?v=r2197');
+ s=s.replace(office,'photobridge-r1059-office-extension.js?v=r2201');
  const end=s.lastIndexOf('</body>');if(end<0||/<\/style/i.test(css))throw Error('R2197 portal closing tag');
  return s.slice(0,end)+'<style id="pb2197StoreUiStyle">'+css+'</style>'+s.slice(end);
 }
@@ -28,7 +28,7 @@ export function patchOffice(s){
  s=once(s,"if(toolbar)handledGroups.add(group);","if(group)handledGroups.add(group);");
  s=once(s,"const scope=toolbar?group:card;","const scope=group||card;");
  s=once(s,"const buttons=[...scope.querySelectorAll('.pbOfficeExtendButton')];","const buttons=[...scope.querySelectorAll('.pbOfficeExtendButton')].filter(x=>!x.dataset.extensionBookingId||String(x.dataset.extensionBookingId)===String(id));");
- s=once(s,"const label=extend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;","const label=extend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;\n     // Legacy renderers sometimes supply a second edit control with a different class.\n     // Remove only an exact edit action for this booking in the same card, not other orders.\n     if(edit)for(const other of scope.querySelectorAll('button')){if(other===button||other.textContent.trim()!=='ویرایش آفیش')continue;const owner=other.dataset.extensionBookingId||cardId(other.closest(cardSelector));if(!owner||String(owner)===String(id))other.remove();}");
+ s=once(s,"const label=canExtend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;","const label=canExtend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;\n     // Legacy renderers sometimes supply a second edit control with a different class.\n     // Remove only an exact edit action for this booking in the same card, not other orders.\n     if(canEdit)for(const other of scope.querySelectorAll('button')){if(other===button||other.textContent.trim()!=='ویرایش آفیش')continue;const owner=other.dataset.extensionBookingId||cardId(other.closest(cardSelector));if(!owner||String(owner)===String(id))other.remove();}");
  return s;
 }
 function write(file,content){const bytes=Buffer.from(content);fs.writeFileSync(file,bytes);if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',gzipSync(bytes));if(fs.existsSync(file+'.br'))fs.writeFileSync(file+'.br',brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}));}

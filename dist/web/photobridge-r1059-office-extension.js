@@ -154,6 +154,9 @@
    const handledGroups=new Set();
    document.querySelectorAll(cardSelector).forEach(card=>{
      if(card.closest('#pbOfficeExtension'))return;
+     const nativeDay=card.closest('#pb904r2DayPanelBody .pbR1052DayGroup');
+     if(nativeDay?.querySelector(':scope > [data-pb-native-day-actions]'))return;
+
      // A daily booking has one action owner: the sibling action column.
      // Even when a renderer drops the toolbar's data attribute, never mount
      // an edit/extend button in the booking description itself.
@@ -163,18 +166,22 @@
      const id=cardId(toolbar||card)||cardId(group?.querySelector(':scope > [data-pb904r5-booking-id]')||card),b=find(id);if(!b)return;
      if(toolbar)handledGroups.add(group);
      const extend=b.status==='picked_up'&&(b.handover_serials||[]).some(x=>!x.extendedToBookingId),edit=['reserved','pending_approval','payment_pending'].includes(b.status)&&!b.has_invoice&&!b.invoice_id&&b.payment_status!=='paid';
+     const managedAction=window.pbOfficeBookingAction?.(b);
+     const canExtend=managedAction===undefined?extend:managedAction==='extend';
+     const canEdit=managedAction===undefined?edit:managedAction==='edit';
+
      const scope=toolbar?group:card;
      const buttons=[...scope.querySelectorAll('.pbOfficeExtendButton')];
      let button=toolbar?buttons.find(x=>x.parentElement===toolbar)||buttons[0]:buttons[0];
      buttons.filter(x=>x!==button).forEach(x=>x.remove());
      // Remove only empty, previously injected action containers.
      if(toolbar)scope.querySelectorAll('.pbR1076CardActions:not(.pbR1052DayActions)').forEach(x=>{if(!x.children.length&&!x.textContent.trim())x.remove()});
-     if(!extend&&!edit){button?.remove();return;}
+     if(!canExtend&&!canEdit){button?.remove();return;}
      const actionSelector='.pbR100F86ActionButtons,.pbR1052DayActions,.actions';let actions=toolbar||(card.matches(actionSelector)?card:card.querySelector(actionSelector));if(!actions&&card.querySelector('.pbR100F86Actions')){actions=document.createElement('div');actions.className='pbR100F86ActionButtons';card.querySelector('.pbR100F86Actions').prepend(actions)}if(!actions){actions=document.createElement('div');actions.className='pbR1076CardActions';card.append(actions)}actions.classList.add('pbR1076CardActions');if(!button){button=document.createElement('button');button.type='button';button.className='pbOfficeExtendButton'}if(button.parentElement!==actions||button!==actions.lastElementChild)actions.append(button);
      if(toolbar)scope.querySelectorAll('.pbR1076CardActions:not(.pbR1052DayActions)').forEach(x=>{if(!x.children.length&&!x.textContent.trim())x.remove()});
      if(button.disabled)button.disabled=false;
-     const label=extend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;
-     if(button.dataset.bookingAction!==(extend?'extend':'edit'))button.dataset.bookingAction=extend?'extend':'edit';
+     const label=canExtend?'تمدید آفیش':'ویرایش آفیش';if(button.textContent!==label)button.textContent=label;
+     if(button.dataset.bookingAction!==(canExtend?'extend':'edit'))button.dataset.bookingAction=canExtend?'extend':'edit';
      if(button.dataset.extensionBookingId!==id)button.dataset.extensionBookingId=id;
    });
  }

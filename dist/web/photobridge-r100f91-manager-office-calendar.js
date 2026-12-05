@@ -276,30 +276,74 @@
    '@media(max-width:850px){.pbR1052DayActions>button{font-size:10px;min-height:32px}.pbR1052DocDialog{height:94dvh}}'
  ].join('\n');
  document.head.appendChild(docStyles);
- const makeActions=b=>{
+ function nativeCameraDay(){
+   return Boolean(document.getElementById('desktopState')) && matchMedia('(min-width:851px)').matches &&
+     ['equipment_rental','equipment_sale','equipment_rental_sale'].includes(String(data?.shop?.business_category||'')) &&
+     !document.body.classList.contains('pbR100F9StaffMode');
+ }
+ const bookingAction=b=>{
+   if(b.status==='picked_up'&&(b.handover_serials||[]).some(x=>!x.extendedToBookingId))return 'extend';
+   if(['reserved','pending_approval','payment_pending'].includes(b.status)&&!b.has_invoice&&!b.invoice_id&&b.payment_status!=='paid')return 'edit';
+   return '';
+ };
+ window.pbOfficeBookingAction=bookingAction;
+ function desktopControls(b){
+   const actions=controls(b);
+   if(!nativeCameraDay())return actions;
+   // Reuse the day invoice preview when there is no issued invoice action.
+   if(!actions.some(([kind])=>kind==='invoice'))actions.push(['preview','فاکتور']);
+   const extra=bookingAction(b);
+   if(extra)actions.push([extra,extra==='edit'?'ویرایش آفیش':'تمدید آفیش']);
+   return actions;
+ }
+ const signature=actions=>actions.map(pair=>pair.join(':')).join('|');
+ const makeActions=(b,actions=controls(b),native=false)=>{
    const row=document.createElement('div');row.className='pbR1052DayActions';row.dataset.officeBookingId=String(b.id);
-   for(const [kind,label] of controls(b)){
-     const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.officeAction=kind;
-     button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void dispatch(b.id,kind,button)});
+   row.dataset.actionsSignature=signature(actions);
+   if(native)row.dataset.pbNativeDayActions='1';
+   for(const [kind,label] of actions){
+     const button=document.createElement('button');button.type='button';button.textContent=label;
+     if(kind==='preview'){
+       button.className='pb1830InvoiceAction';button.dataset.pb1830InvoiceId=String(b.id);
+     }else if(kind==='edit'||kind==='extend'){
+       button.className='pbOfficeExtendButton';button.dataset.bookingAction=kind;button.dataset.extensionBookingId=String(b.id);
+     }else{
+       button.dataset.officeAction=kind;
+       button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void dispatch(b.id,kind,button)});
+     }
      row.appendChild(button);
    }
    return row;
  };
- function mount(){
+ function mountDesktopActions(){
    const desk=q('#pb904r2DayPanelBody');
-   if(desk){
-     for(const card of [...desk.querySelectorAll(':scope > .pb904r2DayBooking[data-pb904r5-booking-id]')]){
-       const b=statusRow(card.dataset.pb904r5BookingId);
-       if(!b)continue;
-       const wrap=document.createElement('div');wrap.className='pbR1052DayGroup';card.before(wrap);wrap.append(card);wrap.append(makeActions(b));
-     }
-     for(const wrap of desk.querySelectorAll('.pbR1052DayGroup')){
-       const card=wrap.querySelector('[data-pb904r5-booking-id]'),b=card&&statusRow(card.dataset.pb904r5BookingId),existing=wrap.querySelector('.pbR1052DayActions');
-       if(!b)continue;
-       const signature=controls(b).map(x=>x.join(':')).join('|');
-       if(existing?.dataset.actionsSignature!==signature){const actions=makeActions(b);actions.dataset.actionsSignature=signature;existing?.replaceWith(actions);if(!existing)wrap.append(actions)}
-     }
+   if(!desk)return;
+   const native=nativeCameraDay();
+   for(const card of [...desk.querySelectorAll(':scope > .pb904r2DayBooking[data-pb904r5-booking-id]')]){
+     const b=statusRow(card.dataset.pb904r5BookingId);
+     if(!b)continue;
+     const wrap=document.createElement('div');wrap.className='pbR1052DayGroup';
+     const actions=makeActions(b,desktopControls(b),native);
+     card.before(wrap);wrap.append(card,actions);
    }
+   for(const wrap of desk.querySelectorAll('.pbR1052DayGroup')){
+     const card=wrap.querySelector(':scope > [data-pb904r5-booking-id]');
+     const b=card&&statusRow(card.dataset.pb904r5BookingId);
+     if(!b)continue;
+     const existing=wrap.querySelector(':scope > .pbR1052DayActions'),actions=desktopControls(b);
+     if(existing?.dataset.actionsSignature===signature(actions)&&Boolean(existing.dataset.pbNativeDayActions)===native)continue;
+     const row=makeActions(b,actions,native);
+     if(existing)existing.replaceWith(row);else wrap.append(row);
+   }
+ }
+ window.pbR1052IsNativeCameraDay=nativeCameraDay;
+ window.pbR1052SyncDesktopDayActions=()=>{
+   if(!nativeCameraDay())return false;
+   mountDesktopActions();
+   return true;
+ };
+ function mount(){
+   mountDesktopActions();
    const mobile=q('#pb843BookingDetailBody');
    if(mobile&&q('#pb843BookingDetailBackdrop.open')){
      const day=selectedIso||q('#pb843CalendarGrid .pb904r2SelectedDay')?.dataset.pb843CalDay||'';

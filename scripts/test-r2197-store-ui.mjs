@@ -11,7 +11,7 @@ test('R2197 finance joins the existing camera-only document scroll gate and the 
  assert(html.includes("['equipment_rental','equipment_sale','equipment_rental_sale'].includes(String(data?.shop?.business_category||''))"));
  for(const name of ['#pb855FinanceInvoices','#pb2186Receipts','#pb2186Statement'])assert(css.includes(name));
  assert(css.includes('max-height:none!important;overflow:visible!important'));assert(!css.includes('#pb1442StoreBar'));
- assert(html.includes('photobridge-r1059-office-extension.js?v=r2197'));
+ assert(html.includes('photobridge-r1059-office-extension.js?v=r2201'));
 });
 test('R2197 duplicate edit controls are scoped to one booking, with original edit handler retained',()=>{
  const js=read('dist/web/photobridge-r1059-office-extension.js');assert.equal(patchOffice(js),js);new Function(js);
@@ -30,7 +30,7 @@ test('R2197 closed picker labels have no check or second arrow; open options ret
 });
 test('R2197 Windows update contains exact final portal and office script hashes',()=>{
  const manifest=JSON.parse(read('dist/web/desktop-ui/manifest.json'));
- for(const [name,path] of [['equipment-rental-portal.html','dist/api/equipment-rental-portal.html'],['photobridge-r1059-office-extension.js','dist/web/photobridge-r1059-office-extension.js']]){
+ for(const [name,path] of [['equipment-rental-portal.html','dist/api/equipment-rental-portal.html'],['photobridge-r1059-office-extension.js','dist/web/photobridge-r1059-office-extension.js'],['photobridge-r100f91-manager-office-calendar.js','dist/web/photobridge-r100f91-manager-office-calendar.js'],['desktop-overlay.js','apps/store-desktop/desktop-overlay.js']]){
   const hash=crypto.createHash('sha256').update(fs.readFileSync(path)).digest('hex');
   assert.equal(manifest.files.find(f=>f.name===name)?.sha256,hash);
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync('dist/web/desktop-ui/'+name)).digest('hex'),hash);

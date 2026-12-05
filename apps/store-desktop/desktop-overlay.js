@@ -53,6 +53,20 @@
  body.pbStoreAccountTransition #rentalMobileBottomNav{visibility:hidden!important;pointer-events:none!important}
  #desktopConflicts{position:fixed;inset:12%;z-index:2147483645;background:white;border:1px solid #d0d5dd;border-radius:15px;padding:25px;overflow:auto;direction:rtl;font:13px/2 Vazirmatn,Tahoma}#desktopConflicts[hidden]{display:none}#desktopConflicts pre{white-space:pre-wrap;direction:ltr;font-size:11px}#desktopConflicts button{font:inherit;border:0;border-radius:7px;background:#eef2ff;color:#315efb;margin:4px;padding:5px 10px}
  @media(max-width:1050px){#desktopState{max-width:calc(100% - 500px);font-size:10px}}
+ @media(min-width:851px){
+  html body.rentalAppReady.pb1830CameraDesktop header.top:has(>#desktopState:not([hidden])){
+   grid-template-rows:minmax(0,1fr) 22px!important;row-gap:0!important;
+  }
+  html body.rentalAppReady.pb1830CameraDesktop header.top>#desktopState{
+   position:static;transform:none;width:100%;max-width:none;min-width:0;
+   grid-column:1/-1;grid-row:2;justify-self:center;align-self:start;
+   flex-wrap:nowrap;line-height:20px;white-space:nowrap;overflow:hidden;
+  }
+  html body.rentalAppReady.pb1830CameraDesktop header.top>#desktopState>span,
+  html body.rentalAppReady.pb1830CameraDesktop header.top>#desktopState>button{flex:none}
+  html body.rentalAppReady.pb1830CameraDesktop #desktopSyncDetail{flex:0 1 auto;min-width:0}
+ }
+
  `;document.head.append(style);
  const bar=document.createElement('div');bar.id='desktopState';bar.hidden=true;bar.innerHTML='<span role="status" aria-live="polite"></span><button type="button" id="desktopSyncAction">↻ همگام‌سازی</button><button type="button" hidden>نیازمند بررسی</button><button type="button" hidden>ورود مجدد</button><small id="desktopSyncDetail"></small>';
  (document.querySelector('header.top')||document.body).append(bar);

@@ -192,7 +192,7 @@
  }
  async function refreshPage(){
   if(!refreshPending||painting||!state?.signedIn||!document.body.classList.contains('rentalAppReady')||formOpen())return;
-  painting=true;
+  painting=true;refreshPending=false;let applied=false;
   try{
    const r=await fetch('/api/rental/overview');if(!r.ok)return;
    const next=await r.json();
@@ -211,8 +211,8 @@
     applyBusinessMode();
     if(typeof rentalTabFromPath==='function'&&rentalTabFromPath()==='accounting'&&typeof loadAccounting==='function')await loadAccounting();
    }
-   refreshPending=false;
-  }catch{}finally{painting=false;paint()}
+   applied=true;
+  }catch{}finally{if(!applied)refreshPending=true;painting=false;paint()}
  }
  // Keep web live notifications, but use one guarded overview refresh path in
  // the native equipment app rather than racing the desktop revision poll.

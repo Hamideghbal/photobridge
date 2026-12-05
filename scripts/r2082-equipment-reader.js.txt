@@ -5,13 +5,22 @@
  // Only recover one complete eight-digit system identifier surrounded by
  // punctuation (never concatenate digit groups or strip letters from a serial).
  const digits=x=>String(x??'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+ // R2196: normalize known scanner envelopes, not arbitrary serial substrings.
  const parseCode=x=>{
-  const v=digits(x).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').trim();
-  const wrapped=/^(?:(?:PB|P|B)[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]*)([0-9]{8})[\s\p{P}\p{S}]*$/iu.exec(v);
-  if(wrapped&&v!==wrapped[1])return {value:wrapped[1],systemOnly:true};
+  let v=digits(x).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim();
+  v=v.replace(/^[\x00-\x20\x7f]+|[\x00-\x20\x7f]+$/g,'');
+  const aim=/^\](?:Q[0-6]|d[1-6]|C[01])/i.test(v);
+  if(aim)v=v.slice(3).replace(/^[\x00-\x20\x7f]+|[\x00-\x20\x7f]+$/g,'');
+  // A full PB frame can contain the original serial after its closing separator.
+  // P/B and Persian keyboard variants are permitted for numeric system IDs only.
+  const framed=/^[\s\p{P}\p{S}]*(?:PB|P|B|حذ|ح|ذ)[\s\p{P}\p{S}ژ]+([0-9]{8})(?=$|[\s\p{P}\p{S}ژ])(?:[\s\p{P}\p{S}ژ]+.*)?$/iu.exec(v);
+  if(framed)return {value:framed[1],systemOnly:true};
+  const wrapped=/^[\s\p{P}\p{S}ژ]*([0-9]{8})[\s\p{P}\p{S}ژ]*$/u.exec(v);
+  if(wrapped&&(aim||v!==wrapped[1]))return {value:wrapped[1],systemOnly:true};
   const qr=/^PB[|~\\]+([^|~\\]+)(?:[|~\\]+|$)/i.exec(v);
   if(qr)return {value:qr[1].trim(),systemOnly:true};
-  return {value:v.replace(/^PB-/i,'').trim(),systemOnly:/^PB[|~\\]/i.test(v)};
+  if(/^PB-/i.test(v))return {value:v.slice(3).trim(),systemOnly:true};
+  return {value:v,systemOnly:false};
  };
  const normalizeCode=x=>parseCode(x).value;
  function returnMatch(slots,raw){
@@ -72,7 +81,7 @@
   document.addEventListener?.('visibilitychange',onVisibilityChange);
   const status=(message,bad=false)=>{if(closed)return;feedback.textContent=message;feedback.dataset.error=bad?'1':'0'};
   const work=queue(async raw=>{if(closed)return false;status('کد دریافت شد؛ در حال تطبیق با سفارش…');const result=await onCode(raw);if(!closed)status(result===true?'✓ تجهیز ثبت شد. آماده اسکن بعدی.':typeof result==='string'?result:'کد تکراری یا نامعتبر؛ جزئیات سفارش را بررسی کنید.',result!==true);return result},n=>{test.disabled=Boolean(n);selector.disabled=Boolean(n);onPending(n)},status);
-  function scan(raw,method=mode){if(!closed&&['keyboard','serial','manual'].includes(method)){if(testing){testing=false;test.textContent='آزمایش دستگاه';status('✓ کدخوان پاسخ داد؛ آزمایش موفق بود. هیچ تجهیزی ثبت نشد.');return Promise.resolve(true)}return work.push(raw).then(result=>{if(!closed){if(document.activeElement===input||document.activeElement===document.body)input.focus({preventScroll:true});onSettled(result,method)}return result})}}
+  function scan(raw,method=mode){if(!closed&&['keyboard','serial','manual'].includes(method)){if(testing){testing=false;test.textContent='آزمایش دستگاه';status('✓ کدخوان پاسخ داد؛ هیچ تجهیزی ثبت نشد. کد خام: '+String(raw).slice(0,120)+' | کد تطبیق: '+normalizeCode(raw).slice(0,120));return Promise.resolve(true)}return work.push(raw).then(result=>{if(!closed){if(document.activeElement===input||document.activeElement===document.body)input.focus({preventScroll:true});onSettled(result,method)}return result})}}
   function submitInput(){const raw=input.value.trim();if(!raw||closed)return;input.value='';input.focus({preventScroll:true});void scan(raw,mode==='keyboard'?'keyboard':'manual');}
   enter.onclick=submitInput;
   input.addEventListener('keydown',e=>{if(e.isComposing||!['Enter','Tab'].includes(e.key)||!input.value.trim())return;e.preventDefault();e.stopPropagation();submitInput()});
@@ -118,5 +127,5 @@
   display(mode!=='camera');
   return {mode:()=>mode,busy:()=>work.pending>0,close(){if(closed)return;closed=true;clearTimeout(restoreFocusTimer);window.removeEventListener?.('focus',scheduleScannerFocus);window.removeEventListener?.('pageshow',scheduleScannerFocus);document.removeEventListener?.('visibilitychange',onVisibilityChange);work.close();void release();panel.remove()}};
  }
- window.pb2082QrReader={mount,returnMatch,queue,normalizeCode};
+ window.pb2082QrReader={mount,returnMatch,queue,normalizeCode,parseCode};
 })();

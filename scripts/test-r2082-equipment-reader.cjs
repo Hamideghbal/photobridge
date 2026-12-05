@@ -112,3 +112,17 @@ test('R2139 scanner punctuation and missing prefix recover only a complete syste
  assert.equal(returnMatch([{code:'10000140',serial:'10000139'}],'\\10000139||').error,'not_order');
  slot.checked=true;assert.equal(returnMatch([slot],'\\10000139||').error,'duplicate');
 });
+
+test('R2196 strips known scanner framing and Persian keyboard corruption without accepting arbitrary digits',()=>{
+ const {parseCode,returnMatch}=ctx.window.pb2082QrReader;
+ const slot={code:'10000139',serial:'SONY-139',checked:false};
+ for(const raw of [']Q3PB|10000139|',']Q1PB~10000139~SERIAL','\x02PB|10000139|\x03','*PB|10000139|*','حذژ۱۰۰۰۰۱۳۹ژ','حذ:10000139:','PB:10000139:SERIAL','\u200b]Q3|10000139|\u200c',']Q3'+'10000139','PB-10000139']){
+  const parsed=parseCode(raw);assert.equal(parsed.value,'10000139',raw);assert.equal(parsed.systemOnly,true,raw);assert.equal(returnMatch([slot],raw).slot,slot,raw);
+  assert.equal(returnMatch([{code:'10000140',serial:'10000139'}],raw).error,'not_order',raw);
+ }
+ for(const raw of ['SN10000139','ABC10000139XYZ','|10000139|10000140|','1000-0139','100001390','~1000013~']){
+  assert.notEqual(parseCode(raw).value,'10000139',raw);assert.equal(returnMatch([slot],raw).error,'not_order',raw);
+ }
+ assert.equal(returnMatch([slot],'SONY-139').slot,slot);
+ assert.equal(parseCode('A~B').value,'A~B');
+});

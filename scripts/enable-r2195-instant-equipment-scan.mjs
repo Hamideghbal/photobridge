@@ -29,7 +29,7 @@ export function patchPortal(s,helper){
  p=once(p,"if(!r.ok)throw new Error('list');const j=await r.json();","if(!r.ok)throw new Error('list');const j=await r.json();if(Array.isArray(j.scanAssets)&&sameAccount()){localIndex=window.pb2195ScanIndex.index(j.scanAssets,scanShop);completeIndex=true;}");
  const from="state.textContent='در حال بررسی کد…';const r=await fetch('/api/rental/assets/by-code?code='+encodeURIComponent(code),{credentials:'include'});if(!r.ok)throw new Error('unknown');const j=await r.json(),a=j.asset;";
  const to=`if(closed||!sameAccount())throw new Error('account-changed');
-     const systemOnly=/^PB[|~\\\\-]/i.test(rawText)||rawText!==code&&/^[0-9]{8}$/.test(code);
+     const parsed=window.pb2082QrReader.parseCode(rawText);code=parsed.value;const systemOnly=parsed.systemOnly;
      const hit=localIndex.lookup(code,systemOnly);let a=hit.asset;
      if(!a){
       if(hit.error!=='unknown'||completeIndex||systemOnly)throw new Error(hit.error);

@@ -1,1 +1,1 @@
-2026-12-05-r2195-instant-equipment-scan
+2026-12-05-r2196-equipment-scanner-normalization

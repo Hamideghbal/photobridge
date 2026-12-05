@@ -18,3 +18,19 @@ test('R2195 final portal validates locally before compatibility fetch; existing 
  assert(p.includes('localIndex.lookup(code,systemOnly)'));assert(p.includes("if(hit.error!=='unknown'||completeIndex||systemOnly)"));assert(p.includes('Array.isArray(j.scanAssets)'));
  assert(p.includes("method:'PATCH',body:JSON.stringify(body)"));assert(s.includes("asset_already_out"));assert(s.includes("a.shop_id=$1 AND a.deleted_at IS NULL AND a.item_id=ANY($2::uuid[])"));
 });
+
+test('R2196 pickup uses the same parsed code and system-only flag as the return reader, with no network for known codes',()=>{
+ const readerSource=fs.readFileSync('scripts/r2082-equipment-reader.js.txt','utf8');
+ const win={};new Function('window',readerSource)(win);
+ const local=index([{system_code:'10000139',item_id:'camera',shop_id:'a',active:true},{system_code:'10000140',item_id:'camera',shop_id:'a',serial_number:'10000141'}],'a');
+ for(const raw of [']Q3PB|10000139|','حذژ۱۰۰۰۰۱۳۹ژ','\x02PB:10000139:\x03','*PB~10000139~*']){
+  const parsed=win.pb2082QrReader.parseCode(raw);
+  assert.equal(local.lookup(parsed.value,parsed.systemOnly).asset.system_code,'10000139');
+ }
+ const unknown=win.pb2082QrReader.parseCode(']Q3PB|10000141|');assert.equal(local.lookup(unknown.value,unknown.systemOnly).error,'unknown');
+ for(const path of ['dist/api/equipment-rental-portal.html','dist/web/desktop-ui/equipment-rental-portal.html']){
+  const html=fs.readFileSync(path,'utf8');
+  assert(html.includes('const parsed=window.pb2082QrReader.parseCode(rawText);code=parsed.value;const systemOnly=parsed.systemOnly;'));
+  assert(html.includes('localIndex.lookup(code,systemOnly)'));
+ }
+});

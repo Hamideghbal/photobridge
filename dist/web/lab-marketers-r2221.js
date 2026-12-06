@@ -32,6 +32,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         invalid_credentials: 'شناسه لابراتوار، شماره یا رمز ورود معتبر نیست. اگر چند بار تلاش کرده‌اید، کمی بعد دوباره امتحان کنید.',
         invalid_password: 'رمز ورود باید بین ۱۰ تا ۱۲۸ نویسه باشد.',
         pickup_unavailable: 'این سفارش برای دریافت توسط بازاریاب آماده نیست.',
+        pickup_confirmation_required: 'ابتدا بازاریاب باید دریافت درخواست را تأیید کند.',
         invite_invalid: 'این پیوند قبلاً استفاده یا لغو شده است. با رمز حسابتان وارد شوید یا از لابراتوار دعوت‌نامه تازه بخواهید.',
         invite_cooldown: 'برای ارسال مجدد یک دقیقه صبر کنید.',
         invite_sms_failed: 'ارسال پیامک انجام نشد. دوباره تلاش کنید.',
@@ -66,6 +67,8 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     let ordersPage = 1;
     let ordersRequest = 0;
     let pickupPage=1, pickupRequest=0, noticeInFlight=false, pickupPoll, lastReminder=0, lastPendingKey='', portalSession=0;
+    let installPrompt, ownApp=false, orderSignature='', orderWrite=false;
+    const pendingAccepts=new Set();
 
     async function api(path = '', method = 'GET', body) {
         let response;
@@ -627,13 +630,14 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         }, 30000);
         on('pagehide', () => clearInterval(pickupPoll));
         byId('pickup-open').onclick=()=>changeView('requests');
-        byId('pickup-refresh').onclick=()=>loadPickupRequests();
+        byId('pickup-refresh').onclick=async()=>{await loadPickupRequests();void updatePickupNotice();};
         byId('pickup-pager').onclick=event=>{
             const step=Number(event.target.dataset.step);if(!step)return;
             pickupPage=Math.max(1,pickupPage+step);void loadPickupRequests();
         };
         byId('pickup-enable-notifications').onclick=enablePickupNotifications;
         updateNotificationControl();
+        showInstallOffer();
         await showPortalView();
     }
 
@@ -642,19 +646,61 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         const permission=supported?Notification.permission:'unsupported';
         byId('pickup-enable-notifications').hidden=permission==='granted';
         byId('pickup-enable-notifications').disabled=!supported||permission==='denied';
-        byId('pickup-notification-status').textContent=permission==='granted'?'اعلان دستگاه فعال است؛ یادآوری تا زمان تحویل ادامه دارد.':permission==='denied'?'اعلان در تنظیمات دستگاه غیرفعال است؛ یادآوری داخل برنامه فعال است.':supported?'برای دریافت اعلان دستگاه اجازه بدهید.':'یادآوری داخل برنامه فعال است.';
+        byId('pickup-notification-status').textContent=permission==='granted'?'اعلان دستگاه فعال است؛ یادآوری تا تأیید درخواست ادامه دارد.':permission==='denied'?'اعلان در تنظیمات دستگاه غیرفعال است؛ یادآوری داخل برنامه فعال است.':supported?'برای دریافت اعلان دستگاه اجازه بدهید.':'یادآوری داخل برنامه فعال است.';
     }
     async function enablePickupNotifications() {
         try {
             if ('Notification' in window) {
                 const permission=await Notification.requestPermission();
                 if(permission==='granted'&&navigator.serviceWorker){
-                    let reg=await navigator.serviceWorker.getRegistration('/');
-                    if(!reg)reg=await navigator.serviceWorker.register('/photobridge-sw-v710.js',{scope:'/',updateViaCache:'none'});
+                    await registerMarketerWorker();
                 }
             }
         } catch {}
         updateNotificationControl();lastReminder=0;void updatePickupNotice();
+    }
+    async function registerMarketerWorker(){
+        if(!navigator.serviceWorker)return null;
+        const scopeUrl=new URL('/lab/marketer',location.origin).href;
+        let reg=await navigator.serviceWorker.getRegistration(scopeUrl);
+        if(!reg||reg.scope!==scopeUrl)reg=await navigator.serviceWorker.register('/lab-marketer-sw-r2228.js',{scope:'/lab/marketer',updateViaCache:'none'});
+        return reg;
+    }
+    function showInstallOffer(force=false){
+        const panel=byId('portal-install');
+        panel.hidden=ownApp||(!force&&sessionStorage.getItem('pb2228-install-later')==='1');
+        if(ownApp)byId('portal-install-help').hidden=true;
+    }
+    function setupInstall(){
+        const standalone=()=>navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
+        if(standalone()&&new URLSearchParams(location.search).get('app')==='marketer')sessionStorage.setItem('pb2228-own-app','1');
+        ownApp=standalone()&&sessionStorage.getItem('pb2228-own-app')==='1';
+        on('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+        on('appinstalled',()=>{installPrompt=null;byId('portal-install').hidden=true;});
+        byId('portal-install-later').onclick=()=>{sessionStorage.setItem('pb2228-install-later','1');byId('portal-install').hidden=true;};
+        byId('portal-install-button').onclick=async()=>{
+            if(installPrompt){
+                const prompt=installPrompt;installPrompt=null;
+                try{await prompt.prompt();const choice=await prompt.userChoice;if(choice.outcome==='accepted'){byId('portal-install').hidden=true;return;}}catch{}
+            }
+            const help=byId('portal-install-help');help.hidden=false;
+            help.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)
+              ?'در Safari، اشتراک‌گذاری (Share) را بزنید و Add to Home Screen / افزودن به صفحه اصلی را انتخاب کنید. اگر لازم بود در برنامه نصب‌شده دوباره وارد حساب شوید.'
+              :'از منوی مرورگر، Install app / نصب برنامه یا Add to Home screen را انتخاب کنید. اگر لازم بود در برنامه نصب‌شده دوباره وارد حساب شوید.';
+        };
+        void registerMarketerWorker().catch(()=>{});
+    }
+    function pickupState(order){
+        if(order.handover_confirmed_at)return ['تحویل به بازاریاب ثبت شد','done'];
+        if(order.accepted_at)return ['بازاریاب تأیید کرد؛ در انتظار تحویل','accepted'];
+        if(order.requested_at)return ['در انتظار تأیید بازاریاب','waiting'];
+        return ['درخواست نشده','idle'];
+    }
+    function pickupStateNode(order){
+        const [label,state]=pickupState(order),node=document.createElement('span');
+        node.className='pb2228-state';node.dataset.state=state;node.textContent=label;
+        if(!portal&&order.marketer_name){const holder=document.createElement('div');holder.className='pb2228-state-cell';holder.append(node);const name=document.createElement('small');name.textContent=order.marketer_name;holder.append(name);return holder;}
+        return node;
     }
     function renderPickupCards(result) {
         const target=byId('pickup-request-cards');
@@ -667,7 +713,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             const card=document.createElement('article');card.className='pb2226-request-card';
             const head=document.createElement('div');head.className='pb2226-request-head';card.append(head);
             text('strong','سفارش '+formattedNumber(row.number),head);
-            text('span','آماده دریافت',head,'pb2226-ready');
+            head.append(pickupStateNode(row));
             text('h3',row.photographer||'عکاس',card);
             if(row.mobile){const tel=text('a',row.mobile,card);tel.href='tel:'+String(row.mobile).replace(/[^+0-9]/g,'');tel.dir='ltr';}
             text('p','تاریخ درخواست: '+safeDate(row.requested_at),card);
@@ -677,6 +723,18 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             text('summary','جزئیات اقلام چاپ',details);
             for(const item of row.items||[])text('p',item.size+' · '+item.paper+(item.chassis?' · شاسی':'')+' — '+formattedNumber(item.copies)+' نسخه',details);
             if(!row.items?.length)text('p','جزئیات فایل در سفارش ثبت نشده است.',details);
+            const steps=document.createElement('div');steps.className='pb2228-steps';
+            for(const [label,done] of [['درخواست لابراتوار',true],['تأیید بازاریاب',!!row.accepted_at],['تحویل حضوری',false]]){const el=text('span',label,steps);el.dataset.done=String(done);}
+            card.append(steps);
+            if(!row.accepted_at){
+                const button=action('تأیید دریافت درخواست',async b=>{
+                    if(pendingAccepts.has(row.id))return;
+                    pendingAccepts.add(row.id);b.disabled=true;
+                    try{await api('/requests/'+row.id+'/accept','POST');lastPendingKey='';await loadPickupRequests();void updatePickupNotice();}
+                    catch(error){status.textContent=error.message;}
+                    finally{pendingAccepts.delete(row.id);if(b.isConnected)b.disabled=false;}
+                },'pb2228-accept');button.disabled=pendingAccepts.has(row.id);card.append(button);
+            }else text('p','تأیید شما ثبت شد؛ لابراتوار هنگام تحویل حضوری مرحله بعد را ثبت می‌کند.',card,'pb2228-confirmed-copy');
             target.append(card);
         }
         const pager=byId('pickup-pager');pager.hidden=pickupPage===1&&result.count<=50;
@@ -700,27 +758,28 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             if(session!==portalSession)return;
             const count=Number(result.count)||0;
             const pending=result.requests||[];
-            const key=count+':'+pending.map(row=>row.id+':'+row.requested_at).join(',');
+            const unconfirmed=Number(result.unconfirmed_count??pending.filter(row=>!row.accepted_at).length)||0;
+            const key=count+':'+pending.map(row=>row.id+':'+row.requested_at+':'+(row.accepted_at||'')).join(',');
             const notice=byId('pickup-notice'),badge=byId('pickup-count');
             badge.hidden=!count;badge.textContent=count?formattedNumber(count):'';
             notice.hidden=!count;
-            byId('pickup-notice-text').textContent=count?formattedNumber(count)+' سفارش آماده دریافت دارید.':'';
-            if(view==='requests'&&pickupPage===1&&key!==lastPendingKey)renderPickupCards(result);
-            if(!count){
-                lastReminder=0;lastPendingKey='';
-                try{const reg=await navigator.serviceWorker?.getRegistration('/');for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
+            byId('pickup-notice-text').textContent=count?formattedNumber(count)+' درخواست تحویل فعال؛ '+formattedNumber(unconfirmed)+' در انتظار تأیید شما.':'';
+            if(view==='requests'&&pickupPage===1&&key!==lastPendingKey&&!pendingAccepts.size)renderPickupCards(result);
+            if(!unconfirmed){
+                lastReminder=0;lastPendingKey=key;
+                try{const reg=await navigator.serviceWorker?.getRegistration(location.href);for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
                 return;
             }
             const now=Date.now();
             if(key!==lastPendingKey||now-lastReminder>=120000){
                 lastReminder=now;
                 if('Notification' in window&&Notification.permission==='granted'){
-                    const body=pending.slice(0,3).map(row=>'سفارش '+formattedNumber(row.number)+' – '+row.photographer).join('، ');
+                    const body=pending.filter(row=>!row.accepted_at).slice(0,3).map(row=>'سفارش '+formattedNumber(row.number)+' – '+row.photographer).join('، ');
                     const options={body,tag:'pb-marketer-pickup',renotify:true,dir:'rtl',lang:'fa-IR',icon:'/photobridge-native-192-r1286.png',data:{url:'/lab/marketer#requests'}};
                     try{
-                        const reg=await navigator.serviceWorker?.getRegistration('/');
-                        if(reg?.active)await reg.showNotification('PhotoBridge · '+formattedNumber(count)+' درخواست تحویل',options);
-                        else new Notification('PhotoBridge · '+formattedNumber(count)+' درخواست تحویل',options);
+                        const reg=await navigator.serviceWorker?.getRegistration(location.href);
+                        if(reg?.active)await reg.showNotification('PhotoBridge · '+formattedNumber(unconfirmed)+' درخواست نیازمند تأیید',options);
+                        else new Notification('PhotoBridge · '+formattedNumber(unconfirmed)+' درخواست نیازمند تأیید',options);
                     }catch{}
                 }
             }
@@ -734,15 +793,26 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         printing: 'در حال چاپ', reviewing: 'در حال بررسی', ready_print: 'آماده چاپ',
         printed: 'چاپ شده', ready: 'آماده دریافت', completed: 'تحویل‌شده' };
 
-    async function loadOrders() {
+    async function loadOrders({quiet=false}={}) {
         const request = ++ordersRequest;
         try {
             const result = await api('/orders?page=' + ordersPage);
             if (request !== ordersRequest || view !== 'orders') return;
+            const signature=JSON.stringify(result);
+            if(quiet&&signature===orderSignature)return;
+            orderSignature=signature;
             renderRows('order-rows', result.orders.map(order => ({ values: [
                 formattedNumber(order.number), order.photographer, orderLabels[order.status],
-                date.format(new Date(order.updated_at)), order.requested_at ? 'درخواست دریافت ثبت شد' : '—',
-                ...(portal ? [] : [order.status === 'ready' && !order.sms_sent
+                safeDate(order.updated_at), pickupStateNode(order),
+                ...(portal ? [] : [order.status === 'ready' && order.accepted_at && !order.handover_confirmed_at
+                    ? action('ثبت تحویل به بازاریاب',async button=>{
+                        if(!confirm('آیا چاپ‌ها واقعاً به بازاریاب تحویل داده شده‌اند؟'))return;
+                        orderWrite=true;button.disabled=true;
+                        try{await api('/orders/'+order.id+'/handover','POST');await loadOrders();status.textContent='تحویل حضوری به بازاریاب ثبت شد.';}
+                        catch(error){status.textContent=error.message;button.disabled=false;}
+                        finally{orderWrite=false;}
+                    },'pb2228-accept')
+                    : order.status === 'ready' && !order.handover_confirmed_at && !order.accepted_at && !order.sms_sent
                     ? action(order.requested_at ? 'ارسال دوباره پیامک' : 'اعلام دریافت به بازاریاب', async button => {
                         if (!confirm('درخواست دریافت در پنل بازاریاب ثبت و برای او پیامک ارسال شود؟ هزینه پیامک از کیف پول خدمات کسر می‌شود.')) return;
                         button.disabled = true;
@@ -754,20 +824,21 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
                             status.textContent = error.message;
                             button.disabled = false;
                         }
-                    }) : '—'])
+                    }) : order.requested_at&&!order.accepted_at&&!order.handover_confirmed_at ? 'منتظر تأیید بازاریاب' : '—'])
             ] })), portal ? 5 : 6, 'سفارشی برای پیگیری چاپ و تحویل وجود ندارد.');
             const pager = byId('order-pager');
             pager.hidden = ordersPage === 1 && !result.hasMore;
             pager.querySelector('span').textContent = number.format(ordersPage);
             pager.querySelector('[data-step="-1"]').disabled = ordersPage === 1;
             pager.querySelector('[data-step="1"]').disabled = !result.hasMore;
-            status.textContent = '';
+            if(!quiet)status.textContent = '';
         } catch (error) {
-            if (request === ordersRequest && view === 'orders') status.textContent = error.message;
+            if (!quiet&&request === ordersRequest && view === 'orders') status.textContent = error.message;
         }
     }
 
     function startPortal() {
+        setupInstall();
         const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
         const signin = byId('portal-signin');
         const login = byId('portal-login');
@@ -780,6 +851,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
                 await api(path, 'POST', { ...Object.fromEntries(new FormData(event.currentTarget)), ...extra });
                 byId('portal-invite').hidden = true;
                 await openPortal();
+                if(path==='/accept')showInstallOffer(true);
             } catch (error) {
                 status.textContent = error.message;
             } finally {
@@ -794,6 +866,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             login.elements.mobile.focus();
         };
         if (invite) {
+            showInstallOffer(true);
             history.replaceState(null, '', location.pathname + location.search);
             status.textContent = '';
             byId('portal-invite').hidden = false;
@@ -808,7 +881,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             try {
                 await api('/logout', 'POST');
                 ++portalSession;clearInterval(pickupPoll);
-                try{const reg=await navigator.serviceWorker?.getRegistration('/');for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
+                try{const reg=await navigator.serviceWorker?.getRegistration(location.href);for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
                 location.replace(location.pathname+location.search);
             } catch (error) {
                 status.textContent = error.message;
@@ -833,6 +906,9 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         return;
     }
 
+    const labPickupPoll=setInterval(()=>{if(data&&view==='orders'&&!document.hidden&&!orderWrite&&!signal?.aborted)void loadOrders({quiet:true});},30000);
+    signal?.addEventListener('abort',()=>clearInterval(labPickupPoll),{once:true});
+    on('pagehide',()=>clearInterval(labPickupPoll));
     on('hashchange', () => { if (data && (!embedded || location.hash.startsWith('#marketers/'))) showView(); });
     byId('retry-load').onclick = event => { event.preventDefault(); if (data && selected && ['statement','payments'].includes(view)) void openAccount(); else void refresh(''); };
     byId('account-selector').onchange = event => {

@@ -30,7 +30,7 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         const firstLab = randomUUID();
         const secondLab = randomUUID();
         await pool.query("INSERT INTO labs(id,name,slug) VALUES($1,'لابراتوار یک','first'),($2,'لابراتوار دو','second')", [firstLab, secondLab]);
-        for (const migration of ['2184_lab_marketers', '2200_lab_marketer_accounts', '2220_lab_marketer_access', '2221_lab_marketer_workspace']) {
+        for (const migration of ['2184_lab_marketers', '2200_lab_marketer_accounts', '2220_lab_marketer_access', '2221_lab_marketer_workspace','2228_lab_marketer_pickup_confirmation']) {
             await pool.query(await readFile(new URL('../migrations/' + migration + '.sql', import.meta.url), 'utf8'));
         }
         const userId = randomUUID();
@@ -184,11 +184,26 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         await pool.query("INSERT INTO order_files(id,lab_id,order_id,print_size_id,print_type,print_copies) VALUES($1,$2,$3,'20x30','matte',3)",[randomUUID(),firstLab,orderIds[0]]);
         await pool.query("INSERT INTO order_files(id,lab_id,order_id,print_size_id,print_type,print_copies) VALUES($1,$2,$3,'30x40','matte',8)",[randomUUID(),firstLab,orderIds[1]]);
         await manage('/orders/' + orderIds[1] + '/pickup', { method: 'POST' });
-        const pending=(await portal('/requests?marketerId='+other,{cookie})).data;
-        assert.equal(pending.count,1);assert.equal(pending.requests[0].photographer,'عکاس یک');
-        assert.equal(pending.requests[0].files,1);assert.equal(pending.requests[0].copies,3);
-        assert.equal(pending.requests[0].items[0].size,'20x30');
+        const pickupPending=(await portal('/requests?marketerId='+other,{cookie})).data;
+        assert.equal(pickupPending.count,1);assert.equal(pickupPending.requests[0].photographer,'عکاس یک');
+        assert.equal(pickupPending.requests[0].files,1);assert.equal(pickupPending.requests[0].copies,3);
+        assert.equal(pickupPending.requests[0].items[0].size,'20x30');
         assert.equal((await portal('/requests')).status,401);
+        const acceptPath='/requests/'+orderIds[0]+'/accept',handoverPath='/orders/'+orderIds[0]+'/handover';
+        assert.equal((await manage(handoverPath,{method:'POST'})).status,409);
+        assert.equal((await portal(acceptPath,{method:'POST'})).status,401);
+        assert.equal((await portal('/requests/'+orderIds[1]+'/accept',{method:'POST',cookie})).status,409);
+        const accepted=await portal(acceptPath,{method:'POST',cookie});
+        assert.equal(accepted.status,200);assert.ok(accepted.data.accepted_at);
+        assert.equal((await portal(acceptPath,{method:'POST',cookie})).data.accepted_at,accepted.data.accepted_at);
+        assert.equal((await portal('/requests',{cookie})).data.unconfirmed_count,0);
+        const acknowledged=(await manage('/orders')).data.orders.find(x=>x.id===orderIds[0]);
+        assert.ok(acknowledged.accepted_at);assert.equal(acknowledged.handover_confirmed_at,null);
+        const handover=await nativeCall(handoverPath,'POST',{});
+        assert.equal(handover.status,200);assert.ok(handover.data.handover_confirmed_at);
+        assert.equal((await manage(handoverPath,{method:'POST'})).data.handover_confirmed_at,handover.data.handover_confirmed_at);
+        assert.equal((await portal('/requests',{cookie})).data.count,0);
+        assert.equal((await pool.query('SELECT status FROM orders WHERE id=$1',[orderIds[0]])).rows[0].status,'ready');
         await pool.query("UPDATE orders SET status='completed' WHERE id=$1",[orderIds[0]]);
         assert.equal((await portal('/requests',{cookie})).data.count,0);
         assert.equal((await login('wrong-password')).status, 401);

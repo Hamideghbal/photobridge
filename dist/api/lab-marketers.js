@@ -223,7 +223,7 @@ const pickupOrders = `
 
 async function listPickupOrders(pool, labId, marketerId, page) {
     const { rows } = await pool.query(`SELECT o.id,o.number::text,o.status,o.updated_at,u.name AS photographer,
-        s.marketer_id,r.requested_at,(r.sms_sent_at IS NOT NULL) AS sms_sent ${pickupOrders}
+        s.marketer_id,r.requested_at,r.accepted_at,r.handover_confirmed_at,marketing.name AS marketer_name,(r.sms_sent_at IS NOT NULL) AS sms_sent ${pickupOrders}
         ORDER BY (o.status='ready') DESC,r.requested_at DESC NULLS LAST,o.updated_at DESC,o.id
         LIMIT 51 OFFSET $3`, [labId, marketerId, (page - 1) * 50]);
     return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
@@ -234,18 +234,19 @@ async function listPendingPickups(pool,labId,marketerId,page) {
     const {rows:[result]}=await pool.query(`
       WITH pending AS (
         SELECT o.id,o.number::text,o.status,o.updated_at,u.name AS photographer,u.mobile AS photographer_mobile,
-            r.requested_at,o.priority ${pickupOrders}
-        AND o.status='ready' AND r.requested_at IS NOT NULL
+            r.requested_at,r.accepted_at,o.priority ${pickupOrders}
+        AND o.status='ready' AND r.requested_at IS NOT NULL AND r.handover_confirmed_at IS NULL
       ), paged AS (
-        SELECT * FROM pending ORDER BY requested_at DESC,id LIMIT 50 OFFSET $3
+        SELECT * FROM pending ORDER BY (accepted_at IS NULL) DESC,requested_at DESC,id LIMIT 50 OFFSET $3
       )
       SELECT (SELECT count(*)::int FROM pending) AS count,
+        (SELECT count(*)::int FROM pending WHERE accepted_at IS NULL) AS unconfirmed_count,
         COALESCE((SELECT json_agg(json_build_object(
             'id',p.id,'number',p.number,'photographer',p.photographer,'mobile',p.photographer_mobile,
-            'status',p.status,'priority',p.priority,'requested_at',p.requested_at,
+            'status',p.status,'priority',p.priority,'requested_at',p.requested_at,'accepted_at',p.accepted_at,
             'files',COALESCE(f.files,0),'copies',COALESCE(f.copies,0),
             'items',COALESCE(f.items,'[]'::json)
-        ) ORDER BY p.requested_at DESC,p.id)
+        ) ORDER BY (p.accepted_at IS NULL) DESC,p.requested_at DESC,p.id)
         FROM paged p LEFT JOIN LATERAL (
           SELECT sum(g.files)::int AS files,sum(g.copies)::int AS copies,
              json_agg(g ORDER BY g.size,g.paper,g.chassis) AS items
@@ -261,6 +262,33 @@ async function listPendingPickups(pool,labId,marketerId,page) {
     return result;
 }
 
+// Both operations are idempotent, scoped to a current eligible assignment and a ready order.
+async function acknowledgePickup(pool,labId,marketerId,orderId) {
+    const {rows:[row]}=await pool.query(`
+      WITH allowed AS (SELECT o.id,s.marketer_id ${pickupOrders}
+        AND o.id=$3 AND o.status='ready' AND r.requested_at IS NOT NULL)
+      UPDATE lab_marketer_pickup_requests r SET accepted_at=COALESCE(r.accepted_at,now())
+      FROM allowed a WHERE r.lab_id=$1 AND r.marketer_id=$2 AND r.order_id=a.id
+      RETURNING r.accepted_at,r.handover_confirmed_at
+    `,[labId,marketerId,orderId]);
+    if(!row)throw fail('pickup_unavailable',409);
+    return row;
+}
+async function confirmPickupHandover(pool,actor,orderId) {
+    const {rows:[row]}=await pool.query(`
+      WITH allowed AS (SELECT o.id,s.marketer_id ${pickupOrders}
+        AND o.id=$3 AND o.status='ready' AND r.accepted_at IS NOT NULL)
+      UPDATE lab_marketer_pickup_requests r
+      SET handover_confirmed_at=COALESCE(r.handover_confirmed_at,now()),
+          handover_confirmed_by=COALESCE(r.handover_confirmed_by,$4)
+      FROM allowed a WHERE r.lab_id=$1 AND r.marketer_id=a.marketer_id AND r.order_id=a.id
+        AND r.accepted_at IS NOT NULL
+      RETURNING r.accepted_at,r.handover_confirmed_at
+    `,[actor.labId,null,orderId,actor.userId]);
+    if(!row)throw fail('pickup_confirmation_required',409);
+    return row;
+}
+
 async function requestPickup({ pool, sendSms, publicUrl }, actor, orderId) {
     const params = [actor.labId, null, orderId];
     await pool.query(`
@@ -270,7 +298,7 @@ async function requestPickup({ pool, sendSms, publicUrl }, actor, orderId) {
     const { rows: [order] } = await pool.query(`
         SELECT s.marketer_id,l.name AS lab_name,l.slug,marketing.mobile,o.number,r.sms_sent_at
         ${pickupOrders}
-        AND o.id=$3 AND o.status='ready' AND r.requested_at IS NOT NULL`, params);
+        AND o.id=$3 AND o.status='ready' AND r.requested_at IS NOT NULL AND r.handover_confirmed_at IS NULL`, params);
     if (!order) throw fail('pickup_unavailable', 409);
     if (order.sms_sent_at) return { smsSent: true };
     const key = [actor.labId, order.marketer_id, orderId];
@@ -338,7 +366,8 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             setMarketerCookie(res);
             return reply(200, { ok: true });
         }
-        if (method !== 'GET' || !['', '/statement', '/orders', '/requests'].includes(action)) return reply(404, { error: 'not_found' });
+        const acknowledgment = method==='POST' ? action.match(/^\/requests\/([0-9a-f-]{36})\/accept$/i) : null;
+        if (!(acknowledgment&&uuid.test(acknowledgment[1])) && (method !== 'GET' || !['', '/statement', '/orders', '/requests'].includes(action))) return reply(404, { error: 'not_found' });
         if (!token || !tokenPattern.test(token)) throw fail('marketer_login_required', 401);
         const { rows: [scope] } = await pool.query(`
             SELECT x.lab_id,x.marketer_id,l.name AS lab_name,l.slug,m.name,m.mobile,m.address
@@ -347,13 +376,14 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             WHERE x.session_hash=$1 AND x.session_expires_at>now() AND ${eligibleLab}`, [digest(token)]);
         if (!scope) throw fail('marketer_login_required', 401);
         const { lab_id: labId, marketer_id: marketerId, lab_name: labName, name, mobile, address } = scope;
+        if (acknowledgment) return reply(200,await acknowledgePickup(pool,labId,marketerId,acknowledgment[1]));
         if (action === '/requests') return reply(200, await listPendingPickups(pool,labId,marketerId,statementPages(url)[0]));
         if (action === '/orders') {
             const { orders, hasMore } = await listPickupOrders(pool, labId, marketerId, statementPages(url)[0]);
             return reply(200, {
                 hasMore,
-                orders: orders.map(({ number, status, updated_at, photographer, requested_at }) =>
-                    ({ number, status, updated_at, photographer, requested_at }))
+                orders: orders.map(({ number, status, updated_at, photographer, requested_at, accepted_at, handover_confirmed_at }) =>
+                    ({ number, status, updated_at, photographer, requested_at, accepted_at, handover_confirmed_at }))
             });
         }
         if (action === '/statement') {
@@ -599,7 +629,7 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
                 || (pieces.length === 2 && pieces[0] === 'assignments' && uuid.test(pieces[1]) && verb === 'PUT')
                 || (pieces.length === 2 && uuid.test(pieces[0]) && pieces[1] === 'payments' && verb === 'POST')
                 || (pieces.length === 2 && uuid.test(pieces[0]) && pieces[1] === 'invitation' && ['POST','DELETE'].includes(verb))
-                || (pieces.length === 3 && pieces[0] === 'orders' && uuid.test(pieces[1]) && pieces[2] === 'pickup' && verb === 'POST')
+                || (pieces.length === 3 && pieces[0] === 'orders' && uuid.test(pieces[1]) && ['pickup','handover'].includes(pieces[2]) && verb === 'POST')
             );
             if (!valid || (envelope.body != null && (typeof envelope.body !== 'object' || Array.isArray(envelope.body))))
                 return reply(400,{error:'invalid_request'});
@@ -633,6 +663,11 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
                 const marketerId = url.searchParams.get('marketerId');
                 if (marketerId && !uuid.test(marketerId)) throw fail('invalid_request');
                 return reply(200, await listPickupOrders(pool, labId, marketerId || null, statementPages(url)[0]));
+            }
+            if (path.length===3&&path[2]==='handover'&&uuid.test(path[1])&&method==='POST') {
+                const result=await confirmPickupHandover(pool,actor,path[1]);
+                await audit(actor.userId,labId,'lab.marketer_pickup_handover','order',path[1],{}).catch(()=>{});
+                return reply(200,result);
             }
             if (path.length === 3 && path[2] === 'pickup' && uuid.test(path[1]) && method === 'POST') {
                 return reply(200, await requestPickup(dependencies, actor, path[1]));

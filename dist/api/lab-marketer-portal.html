@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#315efb">
-  <link rel="manifest" href="/photobridge.webmanifest?v=r1286">
+  <link rel="manifest" href="/lab-marketer-r2228.webmanifest">
   <title>پنل بازاریاب | PhotoBridge</title>
-  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2226">
-  <script type="module" src="/lab-marketers-r2221.js?v=r2226"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2228">
+  <script type="module" src="/lab-marketers-r2221.js?v=r2228"></script>
 </head>
 <body data-marketer-portal>
 <main>
@@ -17,7 +17,7 @@
   </header>
   <p id="status" role="status">در حال بررسی دسترسی…</p>
   <section id="portal-invite" hidden>
-    <h2>دعوت‌نامه ورود به پنل بازاریاب</h2>
+    <div class="pb2228-onboard"><span>۱ · فعال‌سازی حساب</span><span>۲ · نصب برنامه</span><span>۳ · دریافت درخواست‌ها</span></div><h2>به پنل بازاریابی فوتوبریج خوش آمدید</h2><p class="hint">رمز اختصاصی حساب خود را بسازید؛ سپس برنامه بازاریاب را روی گوشی نصب کنید.</p>
     <form id="portal-activation">
       <label>رمز ورود <input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
       <button>ساخت حساب و ورود</button>
@@ -32,6 +32,11 @@
       <label>رمز ورود <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
       <button>ورود</button>
     </form>
+  </section>
+  <section id="portal-install" hidden aria-label="نصب برنامه بازاریاب">
+    <div class="pb2228-install-card"><img src="/photobridge-native-192-r1286.png" alt="" width="56" height="56"><div><h2>PhotoBridge · بازاریاب</h2><p>برنامه اختصاصی ارتباط با لابراتوار را به صفحه اصلی گوشی اضافه کنید.</p></div></div>
+    <div class="pb2228-install-actions"><button id="portal-install-button" type="button">نصب برنامه روی گوشی</button><button id="portal-install-later" class="secondary" type="button">بعداً</button></div>
+    <p id="portal-install-help" role="status" hidden></p>
   </section>
   <noscript><p>برای ورود، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
   <div id="workspace" hidden>
@@ -63,7 +68,7 @@
       </dl>
     </section>
     <section id="pickup-requests-view" hidden aria-label="درخواست‌های تحویل">
-      <div class="pb2226-request-head"><strong>سفارش‌های آماده دریافت از لابراتوار</strong><button id="pickup-refresh" type="button" class="secondary">به‌روزرسانی</button></div>
+      <div class="pb2226-request-head"><strong>درخواست‌های تحویل از لابراتوار</strong><button id="pickup-refresh" type="button" class="secondary">به‌روزرسانی</button></div>
       <div id="pickup-request-cards" class="pb2226-request-cards"></div>
       <nav id="pickup-pager" aria-label="صفحه‌های درخواست تحویل" hidden><button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button></nav>
     </section>

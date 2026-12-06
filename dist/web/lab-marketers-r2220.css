@@ -203,3 +203,33 @@ html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1148Seco
  [data-marketer-portal] #marketer-nav a{min-width:0;text-align:center;padding:8px 3px;font-size:11px;border-radius:8px;white-space:normal}
  [data-marketer-portal] #marketer-nav a[aria-current=page]{background:#e8efff;color:#315efb;font-weight:750}
 }
+
+
+/* R2228: clear, persistent two-party pickup workflow in the marketer and Lab panels. */
+.pb2228-state-cell{display:grid;gap:4px;justify-items:start;white-space:normal}
+.pb2228-state{display:inline-flex;align-items:center;padding:5px 9px;border-radius:8px;font-size:11px;font-weight:750;line-height:1.55;white-space:normal;background:#edf2f7;color:#52637a}
+.pb2228-state[data-state=waiting]{background:#fff2da;color:#855618;border:1px solid #f1d49a}
+.pb2228-state[data-state=accepted]{background:#e8efff;color:#315efb;border:1px solid #c5d5ff}
+.pb2228-state[data-state=done]{background:#e6f5eb;color:#17643e;border:1px solid #bddfc9}
+button.pb2228-accept{background:#315efb;color:#fff;border:1px solid #315efb;border-radius:9px;padding:9px 13px;font-weight:750}
+.pb2228-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+.pb2228-steps span{font-size:10px;text-align:center;padding:7px 3px;border-radius:7px;background:#f1f4f8;color:#718096}
+.pb2228-steps span[data-done=true]{background:#e7f2ff;color:#315efb;font-weight:750}
+.pb2228-confirmed-copy{font-size:12px;color:#315efb;line-height:1.7}
+[data-marketer-portal]{background:linear-gradient(180deg,#e7efff 0,#f6f9ff 250px,#f3f6fa 100%)}
+[data-marketer-portal] .page-header{background:#fff;border:1px solid #d5e0f0;border-radius:14px;padding:14px 16px;box-shadow:0 6px 22px #17283e08;margin-bottom:12px}
+[data-marketer-portal] .page-header h1{font-size:19px;color:#24436f}
+[data-marketer-portal] #portal-invite,[data-marketer-portal] #portal-signin,[data-marketer-portal] #portal-install{max-width:520px;margin-inline:auto;border-radius:16px;border:1px solid #d6e0ef;box-shadow:0 6px 22px #17283e08}
+.pb2228-onboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:14px;color:#315efb;font-size:10px;font-weight:750}
+.pb2228-onboard span{background:#edf3ff;padding:7px;text-align:center;border-radius:7px}
+.pb2228-install-card{display:flex;align-items:center;gap:12px}
+.pb2228-install-card img{border-radius:13px;flex:none}
+.pb2228-install-card p,#portal-install-help{font-size:12px;color:#52637a;margin:5px 0;line-height:1.9}
+.pb2228-install-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pb2228-install-actions button:first-child{flex:1;background:#315efb;border-color:#315efb}
+[data-marketer-portal] .pb2226-request-card{border:1px solid #cfdaee;border-radius:14px;padding:15px;box-shadow:0 4px 16px #17283e09}
+[data-marketer-portal] .pb2226-request-card .pb2226-request-head{border-bottom:1px solid #e0e8f4;padding-bottom:8px}
+[data-marketer-portal] .pb2226-request-card h3{color:#28456d;font-size:15px}
+[data-marketer-portal] .scroll{border-color:#cfdaee;border-radius:10px}
+[data-marketer-portal] thead th{background:linear-gradient(180deg,#e1eaff,#d1dff6);color:#28456d}
+@media(max-width:820px){[data-marketer-portal] main{margin-top:calc(10px + env(safe-area-inset-top))}[data-marketer-portal] #marketer-nav{border-radius:14px 14px 0 0}}

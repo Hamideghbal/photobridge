@@ -138,3 +138,16 @@ html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1148Seco
 html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1148SecondaryHeader [data-pb1173-index]{position:relative!important;z-index:3!important;flex-shrink:0!important}
 [data-marketer-workspace] #retry-load{display:inline-flex;align-items:center;margin:0 12px 12px;padding:6px 12px;border:1px solid #d5deef;border-radius:8px;color:#315efb;text-decoration:none}
 [data-marketer-workspace] #retry-load[hidden]{display:none!important}
+
+
+/* R2228: clear, persistent two-party pickup workflow in the marketer and Lab panels. */
+.pb2228-state-cell{display:grid;gap:4px;justify-items:start;white-space:normal}
+.pb2228-state{display:inline-flex;align-items:center;padding:5px 9px;border-radius:8px;font-size:11px;font-weight:750;line-height:1.55;white-space:normal;background:#edf2f7;color:#52637a}
+.pb2228-state[data-state=waiting]{background:#fff2da;color:#855618;border:1px solid #f1d49a}
+.pb2228-state[data-state=accepted]{background:#e8efff;color:#315efb;border:1px solid #c5d5ff}
+.pb2228-state[data-state=done]{background:#e6f5eb;color:#17643e;border:1px solid #bddfc9}
+button.pb2228-accept{background:#315efb;color:#fff;border:1px solid #315efb;border-radius:9px;padding:9px 13px;font-weight:750}
+.pb2228-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+.pb2228-steps span{font-size:10px;text-align:center;padding:7px 3px;border-radius:7px;background:#f1f4f8;color:#718096}
+.pb2228-steps span[data-done=true]{background:#e7f2ff;color:#315efb;font-weight:750}
+.pb2228-confirmed-copy{font-size:12px;color:#315efb;line-height:1.7}

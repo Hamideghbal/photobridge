@@ -1787,3 +1787,7 @@ runR1314(process.execPath,['--test','scripts/test-r2214-store-finance-columns.mj
 // R2215: last Store finance and invitation renderer; refresh exact Windows snapshot.
 await deployStep('./enable-r2215-store-finance-invite.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2215-store-finance-invite.mjs'],{stdio:'inherit'});
+
+// R2216: final viewport finance theme and confirmed Store SMS resend.
+await deployStep('./enable-r2216-store-sms-finance-theme.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2216-store-sms-finance-theme.mjs'],{stdio:'inherit'});

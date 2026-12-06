@@ -19,6 +19,7 @@ function patchPortal(s){
  part=once(part,filter,filter+"pb2215SortPhotographers(rows);");
  part=once(part,'<div class="pb861PhotographerList">${rows.map','<div class="pb861PhotographerList">${pb2215PhotographerHeader()}${rows.map');
  s=s.slice(0,start)+sortRuntime+part+s.slice(end);
+ s=s.replace(/photobridge-r2180-equipment-invoice\.js(?:\?[^"'<>\s]*)?/g,'photobridge-r2180-equipment-invoice.js?v=r2180&r2181&r2213&r2215');
  const at=s.lastIndexOf('</body>');if(at<0)throw Error('R2215 portal body missing');
  return s.slice(0,at)+'<style id="pb2215FinalFinance">'+css+sortCss+'</style>'+s.slice(at);
 }

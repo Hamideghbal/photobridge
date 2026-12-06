@@ -1,4 +1,4 @@
-import { adminMobileViewerSql, testAccountSql } from './test-account-visibility.js';
+import { createHash, randomBytes } from 'node:crypto';
 
 const root = '/api/lab/marketers';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,24 +67,180 @@ const sameOrigin = req => {
     catch { return false; }
 };
 
-export async function canUseLabMarketers(pool, actor) {
-    if (actor?.labRole !== 'lab_admin' || actor.mustChangePassword || !actor.labId) return false;
+const activeLab = `l.active AND NOT COALESCE(l.suspended,false)
+    AND NOT COALESCE(l.service_only,false)
+    AND (l.active_from IS NULL OR l.active_from<=now())
+    AND (l.active_until IS NULL OR l.active_until>=now())`;
+const eligibleLab = `l.marketers_enabled AND ${activeLab}`;
+const portalPath = '/lab/marketer';
+const portalApi = '/api/lab/marketer-portal';
+const sessionCookie = 'photobridge_marketer_session';
+const sessionSeconds = 30 * 86400;
+const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+const newToken = () => randomBytes(32).toString('base64url');
+const digest = token => createHash('sha256').update(token).digest('hex');
+
+async function marketerSettings(pool, actor) {
+    if (actor?.labRole !== 'lab_admin' || actor.mustChangePassword || !actor.labId) return null;
     const { rows } = await pool.query(`
-        WITH pilot AS (
-            SELECT l.id FROM labs l WHERE l.active AND NOT COALESCE(l.suspended,false)
-              AND ${testAccountSql('lab', 'l')} LIMIT 2
-        )
-        SELECT EXISTS(SELECT 1 FROM pilot WHERE id=$1)
-           AND (SELECT count(*) FROM pilot)=1
-           AND ${adminMobileViewerSql('$2')}
-           AND EXISTS(SELECT 1 FROM lab_memberships WHERE lab_id=$1 AND user_id=$2 AND role='lab_admin' AND active) AS allowed`,
+        SELECT l.marketers_enabled AS enabled, (${activeLab}) AS manageable
+        FROM labs l JOIN lab_memberships m ON m.lab_id=l.id
+        WHERE l.id=$1 AND m.user_id=$2 AND m.role='lab_admin' AND m.active`,
         [actor.labId, actor.userId]);
-    return rows[0].allowed;
+    return rows[0] ?? null;
+}
+
+export async function canUseLabMarketers(pool, actor) {
+    const settings = await marketerSettings(pool, actor);
+    return Boolean(settings?.enabled && settings.manageable);
+}
+
+async function setEnabled(pool, labId, enabled) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await client.query(`
+            UPDATE labs l SET marketers_enabled=$2 WHERE l.id=$1 AND ${activeLab} RETURNING id`,
+            [labId, enabled]);
+        if (!result.rowCount) throw fail('lab_inactive', 403);
+        if (!enabled) await client.query('DELETE FROM lab_marketer_access WHERE lab_id=$1', [labId]);
+        await client.query('COMMIT');
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
+async function sendInvitation({ pool, sendSms, publicUrl }, actor, id) {
+    const token = newToken();
+    const hash = digest(token);
+    const client = await pool.connect();
+    let recipient;
+    try {
+        await client.query('BEGIN');
+        const lab = (await client.query(`SELECT l.name FROM labs l WHERE l.id=$1 AND ${eligibleLab} FOR SHARE`,
+            [actor.labId])).rows[0];
+        if (!lab) throw fail('not_found', 404);
+        const marketer = (await client.query('SELECT mobile FROM lab_marketers WHERE lab_id=$1 AND id=$2 FOR SHARE',
+            [actor.labId, id])).rows[0];
+        if (!marketer) throw missing();
+        const result = await client.query(`
+            INSERT INTO lab_marketer_access(lab_id,marketer_id,mobile,invite_hash,invite_expires_at)
+            VALUES($1,$2,$3,$4,now()+interval '48 hours')
+            ON CONFLICT(lab_id,marketer_id) DO UPDATE SET
+                mobile=EXCLUDED.mobile,invite_hash=EXCLUDED.invite_hash,invite_expires_at=EXCLUDED.invite_expires_at,
+                session_hash=CASE WHEN lab_marketer_access.mobile=EXCLUDED.mobile THEN lab_marketer_access.session_hash END,
+                session_expires_at=CASE WHEN lab_marketer_access.mobile=EXCLUDED.mobile THEN lab_marketer_access.session_expires_at END
+            WHERE lab_marketer_access.invite_expires_at <= now()+interval '47 hours 59 minutes'
+            RETURNING mobile`, [actor.labId, id, marketer.mobile, hash]);
+        if (!result.rowCount) throw fail('invite_cooldown', 429);
+        recipient = { mobile: result.rows[0].mobile, labName: lab.name };
+        await client.query('COMMIT');
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+    const link = new URL(portalPath, publicUrl);
+    link.hash = 'invite=' + token;
+    try {
+        await sendSms({
+            mobile: recipient.mobile,
+            message: `PhotoBridge\nدعوت ورود به پنل بازاریاب لابراتوار «${recipient.labName}»\nلینک یک‌بارمصرف تا ۴۸ ساعت معتبر است.\n${link}`,
+            purpose: 'lab_marketer_invite', eventKey: 'lab_marketer_invite',
+            labId: actor.labId, chargeLabId: actor.labId, serviceKey: 'sms_customer_notification',
+            userId: actor.userId, metadata: { marketerId: id }
+        });
+    } catch (error) {
+        await pool.query(`UPDATE lab_marketer_access SET invite_hash=NULL,invite_expires_at=now()
+            WHERE lab_id=$1 AND marketer_id=$2 AND invite_hash=$3`, [actor.labId, id, hash]);
+        const code = error?.message;
+        const status = { service_wallet_insufficient: 402, sms_not_configured: 503, service_disabled: 409 }[code];
+        throw fail(status ? code : 'invite_sms_failed', status || 502);
+    }
+}
+
+function setMarketerCookie(res, token = '') {
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=${portalApi}; Max-Age=${token ? sessionSeconds : 0}${secure}`);
+}
+
+export async function handleMarketerPortal(req, res, url, { pool, bodyJson, sendJson }) {
+    if (url.pathname !== portalApi && !url.pathname.startsWith(portalApi + '/')) return false;
+    const reply = (status, data) => { sendJson(res, status, data); return true; };
+    res.setHeader('Cache-Control', 'private, no-store');
+    const action = url.pathname.slice(portalApi.length);
+    const method = req.method;
+    try {
+        if (method === 'POST' && !sameOrigin(req)) return reply(403, { error: 'origin_required' });
+        if (method === 'POST' && action === '/accept') {
+            const { token } = await bodyJson(req, 1024) || {};
+            if (typeof token !== 'string' || !tokenPattern.test(token)) throw fail('invite_invalid', 400);
+            const session = newToken();
+            const { rowCount } = await pool.query(`
+                UPDATE lab_marketer_access x SET invite_hash=NULL, session_hash=$2,
+                    session_expires_at=now()+interval '30 days'
+                FROM labs l, lab_marketers m
+                WHERE x.invite_hash=$1 AND x.invite_expires_at>now() AND l.id=x.lab_id AND ${eligibleLab}
+                    AND m.lab_id=x.lab_id AND m.id=x.marketer_id AND m.mobile=x.mobile`,
+                [digest(token), digest(session)]);
+            if (!rowCount) throw fail('invite_invalid', 404);
+            setMarketerCookie(res, session);
+            return reply(200, { ok: true });
+        }
+        const token = req.headers.cookie?.split(';').map(part => part.trim())
+            .find(part => part.startsWith(sessionCookie + '='))?.slice(sessionCookie.length + 1);
+        if (method === 'POST' && action === '/logout') {
+            if (token && tokenPattern.test(token)) await pool.query(
+                'UPDATE lab_marketer_access SET session_hash=NULL,session_expires_at=NULL WHERE session_hash=$1', [digest(token)]);
+            setMarketerCookie(res);
+            return reply(200, { ok: true });
+        }
+        if (method !== 'GET' || !['', '/statement'].includes(action)) return reply(404, { error: 'not_found' });
+        if (!token || !tokenPattern.test(token)) throw fail('marketer_login_required', 401);
+        const { rows: [scope] } = await pool.query(`
+            SELECT x.lab_id,x.marketer_id,l.name AS lab_name,m.name,m.mobile,m.address
+            FROM lab_marketer_access x JOIN labs l ON l.id=x.lab_id
+            JOIN lab_marketers m ON m.lab_id=x.lab_id AND m.id=x.marketer_id AND m.mobile=x.mobile
+            WHERE x.session_hash=$1 AND x.session_expires_at>now() AND ${eligibleLab}`, [digest(token)]);
+        if (!scope) throw fail('marketer_login_required', 401);
+        const { lab_id: labId, marketer_id: marketerId, lab_name: labName, name, mobile, address } = scope;
+        if (action === '/statement') {
+            const account = await statement(pool, labId, marketerId, ...statementPages(url));
+            if (!account) throw missing();
+            const { total, paid, balance, count, lines, payment_count, payments } = account;
+            return reply(200, {
+                total, paid, balance, count, payment_count,
+                lines: lines.map(({ number, issued_at, photographer, source, rate, invoice_total, commission }) =>
+                    ({ number, issued_at, photographer, source, rate, invoice_total, commission })),
+                payments: payments.map(({ amount, method, reference, paid_on }) => ({ amount, method, reference, paid_on }))
+            });
+        }
+        const photographers = await pool.query(`
+            SELECT u.name,u.mobile,s.rate FROM lab_marketer_assignments s
+            JOIN lab_memberships m ON m.lab_id=s.lab_id AND m.user_id=s.photographer_id AND m.role='customer' AND m.active
+            JOIN users u ON u.id=s.photographer_id AND u.active
+            WHERE s.lab_id=$1 AND s.marketer_id=$2 AND s.ends_at IS NULL ORDER BY u.name,u.id`, [labId, marketerId]);
+        return reply(200, { labName, profile: { name, mobile, address }, photographers: photographers.rows });
+    } catch (error) {
+        if (error instanceof SyntaxError || error.message === 'payload_too_large') return reply(400, { error: 'invalid_request' });
+        if (error.status) return reply(error.status, { error: error.message });
+        throw error;
+    }
 }
 
 async function list(pool, labId) {
     const [marketers, photographers, assignments] = await Promise.all([
-        pool.query(commissions + totals + ' ORDER BY m.name,m.id', [labId, null]),
+        pool.query(commissions + `, accounts AS (${totals})
+            SELECT accounts.*, CASE WHEN x.mobile IS DISTINCT FROM accounts.mobile THEN 'none'
+                WHEN x.invite_hash IS NOT NULL AND x.invite_expires_at>now() THEN 'invited'
+                WHEN x.session_hash IS NOT NULL AND x.session_expires_at>now() THEN 'connected'
+                ELSE 'none' END AS access_status
+            FROM accounts LEFT JOIN lab_marketer_access x ON x.lab_id=$1 AND x.marketer_id=accounts.id
+            ORDER BY accounts.name,accounts.id`, [labId, null]),
         pool.query(`SELECT u.id,u.name,u.mobile FROM lab_memberships m
             JOIN users u ON u.id=m.user_id JOIN photographer_profiles p ON p.user_id=u.id
             WHERE m.lab_id=$1 AND m.role='customer' AND m.active AND u.active
@@ -105,14 +261,28 @@ async function saveMarketer(pool, labId, id, body) {
     if (!name || name.length > 120 || !/^09\d{9}$/.test(mobile) || notes.length > 500 || address.length > 500) throw fail('invalid_profile');
     if (nationalId && !validNationalId(nationalId)) throw fail('invalid_national_id');
     const fields = [labId, name, mobile, notes, nationalId || null, address];
-    const result = id
-        ? await pool.query(`UPDATE lab_marketers SET name=$2,mobile=$3,notes=$4,
+    if (!id) {
+        const { rows } = await pool.query(
+            'INSERT INTO lab_marketers(lab_id,name,mobile,notes,national_id,address) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', fields);
+        return rows[0];
+    }
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await client.query(`UPDATE lab_marketers SET name=$2,mobile=$3,notes=$4,
             national_id=CASE WHEN $8 THEN $5 ELSE national_id END,address=CASE WHEN $9 THEN $6 ELSE address END
             WHERE lab_id=$1 AND id=$7 RETURNING id`,
-            [...fields, id, Object.hasOwn(body, 'nationalId'), Object.hasOwn(body, 'address')])
-        : await pool.query('INSERT INTO lab_marketers(lab_id,name,mobile,notes,national_id,address) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', fields);
-    if (!result.rowCount) throw missing();
-    return result.rows[0];
+            [...fields, id, Object.hasOwn(body, 'nationalId'), Object.hasOwn(body, 'address')]);
+        if (!result.rowCount) throw missing();
+        await client.query('DELETE FROM lab_marketer_access WHERE lab_id=$1 AND marketer_id=$2 AND mobile<>$3', [labId, id, mobile]);
+        await client.query('COMMIT');
+        return result.rows[0];
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 async function assign(pool, labId, photographerId, body) {
@@ -168,6 +338,12 @@ async function assign(pool, labId, photographerId, body) {
     }
 }
 
+function statementPages(url) {
+    const pages = ['page', 'paymentPage'].map(key => Number(url.searchParams.get(key) ?? 1));
+    if (!pages.every(value => Number.isSafeInteger(value) && value >= 1 && value <= 100000)) throw fail('invalid_page');
+    return pages;
+}
+
 async function statement(pool, labId, marketerId, page, paymentPage) {
     const result = await pool.query(commissions + `, account AS (${totals})
         SELECT account.*,(SELECT count(*)::int FROM amounts) AS count,
@@ -210,17 +386,42 @@ async function recordPayment(pool, actor, marketerId, body) {
     return { id };
 }
 
-export async function handleLabMarketers(req, res, url, actor, { pool, sendJson, bodyJson }) {
+export async function handleLabMarketers(req, res, url, actor, dependencies) {
+    const { pool, sendJson, bodyJson, audit } = dependencies;
     if (url.pathname !== root && !url.pathname.startsWith(root + '/')) return false;
     const reply = (status, data) => { sendJson(res, status, data); return true; };
     res.setHeader('Cache-Control', 'no-store');
-    if (!await canUseLabMarketers(pool, actor)) return reply(404, { error: 'not_found' });
     const path = url.pathname.slice(root.length).split('/').slice(1);
-    const labId = actor.labId;
     const method = req.method;
     if (method !== 'GET' && !sameOrigin(req)) return reply(403, { error: 'origin_required' });
     try {
-        if (path.length === 1 && path[0] === 'access' && method === 'GET') return reply(200, { available: true });
+        const settings = await marketerSettings(pool, actor);
+        if (!settings) return reply(404, { error: 'not_found' });
+        const labId = actor.labId;
+        const available = settings.enabled && settings.manageable;
+        if (path.length === 1 && path[0] === 'access') {
+            if (method === 'GET') return reply(200, { ...settings, available });
+            if (method === 'PUT') {
+                const { enabled } = await bodyJson(req, 1024) || {};
+                if (typeof enabled !== 'boolean') throw fail('invalid_request');
+                await setEnabled(pool, labId, enabled);
+                await audit(actor.userId, labId, 'lab.marketers_enabled', 'lab', labId, { enabled }).catch(() => {});
+                return reply(200, { enabled, available: enabled, manageable: true });
+            }
+        }
+        if (!available) return reply(404, { error: 'not_found' });
+        if (path.length === 2 && uuid.test(path[0]) && path[1] === 'invitation') {
+            if (method === 'POST') {
+                await sendInvitation(dependencies, actor, path[0]);
+                await audit(actor.userId, labId, 'lab.marketer_invited', 'lab_marketer', path[0], {}).catch(() => {});
+                return reply(200, { sent: true });
+            }
+            if (method === 'DELETE') {
+                await pool.query('DELETE FROM lab_marketer_access WHERE lab_id=$1 AND marketer_id=$2', [labId, path[0]]);
+                await audit(actor.userId, labId, 'lab.marketer_access_revoked', 'lab_marketer', path[0], {}).catch(() => {});
+                return reply(200, { ok: true });
+            }
+        }
         if (!path.length && method === 'GET') return reply(200, await list(pool, labId));
         if ((!path.length && method === 'POST') || (path.length === 1 && uuid.test(path[0]) && method === 'PUT')) {
             return reply(method === 'POST' ? 201 : 200, await saveMarketer(pool, labId, path[0], await bodyJson(req, 8192) || {}));
@@ -233,10 +434,7 @@ export async function handleLabMarketers(req, res, url, actor, { pool, sendJson,
             return reply(201, await recordPayment(pool, actor, path[0], await bodyJson(req, 8192) || {}));
         }
         if (path.length === 2 && uuid.test(path[0]) && path[1] === 'statement' && method === 'GET') {
-            const page = Number(url.searchParams.get('page') ?? 1);
-            const paymentPage = Number(url.searchParams.get('paymentPage') ?? 1);
-            if (![page,paymentPage].every(value => Number.isSafeInteger(value) && value >= 1 && value <= 100000)) throw fail('invalid_page');
-            const account = await statement(pool, labId, path[0], page, paymentPage);
+            const account = await statement(pool, labId, path[0], ...statementPages(url));
             return account ? reply(200, account) : reply(404, { error: 'marketer_missing' });
         }
         return reply(404, { error: 'not_found' });

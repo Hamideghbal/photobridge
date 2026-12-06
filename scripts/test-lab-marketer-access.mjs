@@ -49,8 +49,8 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
             bodyJson: async req => req.body,
             sendJson: (res, status, data) => Object.assign(res, { status, data })
         };
-        async function request(handler, path, { method = 'GET', body, actor = admin, cookie, requestOrigin = origin } = {}) {
-            const req = { method, body, headers: { origin: requestOrigin, host: new URL(origin).host, cookie } };
+        async function request(handler, path, { method = 'GET', body, actor = admin, cookie, requestOrigin = origin, extraHeaders = {} } = {}) {
+            const req = { method, body, headers: { origin: requestOrigin, host: new URL(origin).host, cookie, ...extraHeaders } };
             const res = { headers: {}, setHeader(name, value) { this.headers[name.toLowerCase()] = value; } };
             const url = new URL(path, origin);
             const adminHandler = handler === handleLabMarketers;
@@ -110,6 +110,11 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         await pool.query('UPDATE invoices SET items=$1 WHERE order_id=$2',[JSON.stringify([{description:'چاپ 20×30',quantity:3,internal:'private'}]),orderIds[0]]);
         const nativeCall=(path,method,body,options={})=>manage('/upload',{method:'POST',body:{path,method,body},...options});
         assert.equal((await nativeCall('/access','PUT',{enabled:true})).data.nativeConfirmed,true);
+        const nativeHeaders={'x-photobridge-portal':'lab','x-photobridge-device-id':'pblab-test-device','content-type':'application/json'};
+        assert.equal((await nativeCall('/access','PUT',{enabled:true},{requestOrigin:null,extraHeaders:nativeHeaders})).data.nativeConfirmed,true);
+        assert.equal((await nativeCall('/access','PUT',{enabled:true},{requestOrigin:null})).status,403);
+        assert.equal((await nativeCall('/access','PUT',{enabled:true},{requestOrigin:null,extraHeaders:{...nativeHeaders,'sec-fetch-site':'cross-site'}})).status,403);
+        assert.equal((await nativeCall('/access','PUT',{enabled:true},{requestOrigin:null,extraHeaders:nativeHeaders,actor:null})).status,404);
         assert.equal((await nativeCall('/'+foreign,'PUT',{name:'bad',mobile:'09120000003'})).status,404);
         assert.equal((await nativeCall('/access','GET',{})).status,400);
         assert.equal((await nativeCall('/access','PUT',{enabled:false},{requestOrigin:'https://other.example'})).status,403);

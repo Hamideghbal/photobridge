@@ -548,6 +548,7 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
     // device and portal headers. A supplied foreign Origin is never accepted.
     const nativeOrigin = nativeUpload && !req.headers.origin && req.headers['x-photobridge-portal'] === 'lab'
         && /^pblab-[a-zA-Z0-9_-]{1,128}$/.test(String(req.headers['x-photobridge-device-id'] || ''))
+        && /^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type'] || ''))
         && !['cross-site','same-site'].includes(req.headers['sec-fetch-site']);
     if (method !== 'GET' && !sameOrigin(req) && !nativeOrigin) return reply(403, { error: 'origin_required' });
     try {

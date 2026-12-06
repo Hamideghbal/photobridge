@@ -104,3 +104,43 @@ test('R2224 embedded third header restores the real picker after host header rep
   assert.equal(await page.locator('#add-payment').isEnabled(),true);
  }finally{await browser.close()}
 });
+
+test('R2224 Windows snapshot opens the same marketer workspace and requires confirmed online writes',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const fixture=`<!doctype html><html dir="rtl"><head><script>window.pbNativeStorage={}</script><link rel="stylesheet" href="/photobridge-r1372-third-header.css"></head><body><div id="root"><div class="labRoleWorkspace"><header class="labSingleHeader" style="height:64px"><nav class="pb1147LabNav"></nav></header><nav class="pb1148SecondaryHeader" style="height:44px"></nav><main style="padding-top:60px"><div class="labRolePageScrollArea"><section id="underlying">سفارش آلبوم</section></div></main></div></div><script src="/photobridge-r1372-third-header.js"></script><script src="/lab-marketers-nav-r2221.js"></script></body></html>`;
+  const writes=[];let confirmed=false;
+  await page.route('**/*',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(path==='/lab/album')return route.fulfill({contentType:'text/html',body:fixture});
+   if(path==='/api/lab/marketers/access')return route.fulfill({json:{enabled:true,available:true,manageable:true}});
+   if(path==='/api/lab/marketers')return route.fulfill({json:{marketers:[{id:'m1',name:'بازاریاب نمونه',mobile:'09120000000',total:'100',paid:'0',balance:'100'}],photographers:[],assignments:[]}});
+   if(path==='/api/lab/marketers/m1/statement')return route.fulfill({json:{total:'100',paid:'0',balance:'100',count:0,payment_count:0,lines:[],payments:[]}});
+   if(path==='/api/lab/marketers/upload'){
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({status:confirmed?201:202,json:confirmed?{nativeConfirmed:true,id:'saved'}:{ok:true,queued:true}});
+   }
+   if(path.endsWith('.html')||path.endsWith('.js')||path.endsWith('.css'))return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html',body:read('dist/web/lab-desktop-ui'+path)});
+   return route.fulfill({status:404,body:''});
+  });
+  await page.goto('https://marketers.test/lab/album');
+  await page.locator('.pb1147LabNav [data-lab-marketers]').click();
+  await page.locator('#management-view:not([hidden]) #directory tr').first().waitFor();
+  assert.equal(await page.locator('#underlying').isVisible(),false);
+  await page.locator('#marketer-nav [data-view="payments"]').click();
+  await page.locator('.pb1372ThirdHeader #marketer-picker-button').click();
+  await page.locator('#marketer-picker-menu button').filter({hasText:'بازاریاب نمونه'}).click();
+  await page.locator('#add-payment').click();
+  await page.locator('#payment-form input[name="amount"]').fill('100');
+  await page.locator('#payment-form input[name="paidOn"]').fill('2026-12-07');
+  await page.locator('#payment-form button:not([data-close])').click();
+  await page.locator('#payment-form .form-status').filter({hasText:'تأیید نشد'}).waitFor();
+  assert.equal(await page.locator('#payment-dialog').isVisible(),true);
+  assert.equal(writes.length,1);assert.equal(writes[0].path,'/m1/payments');assert.equal(writes[0].method,'POST');
+  confirmed=true;
+  await page.locator('#payment-form button:not([data-close])').click();
+  await page.locator('#payment-dialog').waitFor({state:'hidden'});
+  assert.equal(writes.length,2);assert.equal(writes[0].body.id,writes[1].body.id);
+ }finally{await browser.close()}
+});

@@ -1783,3 +1783,7 @@ runR1314(process.execPath,['--test','scripts/test-r2213-store-mobile-scan-invoic
 // R2214: final finance grids, sticky heads and server-side receipts sorting.
 await deployStep('./enable-r2214-store-finance-columns.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2214-store-finance-columns.mjs'],{stdio:'inherit'});
+
+// R2215: last Store finance and invitation renderer; refresh exact Windows snapshot.
+await deployStep('./enable-r2215-store-finance-invite.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2215-store-finance-invite.mjs'],{stdio:'inherit'});

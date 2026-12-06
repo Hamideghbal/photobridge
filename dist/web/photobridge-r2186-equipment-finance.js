@@ -34,11 +34,14 @@ function writeStable(h,html){if(!h)return;const old=painted.get(h);if(old?.html=
 function canonical(v){if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}'}
 function financeSignature(d){return canonical([d?.entries||[],d?.invoices||[],d?.balances||[],d?.summary||{}])}
 let lastFinanceSignature='',receiptPending=null;
-function receiptMarkup(rows){return '<div class="pb2186TableWrap"><table class="pb2186ReceiptTable"><thead><tr><th>عکاس / شرح</th><th>تاریخ</th><th>روش دریافت</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.photographer_name||r.photographer_mobile||'بدون عکاس')+'</b><small>'+esc(r.description||'—')+'</small></td><td>'+esc(date(r.receipt_day||r.entry_date))+'</td><td>'+esc(r.receipt_correction_of?'اصلاحیه':r.entry_type==='adjustment_credit'?'تخفیف':methods[r.payment_method]||'—')+'</td><td><b>'+(r.receipt_correction_of&&r.direction==='debit'?'− ':'')+cash(r.amount)+'</b></td><td><button type="button" class="pb2186Mark '+(r.external_accounting_recorded?'pb2186Recorded':'')+'" data-r2186-mark="'+esc(r.id)+'">'+(r.external_accounting_recorded?'ثبت‌شده در حسابداری':'ثبت در حسابداری')+'</button>'+(r.entry_type==='payment'&&!r.booking_id&&!r.manual_invoice_id?(r.corrected?'<small>اصلاحیه ثبت شده</small>':' <button type="button" class="pb2186Correction" data-r2186-correct="'+esc(r.id)+'">اصلاحیه</button>'):'')+'</td></tr>').join('')+(rows.length?'':'<tr><td colspan="5" class="pb2186Empty">دریافتی یا تخفیفی در این بازه ثبت نشده است.</td></tr>')+'</tbody></table></div>'}
-function renderReceipts(){const h=receiptHost();if(!h)return;writeStable(h,receiptMarkup(receiptRows)+(receiptMore?'<button type="button" id="pb2186More">نمایش موارد بیشتر</button>':''))}
+const pb2214ReceiptSortKeys={photographer:'عکاس / شرح',day:'تاریخ',method:'روش دریافت',amount:'مبلغ'};
+let pb2214ReceiptSort={key:'day',dir:'desc'};
+function pb2214ReceiptHeader(){return Object.entries(pb2214ReceiptSortKeys).map(([key,label])=>{const selected=pb2214ReceiptSort.key===key,dir=pb2214ReceiptSort.dir;return '<th scope="col" aria-sort="'+(selected?(dir==='asc'?'ascending':'descending'):'none')+'"><button type="button" data-pb2214-receipt-sort="'+key+'">'+label+' <span aria-hidden="true">'+(selected?(dir==='asc'?'↑':'↓'):'↕')+'</span></button></th>'}).join('')+'<th scope="col">عملیات</th>'}
+function receiptMarkup(rows){return '<div class="pb2186TableWrap"><table class="pb2186ReceiptTable"><thead><tr>'+pb2214ReceiptHeader()+'</tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.photographer_name||r.photographer_mobile||'بدون عکاس')+'</b><small>'+esc(r.description||'—')+'</small></td><td>'+esc(date(r.receipt_day||r.entry_date))+'</td><td>'+esc(r.receipt_correction_of?'اصلاحیه':r.entry_type==='adjustment_credit'?'تخفیف':methods[r.payment_method]||'—')+'</td><td><b>'+(r.receipt_correction_of&&r.direction==='debit'?'− ':'')+cash(r.amount)+'</b></td><td><button type="button" class="pb2186Mark '+(r.external_accounting_recorded?'pb2186Recorded':'')+'" data-r2186-mark="'+esc(r.id)+'">'+(r.external_accounting_recorded?'ثبت‌شده در حسابداری':'ثبت در حسابداری')+'</button>'+(r.entry_type==='payment'&&!r.booking_id&&!r.manual_invoice_id?(r.corrected?'<small>اصلاحیه ثبت شده</small>':' <button type="button" class="pb2186Correction" data-r2186-correct="'+esc(r.id)+'">اصلاحیه</button>'):'')+'</td></tr>').join('')+(rows.length?'':'<tr><td colspan="5" class="pb2186Empty">دریافتی یا تخفیفی در این بازه ثبت نشده است.</td></tr>')+'</tbody></table></div>'}
+function renderReceipts(){const h=receiptHost();if(!h)return;const previous=h.querySelector('.pb2186TableWrap'),top=previous?.scrollTop||0,left=previous?.scrollLeft||0;writeStable(h,receiptMarkup(receiptRows)+(receiptMore?'<button type="button" id="pb2186More">نمایش موارد بیشتر</button>':''));const next=h.querySelector('.pb2186TableWrap');if(next&&next!==previous){next.scrollTop=top;next.scrollLeft=left}}
 async function loadReceipts(append=false,background=false){
  const h=receiptHost(),sel=q('#pb1442PaymentCustomer');if(!h||!sel||!active())return;
- const query=new URLSearchParams({photographerId:sel.value,from:receiptRange.from,to:receiptRange.to});
+ const query=new URLSearchParams({photographerId:sel.value,from:receiptRange.from,to:receiptRange.to,sort:pb2214ReceiptSort.key,sortDir:pb2214ReceiptSort.dir});
  const key=query.toString();if(append&&key!==receiptKey)return;
  if(background&&receiptPending?.key===key)return receiptPending.promise;
  const token=++receiptToken,owner=shopKey,keep=!append&&receiptKey===key&&!!h.querySelector('table');
@@ -221,7 +224,7 @@ function openEntry(kind){
 let shopKey='';
 function mount(){
  scheduled=false;const nextShop=active()?String(data.shop.id||''):'';
- if(nextShop!==shopKey){shopKey=nextShop;++receiptToken;++ledgerToken;receiptRows=[];receiptKey='';receiptMore=false;receiptPending=null;ledgerCache=null;ledgerKey='';ledgerPending=null;was='';lastData=null;lastFinanceSignature='';if(receiptHost())receiptHost().innerHTML='';if(q('#pb2186Statement'))q('#pb2186Statement').innerHTML='';if(q('#pb1442PaymentCustomer'))q('#pb1442PaymentCustomer').value='';if(q('#accountingLedgerPhotographer'))q('#accountingLedgerPhotographer').value='';all('.pb2186EntryDialog').forEach(d=>d.close());q('#pb2186PrintFrame')?.remove()}
+ if(nextShop!==shopKey){pb2214ReceiptSort={key:'day',dir:'desc'};shopKey=nextShop;++receiptToken;++ledgerToken;receiptRows=[];receiptKey='';receiptMore=false;receiptPending=null;ledgerCache=null;ledgerKey='';ledgerPending=null;was='';lastData=null;lastFinanceSignature='';if(receiptHost())receiptHost().innerHTML='';if(q('#pb2186Statement'))q('#pb2186Statement').innerHTML='';if(q('#pb1442PaymentCustomer'))q('#pb1442PaymentCustomer').value='';if(q('#accountingLedgerPhotographer'))q('#accountingLedgerPhotographer').value='';all('.pb2186EntryDialog').forEach(d=>d.close());q('#pb2186PrintFrame')?.remove()}
  if(!active()){if(document.body.classList.contains('pb2186Equipment'))document.body.classList.remove('pb2186Equipment');was='';return}
  const bar=q('#pb1442StoreBar'),payments=q('#accounting [data-pb842-pane="payments"]'),ledger=q('#accounting [data-pb842-pane="ledger"]');if(!bar||!payments||!ledger)return;
  if(!document.body.classList.contains('pb2186Equipment'))document.body.classList.add('pb2186Equipment');
@@ -263,6 +266,12 @@ function mount(){
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(mount)}}
 document.addEventListener('click',async e=>{
  if(!active()||shopKey!==String(data.shop.id||''))return;const b=e.target.closest('button');if(!b)return;
+ if(b.matches('[data-pb2214-receipt-sort]')){
+  const key=b.dataset.pb2214ReceiptSort;if(!Object.hasOwn(pb2214ReceiptSortKeys,key))return;
+  const oldWrap=receiptHost()?.querySelector('.pb2186TableWrap'),left=oldWrap?.scrollLeft||0;
+  pb2214ReceiptSort={key,dir:pb2214ReceiptSort.key===key&&pb2214ReceiptSort.dir==='asc'?'desc':'asc'};
+  void loadReceipts().then(()=>{const wrap=receiptHost()?.querySelector('.pb2186TableWrap');if(wrap){wrap.scrollLeft=left;wrap.querySelector('[data-pb2214-receipt-sort="'+key+'"]')?.focus({preventScroll:true})}});return;
+ }
  if(b.matches('[data-r2186-range]')){selectRange(b.closest('[data-pb1442-mode]').dataset.pb1442Mode,b.dataset.r2186Range);return}
  if(b.id==='pb2186Payment'||b.id==='pb2186Discount'){openEntry(b.id==='pb2186Discount'?'discount':'payment');return}
  if(b.id==='pb2186More'||b.id==='pb2186Retry'){void loadReceipts(b.id==='pb2186More');return}

@@ -1,0 +1,31 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{chromium}=require('playwright');
+const read=p=>fs.readFileSync(p,'utf8');
+test('R2214 invoices and receipts keep column centers and sticky headings at narrow and wide viewport',async()=>{
+ const portal=read('dist/api/equipment-rental-portal.html'),css=portal.match(/<style id="pb2214FinanceLayout">([\s\S]*?)<\/style>/)[1];
+ const previous=portal.match(/<style id="pb2213StoreLayout">([\s\S]*?)<\/style>/)[1];
+ const invoiceContext=vm.createContext({window:{},data:{shop:{business_category:'equipment_rental'}},document:{readyState:'loading',addEventListener(){}},dateFa:v=>v});
+ vm.runInContext(read('dist/web/photobridge-r2180-equipment-invoice.js'),invoiceContext);
+ const invoices=invoiceContext.window.pb2180;
+ const invoiceRows=Array.from({length:25},(_,i)=>invoices.row({id:String(i),invoice_number:String(i),manual_invoice:true,photographer_name:'عکاس نمونه',issued_at:'2026-12-06',total_amount:123456789,invoice_paid_amount:1234567,invoice_discount_amount:111},''));
+ const receiptContext=vm.createContext({window:{},document:{readyState:'loading',addEventListener(){}},isoToJalaliInput:v=>v});
+ vm.runInContext(read('dist/web/photobridge-r2186-equipment-finance.js'),receiptContext);
+ const receipts=receiptContext.window.pb2186.receiptMarkup(Array.from({length:25},(_,i)=>({id:String(i),photographer_name:'عکاس نمونه',receipt_day:'2026-12-06',entry_type:'payment',payment_method:'cash',amount:123456789})));
+ const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.setContent('<html dir="rtl" class="pb1824CameraScroll"><body class="rentalAppReady pb2180EquipmentFinance pb2181InvoicesActive pb2186Equipment pb1442StoreFinance"><div id="app"><section id="accounting"><div data-pb842-pane="invoices"><div id="pb855FinanceInvoices" style="--pb2214-list-height:200px">'+invoices.invoiceHeader()+invoiceRows.join('')+'</div></div><div id="pb2186Receipts">'+receipts+'</div></section></div></body></html>');
+  for(const style of [read('dist/web/photobridge-r2180-equipment-invoice.css'),read('dist/web/photobridge-r2186-equipment-finance.css'),read('scripts/r2197-store-ui.css'),previous,css])await page.addStyleTag({content:style});
+  const result=await page.evaluate(()=>{
+   const inv=document.querySelector('#pb855FinanceInvoices'),head=inv.querySelector('.pb2213InvoiceHead'),row=inv.querySelector('.pb2180InvoiceRow'),wrap=document.querySelector('#pb2186Receipts>.pb2186TableWrap'),th=wrap.querySelector('th'),td=wrap.querySelector('td');
+   wrap.style.setProperty('--pb2214-list-height','200px');
+   const center=e=>{const r=e.getBoundingClientRect();return (r.left+r.right)/2};
+   const gaps=[...head.children].map((e,i)=>Math.abs(center(e)-center(row.children[i])));
+   const invoiceBefore=head.getBoundingClientRect().top,receiptBefore=th.getBoundingClientRect().top;
+   inv.scrollTop=150;wrap.scrollTop=150;
+   return {gaps,invoiceScroll:inv.scrollTop,receiptScroll:wrap.scrollTop,invoiceDelta:Math.abs(head.getBoundingClientRect().top-invoiceBefore),receiptDelta:Math.abs(th.getBoundingClientRect().top-receiptBefore),receiptColumnDelta:Math.abs(center(th)-center(td))};
+  });
+  assert(result.gaps.every(g=>g<1.5),JSON.stringify(result));assert(result.invoiceScroll>0&&result.receiptScroll>0,JSON.stringify(result));assert(result.invoiceDelta<1.5&&result.receiptDelta<1.5,JSON.stringify(result));assert(result.receiptColumnDelta<1.5,JSON.stringify(result));
+  await page.close();
+ }}finally{await browser.close()}
+});

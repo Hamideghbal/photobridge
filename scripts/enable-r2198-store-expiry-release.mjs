@@ -12,6 +12,8 @@ export function patchServer(s,route){
  let part=s.slice(a,b);
  part=once(part,'const managed=await storeDesktopReleaseSetting().catch(()=>null);','res.setHeader("Cache-Control","private, no-store");const managed=await storeDesktopReleaseSetting();');
  part=once(part,'if(managed?.objectKey&&storageConfigured){try{','if(managed?.objectKey){if(!storageConfigured)return sendJson(res,503,{error:"release_storage_unavailable"});try{');
+ // FIX5 Win10/11: read-only signed manifest metadata for the existing manual release; never enable automatic installation.
+ part=once(part,"source:'admin-upload',name:managed.name||null","source:'admin-upload',manualOnly:true,releaseTrack:'shared-manual',verifiedManifest:managed.verifiedManifest||null,name:managed.name||null");
  part=once(part,'}catch{}}const file=','}catch{return sendJson(res,503,{error:"release_download_unavailable"});}}const file=');
  // R2199: retain the checksum-verified first-party ZIP strictly as the no-managed-release fallback.
  part=once(part,"const file='PhotoBridge-Store-R60-Setup-1.0.0-x64.exe'","const file='PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip'");

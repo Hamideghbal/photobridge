@@ -1791,3 +1791,6 @@ runR1314(process.execPath,['--test','scripts/test-r2215-store-finance-invite.mjs
 // R2216: final viewport finance theme and confirmed Store SMS resend.
 await deployStep('./enable-r2216-store-sms-finance-theme.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2216-store-sms-finance-theme.mjs'],{stdio:'inherit'});
+
+// Integrate the browser marketer workspace after the existing header transforms.
+await deployStep('./enable-r2221-lab-marketer-workspace.mjs');

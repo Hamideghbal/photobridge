@@ -1,0 +1,38 @@
+[data-marketer-workspace] [hidden], [data-marketer-toolbar][hidden], [data-marketer-toolbar] [hidden] { display: none !important; }
+[data-marketer-workspace] { margin-inline: auto; width: 100%; color: inherit; }
+[data-marketer-workspace] > [role="status"]:empty { display: none; }
+[data-marketer-workspace] .section-header, [data-marketer-workspace] .actions,
+[data-marketer-toolbar] { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; }
+[data-marketer-workspace] .section-header { justify-content: space-between; margin-block-end: 1rem; }
+[data-marketer-workspace] .section-header h2 { margin: 0; font-size: 1.05rem; }
+[data-marketer-workspace] .section-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: 1rem; }
+[data-marketer-workspace] .section-nav[hidden] { display: none; }
+[data-marketer-workspace] button, [data-marketer-workspace] input, [data-marketer-workspace] select,
+[data-marketer-workspace] textarea, [data-marketer-toolbar] button, [data-marketer-toolbar] select { font: inherit; }
+[data-marketer-workspace] button, [data-marketer-toolbar] button {
+  padding: .5rem .85rem; border: 1px solid #dbe5f1; background: #edf4ff; color: #234d89;
+  border-radius: .6rem; cursor: pointer;
+}
+[data-marketer-workspace] button.active, [data-marketer-workspace] form button:not(.secondary) {
+  background: #315efb; color: white; border-color: #315efb;
+}
+[data-marketer-workspace] button:disabled, [data-marketer-toolbar] button:disabled { opacity: .5; cursor: default; }
+[data-marketer-workspace] button.danger { color: #9c2635; background: #fff3f4; }
+[data-marketer-workspace] form, [data-marketer-workspace] form label { display: grid; gap: .6rem; }
+[data-marketer-workspace] form label.pickup-toggle, [data-marketer-toolbar] label { display: flex; align-items: center; gap: .55rem; }
+[data-marketer-workspace] .form-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); gap: .7rem; }
+[data-marketer-workspace] dialog { width: min(94vw,34rem); border: 1px solid #dae5ef; border-radius: 1rem; padding: 1.25rem; }
+[data-marketer-workspace] dialog::backdrop { background: rgb(18 36 57 / .45); }
+[data-marketer-workspace] .scroll { overflow-x: auto; border: 1px solid #dae5ef; border-radius: .75rem; }
+[data-marketer-workspace] table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+[data-marketer-workspace] th, [data-marketer-workspace] td { text-align: start; padding: .65rem .8rem; border-bottom: 1px solid #e8eef5; }
+[data-marketer-workspace] th { background: #edf3fa; }
+[data-marketer-workspace] .totals { display: flex; flex-wrap: wrap; gap: .6rem; }
+[data-marketer-workspace] .totals div { flex: 1 1 9rem; background: #edf4ff; border-radius: .65rem; padding: .65rem .9rem; }
+[data-marketer-workspace] dd { margin: 0; font-weight: 750; }
+[data-marketer-workspace] nav:not(.section-nav) { display: flex; gap: .5rem; align-items: center; margin-block-start: .65rem; }
+.pb1372ThirdHeader [data-marketer-toolbar] { flex: 1; padding-inline: .5rem; }
+[data-marketer-toolbar] select { max-width: min(50vw,24rem); }
+@media (min-width:821px) and (hover:hover) and (pointer:fine) {
+  .labRoleWorkspace[data-marketer-open] .pb1148HasSecondary [data-marketer-secondary] { display: none !important; }
+}

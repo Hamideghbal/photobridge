@@ -1,0 +1,586 @@
+export function mountMarketers(scope, { portal = false, embedded = false, signal } = {}) {
+    const root = portal ? '/api/lab/marketer-portal' : '/api/lab/marketers';
+    const elements = new Map([...scope.querySelectorAll('[id]')].map(node => [node.id, node]));
+    const byId = id => elements.get(id);
+    const requestedView = () => embedded ? location.hash.split('/')[1] : location.hash.slice(1);
+    const changeView = name => { location.hash = (embedded ? 'marketers/' : '') + name; };
+    const on = (event, callback) => addEventListener(event, callback, { signal });
+    const number = new Intl.NumberFormat('fa-IR');
+    const date = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran' });
+    const dateInput = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', dateStyle: 'short' });
+    const money = value => number.format(BigInt(value)) + ' تومان';
+    const digits = value => value.replace(/[۰-۹٠-٩]/g, digit => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
+    const methods = { transfer: 'انتقال بانکی', cash: 'نقدی', card: 'کارتخوان', cheque: 'چک', other: 'سایر' };
+    const messages = {
+        not_found: 'بخش بازاریاب برای این لابراتوار در دسترس نیست.',
+        marketer_login_required: 'با شماره موبایل و رمز حساب بازاریابی وارد شوید.',
+        invalid_credentials: 'شناسه لابراتوار، شماره یا رمز ورود معتبر نیست. اگر چند بار تلاش کرده‌اید، کمی بعد دوباره امتحان کنید.',
+        invalid_password: 'رمز ورود باید بین ۱۰ تا ۱۲۸ نویسه باشد.',
+        pickup_unavailable: 'این سفارش برای دریافت توسط بازاریاب آماده نیست.',
+        invite_invalid: 'این پیوند قبلاً استفاده یا لغو شده است. با رمز حسابتان وارد شوید یا از لابراتوار دعوت‌نامه تازه بخواهید.',
+        invite_cooldown: 'برای ارسال مجدد یک دقیقه صبر کنید.',
+        invite_sms_failed: 'ارسال پیامک انجام نشد. دوباره تلاش کنید.',
+        service_wallet_insufficient: 'موجودی کیف پول خدمات برای ارسال پیامک کافی نیست.',
+        sms_not_configured: 'سامانه پیامک تنظیم نشده است.',
+        service_disabled: 'سرویس ارسال پیامک غیرفعال است.',
+        duplicate_mobile: 'بازاریابی با این شماره موبایل ثبت شده است.',
+        invalid_profile: 'نام و شماره موبایل معتبر وارد کنید.',
+        invalid_national_id: 'کد ملی معتبر ده‌رقمی وارد کنید.',
+        invalid_assignment: 'یک عکاس و درصدی از صفر تا صد انتخاب کنید.',
+        assignment_changed: 'انتساب عکاس تغییر کرده است. فهرست را دوباره بررسی کنید.',
+        invalid_payment: 'مبلغ مثبت، تاریخ معتبر و روش پرداخت را وارد کنید.',
+        payment_already_recorded: 'واریزی قبلاً ثبت شده است. صورت‌حساب را بررسی کنید.'
+    };
+    const status = byId('status');
+    const account = byId('account');
+    let data;
+    let selected;
+    let view = '';
+    let profileId;
+    let editingAssignment;
+    let editAccount;
+    let paymentAccount;
+    let paymentAttempt;
+    let page = 1;
+    let paymentPage = 1;
+    let statementRequest = 0;
+    let ordersPage = 1;
+    let ordersRequest = 0;
+
+    async function api(path = '', method = 'GET', body) {
+        let response;
+        try {
+            response = await fetch(root + path, {
+                method,
+                cache: 'no-store',
+                signal: AbortSignal.timeout(15000),
+                headers: body ? { 'Content-Type': 'application/json' } : undefined,
+                body: body ? JSON.stringify(body) : undefined
+            });
+        } catch (error) {
+            if (error.name === 'TimeoutError') throw new Error('پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.');
+            throw new Error('ارتباط برقرار نشد. دوباره تلاش کنید.');
+        }
+        if (!response.ok) {
+            const result = await response.json().catch(() => ({}));
+            throw Object.assign(new Error(messages[result.error] || 'عملیات انجام نشد. دوباره تلاش کنید.'), { status: response.status });
+        }
+        return response.json();
+    }
+
+    function action(label, callback, style = 'secondary') {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = style;
+        button.textContent = label;
+        button.onclick = () => callback(button);
+        return button;
+    }
+
+    function actions(...buttons) {
+        const container = document.createElement('div');
+        container.className = 'actions';
+        container.append(...buttons);
+        return container;
+    }
+
+    function renderRows(id, rows, colspan, empty) {
+        const table = byId(id);
+        table.replaceChildren();
+        if (!rows.length) {
+            const cell = table.insertRow().insertCell();
+            cell.colSpan = colspan;
+            cell.textContent = empty;
+            return;
+        }
+        for (const { values, id: rowId } of rows) {
+            const row = table.insertRow();
+            if (rowId === selected && rowId) row.setAttribute('aria-current', 'true');
+            values.forEach((value, index) => {
+                const cell = row.insertCell();
+                if (value instanceof HTMLElement) cell.append(value);
+                else cell.textContent = value ?? '—';
+                if ((id === 'directory' && index === 3) || (id === 'payment-rows' && index === 4)) cell.className = 'multiline';
+            });
+        }
+    }
+
+    function directory() {
+        const search = digits(byId('search').value.trim()).toLocaleLowerCase('fa');
+        const counts = new Map();
+        for (const row of data.assignments) counts.set(row.marketer_id, (counts.get(row.marketer_id) ?? 0) + 1);
+        const matches = data.marketers.filter(row => [row.name,row.mobile,row.national_id]
+            .some(value => value?.toLocaleLowerCase('fa').includes(search)));
+        renderRows('directory', matches.map(row => ({ id: row.id, values: [
+            row.name, row.mobile, row.national_id, row.address || '—', number.format(counts.get(row.id) ?? 0),
+            money(row.total), money(row.paid), money(row.balance),
+            actions(action('حساب معین', () => {
+                selectMarketer(row.id);
+                changeView('statement');
+            }), action('عکاس‌ها', () => {
+                selectMarketer(row.id);
+                assignments();
+                byId('assignment-heading').focus();
+            }), action('ویرایش', () => openProfile(row)))
+        ] })), 9, search ? 'بازاریابی با این مشخصات پیدا نشد.' : 'هنوز بازاریابی ثبت نشده است.');
+    }
+
+    function showDialog(id) {
+        const dialog = byId(id);
+        dialog.querySelector('.form-status').textContent = '';
+        dialog.showModal();
+    }
+
+    function openProfile(row) {
+        profileId = row?.id;
+        const form = byId('profile-form');
+        form.reset();
+        byId('profile-title').textContent = row ? 'ویرایش مشخصات بازاریاب' : 'افزودن بازاریاب';
+        form.elements.fullName.value = row?.name ?? '';
+        form.elements.mobile.value = row?.mobile ?? '';
+        form.elements.nationalId.value = row?.national_id ?? '';
+        form.elements.address.value = row?.address ?? '';
+        form.elements.notes.value = row?.notes ?? '';
+        showDialog('profile-dialog');
+    }
+
+    function openAssignment(row) {
+        const form = byId('assignment-form');
+        form.reset();
+        editingAssignment = row;
+        editAccount = selected;
+        byId('assignment-title').textContent = row ? 'تغییر درصد پورسانت' : 'اتصال عکاس';
+        const linked = new Set(data.assignments.map(item => item.photographer_id));
+        const options = row ? [{ id: row.photographer_id, name: row.name, mobile: row.mobile }]
+            : data.photographers.filter(item => !linked.has(item.id));
+        form.elements.photographer.replaceChildren(...options.map(item => new Option(
+            [item.name || 'عکاس', item.mobile].filter(Boolean).join(' · '), item.id
+        )));
+        form.elements.photographer.disabled = Boolean(row);
+        form.elements.rate.value = row?.rate ?? '';
+        form.elements.pickup.checked = row?.handles_pickup === true;
+        showDialog('assignment-dialog');
+    }
+
+    function openPayment() {
+        paymentAccount = selected;
+        const form = byId('payment-form');
+        form.reset();
+        form.elements.paidOn.value = dateInput.format(new Date());
+        if (paymentAttempt?.account === selected) {
+            for (const field of ['amount','paidOn','method','reference','note']) {
+                form.elements[field].value = paymentAttempt.payload[field];
+            }
+        }
+        showDialog('payment-dialog');
+    }
+
+    function assignments() {
+        const panel = byId('assignment-panel');
+        panel.hidden = !selected;
+        if (!selected) return;
+        byId('assignment-heading').textContent = 'عکاس‌های متصل به ' + data.marketers.find(row => row.id === selected).name;
+        const linked = new Set(data.assignments.map(item => item.photographer_id));
+        byId('add-assignment').disabled = !data.photographers.some(item => !linked.has(item.id));
+        renderRows('assignments', data.assignments.filter(row => row.marketer_id === selected).map(row => ({ values: [
+            row.name || 'عکاس', row.mobile, number.format(row.rate) + '٪', row.handles_pickup ? 'با بازاریاب' : '—',
+            actions(action('تغییر درصد', () => openAssignment(row)), action('قطع اتصال', button => disconnect(row, button), 'danger'))
+        ] })), 5, 'عکاسی به این بازاریاب متصل نیست.');
+    }
+
+    function pagination(id, current, count) {
+        const nav = byId(id);
+        nav.hidden = count <= 50;
+        nav.querySelector('span').textContent = number.format(current);
+        nav.querySelector('[data-step="-1"]').disabled = current <= 1;
+        nav.querySelector('[data-step="1"]').disabled = current * 50 >= count;
+    }
+
+    async function statement() {
+        const request = ++statementRequest;
+        const path = portal ? '/statement' : '/' + selected + '/statement';
+        const result = await api(path + '?page=' + page + '&paymentPage=' + paymentPage);
+        if (request !== statementRequest) return;
+        for (const field of ['total','paid','balance']) byId(field).textContent = money(result[field]);
+        renderRows('lines', result.lines.map(line => ({ values: [
+            number.format(BigInt(line.number)), line.source === 'manual_invoice' ? 'دستی' : 'سفارش',
+            date.format(new Date(line.issued_at)), line.photographer, number.format(line.rate) + '٪',
+            money(line.invoice_total), money(line.commission)
+        ] })), 7, 'پورسانتی برای این بازاریاب ثبت نشده است.');
+        renderRows('payment-rows', result.payments.map(line => ({ values: [
+            date.format(new Date(line.paid_on + 'T12:00:00Z')), money(line.amount),
+            methods[line.method], line.reference || '—', ...(portal ? [] : [line.note || '—'])
+        ] })), portal ? 4 : 5, 'واریزی ثبت نشده است.');
+        pagination('invoice-pager', page, result.count);
+        pagination('payment-pager', paymentPage, result.payment_count);
+        account.hidden = false;
+    }
+
+    function selectMarketer(id) {
+        if (selected === id) return;
+        selected = id;
+        page = paymentPage = 1;
+        byId('account-selector').value = id || '';
+        directory();
+    }
+
+    async function openAccount() {
+        const id = selected;
+        ++statementRequest;
+        account.hidden = true;
+        byId('add-payment').disabled = !id;
+        if (!id) {
+            status.textContent = data.marketers.length ? 'یک بازاریاب را انتخاب کنید.' : 'ابتدا یک بازاریاب اضافه کنید.';
+            return;
+        }
+        status.textContent = 'در حال دریافت اطلاعات…';
+        byId('account-title').textContent = 'حساب ' + data.marketers.find(row => row.id === id).name;
+        try {
+            await statement();
+            if (selected === id && (view === 'statement' || view === 'payments')) status.textContent = '';
+        } catch (error) {
+            if (selected === id && (view === 'statement' || view === 'payments')) status.textContent = error.message;
+        }
+    }
+
+    function showView() {
+        const requested = requestedView();
+        view = ['statement','payments','invitations','orders'].includes(requested) ? requested : 'management';
+        for (const item of byId('marketer-nav').querySelectorAll('[data-view]')) {
+            const active = item.dataset.view === view;
+            item.classList.toggle('active', active);
+            item.setAttribute('aria-selected', String(active));
+            if (active) item.setAttribute('aria-current', 'page');
+            else item.removeAttribute('aria-current');
+        }
+        const management = view === 'management';
+        const invitationView = view === 'invitations';
+        byId('invitations-view').hidden = !invitationView;
+        byId('management-view').hidden = !management;
+        const accountView = view === 'statement' || view === 'payments';
+        byId('orders-view').hidden = view !== 'orders';
+        byId('account-toolbar').hidden = !accountView;
+        if (embedded) {
+            scope.dataset.marketerView = view;
+            byId('account-toolbar-home').dataset.marketerTools = accountView ? 'active' : '';
+        }
+        byId('add-payment').hidden = view !== 'payments';
+        byId('statement-view').hidden = view !== 'statement';
+        byId('payments-view').hidden = view !== 'payments';
+        if (!accountView) {
+            ++statementRequest;
+            account.hidden = true;
+            status.textContent = '';
+            if (management) assignments();
+            else if (invitationView) invitations();
+            else void loadOrders();
+        } else {
+            void openAccount();
+        }
+    }
+
+    async function refresh(message) {
+        try {
+            data = await api();
+            byId('retry-load').hidden = true;
+            const select = byId('account-selector');
+            select.replaceChildren(new Option('انتخاب بازاریاب', ''), ...data.marketers.map(row => new Option(row.name, row.id)));
+            if (!data.marketers.some(row => row.id === selected)) selected = '';
+            select.value = selected;
+            directory();
+            byId('workspace').hidden = false;
+            byId('new-profile').disabled = false;
+            if (!view) showView();
+            else if (view === 'management') {
+                assignments();
+                status.textContent = message;
+            } else if (view === 'invitations') {
+                invitations();
+                status.textContent = message;
+            } else if (view === 'orders') {
+                await loadOrders();
+            } else {
+                await openAccount();
+                if (message && !account.hidden) status.textContent = message;
+            }
+        } catch (error) {
+            byId('retry-load').hidden = false;
+            status.textContent = [message, error.message].filter(Boolean).join(' ');
+        }
+    }
+
+    async function disconnect(row, button) {
+        if (!confirm('اتصال «' + (row.name || 'عکاس') + '» قطع شود؟')) return;
+        button.disabled = true;
+        try {
+            await api('/assignments/' + row.photographer_id, 'PUT', { marketerId: null, expectedMarketerId: row.marketer_id });
+            await refresh('اتصال عکاس قطع شد.');
+        } catch (error) {
+            await refresh(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function bindForm(id, save, message) {
+        const form = byId(id);
+        const dialog = form.closest('dialog');
+        const feedback = form.querySelector('.form-status');
+        const close = form.querySelector('[data-close]');
+        close.onclick = () => dialog.close();
+        dialog.addEventListener('cancel', event => {
+            if (close.disabled) event.preventDefault();
+        });
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (close.disabled) return;
+            const button = event.submitter || form.querySelector('button');
+            const fields = Object.fromEntries(new FormData(form));
+            close.disabled = button.disabled = true;
+            feedback.textContent = '';
+            try {
+                await save(fields);
+                dialog.close();
+                await refresh(message);
+            } catch (error) {
+                feedback.textContent = error.message;
+            } finally {
+                close.disabled = button.disabled = false;
+            }
+        };
+    }
+
+    for (const id of ['invoice-pager','payment-pager']) {
+        byId(id).onclick = async event => {
+            const step = Number(event.target.dataset.step);
+            if (!step) return;
+            if (id === 'invoice-pager') page += step;
+            else paymentPage += step;
+            try { await statement(); }
+            catch (error) {
+                if (id === 'invoice-pager') page -= step;
+                else paymentPage -= step;
+                status.textContent = error.message;
+            }
+        };
+    }
+
+    function invitations() {
+        const labels = { none: 'بدون دسترسی', invited: 'دعوت‌نامه در انتظار پذیرش', connected: 'دسترسی فعال' };
+        async function change(row, button, method) {
+            const revoke = method === 'DELETE';
+            if (!confirm(revoke ? `دسترسی «${row.name}» و دعوت‌نامه فعال او لغو شود؟` :
+                `دعوت‌نامه به شماره ${row.mobile} پیامک شود؟`)) return;
+            button.disabled = true;
+            try {
+                await api('/' + row.id + '/invitation', method);
+                await refresh(revoke ? 'دسترسی لغو شد.' : 'دعوت‌نامه پیامک شد.');
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+        renderRows('invitations', data.marketers.map(row => ({ values: [
+            row.name, row.mobile, labels[row.access_status],
+            actions(action(row.access_status === 'none' ? 'ارسال دعوت‌نامه' : 'ارسال دعوت‌نامه تازه',
+                button => change(row, button, 'POST')),
+            ...(row.access_status === 'none' ? [] : [action('لغو دسترسی', button => change(row, button, 'DELETE'), 'danger')]))
+        ] })), 4, 'ابتدا بازاریاب را در بخش مدیریت اضافه کنید.');
+    }
+
+    async function showPortalView() {
+        const requested = requestedView();
+        view = ['payments', 'photographers', 'profile', 'orders'].includes(requested) ? requested : 'statement';
+        for (const link of byId('marketer-nav').querySelectorAll('a')) {
+            if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+        byId('portal-photographers').hidden = view !== 'photographers';
+        byId('portal-profile').hidden = view !== 'profile';
+        byId('orders-view').hidden = view !== 'orders';
+        byId('statement-view').hidden = view !== 'statement';
+        byId('payments-view').hidden = view !== 'payments';
+        account.hidden = true;
+        ++statementRequest;
+        const request = statementRequest;
+        status.textContent = '';
+        if (view === 'orders') {
+            await loadOrders();
+            return;
+        }
+        if (!['statement', 'payments'].includes(view)) return;
+        try {
+            status.textContent = 'در حال دریافت اطلاعات…';
+            await statement();
+            if (statementRequest === request + 1) status.textContent = '';
+        } catch (error) {
+            if (statementRequest === request + 1) status.textContent = error.message;
+        }
+    }
+
+    async function openPortal() {
+        const result = await api();
+        byId('portal-lab').textContent = result.labName;
+        byId('portal-signin').hidden = true;
+        if (result.slug) localStorage.setItem('pb-marketer-lab', result.slug);
+        for (const field of ['name', 'mobile', 'address']) {
+            byId('portal-' + field).textContent = result.profile[field] || '—';
+        }
+        renderRows('portal-photographer-rows', result.photographers.map(row => ({ values: [
+            row.name || 'عکاس', row.mobile, number.format(row.rate) + '٪'
+        ] })), 3, 'عکاسی به حساب شما متصل نیست.');
+        byId('workspace').hidden = false;
+        byId('portal-logout').hidden = false;
+        on('hashchange', showPortalView);
+        void updatePickupNotice();
+        const poll = setInterval(() => {
+            if (!document.hidden) {
+                void updatePickupNotice();
+                if (view === 'orders' && ordersPage === 1) void loadOrders();
+            }
+        }, 45000);
+        on('pagehide', () => clearInterval(poll));
+        await showPortalView();
+    }
+
+    async function updatePickupNotice() {
+        try {
+            const result = await api('/orders');
+            const pending = result.orders.filter(order => order.status === 'ready' && order.requested_at);
+            const notice = byId('pickup-notice');
+            notice.hidden = !pending.length;
+            notice.textContent = pending.length ? 'لابراتوار برای سفارش‌های آماده، درخواست دریافت چاپ ثبت کرده است.' : '';
+        } catch { /* The selected view handles session and connectivity errors. */ }
+    }
+
+    const orderLabels = { sent: 'ارسال شده', received: 'دریافت فایل', downloaded: 'دانلود شده',
+        printing: 'در حال چاپ', reviewing: 'در حال بررسی', ready_print: 'آماده چاپ',
+        printed: 'چاپ شده', ready: 'آماده دریافت', completed: 'تحویل‌شده' };
+
+    async function loadOrders() {
+        const request = ++ordersRequest;
+        try {
+            const result = await api('/orders?page=' + ordersPage);
+            if (request !== ordersRequest || view !== 'orders') return;
+            renderRows('order-rows', result.orders.map(order => ({ values: [
+                number.format(BigInt(order.number)), order.photographer, orderLabels[order.status],
+                date.format(new Date(order.updated_at)), order.requested_at ? 'درخواست دریافت ثبت شد' : '—',
+                ...(portal ? [] : [order.status === 'ready' && !order.sms_sent
+                    ? action(order.requested_at ? 'ارسال دوباره پیامک' : 'اعلام دریافت به بازاریاب', async button => {
+                        if (!confirm('درخواست دریافت در پنل بازاریاب ثبت و برای او پیامک ارسال شود؟ هزینه پیامک از کیف پول خدمات کسر می‌شود.')) return;
+                        button.disabled = true;
+                        try {
+                            const result = await api('/orders/' + order.id + '/pickup', 'POST');
+                            await loadOrders();
+                            status.textContent = result.smsSent ? 'درخواست دریافت ثبت و پیامک شد.' : 'درخواست در پنل بازاریاب ثبت شد. پیامک تأیید نشد و پس از دو دقیقه می‌توانید دوباره تلاش کنید.';
+                        } catch (error) {
+                            status.textContent = error.message;
+                            button.disabled = false;
+                        }
+                    }) : '—'])
+            ] })), portal ? 5 : 6, 'سفارشی برای پیگیری چاپ و تحویل وجود ندارد.');
+            const pager = byId('order-pager');
+            pager.hidden = ordersPage === 1 && !result.hasMore;
+            pager.querySelector('span').textContent = number.format(ordersPage);
+            pager.querySelector('[data-step="-1"]').disabled = ordersPage === 1;
+            pager.querySelector('[data-step="1"]').disabled = !result.hasMore;
+            status.textContent = '';
+        } catch (error) {
+            if (request === ordersRequest && view === 'orders') status.textContent = error.message;
+        }
+    }
+
+    function startPortal() {
+        const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+        const signin = byId('portal-signin');
+        const login = byId('portal-login');
+        login.elements.slug.value = localStorage.getItem('pb-marketer-lab') || new URLSearchParams(location.search).get('lab') || '';
+        async function submit(event, path, extra = {}) {
+            event.preventDefault();
+            const button = event.submitter;
+            button.disabled = true;
+            try {
+                await api(path, 'POST', { ...Object.fromEntries(new FormData(event.currentTarget)), ...extra });
+                byId('portal-invite').hidden = true;
+                await openPortal();
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+        login.onsubmit = event => submit(event, '/login');
+        byId('portal-existing').onclick = () => {
+            byId('portal-invite').hidden = true;
+            signin.hidden = false;
+            status.textContent = '';
+            login.elements.mobile.focus();
+        };
+        if (invite) {
+            history.replaceState(null, '', location.pathname + location.search);
+            status.textContent = '';
+            byId('portal-invite').hidden = false;
+            byId('portal-activation').onsubmit = event => submit(event, '/accept', { token: invite });
+        } else {
+            openPortal().catch(error => {
+                status.textContent = error.message;
+                signin.hidden = false;
+            });
+        }
+        byId('portal-logout').onclick = async () => {
+            try {
+                await api('/logout', 'POST');
+                location.replace(location.pathname);
+            } catch (error) {
+                status.textContent = error.message;
+            }
+        };
+    }
+
+    byId('refresh-orders').onclick = loadOrders;
+    byId('order-pager').onclick = event => {
+        const step = Number(event.target.dataset.step);
+        if (!step) return;
+        ordersPage += step;
+        void loadOrders();
+    };
+
+    if (portal) {
+        on('pageshow', event => { if (event.persisted) location.reload(); });
+        on('hashchange', () => {
+            if (new URLSearchParams(location.hash.slice(1)).has('invite')) location.reload();
+        });
+        startPortal();
+        return;
+    }
+
+    on('hashchange', () => { if (data && (!embedded || location.hash.startsWith('#marketers/'))) showView(); });
+    byId('retry-load').onclick = event => { event.preventDefault(); void refresh(''); };
+    byId('account-selector').onchange = event => {
+        selectMarketer(event.target.value);
+        void openAccount();
+    };
+    byId('new-profile').onclick = () => openProfile();
+    byId('add-assignment').onclick = () => openAssignment();
+    byId('add-payment').onclick = openPayment;
+    byId('search').oninput = directory;
+
+    bindForm('profile-form', fields => api(profileId ? '/' + profileId : '', profileId ? 'PUT' : 'POST',
+        { ...fields, name: fields.fullName }), 'مشخصات بازاریاب ذخیره شد.');
+    bindForm('assignment-form', fields => api('/assignments/' + (editingAssignment?.photographer_id ?? fields.photographer), 'PUT', {
+        marketerId: editAccount, rate: fields.rate, handlesPickup: fields.pickup === 'on', expectedMarketerId: editingAssignment?.marketer_id ?? null
+    }), 'انتساب و درصد پورسانت ذخیره شد.');
+    bindForm('payment-form', async fields => {
+        const matches = paymentAttempt?.account === paymentAccount &&
+            Object.keys(fields).every(key => fields[key] === paymentAttempt.payload[key]);
+        if (!matches) paymentAttempt = { account: paymentAccount, payload: { ...fields, id: crypto.randomUUID() } };
+        await api('/' + paymentAccount + '/payments', 'POST', paymentAttempt.payload);
+        paymentAttempt = null;
+        paymentPage = 1;
+    }, 'واریزی ثبت شد.');
+    refresh('');
+}
+
+if (document.body.hasAttribute('data-marketer-portal')) mountMarketers(document.body, { portal: true });
+if (document.body.hasAttribute('data-marketer-standalone')) mountMarketers(document.body);

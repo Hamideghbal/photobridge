@@ -26498,6 +26498,10 @@ async function bootstrap() {
             if (management && !await canUseLabMarketers(pool, await auth(req))) {
                 return sendJson(res, 404, { error: 'not_found' });
             }
+            if (management && url.searchParams.get('workspace') !== '1') {
+                res.writeHead(302, { Location: '/lab#marketers/management', 'Cache-Control': 'no-store' });
+                return res.end();
+            }
             const html = fs.readFileSync(path.join(DIST_ROOT, 'api', management ? 'lab-marketers.html' : 'lab-marketer-portal.html'));
             res.writeHead(200, {
                 'content-type': 'text/html; charset=utf-8',

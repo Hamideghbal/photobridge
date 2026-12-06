@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>پنل بازاریاب | PhotoBridge</title>
   <link rel="stylesheet" href="/lab-marketers-r2220.css">
-  <script defer src="/lab-marketers-r2220.js"></script>
+  <script type="module" src="/lab-marketers-r2221.js"></script>
 </head>
 <body data-marketer-portal>
 <main>
@@ -16,15 +16,29 @@
   <p id="status" role="status">در حال بررسی دسترسی…</p>
   <section id="portal-invite" hidden>
     <h2>دعوت‌نامه ورود به پنل بازاریاب</h2>
-    <p class="hint">با پذیرش دعوت‌نامه، پنل بازاریاب در این مرورگر باز می‌شود.</p>
-    <button id="portal-accept" type="button">پذیرش دعوت‌نامه و ورود</button>
+    <form id="portal-activation">
+      <label>رمز ورود <input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+      <button>ساخت حساب و ورود</button>
+      <button id="portal-existing" class="secondary" type="button">ورود به حساب موجود</button>
+    </form>
+  </section>
+  <section id="portal-signin" hidden>
+    <div class="section-header"><h2>ورود به حساب بازاریاب</h2></div>
+    <form id="portal-login">
+      <label>شناسه لابراتوار <input name="slug" dir="ltr" maxlength="150" required></label>
+      <label>موبایل <input name="mobile" type="tel" dir="ltr" autocomplete="username" required></label>
+      <label>رمز ورود <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <button>ورود</button>
+    </form>
   </section>
   <noscript><p>برای ورود، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
   <div id="workspace" hidden>
+    <p id="pickup-notice" class="pickup-notice" hidden></p>
     <nav id="marketer-nav" class="section-nav" aria-label="بخش‌های پنل بازاریاب">
       <a href="#statement" data-view="statement">حساب معین</a>
       <a href="#payments" data-view="payments">واریزی‌ها</a>
       <a href="#photographers" data-view="photographers">عکاس‌های من</a>
+      <a href="#orders" data-view="orders">چاپ و تحویل</a>
       <a href="#profile" data-view="profile">مشخصات من</a>
     </nav>
     <section id="portal-photographers" hidden>
@@ -43,6 +57,16 @@
         <div><dt>موبایل</dt><dd id="portal-mobile"></dd></div>
         <div><dt>نشانی</dt><dd id="portal-address"></dd></div>
       </dl>
+    </section>
+    <section id="orders-view" hidden>
+      <div class="section-header"><h2>چاپ و تحویل</h2><button id="refresh-orders" type="button" class="secondary">به‌روزرسانی</button></div>
+      <div class="scroll"><table>
+        <thead><tr><th>شماره سفارش</th><th>عکاس</th><th>وضعیت چاپ</th><th>آخرین تغییر</th><th>پیام لابراتوار</th></tr></thead>
+        <tbody id="order-rows"></tbody>
+      </table></div>
+      <nav id="order-pager" aria-label="صفحه‌های سفارش‌ها" hidden>
+        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+      </nav>
     </section>
     <section id="account" aria-labelledby="account-title" hidden>
       <div class="section-header">

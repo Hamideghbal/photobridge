@@ -9,7 +9,7 @@ test('R2222 manager toolbar has a single marketer picker, compact actions and de
  assert(!management.includes('فهرست بازاریاب‌ها'));
  assert(!management.includes('assignment-panel'));
  assert.match(html,/<dialog id="assignment-panel" aria-labelledby="assignment-heading">/);
- assert.match(html,/<select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب">/);
+ assert.match(html,/<select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب" hidden>/);
  assert(!html.includes('<label>انتخاب بازاریاب'));
  assert.match(html,/<button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی/);
  assert(!js.includes("action('حساب معین',"));
@@ -17,7 +17,9 @@ test('R2222 manager toolbar has a single marketer picker, compact actions and de
  for(const id of ['from-date','to-date','show-range','show-all','show-month','show-summary','show-details'])assert(html.includes('id="'+id+'"')&&js.includes("byId('"+id+"')"));
  assert.match(css,/min-height:34px;height:34px/);
  assert.match(js,/query.set\('from',appliedFrom\)/);
- assert.match(js,/byId\('statement-details'\).hidden=summary/);
+ assert.match(js,/row\.hidden = summary/);
+ assert.match(html,/id="marketer-picker-button"/);
+ assert.match(js,/detail\.dataset\.invoiceDetail/);
  assert.match(js,/byId\('statement-tools'\).hidden = view !== 'statement'/);
  new Function(js.replace(/^export function /m,'function '));
 });

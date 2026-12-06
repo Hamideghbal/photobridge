@@ -37,7 +37,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     let data;
     let selected;
     let assignmentMarketer;
-    let fromDay = '', toDay = '', appliedFrom = '', appliedTo = '', rangeKind = 'all', summary = false;
+    let fromDay = '', toDay = '', appliedFrom = '', appliedTo = '', rangeKind = 'all', summary = true;
     let calendar;
     let view = '';
     let profileId;
@@ -164,7 +164,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         for(const id of ['from-date','to-date','show-summary','show-details'])byId(id).disabled=!selected;
         byId('show-summary').setAttribute('aria-pressed',String(summary));
         byId('show-details').setAttribute('aria-pressed',String(!summary));
-        byId('statement-details').hidden=summary;
+        for (const row of byId('lines').querySelectorAll('[data-invoice-detail]')) row.hidden = summary;
     }
     function applyRange(from,to,kind) {
         if(!selected)return;
@@ -217,7 +217,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         form.reset();
         editingAssignment = row;
         editAccount = assignmentMarketer;
-        byId('assignment-title').textContent = row ? 'تغییر درصد پورسانت' : 'اتصال عکاس';
+        byId('assignment-title').textContent = row ? 'ویرایش پورسانت و تحویل چاپ' : 'اتصال عکاس';
         const linked = new Set(data.assignments.map(item => item.photographer_id));
         const options = row ? [{ id: row.photographer_id, name: row.name, mobile: row.mobile }]
             : data.photographers.filter(item => !linked.has(item.id));
@@ -251,8 +251,8 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         const linked = new Set(data.assignments.map(item => item.photographer_id));
         byId('add-assignment').disabled = !data.photographers.some(item => !linked.has(item.id));
         renderRows('assignments', data.assignments.filter(row => row.marketer_id === assignmentMarketer).map(row => ({ values: [
-            row.name || 'عکاس', row.mobile, number.format(row.rate) + '٪', row.handles_pickup ? 'با بازاریاب' : '—',
-            actions(action('تغییر درصد', () => openAssignment(row)), action('قطع اتصال', button => disconnect(row, button), 'danger'))
+            row.name || 'عکاس', row.mobile, number.format(row.rate) + '٪', row.handles_pickup ? 'با بازاریاب' : 'با عکاس / مستقیم',
+            actions(action('ویرایش', () => openAssignment(row)), action('قطع اتصال', button => disconnect(row, button), 'danger'))
         ] })), 5, 'عکاسی به این بازاریاب متصل نیست.');
     }
 
@@ -282,6 +282,42 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             date.format(new Date(line.issued_at)), line.photographer, number.format(line.rate) + '٪',
             money(line.invoice_total), money(line.commission)
         ] })), 7, 'پورسانتی برای این بازاریاب ثبت نشده است.');
+        if (!portal && result.lines.length) {
+            const rows = [...byId('lines').rows];
+            result.lines.forEach((line,index) => {
+                const detail = document.createElement('tr');
+                detail.dataset.invoiceDetail = '';
+                detail.hidden = summary;
+                const cell = detail.insertCell();
+                cell.colSpan = 7;
+                const box = document.createElement('div');
+                box.className = 'pb2223-invoice-items';
+                const title = document.createElement('strong');
+                title.textContent = 'جزئیات فاکتور';
+                box.append(title);
+                const items = Array.isArray(line.items) ? line.items : [];
+                if (!items.length) {
+                    const empty = document.createElement('span');
+                    empty.textContent = 'جزئیات این فاکتور ثبت نشده است.';
+                    box.append(empty);
+                } else {
+                    const grid = document.createElement('div');
+                    grid.className = 'pb2223-item-grid';
+                    for (const item of items) {
+                        const entry = document.createElement('div');
+                        const label = document.createElement('span');
+                        label.textContent = item.description || [item.sizeLabel,item.printTypeLabel || item.printType,item.name].filter(Boolean).join(' · ') || 'ردیف فاکتور';
+                        const quantity = document.createElement('b');
+                        quantity.textContent = item.quantity != null && Number.isFinite(Number(item.quantity)) ? 'تعداد: ' + number.format(Number(item.quantity)) : 'تعداد: —';
+                        entry.append(label,quantity);
+                        grid.append(entry);
+                    }
+                    box.append(grid);
+                }
+                cell.append(box);
+                rows[index].after(detail);
+            });
+        }
         renderRows('payment-rows', result.payments.map(line => ({ values: [
             date.format(new Date(line.paid_on + 'T12:00:00Z')), money(line.amount),
             methods[line.method], line.reference || '—', ...(portal ? [] : [line.note || '—'])
@@ -291,11 +327,36 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         account.hidden = false;
     }
 
+    function closePicker() {
+        if (portal) return;
+        byId('marketer-picker-menu').hidden = true;
+        byId('marketer-picker-button').setAttribute('aria-expanded','false');
+    }
+    function syncPicker() {
+        const picker = byId('marketer-picker-button');
+        const menu = byId('marketer-picker-menu');
+        picker.querySelector('span').textContent = data.marketers.find(row => row.id === selected)?.name || 'انتخاب بازاریاب';
+        menu.replaceChildren();
+        const choices = [{id:'',name:'انتخاب بازاریاب'}, ...data.marketers];
+        for (const row of choices) {
+            const option = action(row.name, () => {
+                selectMarketer(row.id);
+                closePicker();
+                picker.focus();
+                void openAccount();
+            });
+            option.className = 'pb2223-picker-option';
+            option.setAttribute('aria-pressed',String((selected || '') === row.id));
+            menu.append(option);
+        }
+    }
+
     function selectMarketer(id) {
         if (selected === id) return;
         selected = id;
         page = paymentPage = 1;
         byId('account-selector').value = id || '';
+        syncPicker();
         directory();
     }
 
@@ -345,6 +406,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         byId('payments-view').hidden = view !== 'payments';
         if (!management && byId('assignment-panel').open) byId('assignment-panel').close();
         closeCalendar();
+        closePicker();
         byId('statement-tools').hidden = view !== 'statement';
         updateRangeControls();
         if (!accountView) {
@@ -367,6 +429,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             select.replaceChildren(new Option('انتخاب بازاریاب', ''), ...data.marketers.map(row => new Option(row.name, row.id)));
             if (!data.marketers.some(row => row.id === selected)) selected = '';
             select.value = selected;
+            syncPicker();
             directory();
             byId('workspace').hidden = false;
             byId('new-profile').disabled = false;
@@ -642,6 +705,27 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         selectMarketer(event.target.value);
         void openAccount();
     };
+    byId('marketer-picker-button').onclick = () => {
+        const menu = byId('marketer-picker-menu');
+        if (!menu.hidden) { closePicker(); return; }
+        closeCalendar();
+        menu.hidden = false;
+        byId('marketer-picker-button').setAttribute('aria-expanded','true');
+        (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild)?.focus();
+    };
+    document.addEventListener('pointerdown', event => {
+        if (!byId('marketer-picker-menu').hidden && !byId('marketer-picker-button').parentElement.contains(event.target)) closePicker();
+    }, {signal});
+    document.addEventListener('keydown', event => {
+        const menu = byId('marketer-picker-menu');
+        if (menu.hidden) return;
+        if (event.key === 'Escape') { event.preventDefault(); closePicker(); byId('marketer-picker-button').focus(); }
+        if (['ArrowDown','ArrowUp','Home','End'].includes(event.key) && menu.contains(document.activeElement)) {
+            event.preventDefault();
+            const options = [...menu.querySelectorAll('button')], index = options.indexOf(document.activeElement);
+            options[event.key === 'Home' ? 0 : event.key === 'End' ? options.length-1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus();
+        }
+    }, {signal});
     byId('new-profile').onclick = () => openProfile();
     byId('add-assignment').onclick = () => openAssignment();
     byId('close-assignments').onclick = () => byId('assignment-panel').close();

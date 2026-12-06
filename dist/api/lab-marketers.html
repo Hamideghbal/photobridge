@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2222">
-  <script type="module" src="/lab-marketers-r2221.js?v=r2222"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2223">
+  <script type="module" src="/lab-marketers-r2221.js?v=r2223"></script>
 </head>
 <body data-marketer-standalone>
 <main>
@@ -56,14 +56,14 @@
       </nav>
     </section>
     <div id="account-toolbar-home"><div id="account-toolbar" class="actions toolbar" hidden>
-      <select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب"></select>
+      <div class="pb2223-picker-wrap"><select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب" hidden></select><button id="marketer-picker-button" class="pb2222-control pb2223-picker-button" type="button" aria-expanded="false" aria-controls="marketer-picker-menu"><span>انتخاب بازاریاب</span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m5 7 5 5 5-5"/></svg></button><div id="marketer-picker-menu" class="pb2223-picker-menu" role="group" aria-label="فهرست بازاریاب‌ها" hidden></div></div>
       <div id="statement-tools" class="pb2222-statement-tools" hidden>
         <div class="pb2222-date"><button id="from-date" type="button" class="pb2222-control" aria-expanded="false">از تاریخ</button></div>
         <div class="pb2222-date"><button id="to-date" type="button" class="pb2222-control" aria-expanded="false">تا تاریخ</button></div>
         <button id="show-range" class="pb2222-control" type="button">نمایش بازه</button>
         <button id="show-all" class="pb2222-control" type="button" aria-pressed="true">نمایش همه</button>
         <button id="show-month" class="pb2222-control" type="button">نمایش ماه آخر</button>
-        <div class="pb2222-mode" role="group" aria-label="نوع نمایش حساب"><button id="show-summary" class="pb2222-control" type="button" aria-pressed="false">نمایش خلاصه</button><button id="show-details" class="pb2222-control" type="button" aria-pressed="true">نمایش جزئیات</button></div>
+        
       </div>
       <button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی</button>
     </div>
@@ -79,7 +79,7 @@
           <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
         </dl>
         <dl id="range-totals" class="totals" hidden><div><dt>پورسانت بازه</dt><dd id="range-total"></dd></div><div><dt>واریزی بازه</dt><dd id="range-paid"></dd></div><div><dt>خالص گردش بازه</dt><dd id="range-net"></dd></div></dl>
-        <div id="statement-details"><h3>پورسانت فاکتورها</h3>
+        <div id="statement-details"><div class="pb2223-invoice-heading"><h3>پورسانت فاکتورها</h3><div class="pb2222-mode" role="group" aria-label="نوع نمایش حساب"><button id="show-summary" class="pb2222-control" type="button" aria-pressed="true">نمایش خلاصه</button><button id="show-details" class="pb2222-control" type="button" aria-pressed="false">نمایش جزئیات</button></div></div>
         <div class="scroll">
           <table>
             <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>

@@ -23,7 +23,7 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
                 customer_id uuid,number bigint,mode text DEFAULT 'print',delivery text DEFAULT 'pickup',
                 status text DEFAULT 'ready',updated_at timestamptz DEFAULT now());
             CREATE TABLE invoices(id uuid PRIMARY KEY,lab_id uuid,order_id uuid,customer_id uuid,number bigint,
-                created_at timestamptz,issued_at timestamptz,total bigint);
+                created_at timestamptz,issued_at timestamptz,total bigint,items jsonb DEFAULT '[]'::jsonb);
             CREATE TABLE finance_corrections(lab_id uuid,target_type text,target_id uuid,correction_kind text,amount bigint)
         `);
         const firstLab = randomUUID();
@@ -98,7 +98,7 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
             await pool.query("INSERT INTO lab_marketer_assignments(lab_id,photographer_id,marketer_id,rate,starts_at) VALUES($1,$2,$3,10,now()-interval '1 day')",
                 [firstLab, photographer, marketer]);
             await pool.query("INSERT INTO orders(id,lab_id,source,customer_id,number) VALUES($1,$2,'online',$3,17)", [order, firstLab, photographer]);
-            await pool.query("INSERT INTO invoices VALUES($1,$2,$3,$4,17,now(),now(),$5)", [randomUUID(), firstLab, order, photographer, total]);
+            await pool.query("INSERT INTO invoices(id,lab_id,order_id,customer_id,number,created_at,issued_at,total) VALUES($1,$2,$3,$4,17,now(),now(),$5)", [randomUUID(), firstLab, order, photographer, total]);
         }
         await pool.query("INSERT INTO lab_marketer_payments(lab_id,id,marketer_id,amount,method,note,paid_on,created_by) VALUES($1,$2,$3,30,'cash','یادداشت داخلی',now(),$4)",
             [firstLab, randomUUID(), first, userId]);
@@ -107,7 +107,9 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         // R2222: manager date range is applied before pagination, not to the visible page.
         const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         const accountPath = '/' + first + '/statement';
+        await pool.query('UPDATE invoices SET items=$1 WHERE order_id=$2',[JSON.stringify([{description:'چاپ 20×30',quantity:3,internal:'private'}]),orderIds[0]]);
         const allAccount = (await manage(accountPath)).data;
+        assert.deepEqual(allAccount.lines[0].items,[{description:'چاپ 20×30',quantity:3}]);
         assert.deepEqual([allAccount.total,allAccount.paid,allAccount.balance],['100','30','70']);
         const inRange = (await manage(accountPath+'?from='+today+'&to='+today)).data;
         assert.equal(inRange.count,1);assert.equal(inRange.range_total,'100');
@@ -142,6 +144,7 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         const ledger = (await portal('/statement?marketerId=' + other + '&labId=' + secondLab, { cookie })).data;
         assert.deepEqual([ledger.total, ledger.paid, ledger.balance], ['100', '30', '70']);
         assert.deepEqual(ledger.lines.map(line => line.photographer), ['عکاس یک']);
+        assert.equal(Object.hasOwn(ledger.lines[0], 'items'), false);
         assert.equal(Object.hasOwn(ledger.payments[0], 'note'), false);
         assert.equal((await portal('/' + other + '/statement', { cookie })).status, 404);
         assert.equal((await portal('/statement', { cookie, method: 'PUT' })).status, 404);

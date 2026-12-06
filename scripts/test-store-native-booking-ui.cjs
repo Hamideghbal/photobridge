@@ -38,6 +38,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             const registrations = [];
             let invitationSms = 0;
             const resendRequests=[];
+            let smsFailure=false;
             let photographerSynced = false;
             const candidateId = 'c3763739-b064-46e7-9af7-44792e61fd1c';
 
@@ -79,7 +80,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                     photographerSynced = true;
                     return route.fulfill({ json:{pulled:true} });
                 }
-                if (url.pathname === '/api/rental/photographer-invites/send-sms') {invitationSms++;resendRequests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});}
+                if (url.pathname === '/api/rental/photographer-invites/send-sms') {invitationSms++;resendRequests.push(route.request().postDataJSON());return smsFailure?route.fulfill({status:503,json:{error:'sms_not_configured'}}):route.fulfill({json:{ok:true,sms:{sent:true,reference:'test-sms'}}});}
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
                     const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
@@ -317,6 +318,18 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             assert.equal(invitationSms,2);
             assert.deepEqual(resendRequests[1].requiredFields,{nationalId:false,birthCertificateNo:false,businessLicenseNo:false,businessLicenseImage:false});
 
+            await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);
+            await resend.waitFor({state:'visible'});
+            smsFailure=true;
+            await resend.locator('[name="businessLicenseImage"]').check();
+            await resend.locator('[type="submit"]').click();
+            await page.waitForFunction(()=>document.querySelector('#pb2216ResendStatus')?.dataset.state==='error');
+            assert.match(await resend.locator('#pb2216ResendStatus').innerText(),/تنظیم نشده/);
+            assert.equal(await resend.locator('[name="businessLicenseImage"]').isChecked(),true);
+            assert.equal(invitationSms,3);
+            assert.equal(resendRequests[2].resend,true);
+            await resend.locator('[data-cancel]').click();
+            await resend.waitFor({state:'detached'});
             await page.close();
         }
     } finally {

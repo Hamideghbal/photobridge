@@ -28,6 +28,8 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                 stock_total: 1, daily_price: 100, deposit_amount: 0 };
             const saleItem={id:'sale-lens',title:'Lens',category:'lens',brand:'Canon',active:true,stock_total:1,sale_price:1000};
             let revision = 1;
+            let online = true;
+            let appVersion = null;
             let overviewReads = 0;
             let reverseKeys = false;
             let liveReads = 0;
@@ -48,7 +50,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                     return route.fulfill({ contentType: 'text/javascript', body: read('apps/store-desktop/desktop-overlay.js') });
                 }
                 if (url.pathname === '/desktop/status') {
-                    return route.fulfill({ json: { signedIn: true, online: true, shopId: shop.id, revision,
+                    return route.fulfill({ json: { signedIn: true, online, appVersion, shopId: shop.id, revision,
                         report: { ok: true, sent: 0, finishedAt: '2026-12-05T16:17:17Z' } } });
                 }
                 if (url.pathname === '/api/auth/me') {
@@ -100,8 +102,8 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                         movingDisplay: moving ? getComputedStyle(moving).display : 'none' };
                 });
                 assert.equal(geometry.barInHeader, false);
-                assert.equal(geometry.barVisible, false);
-                assert.equal(geometry.barInSettings, true);
+                assert.equal(geometry.barVisible, true);
+                assert.equal(geometry.barInSettings, false);
                 assert.equal(geometry.position, 'relative');
                 assert.equal(geometry.lineDisplay, 'block');
                 assert.equal(geometry.lineBottom, '2px');
@@ -217,12 +219,21 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             await waitForRead();
             await page.waitForFunction(() => data.items[0].daily_price === 250 && window.testCard !== document.querySelector('#itemsList .rentalItemCard'));
             assert.equal(await page.evaluate(() => window.testImage === document.querySelector('#itemsList .rentalItemCard img')), true, 'price-only change must retain the loaded photo');
+            assert.equal(await page.evaluate(() => window.testOverviewRenders),0,'an item price update must render only the active tab');
             assert.equal(await page.evaluate(()=>window.testCategoryChip===document.querySelector('#itemsCategoryFilters [data-category-filter="camera"]')&&window.testBrandChip===document.querySelector('#itemsBrandFilters [data-brand-filter="Sony"]')),true,'price update must preserve category and brand button identity');
             await page.evaluate(() => selectRentalTab('settings', { reloadExtra: false }));
-            await page.locator('#settings #desktopState').waitFor({ state: 'visible' });
+            const badge = page.locator('#pbStoreStatusHome #desktopState > span');
+            await badge.waitFor({ state: 'visible' });
+            assert.equal(await page.locator('#settings #desktopState').count(),0);
+            assert.equal(await page.locator('#desktopSyncAction:visible, #desktopSyncDetail:visible').count(),0);
             const visibleRevision = await page.evaluate(() => window.__PB_STORE_UI_REVISION__.match(/r[0-9]+/)?.[0]);
             assert(visibleRevision);
-            assert((await page.locator('#desktopSyncDetail').innerText()).includes(visibleRevision));
+            assert((await badge.innerText()).includes(visibleRevision));
+            online = false;
+            appVersion = '1.0.175';
+            await page.waitForFunction(() => document.querySelector('#pbStoreStatusHome #desktopState > span')?.textContent === 'PhotoBridge Store 1.0.175 · آفلاین');
+            online = true;
+            await page.waitForFunction(() => document.querySelector('#pbStoreStatusHome #desktopState > span')?.textContent === 'PhotoBridge Store 1.0.175 · آنلاین');
             shop.active_until = '2000-01-01T00:00:00Z';
             await waitForRead();
             await page.waitForFunction(() => data.shop.active_until === '2000-01-01T00:00:00Z');

@@ -53,14 +53,15 @@
  body.pbStoreAccountTransition #rentalMobileBottomNav{visibility:hidden!important;pointer-events:none!important}
  #desktopConflicts{position:fixed;inset:12%;z-index:2147483645;background:white;border:1px solid #d0d5dd;border-radius:15px;padding:25px;overflow:auto;direction:rtl;font:13px/2 Vazirmatn,Tahoma}#desktopConflicts[hidden]{display:none}#desktopConflicts pre{white-space:pre-wrap;direction:ltr;font-size:11px}#desktopConflicts button{font:inherit;border:0;border-radius:7px;background:#eef2ff;color:#315efb;margin:4px;padding:5px 10px}
  @media(max-width:1050px){#desktopState{max-width:calc(100% - 500px);font-size:10px}}
- /* Windows equipment store: the sync controls remain available in Settings,
-    never in the header. Anchor the selected line to the button itself (RTL safe). */
- html body.rentalAppReady.pb1830CameraDesktop header.top>#desktopState{display:none!important}
- html body.rentalAppReady.pb1830CameraDesktop #settings>#desktopState{
-  position:static;inset:auto;transform:none;width:100%;max-width:none;min-width:0;
-  box-sizing:border-box;min-height:32px;margin:0 0 8px;padding:4px 8px;
-  flex-wrap:wrap;white-space:normal;
+ /* A shared status badge for the Windows equipment tabs. */
+ #pbStoreStatusHome{display:flex;justify-content:center;padding:6px 12px}
+ #pbStoreStatusHome[hidden]{display:none}
+ #pbStoreStatusHome>#desktopState{
+  position:static;inset:auto;transform:none;width:auto;max-width:100%;
+  border-radius:999px;background:#eef3f8;padding:4px 12px;font-size:11px;
  }
+ #pbStoreStatusHome #desktopSyncAction,#pbStoreStatusHome #desktopSyncDetail{display:none!important}
+ #pbStoreStatusHome #desktopState[data-state=online]{background:#e8f6f0;color:#175c46}
  @media(min-width:851px){
   html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav .pbR100F96MovingIndicator,
   html body.rentalAppReady.pb1830CameraDesktop #rentalDesktopPrimaryNav .pb921MainIndicator{display:none!important}
@@ -78,12 +79,33 @@
  `;document.head.append(style);
  const bar=document.createElement('div');bar.id='desktopState';bar.hidden=true;bar.innerHTML='<span role="status" aria-live="polite"></span><button type="button" id="desktopSyncAction">↻ همگام‌سازی</button><button type="button" hidden>نیازمند بررسی</button><button type="button" hidden>ورود مجدد</button><small id="desktopSyncDetail"></small>';
  const headerHome=document.querySelector('header.top')||document.body;headerHome.append(bar);
- function placeSyncControls(camera){const home=camera?document.getElementById('settings')||headerHome:headerHome;if(bar.parentElement!==home){if(home===headerHome)home.append(bar);else home.prepend(bar)}}
+ const statusHome=document.createElement('div');statusHome.id='pbStoreStatusHome';statusHome.hidden=true;
+ const appRoot=document.getElementById('app');
+ function placeSyncControls(camera){
+  const home=camera&&appRoot?statusHome:headerHome;
+  if(home===statusHome&&!statusHome.isConnected)appRoot.prepend(statusHome);
+  if(bar.parentElement!==home)home.append(bar);
+  statusHome.hidden=home!==statusHome||bar.hidden;
+ }
  const panel=document.createElement('section');panel.id='desktopConflicts';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','بررسی همگام‌سازی');document.body.append(panel);let state=null,manual=false,reading=false,lastRevision=null,refreshPending=false,painting=false,logoutBusy=false,financePending=false,lastAppliedOverview=null;
  const messages={internet_offline:'اینترنت قطع است',login_required:'برای اتصال به سرور دوباره وارد شوید',server_desktop_update_required:'نسخهٔ سرور با همگام‌سازی برنامه سازگار نیست',invalid_server_response:'پاسخ سرور معتبر نیست',snapshot_account_mismatch:'حساب سرور با حساب این برنامه یکسان نیست',operation_id_reused:'شناسهٔ عملیات نیازمند بررسی است',server_error:'سرور با خطا پاسخ داد'};
  const statusClock=new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
  const time=value=>{try{return statusClock.format(new Date(value))}catch{return'—'}};
- function paint(){if(!state)return;const hidden=!state.signedIn||!document.body.classList.contains('rentalAppReady');if(bar.hidden!==hidden)bar.hidden=hidden;let status='online',label='متصل به سرور',detail=state.lastSync?'آخرین دریافت: '+time(state.lastSync):'هنوز اطلاعات سرور دریافت نشده است';
+ function paintCompactStatus(hidden){
+  if(statusHome.hidden!==hidden)statusHome.hidden=hidden;
+  const online=navigator.onLine!==false&&state.online&&!['internet_offline','local_connection_failed','login_required'].includes(state.error);
+  const appVersion=state.appVersion||navigator.userAgent.match(/(?:PhotoBridge[ _-]Store|photobridge-store-desktop)\/(\d+\.\d+\.\d+)(?:\s|$)/i)?.[1];
+  const version=/^\d+\.\d+\.\d+$/.test(appVersion||'')?appVersion:null;
+  const revision=String(window.__PB_STORE_UI_REVISION__||'').match(/r\d+/)?.[0];
+  const label=['PhotoBridge Store'+(version?' '+version:''),!version&&revision?'رابط '+revision:'',online?'آنلاین':'آفلاین'].filter(Boolean).join(' · ');
+  if(bar.firstElementChild.textContent!==label)bar.firstElementChild.textContent=label;
+  if(bar.hasAttribute('title'))bar.removeAttribute('title');
+  const status=online?'online':'error',conflictsHidden=!state.conflicts?.length,loginHidden=state.error!=='login_required';
+  if(bar.dataset.state!==status)bar.dataset.state=status;
+  if(bar.children[2].hidden!==conflictsHidden)bar.children[2].hidden=conflictsHidden;
+  if(bar.children[3].hidden!==loginHidden)bar.children[3].hidden=loginHidden;
+ }
+ function paint(){if(!state)return;const hidden=!state.signedIn||!document.body.classList.contains('rentalAppReady');if(bar.hidden!==hidden)bar.hidden=hidden;if(bar.parentElement===statusHome){paintCompactStatus(hidden);return}let status='online',label='متصل به سرور',detail=state.lastSync?'آخرین دریافت: '+time(state.lastSync):'هنوز اطلاعات سرور دریافت نشده است';
   if(state.syncing||manual){status='pending';label=state.phase==='download'?'دریافت اطلاعات از سرور…':'ارسال تغییرات به سرور…';detail='تغییرات محلی در صف: '+Number(state.pending||0).toLocaleString('fa-IR')}
   else if(navigator.onLine===false||state.error==='internet_offline'){status='error';label='اینترنت قطع است';detail='اطلاعات محلی محفوظ است؛ پس از اتصال همگام‌سازی انجام می‌شود'}
   else if(state.error){status='error';label=messages[state.error]||(state.online?'ارسال تغییرات کامل نشد':'سرور در دسترس نیست');detail=state.report?.pulled?'اطلاعات سرور دریافت شد؛ تغییرات ارسال‌نشده محفوظ‌اند':'اطلاعات محلی محفوظ است؛ برای تلاش دوباره «همگام‌سازی» را بزنید'}
@@ -93,7 +115,13 @@
   else if(state.report?.ok){detail='ارسال '+Number(state.report.sent||0).toLocaleString('fa-IR')+' تغییر · دریافت اطلاعات سرور · '+time(state.report.finishedAt)}
   if(window.__PB_STORE_UI_REVISION__&&pb1829Camera(getOverview()?.shop))detail+=' · رابط '+(String(window.__PB_STORE_UI_REVISION__).match(/r\d+/)?.[0]||window.__PB_STORE_UI_REVISION__);if(refreshPending)detail+=' · نمایش پس از بستن فرم';if(bar.children[0].textContent!==label)bar.children[0].textContent=label;if(bar.children[4].textContent!==detail)bar.children[4].textContent=detail;if(bar.dataset.state!==status)bar.dataset.state=status;const title=label+' — '+detail;if(bar.title!==title)bar.title=title;const disabled=!!(manual||state.syncing),conflictsHidden=!state.conflicts?.length;if(bar.children[1].disabled!==disabled)bar.children[1].disabled=disabled;if(bar.children[2].hidden!==conflictsHidden)bar.children[2].hidden=conflictsHidden;const conflictLabel=(state.conflicts?.length||0).toLocaleString('fa-IR')+' مورد نیازمند بررسی';if(bar.children[2].textContent!==conflictLabel)bar.children[2].textContent=conflictLabel;const loginHidden=state.error!=='login_required';if(bar.children[3].hidden!==loginHidden)bar.children[3].hidden=loginHidden;
  }
- function formOpen(){if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return true;return [...document.querySelectorAll('[role="dialog"],[id*="Modal"],[id*="modal"]')].some(el=>el!==panel&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')}
+ function formOpen(){
+  const field=document.activeElement;
+  if(!nativeCamera())return /^(INPUT|TEXTAREA|SELECT)$/.test(field?.tagName)||[...document.querySelectorAll('[role="dialog"],[id*="Modal"],[id*="modal"]')].some(el=>el!==panel&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+  if(field?.matches('textarea,input:not([type=button]):not([type=submit]),select,[contenteditable=true]')&&field.closest('form'))return true;
+  return [...document.querySelectorAll('dialog[open],[role="dialog"],[aria-modal="true"],.modalBackdrop,.modal-backdrop')].some(el=>el!==panel&&!el.hidden&&!el.closest('[hidden],.hidden,[aria-hidden="true"]')&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+ }
+
  // The same native executable serves both shop types. The snapshot's shop id and
  // business category, not a remembered tab or the previous user's DOM, choose the UI.
  let lastAccountId=null,lastBusinessMode='',lastBusinessUiKey='';
@@ -116,11 +144,11 @@
   if(document.body.classList.contains('pbStoreAccountTransition'))document.body.classList.remove('pbStoreAccountTransition');
   const frame=frameCategory(shop.business_category),rental=!frame&&shop.rental_enabled!==false,sale=shop.sale_enabled!==false;
   const uiKey=JSON.stringify([accountId,frame,rental,sale,shop.name,document.querySelector('#app .panel.active')?.id]);
-  if(!force&&uiKey===lastBusinessUiKey&&bar.parentElement===(frame?headerHome:document.getElementById('settings')||headerHome)&&document.body.classList.contains('pb1830CameraDesktop')===!frame&&document.body.classList.contains('pbStoreNoRental')===!rental&&document.body.classList.contains('pbStoreNoSale')===!sale)return;
+  if(!force&&uiKey===lastBusinessUiKey&&bar.parentElement===(frame||!appRoot?headerHome:statusHome)&&document.body.classList.contains('pb1830CameraDesktop')===!frame&&document.body.classList.contains('pbStoreNoRental')===!rental&&document.body.classList.contains('pbStoreNoSale')===!sale)return;
   lastBusinessUiKey=uiKey;
   document.body.classList.toggle('pbStoreFrameOwner',frame);
   document.body.classList.toggle('pb1830CameraDesktop',!frame);
-  placeSyncControls(!frame);
+  placeSyncControls(!frame);paint();
   document.body.classList.toggle('pbStoreNoRental',!rental);
   document.body.classList.toggle('pbStoreNoSale',!sale);
   const label=frame?'فروش و تولید قاب و شاسی':'فروشگاه تجهیزات عکاسی و فیلم‌برداری';
@@ -144,10 +172,15 @@
  // R1829: camera-store desktop updates keep the visible list and its viewport stable.
  // Lab and frame/chassis shop refresh behavior is deliberately unchanged.
  const pb1829Camera=shop=>!!shop&&['equipment_rental','equipment_sale','equipment_rental_sale',''].includes(String(shop.business_category||''));
+ const scrolledElements=new Set();
+ document.addEventListener('scroll',event=>{
+  const el=event.target;
+  if(el instanceof Element&&appRoot?.contains(el)){if(el.scrollTop||el.scrollLeft)scrolledElements.add(el);else scrolledElements.delete(el)}
+ },true);
  function pb1829CaptureScroll(){
   const root=document.getElementById('app'),items=[];
-  if(root)for(const el of [root,...root.querySelectorAll('*')]){
-   if(!el.scrollTop&&!el.scrollLeft)continue;
+  if(root)for(const el of [root,...scrolledElements]){
+   if(!root.contains(el)||(!el.scrollTop&&!el.scrollLeft)){scrolledElements.delete(el);continue;}
    const path=[];let node=el;
    for(;node&&node!==root;node=node.parentElement){
     const parent=node.parentElement;if(!parent)break;
@@ -200,7 +233,7 @@
    const active=document.querySelector('#app .panel.active')?.id;
    // Unrelated changes do not require global render(), catalogue selectors,
    // or layout observers. Invalidate affected hidden tabs until next visit.
-   if(kept.has(active)&&sameKeys(['shop','catalog','subscription','salesWallet'])&&typeof fa==='function'){
+   if(pb842RenderedTabs.has(active)&&sameKeys(['shop','catalog','subscription','salesWallet'])&&typeof fa==='function'){
     const notificationsChanged=!sameKeys(['bookings','saleOrders','collaborationRequests']);
     data=next;
     for(const tab of [...pb842RenderedTabs])if(!kept.has(tab))pb842RenderedTabs.delete(tab);
@@ -210,6 +243,7 @@
     setText('#statPhotographers',fa(count('photographers',x=>x.active)));
     setText('#statSalesItems',fa(count('saleItems',x=>x.active&&Number(x.stock_total||0)>0)));
     setText('#statSaleOrders',fa(count('saleOrders',x=>['pending','confirmed'].includes(x.status))));
+    if(!kept.has(active))pb842RenderTabContent(active);
     if(notificationsChanged&&typeof pb850RenderNotifications==='function')pb850RenderNotifications();
     return;
    }
@@ -303,7 +337,7 @@
   if(nativeCamera())return;
   return fetchLive.apply(this,args);
  };
- async function refresh(){if(reading)return;reading=true;try{const r=await fetch('/desktop/status',{cache:'no-store'});if(!r.ok)throw Error();state=await r.json();if(state.signedIn&&state.revision!==lastRevision){if(state.revision>0||lastRevision!==null){refreshPending=true;financePending=true}lastRevision=state.revision}if(state.signedIn&&state.shopId&&lastAccountId&&String(state.shopId)!==lastAccountId){refreshPending=true;document.body.classList.add('pbStoreAccountTransition')}paint();await refreshPage();applyBusinessMode();if(state?.signedIn&&nativeCamera()&&!nativeLiveStopped)paintNativeLive()}catch{bar.hidden=false;bar.dataset.state='error';bar.children[0].textContent='ارتباط با پایگاه محلی قطع شد';bar.children[4].textContent='برنامه را دوباره باز کنید'}finally{reading=false}}
+ async function refresh(){if(reading)return;reading=true;try{const r=await fetch('/desktop/status',{cache:'no-store'});if(!r.ok)throw Error();state=await r.json();if(state.signedIn&&state.revision!==lastRevision){if(state.revision>0||lastRevision!==null){refreshPending=true;financePending=true}lastRevision=state.revision}if(state.signedIn&&state.shopId&&lastAccountId&&String(state.shopId)!==lastAccountId){refreshPending=true;document.body.classList.add('pbStoreAccountTransition')}paint();await refreshPage();applyBusinessMode();if(state?.signedIn&&nativeCamera()&&!nativeLiveStopped)paintNativeLive()}catch{if(state&&bar.parentElement===statusHome){state.online=false;paint()}else{bar.hidden=false;bar.dataset.state='error';bar.children[0].textContent='ارتباط با پایگاه محلی قطع شد';bar.children[4].textContent='برنامه را دوباره باز کنید'}}finally{reading=false}}
  async function synchronize(){if(manual)return;manual=true;paint();try{const r=await fetch('/desktop/sync',{method:'POST'});const report=await r.json();if(report.pulled){refreshPending=true;financePending=true}}catch{if(state)state.error=navigator.onLine===false?'internet_offline':'local_connection_failed'}finally{manual=false;await refresh();await refreshPage();paint()}}
  async function logout(){if(logoutBusy)return;logoutBusy=true;try{const r=await fetch('/api/auth/logout',{method:'POST'});const out=await r.json();if(!r.ok)throw Error(out.message||'خروج انجام نشد؛ دوباره تلاش کنید.');panel.hidden=true;refreshPending=false;financePending=false;nativeLiveStopped=false;lastAppliedOverview=null;lastAppliedDataRef=null;lastRevision=null;lastAccountId=null;lastBusinessMode='';lastBusinessUiKey='';bar.hidden=true;document.body.classList.remove('pb1830CameraDesktop','pbStoreFrameOwner','pbStoreNoRental','pbStoreNoSale','pbStoreAccountTransition');history.replaceState({},'','/equipment-rental/portal');if(typeof showLogin==='function')showLogin();document.querySelector('#rentalHeaderFilterHost')?.style.setProperty('display','none','important');if(typeof data!=='undefined')data=null;if(typeof accountingData!=='undefined')accountingData=null;if(typeof smsData!=='undefined')smsData=null;document.querySelector('#loginForm input[type="password"]')?.setAttribute('value','');const password=document.querySelector('#loginForm input[type="password"]');if(password)password.value='';if(typeof message==='function')message('#loginMsg',out.pendingSaved?'از حساب خارج شدید. '+out.pendingSaved.toLocaleString('fa-IR')+' عملیات ارسال‌نشده محفوظ است؛ برای ارسال با همین حساب وارد شوید.':'از حساب خارج شدید.',true);state=null;location.reload();}catch(e){window.storeNotice?.(e.message,'خروج از حساب')}finally{logoutBusy=false}}
  window.rentalLogout=logout;document.addEventListener('click',e=>{if(e.target.closest?.('#logout,#rentalMobileLogout')){e.preventDefault();e.stopImmediatePropagation();void logout()}},true);

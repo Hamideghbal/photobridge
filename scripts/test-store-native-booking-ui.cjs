@@ -35,6 +35,11 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             let liveReads = 0;
             let availabilityReads = 0;
             let businessWrites = 0;
+            const registrations = [];
+            let invitationSms = 0;
+            let photographerSynced = false;
+            const candidateId = 'c3763739-b064-46e7-9af7-44792e61fd1c';
+
             const imageUrl = expiry => '/api/album-asset/' + Buffer.from(JSON.stringify({
                 k:'test/camera.jpg',n:'camera.jpg',c:'image/jpeg',e:expiry
             })).toString('base64url') + '.signature';
@@ -64,10 +69,23 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                     availabilityReads++;
                     return route.fulfill({ json: { items: [] } });
                 }
+                if (url.pathname === '/api/rental/photographers/pre-register') {
+                    registrations.push(route.request().postDataJSON());
+                    const {name,mobile}=registrations.at(-1);
+                    return route.fulfill({ json:{photographer:{id:candidateId,name,mobile,preRegistered:true}} });
+                }
+                if (url.pathname === '/desktop/sync' && registrations.length) {
+                    photographerSynced = true;
+                    return route.fulfill({ json:{pulled:true} });
+                }
+                if (url.pathname === '/api/rental/photographer-invites/send-sms') invitationSms++;
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
                     const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
-                        items: [{...item,image_urls:[imageUrl(revision)],thumbnail_urls:[imageUrl(revision)]}], saleItems: [saleItem], photographers: [], collaborationRequests: [],
+                        items: [{...item,image_urls:[imageUrl(revision)],thumbnail_urls:[imageUrl(revision)]}], saleItems: [saleItem], photographers: photographerSynced?[{
+                            user_id:candidateId,...registrations.at(-1),active:true,pre_registered:true,
+                            office_preregistration_name:registrations.at(-1).name
+                        }]:[], collaborationRequests: [],
                         saleOrders: [], shortages: [], returnShortages: [] };
                     return route.fulfill({ json: reverseKeys ? Object.fromEntries(Object.entries(payload).reverse()) : payload });
                 }
@@ -251,6 +269,30 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             await page.waitForFunction(() => data.shop.active_until === null);
             assert.equal(await page.evaluate(async () => (await fetch('/api/rental/bookings',{method:'POST',body:'{}'})).status),200);
             assert.equal(businessWrites,2);
+            await page.evaluate(() => {
+                selectRentalTab('photographers',{reloadExtra:false});
+                document.getElementById('rentalInviteName').value='نام پیش‌ثبت‌نام';
+                document.getElementById('rentalInviteMobile').value='۰۹۱۲۱۲۳۴۵۶۷';
+                document.getElementById('preRegisterRentalPhotographer').click();
+            });
+            await page.waitForFunction(id => data.photographers.some(row=>row.user_id===id),candidateId);
+            assert.deepEqual(registrations,[{name:'نام پیش‌ثبت‌نام',mobile:'09121234567'}]);
+            assert.equal(invitationSms,0,'office preregistration must not send an invitation');
+            const selection=await page.evaluate(id=>{
+                const option=document.querySelector('#bookingPhotographerSelect option[value="'+id+'"]');
+                const form=document.querySelector('#bookingForm');
+                setBookingPhotographerMode('existing');
+                form.photographerId.value=id;
+                document.getElementById('bookingSmsExistingPhotographer').checked=true;
+                const sms=pb904r21BookingSmsSelection(form).enabled;
+                setBookingPhotographerMode('new');
+                form.photographerMobile.value='09121234567';
+                return {name:option.textContent,sms,typedSms:pb904r21BookingSmsSelection(form).enabled};
+            },candidateId);
+            assert.match(selection.name,/نام پیش‌ثبت‌نام/);
+            assert.equal(selection.sms,false,'booking the preregistered photographer must not send an invitation');
+            assert.equal(selection.typedSms,false,'typing an existing preregistered number must not send an invitation');
+
             await page.close();
         }
     } finally {

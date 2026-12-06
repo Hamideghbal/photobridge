@@ -19,6 +19,11 @@ test('R2194 60 per A4, all units including inactive, no deleted or missing codes
  const html=pages(r.rows);assert.equal((html.match(/class="pb2194Sheet"/g)||[]).length,3);assert.equal((html.match(/class="pb2194Label"/g)||[]).length,121);assert(html.includes('Battery &lt;test&gt;'));
  assert.throws(()=>collect([assets[0],assets[0]]),/duplicate_asset_code/);assert(sheetCSS.includes('size:A4 portrait'));assert(sheetCSS.includes('18mm'));
 });
+test('A4 code and serial share the detachable QR column',()=>{
+ const html=pages([{code:'00123456',name:'Camera',serial:'SERIAL1'}]);
+ assert.match(html,/<div class="pb2194Sticker"><svg.*?<\/svg><b>00123456<\/b><small>SERIAL1<\/small><\/div><div class="pb2194Info"><span>Camera<\/span>/);
+ assert.match(sheetCSS,/\.pb2194Sticker\{[^}]*flex-direction:column/);
+});
 test('R2194 output is wired once into shared portal and desktop manifest build',()=>{
  const html=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8'),js=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.js','utf8'),css=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.css','utf8');
  const patched=patch2194(html,js,css);assert.equal(patch2194(patched,js,css),patched);assert(patched.includes('id="pb2194AllAssetLabels"'));assert(js.includes("api('/api/rental/assets')"));assert(!js.includes('api.qrserver.com'));assert(js.includes('contentWindow.print()'));

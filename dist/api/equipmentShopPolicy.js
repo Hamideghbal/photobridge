@@ -5,14 +5,17 @@ export function normalizeReach(input, fallback={mode:'all',provinces:[],cities:[
   const clean=list=>[...new Set((Array.isArray(list)?list:[]).map(v=>String(v||'').trim()).filter(Boolean))].slice(0,100);
   return {mode,provinces:clean(x.provinces),cities:clean(x.cities)};
 }
+const locationKey=value=>String(value||'').normalize('NFKC')
+  .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200d\u200e\u200f]+/g,'');
 export function reachAllows(shop,channel,location){
   if(!shop||shop.active===false||shop[`${channel}_enabled`]===false)return false;
   const reach=normalizeReach(shop[`${channel}_reach`]);
   if(reach.mode==='all')return true;
-  const province=String(location?.province||'').trim(),city=String(location?.city||'').trim();
+  const province=locationKey(location?.province),city=locationKey(location?.city);
   if(!province)return false;
-  if(reach.mode==='local')return province===String(shop.province||'').trim()&&city===String(shop.city||'').trim();
-  return reach.cities.includes(`${province}/${city}`)||reach.provinces.includes(province);
+  if(reach.mode==='local')return Boolean(city)&&province===locationKey(shop.province)&&city===locationKey(shop.city);
+  return reach.provinces.some(name=>locationKey(name)===province)||
+    Boolean(city)&&reach.cities.some(pair=>locationKey(pair)===`${province}/${city}`);
 }
 export function discountedAmount(gross,permanent,birthday){
   const amount=Math.max(0,Math.round(Number(gross)||0));

@@ -8,11 +8,11 @@ const start=source.indexOf("    if (req.method === 'GET' && (url.pathname === '/
 const end=source.indexOf('    const publicPhotographerInvite =',start);
 assert(start>=0&&end>start,'production context handler must exist');
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-const handler=new AsyncFunction('req','res','url','pool','normalizePhotographerInviteCode','normalizeMobile','photographerInviteUsable','photographerInviteMobileBindingValid','equipmentRentalInviteRequiredFields','photographerInvitePublicView','sendJson','console',source.slice(start,end));
+const handler=new AsyncFunction('req','res','url','pool','normalizePhotographerInviteCode','normalizeMobile','photographerInviteUsable','photographerInviteMobileBindingValid','equipmentRentalInviteRequiredFields','photographerInvitePublicView','photographerAdminRemovalRecord','sendJson','console',source.slice(start,end));
 async function run({existing=true,failAt=0,retouch=false}={}){
   let queries=0;
   const invite={issuer_type:'rental',issuer_rental_shop_id:'shop',resolved_rental_shop_name:'Store',resolved_rental_shop_required_fields:{nationalId:true}};
-  const member={id:'member',mobile:'09120000001',name:retouch?'کاربر روتوش 0001':'Studio',public_retouch_enabled:retouch,photographer_enabled:existing,active:true,photographer_profile_user_id:existing?'member':null};
+  const member={id:'member',mobile:'09120000001',name:retouch?'کاربر روتوش 0001':'Studio',public_retouch_enabled:retouch,photographer_enabled:existing,photographer_rental_membership_exists:true,active:true,photographer_profile_user_id:existing?'member':null};
   const pool={async query({text}){
     queries++;
     if(queries===failAt)throw new Error('fixture database timeout');
@@ -22,7 +22,7 @@ async function run({existing=true,failAt=0,retouch=false}={}){
     if(text.includes('SELECT m.birth_jalali'))return {rows:[{profile_birth_jalali:'1370/01/01',national_id:'0012345678'}]};
     return {rows:[]};
   }};
-  return handler({method:'GET'},{},new URL('http://localhost/api/public/photographer-signup/context?invite=PB-TEST&mobile=09120000001'),pool,x=>x,x=>x,()=>true,()=>true,()=>({nationalId:true}),()=>({issuerType:'rental'}),(_res,status,body)=>({status,body}),{error(){}});
+  return handler({method:'GET'},{},new URL('http://localhost/api/public/photographer-signup/context?invite=PB-TEST&mobile=09120000001'),pool,x=>x,x=>x,()=>true,()=>true,()=>({nationalId:true}),()=>({issuerType:'rental'}),async()=>null,(_res,status,body)=>({status,body}),{error(){}});
 }
 test('production context preserves member identity and saved fields',async()=>{
   const result=await run();

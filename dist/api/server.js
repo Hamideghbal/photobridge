@@ -6517,7 +6517,10 @@ async function completePublicPhotographerSignupVerification(challengeId, code, w
             // Keep other roles' identities unchanged. Update the shared display name only
             // when it still equals the studio name deleted by the admin; the role-isolated
             // photographer profile always receives the freshly entered editable name.
-            const updateSharedStudioName = Boolean(adminDeletedPhotographer && String(existing.name||'').trim()===adminDeletedPhotographer.name);
+            const officePlaceholder = inv.issuer_type==='rental' && !existingPhotographer &&
+                !existing.mobile_verified_at && !existing.public_retouch_enabled &&
+                existing.platform_role==='user' && existing.name==='عکاس پیش‌ثبت‌نام';
+            const updateSharedStudioName = Boolean(adminDeletedPhotographer && String(existing.name||'').trim()===adminDeletedPhotographer.name) || officePlaceholder;
             await c.query(`UPDATE users SET name=CASE WHEN $5::boolean THEN $6::text ELSE name END,mobile_verified_at=COALESCE(mobile_verified_at,now()),location_lat=COALESCE($2::double precision,location_lat),location_lng=COALESCE($3::double precision,location_lng),location_address=COALESCE(NULLIF($4,''),location_address),location_updated_at=CASE WHEN $2::double precision IS NOT NULL THEN now() ELSE location_updated_at END,updated_at=now() WHERE id=$1`, [userId, lat, lng, locationAddress || '', updateSharedStudioName, name]);
         }
         else {
@@ -6545,7 +6548,10 @@ async function completePublicPhotographerSignupVerification(challengeId, code, w
         if (inv.issuer_type === 'rental' && inv.issuer_rental_shop_id) {
             await ensureEquipmentRentalV620Schema();
             const rentalShopId = String(inv.issuer_rental_shop_id), rentalOpeningDebt = equipmentRentalMoney(inv?.metadata?.previousDebt);
-            await equipmentRentalEnsurePhotographerLink(c, rentalShopId, userId);
+            const officePreregistration = await c.query(`SELECT office_preregistration_name FROM equipment_rental_shop_memberships
+              WHERE shop_id=$1 AND user_id=$2 AND role='photographer' FOR UPDATE`, [rentalShopId,userId]);
+            const preserveOpeningDebt = Boolean(officePreregistration.rows[0]?.office_preregistration_name) && rentalOpeningDebt===0;
+            await equipmentRentalEnsurePhotographerLink(c, rentalShopId, userId, { confirmedInvite:true });
             const rentalProfile={birthJalali:String(p.birthJalali||'').trim(),nationalId:String(p.nationalId||'').trim(),birthCertificateNo:String(p.birthCertificateNo||'').trim(),businessLicenseNo:String(p.businessLicenseNo||'').trim(),image:(p.businessLicenseImage&&typeof p.businessLicenseImage==='object')?p.businessLicenseImage:null};
             await c.query(`UPDATE equipment_rental_shop_memberships SET birth_jalali=COALESCE(NULLIF($3,''),birth_jalali),national_id=COALESCE(NULLIF($4,''),national_id),birth_certificate_no=COALESCE(NULLIF($5,''),birth_certificate_no),business_license_no=COALESCE(NULLIF($6,''),business_license_no),business_license_image_object_key=COALESCE(NULLIF($7,''),business_license_image_object_key),business_license_image_name=COALESCE(NULLIF($8,''),business_license_image_name),business_license_image_content_type=COALESCE(NULLIF($9,''),business_license_image_content_type),business_license_image_bytes=CASE WHEN $10::bigint>0 THEN $10::bigint ELSE business_license_image_bytes END,updated_at=now() WHERE shop_id=$1 AND user_id=$2 AND role='photographer'`,[rentalShopId,userId,rentalProfile.birthJalali,rentalProfile.nationalId,rentalProfile.birthCertificateNo,rentalProfile.businessLicenseNo,String(rentalProfile.image?.objectKey||''),String(rentalProfile.image?.name||''),String(rentalProfile.image?.contentType||''),Number(rentalProfile.image?.bytes||0)]);
             // Manual-office bookings remain detached until the photographer explicitly confirms this invitation.
@@ -6554,13 +6560,13 @@ async function completePublicPhotographerSignupVerification(challengeId, code, w
                 await c.query(`UPDATE equipment_rental_bookings SET photographer_id=$3,customer_name=$4,updated_at=now() WHERE id=$5 AND shop_id=$1 AND photographer_id IS NULL AND customer_mobile IS NOT NULL AND right(regexp_replace(customer_mobile,'[^0-9]','','g'),10)=right(regexp_replace($2,'[^0-9]','','g'),10)`, [rentalShopId,mobile,userId,resolvedName,rentalInviteBookingId]);
                 await equipmentRentalRecordBookingCharge(c,rentalInviteBookingId,inv.issuer_user_id||null);
             }
-            await c.query(`UPDATE equipment_rental_shop_memberships SET opening_debt=$3,updated_at=now() WHERE shop_id=$1 AND user_id=$2 AND role='photographer'`, [rentalShopId, userId, rentalOpeningDebt]);
+            if (!preserveOpeningDebt) await c.query(`UPDATE equipment_rental_shop_memberships SET opening_debt=$3,updated_at=now() WHERE shop_id=$1 AND user_id=$2 AND role='photographer'`, [rentalShopId, userId, rentalOpeningDebt]);
             if (rentalOpeningDebt > 0) {
                 await c.query(`INSERT INTO equipment_rental_accounting_entries(shop_id,photographer_id,entry_type,direction,amount,description,entry_date,created_by)
                   VALUES($1,$2,'opening_debt','debit',$3,'بدهی قبلی هنگام دعوت عکاس',current_date,$4)
                   ON CONFLICT (shop_id,photographer_id,entry_type) WHERE photographer_id IS NOT NULL AND entry_type='opening_debt'
                   DO UPDATE SET amount=EXCLUDED.amount,description=EXCLUDED.description,created_by=EXCLUDED.created_by`, [rentalShopId, userId, rentalOpeningDebt, inv.issuer_user_id || null]);
-            } else {
+            } else if (!preserveOpeningDebt) {
                 await c.query(`DELETE FROM equipment_rental_accounting_entries WHERE shop_id=$1 AND photographer_id=$2 AND entry_type='opening_debt'`, [rentalShopId, userId]);
             }
             // v0.17.669: accepted rental invitations are tracked through invite redemptions;
@@ -10135,7 +10141,7 @@ async function externalAccountingAttachMarks(db, ownerType, ownerId, documents) 
 async function equipmentRentalHandoverInvoice(db,shopId,bookingId) {
     const result=await db.query(`SELECT inv.id,inv.invoice_number,inv.booking_id,inv.total_amount,inv.deposit_amount,inv.issued_at,
           to_char(b.rental_start,'YYYY-MM-DD') rental_start,to_char(b.rental_end,'YYYY-MM-DD') rental_end,b.status,b.payment_status,b.gross_amount,b.discount_amount,b.discount_percent,b.invoice_adjustment_amount,b.invoice_adjustment_note,b.return_kind,b.returned_at,(b.rental_end-b.rental_start+1)::int rental_days,
-          COALESCE(pp.studio_name,u.name,b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
+          COALESCE(pp.studio_name,NULLIF(u.name,'عکاس پیش‌ثبت‌نام'),b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
           COALESCE(string_agg(equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) || ' ×' || bi.quantity::text,'، ' ORDER BY i.title),'') item_titles,
           COALESCE((SELECT jsonb_agg(jsonb_build_object('item_id',li.item_id,'title',equipment_rental_display_name(it.category,it.brand,it.model,it.title,it.shop_id),'category',it.category,'brand',it.brand,'model',it.model,'quantity',li.quantity,'rental_days',li.rental_days,'daily_price',li.daily_price,'subtotal',li.subtotal) ORDER BY it.title,li.id) FROM equipment_rental_booking_items li LEFT JOIN equipment_rental_items it ON it.id=li.item_id WHERE li.booking_id=b.id),'[]'::jsonb) items
           FROM equipment_rental_invoices inv JOIN equipment_rental_bookings b ON b.id=inv.booking_id
@@ -10160,7 +10166,7 @@ async function equipmentRentalAccountingOverview(shopId) {
           FROM equipment_rental_accounting_entries e WHERE e.shop_id=$1
             AND NOT (e.booking_id IS NOT NULL AND e.entry_type IN ('booking_charge','booking_reversal')
               AND EXISTS (SELECT 1 FROM equipment_rental_bookings cb WHERE cb.id=e.booking_id AND cb.status IN ('pending_approval','rejected','cancelled')))`, [shopId]),
-        pool.query(`SELECT u.id user_id,COALESCE(pp.studio_name,u.name) name,u.mobile,
+        pool.query(`SELECT u.id user_id,COALESCE(m.office_preregistration_name,pp.studio_name,u.name) name,u.mobile,
           COALESCE(sum(CASE WHEN e.direction='debit' THEN e.amount ELSE -e.amount END),0)::bigint balance,
           COALESCE(sum(CASE WHEN e.entry_type='payment' THEN e.amount ELSE 0 END),0)::bigint paid_total,
           COALESCE(sum(CASE WHEN e.direction='debit' THEN e.amount ELSE 0 END),0)::bigint debit_total,
@@ -10169,17 +10175,18 @@ async function equipmentRentalAccountingOverview(shopId) {
           LEFT JOIN photographer_profiles pp ON pp.user_id=u.id
           LEFT JOIN equipment_rental_accounting_entries e ON e.shop_id=m.shop_id AND e.photographer_id=u.id
             AND NOT (e.booking_id IS NOT NULL AND e.entry_type IN ('booking_charge','booking_reversal') AND EXISTS (SELECT 1 FROM equipment_rental_bookings cb WHERE cb.id=e.booking_id AND cb.status IN ('pending_approval','rejected','cancelled')))
-          WHERE m.shop_id=$1 AND m.role='photographer' AND m.active=true
-          GROUP BY u.id,pp.studio_name,u.name,u.mobile ORDER BY balance DESC,COALESCE(pp.studio_name,u.name)`, [shopId]),
-        pool.query(`SELECT e.*,COALESCE(pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile
+          WHERE m.shop_id=$1 AND m.role='photographer' AND (m.active OR m.office_preregistration_name IS NOT NULL)
+          GROUP BY u.id,m.office_preregistration_name,pp.studio_name,u.name,u.mobile ORDER BY balance DESC,name`, [shopId]),
+        pool.query(`SELECT e.*,COALESCE(m.office_preregistration_name,pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile
           FROM equipment_rental_accounting_entries e LEFT JOIN users u ON u.id=e.photographer_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id
+          LEFT JOIN equipment_rental_shop_memberships m ON m.shop_id=e.shop_id AND m.user_id=e.photographer_id AND m.role='photographer'
           WHERE e.shop_id=$1
             AND NOT (e.booking_id IS NOT NULL AND e.entry_type IN ('booking_charge','booking_reversal')
               AND EXISTS (SELECT 1 FROM equipment_rental_bookings cb WHERE cb.id=e.booking_id AND cb.status IN ('pending_approval','rejected','cancelled')))
           ORDER BY e.created_at DESC,e.id DESC LIMIT 300`, [shopId]),
         pool.query(`SELECT inv.id,inv.invoice_number,inv.booking_id,inv.total_amount,inv.deposit_amount,inv.issued_at,
           to_char(b.rental_start,'YYYY-MM-DD') rental_start,to_char(b.rental_end,'YYYY-MM-DD') rental_end,b.status,b.payment_status,b.gross_amount,b.discount_amount,b.discount_percent,b.invoice_adjustment_amount,b.invoice_adjustment_note,b.return_kind,b.returned_at,(b.rental_end-b.rental_start+1)::int rental_days,
-          COALESCE(pp.studio_name,u.name,b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
+          COALESCE(pp.studio_name,NULLIF(u.name,'عکاس پیش‌ثبت‌نام'),b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
           COALESCE(string_agg(equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) || ' ×' || bi.quantity::text,'، ' ORDER BY i.title),'') item_titles,
           COALESCE((SELECT jsonb_agg(jsonb_build_object('item_id',li.item_id,'title',equipment_rental_display_name(it.category,it.brand,it.model,it.title,it.shop_id),'category',it.category,'brand',it.brand,'model',it.model,'quantity',li.quantity,'rental_days',li.rental_days,'daily_price',li.daily_price,'subtotal',li.subtotal) ORDER BY it.title,li.id) FROM equipment_rental_booking_items li LEFT JOIN equipment_rental_items it ON it.id=li.item_id WHERE li.booking_id=b.id),'[]'::jsonb) items
           FROM equipment_rental_invoices inv JOIN equipment_rental_bookings b ON b.id=inv.booking_id
@@ -10610,7 +10617,7 @@ async function equipmentRentalShopOverview(shopId) {
           COALESCE(sum(bi.quantity),0)::int item_count,
           COALESCE(string_agg(equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) || ' ×' || bi.quantity::text,'، ' ORDER BY i.title),'') item_titles,
           COALESCE(jsonb_agg(jsonb_build_object('itemId',bi.item_id,'title',equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id),'category',i.category,'brand',i.brand,'model',i.model,'quantity',bi.quantity,'rental_days',bi.rental_days,'daily_price',bi.daily_price,'subtotal',bi.subtotal) ORDER BY i.title) FILTER (WHERE bi.id IS NOT NULL),'[]'::jsonb) items,
-          COALESCE(pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile,
+          COALESCE(m.office_preregistration_name,pp.studio_name,u.name) photographer_name,u.mobile photographer_mobile,
           m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no
           FROM equipment_rental_bookings b
           LEFT JOIN equipment_rental_booking_items bi ON bi.booking_id=b.id
@@ -10618,8 +10625,8 @@ async function equipmentRentalShopOverview(shopId) {
           LEFT JOIN users u ON u.id=b.photographer_id
           LEFT JOIN photographer_profiles pp ON pp.user_id=u.id
           LEFT JOIN equipment_rental_shop_memberships m ON m.shop_id=b.shop_id AND m.user_id=b.photographer_id AND m.role='photographer'
-          WHERE b.shop_id=$1 GROUP BY b.id,pp.studio_name,u.name,u.mobile,m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no ORDER BY b.created_at DESC LIMIT 250`, [shopId]),
-        pool.query(`SELECT m.user_id,m.active,m.created_at,m.opening_debt,m.collateral_requirement,m.collateral_note,m.settlement_mode,m.permanent_discount_percent,m.sale_discount_percent,m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no,m.business_license_image_object_key,m.business_license_image_name,m.business_license_image_content_type,m.business_license_image_bytes,EXISTS(SELECT 1 FROM equipment_sale_orders so WHERE so.shop_id=m.shop_id AND so.buyer_user_id=m.user_id AND so.production_stage='awaiting_approval') production_connection_pending,COALESCE(pp.studio_name,u.name) name,u.mobile,COALESCE(u.photographer_enabled,false) photographer_enabled,(NOT COALESCE(u.photographer_enabled,false)) pre_registered,
+          WHERE b.shop_id=$1 GROUP BY b.id,pp.studio_name,u.name,u.mobile,m.office_preregistration_name,m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no ORDER BY b.created_at DESC LIMIT 250`, [shopId]),
+        pool.query(`SELECT m.user_id,(m.active OR m.office_preregistration_name IS NOT NULL) active,m.office_preregistration_name,m.created_at,m.opening_debt,m.collateral_requirement,m.collateral_note,m.settlement_mode,m.permanent_discount_percent,m.sale_discount_percent,m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no,m.business_license_image_object_key,m.business_license_image_name,m.business_license_image_content_type,m.business_license_image_bytes,EXISTS(SELECT 1 FROM equipment_sale_orders so WHERE so.shop_id=m.shop_id AND so.buyer_user_id=m.user_id AND so.production_stage='awaiting_approval') production_connection_pending,COALESCE(m.office_preregistration_name,pp.studio_name,u.name) name,u.mobile,COALESCE(u.photographer_enabled,false) photographer_enabled,(m.office_preregistration_name IS NOT NULL OR NOT COALESCE(u.photographer_enabled,false)) pre_registered,
           EXISTS(SELECT 1 FROM photographer_invites pi WHERE pi.issuer_type='rental' AND pi.issuer_rental_shop_id=$1 AND pi.target_mobile IS NOT NULL AND right(regexp_replace(coalesce(pi.target_mobile,''),'[^0-9]','','g'),10)=right(regexp_replace(coalesce(u.mobile,''),'[^0-9]','','g'),10) AND pi.active=true AND (pi.expires_at IS NULL OR pi.expires_at>now()) AND NOT EXISTS(SELECT 1 FROM photographer_invite_redemptions rr WHERE rr.invite_id=pi.id)) connection_pending,
           (SELECT count(*)::int FROM equipment_rental_bookings b WHERE b.shop_id=$1 AND b.photographer_id=u.id) booking_count,
           COALESCE((SELECT sum(CASE WHEN e.direction='debit' THEN e.amount ELSE -e.amount END)::bigint FROM equipment_rental_accounting_entries e WHERE e.shop_id=$1 AND e.photographer_id=u.id),0)::bigint current_balance
@@ -10657,7 +10664,7 @@ async function equipmentRentalShopOverview(shopId) {
       ...x,
       // Before activation, mobile is the only reliable identifier.  Show it
       // everywhere in the shop instead of a generated placeholder name.
-      name:Boolean(x.pre_registered)&&String(x.mobile||'').trim()?String(x.mobile):x.name,
+      name:Boolean(x.pre_registered)&&!x.office_preregistration_name&&String(x.mobile||'').trim()?String(x.mobile):x.name,
       business_license_image_url:x.business_license_image_object_key?issueStoredPreviewUrl(String(x.business_license_image_object_key),String(x.business_license_image_name||'case-file-image'),String(x.business_license_image_content_type||'image/jpeg')):null
     }));
     for(const row of bookingsQ.rows)row.photographer_name=equipmentRentalCustomerLabel(row.photographer_name,row.photographer_mobile||row.customer_mobile);
@@ -10693,27 +10700,44 @@ async function equipmentRentalBindManagerAccess(db,shop){
     await db.query(`INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active,updated_at) VALUES($1,$2,'shop_admin',true,now()) ON CONFLICT(shop_id,user_id,role) DO UPDATE SET active=true,updated_at=now()`,[shop.id,user.id]);
     return {userId:user.id};
 }
-async function equipmentRentalEnsurePhotographerLink(db, shopId, userId) {
+const rentalBookingNotOfficePending = `NOT EXISTS (
+    SELECT 1 FROM equipment_rental_shop_memberships pm WHERE pm.shop_id=b.shop_id AND pm.user_id=b.photographer_id
+      AND pm.role='photographer' AND pm.office_preregistration_name IS NOT NULL)`;
+function publishRentalBookingStatus(userId, payload) {
+    void pool.query(`SELECT 1 FROM equipment_rental_shop_memberships
+      WHERE shop_id=$1 AND user_id=$2 AND role='photographer' AND office_preregistration_name IS NOT NULL`, [payload.shopId,userId])
+      .then(result=>{if(!result.rowCount)publishCustomerEventEverywhere(String(userId),'equipment_rental_status',payload);})
+      .catch(()=>{});
+}
+async function equipmentRentalEnsurePhotographerLink(db, shopId, userId, { confirmedInvite = false } = {}) {
     if (!shopId || !userId) return;
     await db.query(`INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active,updated_at)
       VALUES($1,$2,'photographer',true,now())
-      ON CONFLICT(shop_id,user_id,role) DO UPDATE SET active=true,updated_at=now()`, [shopId, userId]);
+      ON CONFLICT(shop_id,user_id,role) DO UPDATE SET active=true,office_preregistration_name=NULL,updated_at=now()
+      WHERE equipment_rental_shop_memberships.office_preregistration_name IS NULL OR $3::boolean`, [shopId, userId, confirmedInvite]);
 }
-async function equipmentRentalEnsurePhotographerPreRegistration(db, shopId, mobileValue, displayName) {
+async function equipmentRentalEnsurePhotographerPreRegistration(db, shopId, mobileValue, displayName, { officeOnly = false } = {}) {
     const mobile = normalizeMobile(String(mobileValue || ''));
     if (!shopId || !/^09\d{9}$/.test(mobile)) return null;
     let identity = await photographerIdentityByMobile(db, mobile), created = false;
+    const name = String(displayName || 'عکاس پیش‌ثبت‌نام').trim().slice(0, 140) || 'عکاس پیش‌ثبت‌نام';
     if (!identity) {
-        const name = String(displayName || 'عکاس پیش‌ثبت‌نام').trim().slice(0, 140) || 'عکاس پیش‌ثبت‌نام';
-        try {
-            const q = await db.query(`INSERT INTO users(name,mobile,password_hash,platform_role,active,photographer_enabled) VALUES($1,$2,$3,'user',true,false) RETURNING id,name,mobile,photographer_enabled`, [name, mobile, passwordHash(crypto.randomBytes(24).toString('base64url'))]);
-            identity = { ...q.rows[0], existingPhotographer:false }; created = true;
-        } catch (e) {
-            if (String(e?.code || '') !== '23505') throw e;
-            identity = await photographerIdentityByMobile(db, mobile);
-        }
+        const q = await db.query(`INSERT INTO users(name,mobile,password_hash,platform_role,active,photographer_enabled)
+          VALUES($1,$2,$3,'user',true,false) ON CONFLICT DO NOTHING RETURNING id,name,mobile,photographer_enabled`,
+          [officeOnly ? 'عکاس پیش‌ثبت‌نام' : name, mobile, passwordHash(crypto.randomBytes(24).toString('base64url'))]);
+        if (q.rowCount) { identity = { ...q.rows[0], existingPhotographer:false }; created = true; }
+        else identity = await photographerIdentityByMobile(db, mobile);
     }
     if (!identity) return null;
+    if (officeOnly) {
+        const q = await db.query(`INSERT INTO equipment_rental_shop_memberships
+          (shop_id,user_id,role,active,office_preregistration_name) VALUES($1,$2,'photographer',false,$3)
+          ON CONFLICT(shop_id,user_id,role) DO UPDATE SET office_preregistration_name=EXCLUDED.office_preregistration_name,updated_at=now()
+          WHERE NOT equipment_rental_shop_memberships.active
+          RETURNING office_preregistration_name`, [shopId, identity.id, name]);
+        return {id:String(identity.id), name:q.rowCount ? name : identity.photographer_name || identity.name, mobile,
+          preRegistered:Boolean(q.rowCount), alreadyConnected:!q.rowCount};
+    }
     // A targeted rental invite must be visible to the issuing shop immediately,
     // for existing and new accounts alike.  The invite still controls whether
     // the photographer has completed their confirmation.
@@ -10760,7 +10784,7 @@ async function equipmentRentalPrivatePreviewAllowed(db,userId){
     const u=q.rows[0]||{};
     return normalizeMobile(String(u.mobile||''))===EQUIPMENT_STORE_PREVIEW_ADMIN_MOBILE_V802 || String(u.platform_role||'')==='platform_admin';
 }
-async function equipmentRentalPhotographerCanDiscoverShop(db, userId, shopId, channel='rental') {
+async function equipmentRentalPhotographerCanDiscoverShop(db, userId, shopId, channel='rental', { collaboration = false } = {}) {
     if (!userId || !shopId) return false;
     await ensureEquipmentRentalV727Schema();
     const sq=await db.query(`SELECT * FROM equipment_rental_shops WHERE id=$1 LIMIT 1`,[shopId]);
@@ -10771,8 +10795,8 @@ async function equipmentRentalPhotographerCanDiscoverShop(db, userId, shopId, ch
     if(channel==='sale' && isProductionShop(shop) && visibility.rows[0]?.admin_mobile_viewer)return true;
     // A photographer whose account was created by a rental-store invitation can discover
     // only the rental-capable stores that invited them. Sales-only stores stay public.
-    // Later lab/photographer invitations must not change the account's original source.
-    if (!isProductionShop(shop) && !visibility.rows[0]?.test_account && shop.rental_enabled !== false && (await photographerInitialInviteType(userId)) === 'rental') {
+    // A direct cooperation request still checks reach and visibility. Access remains invitation-scoped.
+    if (!collaboration && !isProductionShop(shop) && !visibility.rows[0]?.test_account && shop.rental_enabled !== false && (await photographerInitialInviteType(userId)) === 'rental') {
         const invitedShopIds = await equipmentRentalInvitedShopIds(db, userId);
         if (!invitedShopIds.includes(String(shopId))) return false;
     }
@@ -15829,7 +15853,7 @@ async function api(req, res, url) {
         const b=await bodyJson(req,50000),c=await pool.connect();let result;
         try{await c.query('BEGIN');const order=(await c.query(`SELECT * FROM equipment_sale_orders WHERE id=$1 AND shop_id=$2 AND production_stage IS NOT NULL FOR UPDATE`,[productionOrderRoute[1],shop.id])).rows[0];if(!order)throw Object.assign(new Error('sale_order_not_found'),{status:404});
         const stage=productionTransition(order,String(b.action||'')),schedule=productionSchedule(b,order);const next=stage==='cancelled'?'cancelled':stage==='delivered'?'completed':stage==='awaiting_approval'?'pending':'confirmed';
-        if(b.action==='confirm'){await c.query(`INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active,updated_at) VALUES($1,$2,'photographer',true,now()) ON CONFLICT(shop_id,user_id,role) DO UPDATE SET active=true,updated_at=now()`,[shop.id,order.buyer_user_id]);await frameLedger(c,order);}
+        if(b.action==='confirm'){await equipmentRentalEnsurePhotographerLink(c,shop.id,order.buyer_user_id);await frameLedger(c,order);}
         if(b.action==='cancel'){if(order.status==='confirmed')await frameLedger(c,order,true);if(order.payment_status==='paid'&&order.buyer_wallet_transaction_id)await equipmentSaleRefundPaidOrder(c,order);}
         result=(await c.query(`UPDATE equipment_sale_orders SET status=$3,production_stage=$4,production_confirmed_at=CASE WHEN production_stage='awaiting_approval' AND $4='in_production' THEN now() ELSE production_confirmed_at END,expected_ready_date=$5,expected_delivery_date=$6,payment_status=CASE WHEN $3='cancelled' AND payment_status='paid' AND buyer_wallet_transaction_id IS NOT NULL THEN 'refunded' ELSE payment_status END,refunded_at=CASE WHEN $3='cancelled' AND payment_status='paid' AND buyer_wallet_transaction_id IS NOT NULL THEN now() ELSE refunded_at END,updated_at=now() WHERE id=$1 AND shop_id=$2 RETURNING *`,[order.id,shop.id,next,stage,schedule.ready,schedule.delivery])).rows[0];await c.query('COMMIT');
         }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e.status)return sendJson(res,e.status,{error:e.message});if(e.message==='sale_wallet_insufficient_for_refund')return sendJson(res,409,{error:e.message});throw e}finally{c.release()}
@@ -15876,7 +15900,7 @@ async function api(req, res, url) {
         let photographer = null;
         const requestedPhotographerId = String(b.photographerId || '');
         if (/^[0-9a-f-]{36}$/i.test(requestedPhotographerId)) {
-            const pq = await pool.query(`SELECT u.id,COALESCE(pp.studio_name,u.name) name,u.mobile,u.photographer_enabled FROM equipment_rental_shop_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id WHERE m.shop_id=$1 AND m.user_id=$2 AND m.role='photographer' AND m.active=true LIMIT 1`, [shop.id,requestedPhotographerId]);
+            const pq = await pool.query(`SELECT u.id,COALESCE(m.office_preregistration_name,pp.studio_name,u.name) name,u.mobile,(u.photographer_enabled AND m.office_preregistration_name IS NULL) photographer_enabled FROM equipment_rental_shop_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id WHERE m.shop_id=$1 AND m.user_id=$2 AND m.role='photographer' AND (m.active OR m.office_preregistration_name IS NOT NULL) LIMIT 1`, [shop.id,requestedPhotographerId]);
             photographer = pq.rows[0] || null;
             if (!photographer) return sendJson(res,404,{error:'linked_photographer_not_found'});
         } else if (b.photographerMobile && !manualOfficeInvite) photographer = await equipmentRentalFindPhotographerByMobile(pool, b.photographerMobile);
@@ -16050,7 +16074,7 @@ async function api(req, res, url) {
         const shop=await equipmentRentalHandoverShop(a);if(!shop)return sendJson(res,401,{error:'rental_auth_required'});
         await ensureEquipmentRentalAssetTrackingSchema();
         const id=commitmentRoute[1];
-        const q=await pool.query(`SELECT b.*,COALESCE(pp.studio_name,u.name,b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
+        const q=await pool.query(`SELECT b.*,COALESCE(m.office_preregistration_name,pp.studio_name,u.name,b.customer_name) photographer_name,COALESCE(u.mobile,b.customer_mobile) photographer_mobile,
           pp.location_address photographer_address,m.birth_jalali,m.national_id,m.birth_certificate_no,m.business_license_no
           FROM equipment_rental_bookings b
           LEFT JOIN users u ON u.id=b.photographer_id
@@ -16132,7 +16156,7 @@ async function api(req, res, url) {
                 }
             }
             await audit(a.userId, undefined, 'equipment_rental.booking_approve', 'equipment_rental_booking', bookingId, { shopId:shop.id, status:nextStatus, paymentRequired:nextStatus==='payment_pending', smsSent:Boolean(sms.sent), smsError:sms.error || null }).catch(()=>{});
-            if (newlyApproved && approvedBooking?.photographer_id) publishCustomerEventEverywhere(String(approvedBooking.photographer_id), 'equipment_rental_status', { bookingId, status:nextStatus, shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات'), invoiceId:invoice?.id||null, invoiceNumber:invoice?.invoice_number||null, total:Number(approvedBooking?.total_amount||0) });
+            if (newlyApproved && approvedBooking?.photographer_id) publishRentalBookingStatus(String(approvedBooking.photographer_id), { bookingId, status:nextStatus, shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات'), invoiceId:invoice?.id||null, invoiceNumber:invoice?.invoice_number||null, total:Number(approvedBooking?.total_amount||0) });
             return sendJson(res, 200, { ok:true, status:nextStatus, paymentRequired:nextStatus==='payment_pending', sms, invoice });
         }
         if (status === 'rejected') {
@@ -16141,7 +16165,7 @@ async function api(req, res, url) {
             await equipmentRentalClearBookingFinancialDraft(pool, bookingId);
             const sms = await equipmentRentalNotifyBookingStatusSms(shop, bookingId, 'rejected', a.userId);
             await audit(a.userId, undefined, 'equipment_rental.booking_reject', 'equipment_rental_booking', bookingId, { shopId:shop.id, smsSent:Boolean(sms.sent), smsError:sms.error || null }).catch(()=>{});
-            if (q.rows[0]?.photographer_id) publishCustomerEventEverywhere(String(q.rows[0].photographer_id), 'equipment_rental_status', { bookingId, status:'rejected', shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات') });
+            if (q.rows[0]?.photographer_id) publishRentalBookingStatus(String(q.rows[0].photographer_id), { bookingId, status:'rejected', shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات') });
             return sendJson(res, 200, { ok:true, status:'rejected', sms });
         }
         const allowedTransitions = status === 'picked_up' ? ['reserved'] : status === 'returned' ? ['picked_up'] : ['payment_pending','reserved','picked_up','pending_approval'];
@@ -16170,7 +16194,7 @@ async function api(req, res, url) {
             } catch(e) { await c.query('ROLLBACK').catch(()=>{}); if(String(e?.message||'')==='rental_wallet_insufficient_for_refund')return sendJson(res,409,{error:'rental_wallet_insufficient_for_refund',balance:e.balance,required:e.required}); throw e; } finally { c.release(); }
             const sms=await equipmentRentalNotifyBookingStatusSms(shop,bookingId,'cancelled',a.userId);
             await audit(a.userId,undefined,'equipment_rental.booking_cancel','equipment_rental_booking',bookingId,{shopId:shop.id,refunded:String(beforeRow?.payment_status||'')==='paid',removedPendingShortages,providedShortageCount:providedShortages.length,smsSent:Boolean(sms?.sent),smsError:sms?.error||null}).catch(()=>{});
-            if (beforeRow?.photographer_id) publishCustomerEventEverywhere(String(beforeRow.photographer_id), 'equipment_rental_status', { bookingId, status:'cancelled', shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات') });
+            if (beforeRow?.photographer_id) publishRentalBookingStatus(String(beforeRow.photographer_id), { bookingId, status:'cancelled', shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات') });
             return sendJson(res,200,{ok:true,status:'cancelled',sms,refunded:String(beforeRow?.payment_status||'')==='paid',providedShortages,removedPendingShortages});
         }
         if(status==='picked_up'){
@@ -16189,7 +16213,7 @@ async function api(req, res, url) {
                 invoice=await equipmentRentalHandoverInvoice(c,shop.id,bookingId);
                 await c.query('COMMIT');
             }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
-            if(handed.booking.photographer_id)publishCustomerEventEverywhere(String(handed.booking.photographer_id),'equipment_rental_status',{bookingId,status:'picked_up',shopId:shop.id,invoiceId:invoice?.id||null});
+            if(handed.booking.photographer_id)publishRentalBookingStatus(String(handed.booking.photographer_id), {bookingId,status:'picked_up',shopId:shop.id,invoiceId:invoice?.id||null});
             return sendJson(res,200,{ok:true,status:'picked_up',invoice,commitmentUrl:`/api/rental/bookings/${bookingId}/commitment`,assetCount:handed.assetCount,externalSupplyCount:handed.externalSupplyCount});
         }
         if(status==='returned'){
@@ -16272,7 +16296,7 @@ async function api(req, res, url) {
                 await c.query('COMMIT');
             }catch(error){await c.query('ROLLBACK');throw error}finally{c.release()}
             await audit(a.userId,undefined,'equipment_rental.return','equipment_rental_booking',bookingId,{shopId:shop.id,returnKind,adjustmentAmount:delta,adjustmentNote:note}).catch(()=>{});
-            if(beforeRow.photographer_id)publishCustomerEventEverywhere(String(beforeRow.photographer_id),'equipment_rental_status',{bookingId,status:'returned',shopId:shop.id,invoiceId:invoice?.id||null});
+            if(beforeRow.photographer_id)publishRentalBookingStatus(String(beforeRow.photographer_id), {bookingId,status:'returned',shopId:shop.id,invoiceId:invoice?.id||null});
             return sendJson(res,200,{ok:true,status:'returned',invoice,returnKind,adjustmentAmount:delta});
         }
         const before = await pool.query(`SELECT status,photographer_id FROM equipment_rental_bookings WHERE id=$1 AND shop_id=$2 LIMIT 1`, [bookingId, shop.id]);
@@ -16281,7 +16305,7 @@ async function api(req, res, url) {
         const q = await pool.query(`UPDATE equipment_rental_bookings SET status=$3,updated_at=now() WHERE id=$1 AND shop_id=$2 RETURNING id,status`, [bookingId, shop.id, status]);
         let invoice=null;
         if(status==='picked_up'||status==='returned') invoice=await equipmentRentalEnsureInvoice(pool,bookingId,a.userId);
-        if (before.rows[0]?.photographer_id) publishCustomerEventEverywhere(String(before.rows[0].photographer_id), 'equipment_rental_status', { bookingId, status:q.rows[0].status, shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات'), invoiceId:invoice?.id||null, invoiceNumber:invoice?.invoice_number||null });
+        if (before.rows[0]?.photographer_id) publishRentalBookingStatus(String(before.rows[0].photographer_id), { bookingId, status:q.rows[0].status, shopId:shop.id, shopName:String(shop.name||'فروشگاه تجهیزات'), invoiceId:invoice?.id||null, invoiceNumber:invoice?.invoice_number||null });
         return sendJson(res, 200, { ok:true, status:q.rows[0].status, sms:null, invoice });
     }
     // Shop-scoped invoice read for manager / authorized handover staff.
@@ -16446,6 +16470,26 @@ async function api(req, res, url) {
         await audit(a.userId,undefined,'equipment_rental.shortage_status','equipment_rental_booking_shortage',fresh.id,{shopId:shop.id,status,resolutionNote:resolutionNote||null}).catch(()=>{});
         return sendJson(res,200,{ok:true,shortage:fresh});
     }
+    if (req.method === 'POST' && url.pathname === '/api/rental/photographers/pre-register') {
+        const shop = await equipmentRentalCurrentShop(a);
+        if (!shop) return sendJson(res,401,{error:'rental_auth_required'});
+        if (!equipmentRentalShopSubscriptionActive(shop)) return sendJson(res,423,rentalShopActionBlocked(shop));
+        if (isProductionShop(shop) || shop.rental_enabled===false) return sendJson(res,409,{error:'rental_preregistration_unavailable'});
+        const b=await bodyJson(req,16_000), mobile=normalizeMobile(String(b.mobile||'')), name=String(b.name||'').trim();
+        if (!/^09\d{9}$/.test(mobile) || !name || name.length>140) return sendJson(res,400,{error:'invalid_preregistration'});
+        const c=await pool.connect();
+        let photographer;
+        try {
+            await c.query('BEGIN');
+            await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",['rental-preregistration:'+mobile]);
+            photographer=await equipmentRentalEnsurePhotographerPreRegistration(c,shop.id,mobile,name,{officeOnly:true});
+            if (!photographer) { await c.query('ROLLBACK'); return sendJson(res,409,{error:'photographer_unavailable'}); }
+            await c.query('COMMIT');
+        } catch(e) { await c.query('ROLLBACK').catch(()=>{}); throw e; }
+        finally { c.release(); }
+        await audit(a.userId,undefined,'equipment_rental.photographer_pre_register','user',photographer.id,{shopId:shop.id}).catch(()=>{});
+        return sendJson(res,200,{ok:true,photographer});
+    }
     if (req.method === 'POST' && url.pathname === '/api/rental/photographers/link') {
         const shop = await equipmentRentalCurrentShop(a);
         if (!shop) return sendJson(res, 401, { error: 'rental_auth_required' });
@@ -16471,7 +16515,7 @@ async function api(req, res, url) {
         const birthCertificateNo=Object.prototype.hasOwnProperty.call(b,'birthCertificateNo')?String(b.birthCertificateNo||'').trim().slice(0,40):null;
         const businessLicenseNo=Object.prototype.hasOwnProperty.call(b,'businessLicenseNo')?String(b.businessLicenseNo||'').trim().slice(0,60):null;
         const q = await pool.query(`UPDATE equipment_rental_shop_memberships SET
-          active=CASE WHEN $3::boolean IS NULL THEN active ELSE $3::boolean END,
+          active=CASE WHEN $3::boolean IS NULL OR office_preregistration_name IS NOT NULL THEN active ELSE $3::boolean END,
           collateral_requirement=CASE WHEN $4::text IS NULL THEN collateral_requirement ELSE NULLIF($4,'') END,
           collateral_note=CASE WHEN $5::text IS NULL THEN collateral_note ELSE NULLIF($5,'') END,
           settlement_mode=COALESCE($6::text,settlement_mode),
@@ -16758,7 +16802,7 @@ ${inviteUrl}`;
     if(req.method==='PUT'&&customerRentalMembershipProfile){
         if(!a||a.labRole!=='customer')return sendJson(res,401,{error:'photographer_auth_required'});
         await ensureEquipmentRentalV727Schema();const shopId=String(customerRentalMembershipProfile[1]);
-        if(!(await equipmentRentalPhotographerCanDiscoverShop(pool,a.userId,shopId)))return sendJson(res,403,{error:'rental_shop_scope_forbidden'});
+        if(!(await equipmentRentalPhotographerCanDiscoverShop(pool,a.userId,shopId,'rental',{collaboration:true})))return sendJson(res,403,{error:'rental_shop_scope_forbidden'});
         const b=await bodyJson(req,80_000),birthJalali=String(b.birthJalali||'').trim().slice(0,20),nationalId=String(b.nationalId||'').trim().slice(0,30),birthCertificateNo=String(b.birthCertificateNo||'').trim().slice(0,40),businessLicenseNo=String(b.businessLicenseNo||'').trim().slice(0,60);
         await pool.query(`INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active,birth_jalali,national_id,birth_certificate_no,business_license_no,updated_at)
           VALUES($1,$2,'photographer',false,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),now())
@@ -16772,7 +16816,7 @@ ${inviteUrl}`;
         await ensureEquipmentRentalV727Schema();
         const b = await bodyJson(req, 50_000), shopId = String(b.shopId || '');
         if (!/^[0-9a-f-]{36}$/i.test(shopId)) return sendJson(res, 400, { error: 'invalid_shop' });
-        if (!(await equipmentRentalPhotographerCanDiscoverShop(pool, a.userId, shopId))) return sendJson(res, 403, { error: 'rental_shop_scope_forbidden' });
+        if (!(await equipmentRentalPhotographerCanDiscoverShop(pool, a.userId, shopId, 'rental', { collaboration:true }))) return sendJson(res, 403, { error: 'rental_shop_scope_forbidden' });
         const sq = await pool.query(`SELECT * FROM equipment_rental_shops WHERE id=$1 AND active=true AND COALESCE(suspended,false)=false AND (active_from IS NULL OR active_from<=now()) AND (active_until IS NULL OR active_until>=now()) LIMIT 1`, [shopId]);
         if (!sq.rowCount) return sendJson(res, 404, { error: 'rental_shop_unavailable' });
         const profile=await equipmentRentalMembershipProfile(pool,shopId,a.userId),missing=equipmentRentalMissingMembershipFields(sq.rows[0],profile);
@@ -16981,7 +17025,7 @@ ${inviteUrl}`;
           COALESCE(sum(bi.quantity),0)::int item_count,COALESCE(string_agg(equipment_rental_display_name(i.category,i.brand,i.model,i.title,i.shop_id) || ' ×' || bi.quantity::text,'، ' ORDER BY i.title),'') item_titles
           FROM equipment_rental_bookings b JOIN equipment_rental_shops s ON s.id=b.shop_id
           LEFT JOIN equipment_rental_booking_items bi ON bi.booking_id=b.id LEFT JOIN equipment_rental_items i ON i.id=bi.item_id
-          WHERE b.photographer_id=$1 GROUP BY b.id,s.name ORDER BY b.created_at DESC LIMIT 100`, [a.userId]);
+          WHERE b.photographer_id=$1 AND ${rentalBookingNotOfficePending} GROUP BY b.id,s.name ORDER BY b.created_at DESC LIMIT 100`, [a.userId]);
         return sendJson(res, 200, { bookings: q.rows });
     }
     if (req.method === 'POST' && url.pathname === '/api/customer/equipment-rental/bookings') {
@@ -17030,7 +17074,7 @@ ${inviteUrl}`;
         await ensureEquipmentRentalV727Schema();const bookingId=customerRentalPayment[1],c=await pool.connect();
         try{
             await c.query('BEGIN');await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`,[`equipment-rental-payment:${bookingId}`]);
-            const bq=await c.query(`SELECT * FROM equipment_rental_bookings WHERE id=$1 AND photographer_id=$2 FOR UPDATE`,[bookingId,a.userId]),booking=bq.rows[0];
+            const bq=await c.query(`SELECT b.* FROM equipment_rental_bookings b WHERE b.id=$1 AND b.photographer_id=$2 AND ${rentalBookingNotOfficePending} FOR UPDATE`,[bookingId,a.userId]),booking=bq.rows[0];
             if(!booking){await c.query('ROLLBACK');return sendJson(res,404,{error:'rental_booking_not_found'});}
             if(booking.merchant_hold_until||booking.status!=='payment_pending'||String(booking.settlement_mode)!=='prepaid'){await c.query('ROLLBACK');return sendJson(res,409,{error:'booking_not_awaiting_payment'});}
             const iq=await c.query(`SELECT item_id AS "itemId",quantity FROM equipment_rental_booking_items WHERE booking_id=$1 ORDER BY id`,[bookingId]);
@@ -17049,7 +17093,7 @@ ${inviteUrl}`;
     if (req.method === 'POST' && customerRentalBooking) {
         if (!a || a.labRole !== 'customer') return sendJson(res, 401, { error: 'photographer_auth_required' });
         await ensureEquipmentRentalV727Schema();const c=await pool.connect();
-        try{await c.query('BEGIN');const bq=await c.query(`SELECT * FROM equipment_rental_bookings WHERE id=$1 AND photographer_id=$2 FOR UPDATE`,[customerRentalBooking[1],a.userId]),before=bq.rows[0],previous=String(before?.status||'');
+        try{await c.query('BEGIN');const bq=await c.query(`SELECT b.* FROM equipment_rental_bookings b WHERE b.id=$1 AND b.photographer_id=$2 AND ${rentalBookingNotOfficePending} FOR UPDATE`,[customerRentalBooking[1],a.userId]),before=bq.rows[0],previous=String(before?.status||'');
           if(previous!=='pending_approval'){await c.query('ROLLBACK');return sendJson(res,409,{error:'booking_not_cancellable_after_approval'});}
           if(String(before.payment_status||'')==='paid')await equipmentRentalRefundWalletPayment(c,before);
           await c.query(`UPDATE equipment_rental_bookings SET status='cancelled',payment_status=CASE WHEN payment_status='paid' THEN 'refunded' ELSE payment_status END,updated_at=now() WHERE id=$1 AND photographer_id=$2`,[customerRentalBooking[1],a.userId]);

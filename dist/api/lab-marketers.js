@@ -536,20 +536,46 @@ async function recordPayment(pool, actor, marketerId, body) {
 export async function handleLabMarketers(req, res, url, actor, dependencies) {
     const { pool, sendJson, bodyJson, audit } = dependencies;
     if (url.pathname !== root && !url.pathname.startsWith(root + '/')) return false;
-    const reply = (status, data) => { sendJson(res, status, data); return true; };
+    const nativeUpload = url.pathname === root + '/upload' && req.method === 'POST';
+    const reply = (status, data) => { sendJson(res, status, nativeUpload && status >= 200 && status < 300 ? {...data,nativeConfirmed:true} : data); return true; };
     res.setHeader('Cache-Control', 'no-store');
-    const path = url.pathname.slice(root.length).split('/').slice(1);
-    const method = req.method;
-    if (method !== 'GET' && !sameOrigin(req)) return reply(403, { error: 'origin_required' });
+    let path = url.pathname.slice(root.length).split('/').slice(1);
+    let method = req.method;
+    let nativePayload;
+    const readPayload = limit => nativeUpload ? nativePayload : bodyJson(req,limit);
+    // Installed Lab hosts forward /upload live, without entering the offline outbox.
+    // Origin-less Electron main-process requests must carry existing non-form
+    // device and portal headers. A supplied foreign Origin is never accepted.
+    const nativeOrigin = nativeUpload && !req.headers.origin && req.headers['x-photobridge-portal'] === 'lab'
+        && /^pblab-[a-zA-Z0-9_-]{1,128}$/.test(String(req.headers['x-photobridge-device-id'] || ''))
+        && /^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type'] || ''))
+        && !['cross-site','same-site'].includes(req.headers['sec-fetch-site']);
+    if (method !== 'GET' && !sameOrigin(req) && !nativeOrigin) return reply(403, { error: 'origin_required' });
     try {
         const settings = await marketerSettings(pool, actor);
         if (!settings) return reply(404, { error: 'not_found' });
         const labId = actor.labId;
         const available = settings.enabled && settings.manageable;
+        if (nativeUpload) {
+            const envelope = await bodyJson(req, 12288) || {};
+            const target = typeof envelope.path === 'string' ? envelope.path : null;
+            const pieces = target ? target.slice(1).split('/') : [];
+            const verb = envelope.method;
+            const valid = target === '' ? verb === 'POST' : !!target && target.startsWith('/') && (
+                (pieces.length === 1 && (pieces[0] === 'access' || uuid.test(pieces[0])) && verb === 'PUT')
+                || (pieces.length === 2 && pieces[0] === 'assignments' && uuid.test(pieces[1]) && verb === 'PUT')
+                || (pieces.length === 2 && uuid.test(pieces[0]) && pieces[1] === 'payments' && verb === 'POST')
+                || (pieces.length === 2 && uuid.test(pieces[0]) && pieces[1] === 'invitation' && ['POST','DELETE'].includes(verb))
+                || (pieces.length === 3 && pieces[0] === 'orders' && uuid.test(pieces[1]) && pieces[2] === 'pickup' && verb === 'POST')
+            );
+            if (!valid || (envelope.body != null && (typeof envelope.body !== 'object' || Array.isArray(envelope.body))))
+                return reply(400,{error:'invalid_request'});
+            path = pieces; method = verb; nativePayload = envelope.body || {};
+        }
         if (path.length === 1 && path[0] === 'access') {
             if (method === 'GET') return reply(200, { ...settings, available });
             if (method === 'PUT') {
-                const { enabled } = await bodyJson(req, 1024) || {};
+                const { enabled } = await readPayload(1024) || {};
                 if (typeof enabled !== 'boolean') throw fail('invalid_request');
                 await setEnabled(pool, labId, enabled);
                 await audit(actor.userId, labId, 'lab.marketers_enabled', 'lab', labId, { enabled }).catch(() => {});
@@ -581,14 +607,14 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
         }
         if (!path.length && method === 'GET') return reply(200, await list(pool, labId));
         if ((!path.length && method === 'POST') || (path.length === 1 && uuid.test(path[0]) && method === 'PUT')) {
-            return reply(method === 'POST' ? 201 : 200, await saveMarketer(pool, labId, path[0], await bodyJson(req, 8192) || {}));
+            return reply(method === 'POST' ? 201 : 200, await saveMarketer(pool, labId, path[0], await readPayload(8192) || {}));
         }
         if (path.length === 2 && path[0] === 'assignments' && uuid.test(path[1]) && method === 'PUT') {
-            await assign(pool, labId, path[1], await bodyJson(req, 8192) || {});
+            await assign(pool, labId, path[1], await readPayload(8192) || {});
             return reply(200, { ok: true });
         }
         if (path.length === 2 && uuid.test(path[0]) && path[1] === 'payments' && method === 'POST') {
-            return reply(201, await recordPayment(pool, actor, path[0], await bodyJson(req, 8192) || {}));
+            return reply(201, await recordPayment(pool, actor, path[0], await readPayload(8192) || {}));
         }
         if (path.length === 2 && uuid.test(path[0]) && path[1] === 'statement' && method === 'GET') {
             const account = await statement(pool, labId, path[0], ...statementPages(url), ...marketerStatementRange(url));

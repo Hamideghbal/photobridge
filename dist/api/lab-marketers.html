@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2223">
-  <script type="module" src="/lab-marketers-r2221.js?v=r2223"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2224">
+  <script type="module" src="/lab-marketers-r2221.js?v=r2224"></script>
 </head>
 <body data-marketer-standalone>
 <main>
@@ -36,7 +36,7 @@
       </div>
     </section>
     <section id="invitations-view" hidden>
-      <div class="section-header"><h2>دعوت‌نامه ورود بازاریاب</h2></div>
+      
       <p class="hint">پیامک به شماره ثبت‌شده بازاریاب می‌رسد. بازاریاب با لینک دعوت رمز خود را تعیین می‌کند و سپس با حساب خودش وارد می‌شود. هزینه پیامک از کیف پول خدمات کسر می‌شود.</p>
       <div class="scroll">
         <table>
@@ -46,7 +46,7 @@
       </div>
     </section>
     <section id="orders-view" hidden>
-      <div class="section-header"><h2>چاپ و تحویل</h2><button id="refresh-orders" type="button" class="secondary">به‌روزرسانی</button></div>
+      <div class="section-header pb2224-order-tools"><button id="refresh-orders" type="button" class="secondary">به‌روزرسانی</button></div>
       <div class="scroll"><table>
         <thead><tr><th>شماره سفارش</th><th>عکاس</th><th>وضعیت چاپ</th><th>آخرین تغییر</th><th>پیام لابراتوار</th><th>درخواست دریافت</th></tr></thead>
         <tbody id="order-rows"></tbody>
@@ -68,10 +68,7 @@
       <button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی</button>
     </div>
     </div>
-    <section id="account" aria-labelledby="account-title" hidden>
-      <div class="section-header">
-        <h2 id="account-title" tabindex="-1">حساب بازاریاب</h2>
-      </div>
+    <section id="account" aria-label="حساب بازاریاب" hidden>
       <div id="statement-view">
         <dl class="totals">
           <div><dt>مجموع پورسانت</dt><dd id="total"></dd></div>
@@ -91,7 +88,6 @@
         </nav></div>
       </div>
       <div id="payments-view" hidden>
-        <h3>واریزی‌ها</h3>
         <div class="scroll">
           <table>
             <thead><tr><th>تاریخ</th><th>مبلغ</th><th>روش پرداخت</th><th>شماره پیگیری</th><th>توضیحات</th></tr></thead>

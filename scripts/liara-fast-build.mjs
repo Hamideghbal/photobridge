@@ -1798,3 +1798,7 @@ await deployStep('./enable-r2221-lab-marketer-workspace.mjs');
 // R2222: refresh marketer toolbar, modal and range-filter release assets.
 await deployStep('./enable-r2222-lab-marketer-finance-ui.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2222-lab-marketer-finance-ui.mjs'],{stdio:'inherit'});
+
+// R2224: refresh shared marketer controls in the independently patched Windows snapshot.
+await deployStep('./enable-r2224-lab-marketer-native.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2224-lab-marketer-native.cjs'],{stdio:'inherit'});

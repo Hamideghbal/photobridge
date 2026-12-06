@@ -1,5 +1,6 @@
 export function mountMarketers(scope, { portal = false, embedded = false, signal } = {}) {
     const root = portal ? '/api/lab/marketer-portal' : '/api/lab/marketers';
+    const native = !portal && !!(window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__);
     const elements = new Map([...scope.querySelectorAll('[id]')].map(node => [node.id, node]));
     const byId = id => elements.get(id);
     const requestedView = () => embedded ? location.hash.split('/')[1] : location.hash.slice(1);
@@ -53,13 +54,15 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
 
     async function api(path = '', method = 'GET', body) {
         let response;
+        const liveWrite = native && method !== 'GET';
+        const payload = liveWrite ? {path,method,body:body || {}} : body;
         try {
-            response = await fetch(root + path, {
-                method,
+            response = await fetch(liveWrite ? root + '/upload' : root + path, {
+                method: liveWrite ? 'POST' : method,
                 cache: 'no-store',
                 signal: AbortSignal.timeout(15000),
-                headers: body ? { 'Content-Type': 'application/json' } : undefined,
-                body: body ? JSON.stringify(body) : undefined
+                headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+                body: payload ? JSON.stringify(payload) : undefined
             });
         } catch (error) {
             if (error.name === 'TimeoutError') throw new Error('پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.');
@@ -69,7 +72,12 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             const result = await response.json().catch(() => ({}));
             throw Object.assign(new Error(messages[result.error] || 'عملیات انجام نشد. دوباره تلاش کنید.'), { status: response.status });
         }
-        return response.json();
+        const result = await response.json();
+        if (native && response.headers.get('X-PhotoBridge-Offline') === '1')
+            throw Error('برای نمایش اطلاعات به‌روز بازاریاب، اتصال اینترنت لازم است.');
+        if (liveWrite && (response.status === 202 || result.queued || result.nativeConfirmed !== true))
+            throw Error('ثبت روی سرور تأیید نشد. قبل از تکرار، وضعیت ثبت را بررسی کنید.');
+        return result;
     }
 
     function action(label, callback, style = 'secondary') {
@@ -329,7 +337,10 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
 
     function closePicker() {
         if (portal) return;
-        byId('marketer-picker-menu').hidden = true;
+        const menu = byId('marketer-picker-menu');
+        if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
+        menu.hidden = true;
+        menu.removeAttribute('data-top-layer');
         byId('marketer-picker-button').setAttribute('aria-expanded','false');
     }
     function syncPicker() {
@@ -371,7 +382,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             return;
         }
         status.textContent = 'در حال دریافت اطلاعات…';
-        byId('account-title').textContent = 'حساب ' + data.marketers.find(row => row.id === id).name;
+        account.setAttribute('aria-label', 'حساب ' + data.marketers.find(row => row.id === id).name);
         try {
             await statement();
             if (selected === id && (view === 'statement' || view === 'payments')) status.textContent = '';
@@ -399,7 +410,9 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         byId('account-toolbar').hidden = !accountView;
         if (embedded) {
             scope.dataset.marketerView = view;
-            byId('account-toolbar-home').dataset.marketerTools = accountView ? 'active' : '';
+            const home = byId('account-toolbar-home');
+            home._marketerToolbar = byId('account-toolbar');
+            home.dataset.marketerTools = accountView ? 'active' : '';
         }
         byId('add-payment').hidden = view !== 'payments';
         byId('statement-view').hidden = view !== 'statement';
@@ -710,7 +723,19 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         if (!menu.hidden) { closePicker(); return; }
         closeCalendar();
         menu.hidden = false;
-        byId('marketer-picker-button').setAttribute('aria-expanded','true');
+        const trigger = byId('marketer-picker-button');
+        if (typeof menu.showPopover === 'function') {
+            menu.setAttribute('popover','manual');
+            menu.dataset.topLayer = '';
+            const rect = trigger.getBoundingClientRect();
+            const width = Math.min(Math.max(rect.width, 200), 320, innerWidth - 16);
+            menu.style.setProperty('--pb2224-menu-width', width+'px');
+            menu.style.setProperty('--pb2224-menu-left', Math.max(8,Math.min(innerWidth-width-8,rect.right-width))+'px');
+            menu.style.setProperty('--pb2224-menu-top', Math.min(rect.bottom+5,Math.max(8,innerHeight-100))+'px');
+            try { menu.showPopover(); }
+            catch { menu.removeAttribute('popover'); menu.removeAttribute('data-top-layer'); }
+        }
+        trigger.setAttribute('aria-expanded','true');
         (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild)?.focus();
     };
     document.addEventListener('pointerdown', event => {
@@ -726,6 +751,8 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             options[event.key === 'Home' ? 0 : event.key === 'End' ? options.length-1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus();
         }
     }, {signal});
+    on('resize', closePicker);
+    signal?.addEventListener('abort', closePicker, {once:true});
     byId('new-profile').onclick = () => openProfile();
     byId('add-assignment').onclick = () => openAssignment();
     byId('close-assignments').onclick = () => byId('assignment-panel').close();

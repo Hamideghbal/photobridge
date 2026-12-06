@@ -1,0 +1,92 @@
+/* R2227: Equipment Store finance uses the Lab marketer table design.
+   All four sections keep their original data renderers and a single scroll owner. */
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting{
+ --pb2227-head:linear-gradient(180deg,#e1eaff 0%,#d1dff6 100%);
+ --pb2227-ink:#28456d;--pb2227-frame:#cfdaee;--pb2227-line:#e4eaf3;
+ --pb2227-radius:10px;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(.pb1442Overview,.pb842SubPane.active:not([hidden])){
+ min-width:0!important;box-sizing:border-box!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb2186Receipts,.pb2186StatementPaper){
+ box-sizing:border-box!important;min-width:0!important;
+ background:#fff!important;border:1px solid #e3eaf4!important;border-radius:20px!important;
+ padding:14px 16px!important;box-shadow:0 6px 22px #17283e08!important;
+ overflow:visible!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]){
+ display:block!important;box-sizing:border-box!important;width:100%!important;
+ min-width:0!important;height:auto!important;min-height:0!important;
+ max-height:var(--pb2227-list-height,max(140px,calc(100vh - 300px)))!important;
+ overflow:auto!important;overscroll-behavior-y:contain;scrollbar-gutter:stable;
+ direction:rtl!important;position:relative!important;isolation:isolate;
+ background:#fff!important;border:1px solid var(--pb2227-frame)!important;
+ border-radius:var(--pb2227-radius)!important;
+ padding:0!important;margin:0!important;box-shadow:none!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead,
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table thead th{
+ position:sticky!important;top:0!important;z-index:20!important;
+ background:var(--pb2227-head)!important;color:var(--pb2227-ink)!important;
+ border-bottom:1px solid #bdcfe8!important;
+ font-weight:750!important;font-size:12px!important;
+ box-shadow:none!important;text-align:center!important;
+ vertical-align:middle!important;white-space:normal!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead{
+ min-height:42px!important;align-items:center!important;border-radius:0!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table{
+ display:table!important;width:100%!important;min-width:100%;
+ border-collapse:separate!important;border-spacing:0!important;
+ direction:rtl!important;margin:0!important;border:0!important;box-shadow:none!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table thead{display:table-header-group!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tbody{display:table-row-group!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tr{display:table-row!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table :is(th,td){
+ display:table-cell!important;box-sizing:border-box!important;
+ vertical-align:middle!important;padding:10px 12px!important;
+ font-size:12px!important;line-height:1.55!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table th{height:42px!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tbody td,
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2180InvoiceRow{
+ background:#fff!important;border-bottom:1px solid var(--pb2227-line)!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tbody tr:last-child td,
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2180InvoiceRow:last-child{border-bottom:0!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tbody tr:hover td,
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2180InvoiceRow:hover{background:#f7faff!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table tbody tr.pb2186Detail td{background:#f0f5ff!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb2186Receipts .pb2186ReceiptTable{min-width:670px!important;table-layout:fixed!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb2186Statement .pb2186StatementTable{min-width:760px!important;table-layout:fixed!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #accountingBalances .accountingTable{min-width:480px!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb1442Overview>h2{
+ background:var(--pb2227-head)!important;color:var(--pb2227-ink)!important;
+ border:1px solid #bdcfe8!important;border-radius:10px!important;
+ padding:10px 14px!important;font-weight:750!important;box-shadow:none!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb1442Overview .stat,html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb2186Cards>div{
+ border:1px solid #cfdaee!important;border-radius:10px!important;
+ padding:10px 14px!important;box-shadow:none!important;min-width:0!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb2186Cards>div:last-child{background:#e8efff!important;color:#315efb!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb2186StatementHead{margin-bottom:10px!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb2186Cards{gap:8px!important;margin-bottom:12px!important}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb2186Receipts th button[data-pb2214-receipt-sort],
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead button{
+ background:transparent!important;color:inherit!important;box-shadow:none!important;
+}
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb2186Receipts th[aria-sort]:not([aria-sort="none"]) button,
+html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead button[aria-pressed=true]{color:#315efb!important}
+@media(max-width:850px){
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb2186Receipts,.pb2186StatementPaper){padding:8px!important;border-radius:13px!important}
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table :is(th,td){padding:8px 9px!important;font-size:11px!important}
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table th,html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead{min-height:38px!important}
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb1442Overview .stat,html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting .pb2186Cards>div{padding:9px!important}
+}
+@media print{
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]){max-height:none!important;height:auto!important;overflow:visible!important;border:0!important}
+ html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting :is(#pb855FinanceInvoices,.pb2186TableWrap,[data-pb2227-table-scroll]) table thead th,html:root body.rentalAppReady.pb2186Equipment.pb1442StoreFinance #app #accounting#accounting #pb855FinanceInvoices>.pb2213InvoiceHead{position:static!important}
+}

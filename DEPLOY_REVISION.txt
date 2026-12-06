@@ -1,1 +1,1 @@
-2026-12-06-r2217-store-sms-build-compat
+2026-12-06-r2218-store-sms-regression

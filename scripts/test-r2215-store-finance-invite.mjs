@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {patchPortal,patchInvoice} from './enable-r2215-store-finance-invite.mjs';
+const read=p=>fs.readFileSync(p,'utf8');
+test('R2215 final web and Windows share one finance gradient, aligned invoice values and photographer sort controls',()=>{
+ const portal=read('dist/api/equipment-rental-portal.html'),invoice=read('dist/web/photobridge-r2180-equipment-invoice.js');
+ assert.equal(patchPortal(portal),portal);assert.equal(patchInvoice(invoice),invoice);
+ assert.equal(read('dist/web/desktop-ui/equipment-rental-portal.html'),portal);
+ assert.equal(read('dist/web/desktop-ui/photobridge-r2180-equipment-invoice.js'),invoice);
+ const css=portal.match(/<style id="pb2215FinalFinance">([\s\S]*?)<\/style>/)[1];
+ assert.match(css,/has\(#accounting\.panel\.active\)::before\{display:none!important/);
+ assert.match(css,/grid-template-columns:var\(--pb2215-tracks\)!important/);
+ assert.match(invoice,/class="pb2215InvoiceValue" style="display:block!important;width:100%!important;text-align:center!important/);
+ assert.match(portal,/pb2215SortPhotographers\(rows\);/);
+ assert.match(portal,/pb2215PhotographerHeader\(\)\}\$\{rows\.map/);
+ const source=portal.slice(portal.indexOf('async function pb2215AskResendDocuments('),portal.indexOf("$('#preRegisterRentalPhotographer').addEventListener('click'"));
+ assert.match(source,/requiredFields:fields/);assert.match(source,/dialog\.showModal\(\)/);
+ for(const key of ['nationalId','birthCertificateNo','businessLicenseNo','businessLicenseImage'])assert.match(source,new RegExp('name="'+key+'"'));
+ assert(!source.includes('type="checkbox" checked'));
+ assert.match(source,/pb904r22ResendInviteMobile=async\(mobile,name=''\)=>pb2215AskResendDocuments/);
+ assert.match(source,/return pb2215AskResendDocuments\(String\(x\.mobile/);
+});

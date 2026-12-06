@@ -22,7 +22,7 @@ html body:has(.pbR85ScanBack) #storeNoticeBackdrop:not([hidden]){z-index:2147483
 html body #preRegisterRentalPhotographer{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:42px!important;padding:9px 16px!important;border:1px solid #c5d8f8!important;border-radius:11px!important;background:linear-gradient(180deg,#f6f9ff,#eaf2ff)!important;color:#244b89!important;font:750 12px/1.6 Vazirmatn,Tahoma,sans-serif!important;box-shadow:0 2px 6px #163a7310!important;cursor:pointer!important}
 html body #preRegisterRentalPhotographer:before{content:'＋';display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#d9e7ff;color:#315efb;font-size:15px}
 html body #preRegisterRentalPhotographer:disabled{opacity:.55!important;cursor:wait!important}
-html body.rentalAppReady:not(.pbStoreFrameOwner) #app>.panel.active{background-image:linear-gradient(180deg,#e5f2ff 0%,#f5faff 140px,#fff 450px)!important;background-repeat:no-repeat!important}
+html body.rentalAppReady.pb2180EquipmentFinance #app>.panel.active{background-image:linear-gradient(180deg,#e5f2ff 0%,#f5faff 140px,#fff 450px)!important;background-repeat:no-repeat!important}
 html body.rentalAppReady.pb2181InvoicesActive #accounting [data-pb842-pane="invoices"]{background:transparent!important}
 html body.rentalAppReady.pb1830CameraDesktop::before{display:none!important}
 @media(min-width:851px){
@@ -49,6 +49,7 @@ export function patchPortal(s){
  const anchor="host.innerHTML=rows.length?rows.map(x=>{\n      const custom=window.pb2180?.row(x,invoiceEquipmentSummary(x));";
  s=once(s,anchor,"if(window.pb2180?.active()&&window.pb2180.sortInvoices)window.pb2180.sortInvoices(rows);\n    host.innerHTML=(window.pb2180?.active()&&window.pb2180.invoiceHeader?window.pb2180.invoiceHeader():'')+(rows.length?rows.map(x=>{\n      const custom=window.pb2180?.row(x,invoiceEquipmentSummary(x));");
  s=once(s,"}).join(''):'<div class=\"empty\">فاکتوری در این بازه برای نمایش وجود ندارد.</div>';\n    host.querySelectorAll('[data-pb922-invoice-open]')","}).join(''):'<div class=\"empty\">فاکتوری در این بازه برای نمایش وجود ندارد.</div>');\n    host.querySelectorAll('[data-pb922-invoice-open]')");
+ s=s.replace(/photobridge-r2180-equipment-invoice\.js(?:\?[^"'<>\s]*)?/g,'photobridge-r2180-equipment-invoice.js?v=r2180&r2181&r2213');
  return addStyle(s,'pb2213StoreLayout',portalCss);
 }
 export function patchInvoice(s){

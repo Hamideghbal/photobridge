@@ -11,7 +11,7 @@ test('R2222 actual manager UI opens photographer modal and switches finance tool
    const url=new URL(route.request().url()),path=url.pathname;
    if(path==='/lab/marketers')return route.fulfill({contentType:'text/html',body:read('dist/api/lab-marketers.html')});
    if(path==='/api/lab/marketers')return route.fulfill({json:data});
-   if(path==='/api/lab/marketers/m1/statement'){requests.push(url.searchParams.toString());return route.fulfill({json:{total:'100',paid:'30',balance:'70',range_total:'100',range_paid:'30',range_net:'70',count:1,payment_count:0,lines:[{number:'1',source:'online',issued_at:'2026-12-06T10:00:00Z',photographer:'عکاس نمونه',rate:'10',invoice_total:'1000',commission:'100'}],payments:[]}})}
+   if(path==='/api/lab/marketers/m1/statement'){requests.push(url.searchParams.toString());return route.fulfill({json:{total:'100',paid:'30',balance:'70',range_total:'100',range_paid:'30',range_net:'70',count:1,payment_count:0,lines:[{number:'1',source:'online',issued_at:'2026-12-06T10:00:00Z',photographer:'عکاس نمونه',rate:'10',invoice_total:'1000',commission:'100',items:[{description:'چاپ 20×30',quantity:3}]}],payments:[]}})}
    if(path==='/lab-marketers-r2221.js')return route.fulfill({contentType:'application/javascript',body:read('dist/web/lab-marketers-r2221.js')});
    if(path==='/lab-marketers-r2220.css')return route.fulfill({contentType:'text/css',body:read('dist/web/lab-marketers-r2220.css')});
    return route.fulfill({status:404,body:''});
@@ -23,13 +23,18 @@ test('R2222 actual manager UI opens photographer modal and switches finance tool
   await page.locator('#directory button').filter({hasText:'عکاس‌ها'}).click();
   await page.locator('#assignment-panel[open]').waitFor();
   assert.match(await page.locator('#assignments').innerText(),/عکاس نمونه/);
+  await page.locator('#assignments button').filter({hasText:'ویرایش'}).click();
+  await page.locator('#assignment-dialog[open]').waitFor();
+  await page.locator('#assignment-form input[name="pickup"]').check();
+  await page.locator('#assignment-dialog [data-close]').click();
   await page.locator('#add-assignment').click();
   await page.locator('#assignment-dialog[open]').waitFor();
   await page.locator('#assignment-dialog [data-close]').click();
   await page.locator('#close-assignments').click();
   assert.equal(await page.locator('#assignment-panel').isVisible(),false);
   await page.locator('#marketer-nav [data-view="statement"]').click();
-  await page.locator('#account-selector').selectOption('m1');
+  await page.locator('#marketer-picker-button').click();
+  await page.locator('#marketer-picker-menu button').filter({hasText:'بازاریاب نمونه'}).click();
   await page.locator('#account:not([hidden])').waitFor();
   assert.equal(await page.locator('#add-payment').isVisible(),false);
   const height=await page.locator('#show-all').evaluate(el=>el.getBoundingClientRect().height);
@@ -43,9 +48,13 @@ test('R2222 actual manager UI opens photographer modal and switches finance tool
   await page.locator('#range-totals:not([hidden])').waitFor();
   assert(requests.some(q=>q.includes('from=')&&q.includes('to=')));
   await page.locator('#show-summary').click();
-  assert.equal(await page.locator('#statement-details').isVisible(),false);
+  assert.equal(await page.locator('#statement-details').isVisible(),true);
+  assert.equal(await page.locator('#lines tr[data-invoice-detail]').isVisible(),false);
   await page.locator('#show-details').click();
   assert.equal(await page.locator('#statement-details').isVisible(),true);
+  assert.equal(await page.locator('#lines tr[data-invoice-detail]').isVisible(),true);
+  assert.match(await page.locator('#lines tr[data-invoice-detail]').innerText(),/20×30/);
+  assert.match(await page.locator('#lines tr[data-invoice-detail]').innerText(),/۳/);
   await page.locator('#marketer-nav [data-view="payments"]').click();
   await page.locator('#add-payment').waitFor();
   assert.equal(await page.locator('#statement-tools').isVisible(),false);

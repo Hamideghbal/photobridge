@@ -43,7 +43,7 @@ const commissions = `
                           WHERE a.lab_id=i.lab_id AND a.photographer_id=i.customer_id
                             AND i.created_at>=a.starts_at AND (a.ends_at IS NULL OR i.created_at<a.ends_at))
     ), earned AS (
-        SELECT i.number,i.issued_at,i.id,i.marketer_id,i.source,i.rate,COALESCE(u.name,'عکاس') AS photographer,
+        SELECT i.number,i.issued_at,i.id,i.marketer_id,i.source,i.rate,i.items,COALESCE(u.name,'عکاس') AS photographer,
           GREATEST(0,i.total+COALESCE(c.adjustment,0)) AS invoice_total
         FROM attributed i LEFT JOIN users u ON u.id=i.photographer_id
         LEFT JOIN LATERAL (
@@ -495,7 +495,7 @@ async function statement(pool, labId, marketerId, page, paymentPage, from = null
                (COALESCE((SELECT sum(commission) FROM filtered_amounts),0)-COALESCE((SELECT sum(amount) FROM filtered_payments),0))::text AS range_net,
                (SELECT count(*)::int FROM filtered_amounts) AS count,
                COALESCE((SELECT json_agg(line ORDER BY line.issued_at DESC,line.id DESC)
-                   FROM (SELECT id,number::text,issued_at,photographer,source,rate::text,invoice_total::text,commission::text
+                   FROM (SELECT id,number::text,issued_at,photographer,source,rate::text,invoice_total::text,commission::text,items
                          FROM filtered_amounts ORDER BY issued_at DESC,id DESC LIMIT 50 OFFSET $3) line),'[]'::json) AS lines,
                (SELECT count(*)::int FROM filtered_payments) AS payment_count,
                COALESCE((SELECT json_agg(line ORDER BY line.paid_on DESC,line.created_at DESC,line.id DESC)
@@ -592,7 +592,13 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
         }
         if (path.length === 2 && uuid.test(path[0]) && path[1] === 'statement' && method === 'GET') {
             const account = await statement(pool, labId, path[0], ...statementPages(url), ...marketerStatementRange(url));
-            return account ? reply(200, account) : reply(404, { error: 'marketer_missing' });
+            if (!account) return reply(404, { error: 'marketer_missing' });
+            // Expose only saved invoice display fields to the authorized Lab manager.
+            account.lines = account.lines.map(({items, ...line}) => ({...line, items: (Array.isArray(items) ? items : []).map(item => {
+                const value = item && typeof item === 'object' ? item : {};
+                return Object.fromEntries(['description','sizeLabel','printTypeLabel','printType','componentKind','name','quantity','unitPrice','lineTotal'].filter(key => ['string','number'].includes(typeof value[key])).map(key => [key,value[key]]));
+            })}));
+            return reply(200, account);
         }
         return reply(404, { error: 'not_found' });
     } catch (error) {

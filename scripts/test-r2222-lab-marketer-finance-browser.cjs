@@ -147,3 +147,35 @@ test('R2224 Windows snapshot opens the same marketer workspace and requires conf
   assert.equal(writes.length,2);assert.equal(writes[0].body.id,writes[1].body.id);
  }finally{await browser.close()}
 });
+
+test('R2226 installed mobile marketer entry, separate pickup dock and live queue clears after delivery',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const fixture='<!doctype html><html><body><div id="root"><div class="unifiedLoginPage"><form class="unifiedLoginCard"><input></form></div></div><script src="/lab-marketer-app-entry-r2226.js"></script></body></html>';
+  let pending=true;
+  const order={id:'order1',number:'43',photographer:'عکاس نمونه',mobile:'09120000000',status:'ready',priority:'urgent',requested_at:'2026-12-07T10:00:00Z',files:1,copies:3,items:[{size:'20x30',paper:'matte',copies:3,chassis:false}]};
+  await page.route('**/*',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(path==='/lab')return route.fulfill({contentType:'text/html',body:fixture});
+   if(path==='/lab/marketer')return route.fulfill({contentType:'text/html',body:read('dist/api/lab-marketer-portal.html')});
+   if(path==='/api/lab/marketer-portal')return route.fulfill({json:{labName:'لابراتوار نمونه',slug:'test',profile:{name:'بازاریاب نمونه'},photographers:[]}});
+   if(path==='/api/lab/marketer-portal/statement')return route.fulfill({json:{total:'0',paid:'0',balance:'0',count:0,payment_count:0,lines:[],payments:[]}});
+   if(path==='/api/lab/marketer-portal/requests')return route.fulfill({json:{count:pending?1:0,requests:pending?[order]:[]}});
+   if(path.endsWith('.js')||path.endsWith('.css'))return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'text/css',body:read('dist/web'+path)});
+   return route.fulfill({status:404,body:''});
+  });
+  await page.goto('https://marketers.test/lab');
+  await page.locator('[data-marketer-login-entry]').click();
+  await page.locator('#pickup-count:not([hidden])').waitFor();
+  assert.equal(await page.locator('#pickup-count').innerText(),'۱');
+  await page.locator('#pickup-open').click();
+  await page.locator('.pb2226-request-card').waitFor();
+  assert.match(await page.locator('.pb2226-request-card').innerText(),/عکاس نمونه/);
+  await page.locator('.pb2226-print-details summary').click();
+  assert.match(await page.locator('.pb2226-print-details').innerText(),/20x30/);
+  assert.equal(await page.locator('#marketer-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
+  pending=false;await page.locator('#pickup-refresh').click();
+  await page.locator('.pb2226-empty').waitFor();
+ }finally{await browser.close()}
+});

@@ -646,7 +646,13 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     }
     async function enablePickupNotifications() {
         try {
-            if ('Notification' in window) await Notification.requestPermission();
+            if ('Notification' in window) {
+                const permission=await Notification.requestPermission();
+                if(permission==='granted'&&navigator.serviceWorker){
+                    let reg=await navigator.serviceWorker.getRegistration('/');
+                    if(!reg)reg=await navigator.serviceWorker.register('/photobridge-sw-v710.js',{scope:'/',updateViaCache:'none'});
+                }
+            }
         } catch {}
         updateNotificationControl();lastReminder=0;void updatePickupNotice();
     }
@@ -710,7 +716,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
                 lastReminder=now;
                 if('Notification' in window&&Notification.permission==='granted'){
                     const body=pending.slice(0,3).map(row=>'سفارش '+formattedNumber(row.number)+' – '+row.photographer).join('، ');
-                    const options={body,tag:'pb-marketer-pickup',renotify:true,data:{url:'/lab/marketer#requests'}};
+                    const options={body,tag:'pb-marketer-pickup',renotify:true,dir:'rtl',lang:'fa-IR',icon:'/photobridge-native-192-r1286.png',data:{url:'/lab/marketer#requests'}};
                     try{
                         const reg=await navigator.serviceWorker?.getRegistration('/');
                         if(reg?.active)await reg.showNotification('PhotoBridge · '+formattedNumber(count)+' درخواست تحویل',options);

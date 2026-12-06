@@ -6,7 +6,7 @@ const owner=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8');
 const customer=fs.readFileSync('dist/api/equipment-rental-book.html','utf8');
 const migration=fs.readFileSync('migrations/176_equipment_customer_rental_stock_modes.sql','utf8');
 const c=fs.readFileSync('dist/web/photobridge-r1095-customer-stock.js','utf8');
-const o=fs.readFileSync('dist/web/photobridge-r1095-owner-stock.js','utf8');
+const o=fs.readFileSync('dist/web/photobridge-r2212-owner-stock.js','utf8');
 test('both request modes exist, with flexible as database default',()=>{
  assert.match(migration,/customer_rental_stock_mode text NOT NULL DEFAULT 'flexible'/);
  assert.match(migration,/CHECK \(customer_rental_stock_mode IN \('flexible','strict'\)\)/);
@@ -38,15 +38,16 @@ test('shop directory tells the customer which selection policy applies',()=>{
 });
 test('store displays item-by-item shortage quantities on the incoming order card',()=>{
  assert.match(o,/\.pbR1095StockDetails\.bad/);
- assert.match(o,/کسری موجودی:/);
+ assert.match(o,/موجودی ناقص است:/);
  assert.match(o,/کسری '\+number\(x\.shortage\)/);
  assert.match(o,/data\.bookings\.filter\(b=>b\.status==='pending_approval'\)/);
  assert.match(o,/excludeBookingId:id/);
- assert.match(o,/عدد، موجود /);
+ assert.match(o,/، آزاد /);
 });
 test('production HTML includes exactly one script of each role',()=>{
- for(const [html,path] of [[owner,'/photobridge-r1095-owner-stock.js?v=r2204'],[customer,'/photobridge-r1095-customer-stock.js?v=1098']]){
+ for(const [html,path] of [[owner,'/photobridge-r2212-owner-stock.js?v=r2212'],[customer,'/photobridge-r1095-customer-stock.js?v=1098']]){
   assert.equal(html.split(path).length-1,1,path);
+  if(html===owner)assert.equal(html.split('/photobridge-r1095-owner-stock.js').length-1,0,'legacy owner controller must not also run');
  }
 });
 

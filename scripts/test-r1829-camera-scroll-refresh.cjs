@@ -8,22 +8,26 @@ test('R1829: refresh suppression and viewport restoration are camera-only',async
  assert(a>=0&&b>a,'isolated refresh functions available');
  const make=new Function('ctx',
   "let data=ctx.initial,refreshPending=true,painting=false,financePending=false,lastAppliedOverview=null,state={signedIn:true,shopId:'1'};"+
-  "const fetch=ctx.fetch,document=ctx.document,window=ctx.window,render=ctx.render,"+
+  "const fetch=ctx.fetch,document=ctx.document,window=ctx.window,render=ctx.render,appRoot=ctx.root,Element=ctx.Element,"+
   "paint=()=>{},applyBusinessMode=()=>{},requestAnimationFrame=fn=>fn(),formOpen=()=>false;"+
   source.slice(a,b)+";return {refresh:refreshPage,retry:()=>{refreshPending=true}}");
  const run=category=>{
   const initial={shop:{id:'1',business_category:category},photographers:[{id:1,name:'الف'}]};
   const root={id:'app',children:[],querySelectorAll(){return this.children},
    querySelector(){return {id:'photographers'}},contains(el){return this.children.includes(el)},scrollTop:0,scrollLeft:0};
-  const child=()=>{const x={id:'photographersList',parentElement:root,scrollTop:180,scrollLeft:0};root.children=[x];return x};
+  class Element{constructor(){this.id='photographersList';this.parentElement=root;this.scrollTop=180;this.scrollLeft=0}}
+  const child=()=>{const x=new Element();root.children=[x];return x};
   child();
   const win={scrollX:0,scrollY:120,scrollTo(x,y){this.scrollX=x;this.scrollY=y}};
   let next=initial,count=0;
-  const api=make({initial,window:win,document:{
+  let onScroll;
+  const api=make({initial,window:win,root,Element,document:{
+   addEventListener:(type,listener)=>{if(type==='scroll')onScroll=listener},
    body:{classList:{contains:()=>true}},querySelector:()=>null,
    getElementById:id=>id==='app'?root:root.children.find(x=>x.id===id)},
    fetch:async()=>({ok:true,json:async()=>JSON.parse(JSON.stringify(next))}),
    render:()=>{count++;child().scrollTop=0;win.scrollY=0}});
+  onScroll({target:root.children[0]});
   return {api,root,win,initial,get count(){return count},setNext:x=>{next=x}};
  };
  const camera=run('equipment_sale');

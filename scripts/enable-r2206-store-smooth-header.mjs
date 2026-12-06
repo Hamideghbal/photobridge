@@ -21,6 +21,23 @@ export function patchPortal(s){
  s=once(s,"function pb839SyncOneFilterIndicator(row,activeSelector){","function pb839SyncOneFilterIndicator(row,activeSelector){if(pb2206NativeCamera())return;");
  s=once(s,"function pb837MountHeaderFilters(tab=pb837ActiveDesktopTab()){","function pb837MountHeaderFilters(tab=pb837ActiveDesktopTab()){if(pb2206NativeCamera()&&typeof window.pb917SyncSubnavigation==='function')return;");
  s=once(s,"if(!needsRender)pb842ObserveImages($('#'+tab)||document);","if(!needsRender){if(!pb2206NativeCamera()||!pb842ImageObserver)pb842ObserveImages($('#'+tab)||document);}");
+ // Native booking keeps the finance query off the booking path and preserves
+ // the same ordered per-day checks while allowing a few local reads in flight.
+ const financeAfterBooking="if(accountingData)await loadAccounting();";
+ for(const suffix of ['pb857ScheduleManualAvailability(true)',"pb843SetOfficeTab('calendar')"]){
+  const anchor="await load({reloadExtra:false});"+financeAfterBooking+suffix;
+  s=once(s,anchor,"await load({reloadExtra:false});if(accountingData&&(!pb2206NativeCamera()||pb837ActiveDesktopTab()==='accounting'))await loadAccounting();"+suffix);
+ }
+ const perDay="for(const day of manualDates){const out=await api('/api/rental/availability',{method:'POST',body:JSON.stringify({...base,startDate:day,endDate:day})});if(!out.available)failures.push({day,out})}";
+ s=once(s,perDay,`const days=[...manualDates];
+   const readDay=async day=>({day,out:await api('/api/rental/availability',{
+    method:'POST',body:JSON.stringify({...base,startDate:day,endDate:day})
+   })});
+   const width=pb2206NativeCamera()?4:1;
+   for(let i=0;i<days.length;i+=width){
+    const results=await Promise.all(days.slice(i,i+width).map(readDay));
+    failures.push(...results.filter(result=>!result.out.available));
+   }`);
  s=once(s,"function pb838SyncDesktopTabIndicator(){","function pb838SyncDesktopTabIndicator(){if(pb2206NativeCamera())return;");
  s=once(s,"if(tab==='sales')pb842RenderTabContent('sales',true);","if(tab==='sales'&&(!pb2206NativeCamera()||!pb842RenderedTabs.has('sales')))pb842RenderTabContent('sales',true);");
  s=block(s,'pbR100F1028SubnavMotionRuntime',p=>once(p,"function sync(){for(const [rowSelector,activeSelector] of rows){","function sync(){for(const [rowSelector,activeSelector] of rows){if(pb2206NativeCamera())continue;"));

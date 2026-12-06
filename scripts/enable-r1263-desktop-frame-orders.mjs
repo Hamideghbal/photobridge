@@ -23,5 +23,11 @@ if(!source.includes(guardImport)){
  if(!source.includes(boot)||source.split(beforePrint).length!==2)throw Error('Native Store subscription guard anchor missing');
  source=source.replace(boot,boot+'\n'+guardImport).replace(beforePrint,guard+beforePrint);
 }
+const statusPayload="{...state,uiBuild:";
+const statusWithVersion="{...state,appVersion:require('./package.json').version,uiBuild:";
+if(!source.includes(statusWithVersion)){
+ if(source.split(statusPayload).length!==2)throw Error('Native Store status payload anchor missing');
+ source=source.replace(statusPayload,statusWithVersion);
+}
 fs.writeFileSync(hostFile,source);
 console.log('Native store: offline frame order support enabled in restored sources');

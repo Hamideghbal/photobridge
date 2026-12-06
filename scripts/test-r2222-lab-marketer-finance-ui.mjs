@@ -9,7 +9,7 @@ test('R2222 manager toolbar has a single marketer picker, compact actions and de
  assert(!management.includes('فهرست بازاریاب‌ها'));
  assert(!management.includes('assignment-panel'));
  assert.match(html,/<dialog id="assignment-panel" aria-labelledby="assignment-heading">/);
- assert.match(html,/<select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب">/);
+ assert.match(html,/<select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب" hidden>/);
  assert(!html.includes('<label>انتخاب بازاریاب'));
  assert.match(html,/<button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی/);
  assert(!js.includes("action('حساب معین',"));

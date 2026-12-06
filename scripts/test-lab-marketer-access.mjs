@@ -108,6 +108,11 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         const accountPath = '/' + first + '/statement';
         await pool.query('UPDATE invoices SET items=$1 WHERE order_id=$2',[JSON.stringify([{description:'چاپ 20×30',quantity:3,internal:'private'}]),orderIds[0]]);
+        const nativeCall=(path,method,body,options={})=>manage('/upload',{method:'POST',body:{path,method,body},...options});
+        assert.equal((await nativeCall('/access','PUT',{enabled:true})).data.nativeConfirmed,true);
+        assert.equal((await nativeCall('/'+foreign,'PUT',{name:'bad',mobile:'09120000003'})).status,404);
+        assert.equal((await nativeCall('/access','GET',{})).status,400);
+        assert.equal((await nativeCall('/access','PUT',{enabled:false},{requestOrigin:'https://other.example'})).status,403);
         const allAccount = (await manage(accountPath)).data;
         assert.deepEqual(allAccount.lines[0].items,[{description:'چاپ 20×30',quantity:3}]);
         assert.deepEqual([allAccount.total,allAccount.paid,allAccount.balance],['100','30','70']);
@@ -155,6 +160,9 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
                 method: 'PUT', body: { marketerId, expectedMarketerId: marketerId, rate: '10', handlesPickup: true }
             })).status, 200);
         }
+        assert.equal((await nativeCall('/assignments/'+photographerIds[0],'PUT',{marketerId:first,expectedMarketerId:first,rate:'10',handlesPickup:false})).data.nativeConfirmed,true);
+        assert.deepEqual((await portal('/orders', { cookie })).data.orders,[]);
+        assert.equal((await nativeCall('/assignments/'+photographerIds[0],'PUT',{marketerId:first,expectedMarketerId:first,rate:'10',handlesPickup:true})).data.nativeConfirmed,true);
         assert.deepEqual((await portal('/orders?marketerId=' + other, { cookie })).data.orders.map(order => order.photographer), ['عکاس یک']);
         await pool.query("UPDATE orders SET status='printing' WHERE id=$1", [orderIds[0]]);
         assert.equal((await manage('/orders/' + orderIds[0] + '/pickup', { method: 'POST' })).status, 409);

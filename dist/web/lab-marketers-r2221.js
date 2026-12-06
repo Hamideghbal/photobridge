@@ -1,5 +1,6 @@
 export function mountMarketers(scope, { portal = false, embedded = false, signal } = {}) {
     const root = portal ? '/api/lab/marketer-portal' : '/api/lab/marketers';
+    const native = !portal && !!(window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__);
     const elements = new Map([...scope.querySelectorAll('[id]')].map(node => [node.id, node]));
     const byId = id => elements.get(id);
     const requestedView = () => embedded ? location.hash.split('/')[1] : location.hash.slice(1);
@@ -53,13 +54,15 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
 
     async function api(path = '', method = 'GET', body) {
         let response;
+        const liveWrite = native && method !== 'GET';
+        const payload = liveWrite ? {path,method,body:body || {}} : body;
         try {
-            response = await fetch(root + path, {
-                method,
+            response = await fetch(liveWrite ? root + '/upload' : root + path, {
+                method: liveWrite ? 'POST' : method,
                 cache: 'no-store',
                 signal: AbortSignal.timeout(15000),
-                headers: body ? { 'Content-Type': 'application/json' } : undefined,
-                body: body ? JSON.stringify(body) : undefined
+                headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+                body: payload ? JSON.stringify(payload) : undefined
             });
         } catch (error) {
             if (error.name === 'TimeoutError') throw new Error('پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.');
@@ -69,7 +72,12 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             const result = await response.json().catch(() => ({}));
             throw Object.assign(new Error(messages[result.error] || 'عملیات انجام نشد. دوباره تلاش کنید.'), { status: response.status });
         }
-        return response.json();
+        const result = await response.json();
+        if (native && response.headers.get('X-PhotoBridge-Offline') === '1')
+            throw Error('برای نمایش اطلاعات به‌روز بازاریاب، اتصال اینترنت لازم است.');
+        if (liveWrite && (response.status === 202 || result.queued || result.nativeConfirmed !== true))
+            throw Error('ثبت روی سرور تأیید نشد. قبل از تکرار، وضعیت ثبت را بررسی کنید.');
+        return result;
     }
 
     function action(label, callback, style = 'secondary') {

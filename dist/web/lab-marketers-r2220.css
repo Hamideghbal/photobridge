@@ -162,3 +162,12 @@ html body #root#root .labRoleWorkspace [data-marketer-workspace]{box-sizing:bord
 :is([data-marketer-standalone],[data-marketer-workspace]) #payments-view{padding-top:0!important}
 :is([data-marketer-standalone],[data-marketer-workspace]) #statement-view>.totals{margin-top:0}
 @media(max-width:820px){html body #root#root .labRoleWorkspace [data-marketer-workspace]{padding:12px!important}:is([data-marketer-standalone],[data-marketer-workspace]) #management-view .pb2222-management-tools{padding-inline:6px!important}}
+
+
+/* Native order portal must not cover the marketer workspace. */
+html body #root#root .labRoleWorkspace[data-marketer-open] .pb1955ThirdHeaderHost{display:none!important;visibility:hidden!important}
+@media(min-width:821px) and (hover:hover) and (pointer:fine){
+html.pb1956LabThirdHeader body #root#root#root .labRoleWorkspace[data-marketer-open].pb1372HasThird:has(.pb1372ThirdHeader[data-marketer-header]) main.pbFixedRoleHeader>.labRolePageScrollArea{top:var(--pb1375-fade-top)!important}
+html.pb1956LabThirdHeader body #root#root#root .labRoleWorkspace[data-marketer-open].pb1372HasThird:has(.pb1372ThirdHeader[data-marketer-header]) .pb1175HeaderFade{top:var(--pb1375-fade-top)!important}
+}
+[data-marketer-workspace] :is(button,input,select,textarea),[data-marketer-toolbar] :is(button,input,select){-webkit-app-region:no-drag;pointer-events:auto}

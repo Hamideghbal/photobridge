@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 
-const primary = 'dist/web/photobridge-r1147-lab-admin-header.js';
+function patchHeaders(root) {
+const primary = root + '/photobridge-r1147-lab-admin-header.js';
 let header = fs.readFileSync(primary, 'utf8');
 if (!header.includes('/* R2221 marketer header */')) {
     const start = header.indexOf('function secondary(h){');
@@ -27,7 +28,7 @@ if (!header.includes('/* R2221 marketer header */')) {
     fs.writeFileSync(primary, header);
 }
 
-const third = 'dist/web/photobridge-r1372-third-header.js';
+const third = root + '/photobridge-r1372-third-header.js';
 let actions = fs.readFileSync(third, 'utf8');
 if (!actions.includes('/* R2221 marketer controls */')) {
     const source = 'function buttonSource(root){';
@@ -78,7 +79,7 @@ function buttonSource(root){
 }
 
 // Release stages normalize the asset query strings before applying their own versions.
-const entry = 'dist/web/index.html';
+const entry = root + '/index.html';
 const page = fs.readFileSync(entry, 'utf8');
 const updated = page.replace(
     /(photobridge-r(?:1147-lab-admin-header|1372-third-header)\.js\?[^"']+)/g,
@@ -93,3 +94,7 @@ for (const path of [primary, third, entry]) {
         if (fs.existsSync(path + suffix)) fs.writeFileSync(path + suffix, compress(bytes));
     }
 }
+
+}
+patchHeaders('dist/web');
+export { patchHeaders };

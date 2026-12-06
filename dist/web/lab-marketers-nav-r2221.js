@@ -1,5 +1,5 @@
 (() => {
-    if (window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__) return;
+    const native = !!(window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__);
     const stylesheet = new URL('lab-marketers-control-r2220.css', document.currentScript.src);
     const endpoint = '/api/lab/marketers/access';
     const marker = '[data-lab-marketers]';
@@ -71,7 +71,7 @@
         hideUnderlyingContent();
         try {
             const [response, module] = await Promise.all([
-                fetch('/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
+                fetch(native ? new URL('lab-marketers-manager-r2224.html',scriptUrl).href : '/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
                 import(new URL('lab-marketers-r2221.js?v=r2224', scriptUrl).href),
                 attachStyle('lab-marketers-workspace-r2221.css?v=r2224')
             ]);
@@ -115,17 +115,20 @@
     }, true);
 
     async function settings(enabled) {
-        const response = await fetch(endpoint, {
-            method: enabled === undefined ? 'GET' : 'PUT',
+        const liveWrite = native && enabled !== undefined;
+        const response = await fetch(liveWrite ? '/api/lab/marketers/upload' : endpoint, {
+            method: enabled === undefined ? 'GET' : liveWrite ? 'POST' : 'PUT',
             cache: 'no-store',
             signal: AbortSignal.timeout(8000),
             ...(enabled === undefined ? {} : {
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ enabled })
+                body: JSON.stringify(liveWrite ? {path:'/access',method:'PUT',body:{enabled}} : {enabled})
             })
         });
         if (!response.ok) throw new Error('market_settings_unavailable');
-        return response.json();
+        const result = await response.json();
+        if (liveWrite && (response.status === 202 || result.queued || result.nativeConfirmed !== true)) throw Error('market_settings_unconfirmed');
+        return result;
     }
 
     function reset() {

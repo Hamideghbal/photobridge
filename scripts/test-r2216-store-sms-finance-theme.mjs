@@ -59,7 +59,7 @@ test('R2218 selects the outer provider catch even when the equipment fallback co
  const s=read('dist/api/server.js'),a=s.indexOf("if (req.method === 'POST' && url.pathname === '/api/rental/photographer-invites/send-sms')"),b=s.indexOf('\n    // Store-origin photographers',a);
  const route=s.slice(a,b);
  assert(a>=0&&b>a);assert.match(route,/R2217 provider failure history/);
- const raw=route.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
+ const raw=route.replace(/ \/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
  assert.doesNotMatch(raw,/R2217 provider failure history/);
  const start=raw.indexOf('return sendJson(res,200,{ok:true,preRegistered:',raw.indexOf('const out=await sendSms('));
  assert(start>=0);
@@ -70,7 +70,7 @@ test('R2218 selects the outer provider catch even when the equipment fallback co
  const out=insertGatewayFailureHistory(changed);
  assert.match(out,/R2217 provider failure history/);assert.match(out,/preceding build formatting/);
  assert.equal(insertGatewayFailureHistory(out),out);
- const removed=out.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
+ const removed=out.replace(/ \/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
  assert.equal(removed,changed,'existing error handling must be preserved verbatim');
  new Function('return async function(req,res,url,a){'+out+'\n}');
  const fixture="const out=await sendSms({mobile});return sendJson(res,200,{ok:true,preRegistered:true}); } catch (e) { const code=String(e?.message||'sms_send_failed');const full=await photographerInviteByCode(inv.code).catch(()=>null);return sendJson(res,200,{ok:true,inviteCreated:true,sms:{sent:false,error:code}}); }";

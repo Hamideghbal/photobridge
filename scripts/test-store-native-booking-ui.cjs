@@ -37,6 +37,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             let businessWrites = 0;
             const registrations = [];
             let invitationSms = 0;
+            const resendRequests=[];
             let photographerSynced = false;
             const candidateId = 'c3763739-b064-46e7-9af7-44792e61fd1c';
 
@@ -78,7 +79,7 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
                     photographerSynced = true;
                     return route.fulfill({ json:{pulled:true} });
                 }
-                if (url.pathname === '/api/rental/photographer-invites/send-sms') invitationSms++;
+                if (url.pathname === '/api/rental/photographer-invites/send-sms') {invitationSms++;resendRequests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});}
                 if (url.pathname === '/api/rental/overview') {
                     overviewReads++;
                     const payload = { shop, bookings: [booking], stats: {}, subscription: {}, generatedAt,
@@ -292,6 +293,29 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             assert.match(selection.name,/نام پیش‌ثبت‌نام/);
             assert.equal(selection.sms,false,'booking the preregistered photographer must not send an invitation');
             assert.equal(selection.typedSms,false,'typing an existing preregistered number must not send an invitation');
+
+            // The real portal must not issue an invitation until the manager chooses documents.
+            await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);
+            const resend=page.locator('#pb2215ResendDocuments');
+            await resend.waitFor({state:'visible'});
+            assert.equal(await resend.locator('input:checked').count(),0);
+            assert.equal(invitationSms,0);
+            await resend.locator('[data-cancel]').click();
+            await resend.waitFor({state:'detached'});
+            assert.equal(invitationSms,0);
+            await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);
+            await resend.waitFor({state:'visible'});
+            await resend.locator('[name="nationalId"]').check();
+            await resend.locator('[type="submit"]').click();
+            await page.waitForFunction(()=>!document.getElementById('pb2215ResendDocuments'));
+            assert.equal(invitationSms,1);
+            assert.deepEqual(resendRequests[0].requiredFields,{nationalId:true,birthCertificateNo:false,businessLicenseNo:false,businessLicenseImage:false});
+            await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);
+            await resend.waitFor({state:'visible'});
+            await resend.locator('[type="submit"]').click();
+            await page.waitForFunction(()=>!document.getElementById('pb2215ResendDocuments'));
+            assert.equal(invitationSms,2);
+            assert.deepEqual(resendRequests[1].requiredFields,{nationalId:false,birthCertificateNo:false,businessLicenseNo:false,businessLicenseImage:false});
 
             await page.close();
         }

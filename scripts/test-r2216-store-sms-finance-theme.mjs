@@ -79,3 +79,29 @@ test('R2218 selects the outer provider catch even when the equipment fallback co
  assert(result.includes('photographerInviteByCode(inv.code).catch(()=>null)'));
  assert.equal(insertGatewayFailureHistory(result),result);
 });
+
+test('R2219 private store invite authorization is restricted to the authenticated platform administrator and selected shop',async()=>{
+ const s=read('dist/api/server.js'),a=s.indexOf("if (req.method === 'POST' && url.pathname === '/api/rental/photographer-invites/send-sms')"),b=s.indexOf('\n    // Store-origin photographers',a);
+ const route=s.slice(a,b);
+ assert(a>=0&&b>a);assert.match(route,/const privateAdminInvite =/);
+ const authEnd=route.indexOf('const b = await bodyJson(req)');
+ assert(authEnd>0);
+ const check=new Function('req','res','url','a','equipmentRentalCurrentShop','equipmentRentalShopSubscriptionActive','rentalShopActionBlocked','sendJson','return (async()=>{'+route.slice(0,authEnd)+'return {status:204};}})()');
+ const actor={platformRole:'platform_admin',rentalAdminOwnerBypass:true,rentalRole:'shop_admin',rentalShopId:'store'};
+ const shop={id:'store',private_admin_only:true,active:false,suspended:false,active_from:null,active_until:null};
+ const call=(who=actor,selected=shop,valid=false)=>check({method:'POST'},null,{pathname:'/api/rental/photographer-invites/send-sms'},who,async()=>selected,()=>valid,()=>({error:'rental_shop_inactive'}),(_r,status,value)=>({status,value}));
+ assert.equal((await call()).status,204);
+ assert.equal((await call({...actor,platformRole:'user'})).status,409);
+ assert.equal((await call({...actor,adminStorePreview:true})).status,409);
+ assert.equal((await call({...actor,rentalAdminOwnerBypass:false})).status,409);
+ assert.equal((await call({...actor,rentalShopId:'other'})).status,409);
+ assert.equal((await call({...actor,rentalRole:'handover_staff'})).status,409);
+ assert.equal((await call(actor,{...shop,private_admin_only:false})).status,409);
+ assert.equal((await call(actor,{...shop,suspended:true})).status,409);
+ assert.equal((await call(actor,{...shop,deleted_at:'2026-01-01'})).status,409);
+ assert.equal((await call(actor,{...shop,active_until:'2000-01-01'})).status,409);
+ assert.equal((await call(actor,{...shop,active_from:'2999-01-01'})).status,409);
+ assert.equal((await call(actor,{...shop,active_until:'invalid'})).status,409);
+ assert.equal((await call(actor,null)).status,401);
+ assert.equal((await call({platformRole:'user'},{id:'store',active:true,private_admin_only:false},true)).status,204);
+});

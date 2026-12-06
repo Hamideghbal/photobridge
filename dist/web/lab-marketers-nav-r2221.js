@@ -10,17 +10,28 @@
     let notice = '';
     let labRoute = false;
     let mounted;
+    const styles = new Map();
     const actionHash = '#marketers/';
     const open = () => location.hash.startsWith(actionHash);
     const scriptUrl = document.currentScript.src;
 
     function attachStyle(filename) {
         const href = new URL(filename, scriptUrl).href;
-        if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === href)) return;
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        document.head.append(link);
+        if (styles.has(href)) return styles.get(href);
+        const promise = new Promise((resolve,reject) => {
+            const existing = [...document.querySelectorAll('link[rel="stylesheet"]')].find(link => link.href === href);
+            if (existing?.sheet) { resolve(); return; }
+            const link = existing || document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            const timer = setTimeout(() => fail(), 12000);
+            function fail(){ clearTimeout(timer); link.remove(); reject(Error('stylesheet_failed')); }
+            link.addEventListener('load', () => {clearTimeout(timer);resolve();}, {once:true});
+            link.addEventListener('error', fail, {once:true});
+            if (!existing) document.head.append(link);
+        }).catch(error => {styles.delete(href);throw error});
+        styles.set(href,promise);
+        return promise;
     }
 
     function hideUnderlyingContent() {
@@ -40,6 +51,8 @@
             else child.style.removeProperty('display');
         }
         mounted.controller.abort();
+        const home = mounted.panel.querySelector('#account-toolbar-home');
+        if (home?._marketerToolbar) home.append(home._marketerToolbar);
         mounted.panel.remove();
         mounted.workspace.removeAttribute('data-marketer-open');
         mounted = null;
@@ -56,11 +69,11 @@
         const controller = new AbortController();
         mounted = { panel, workspace, controller, hidden: new Map() };
         hideUnderlyingContent();
-        attachStyle('lab-marketers-workspace-r2221.css?v=r2223');
         try {
             const [response, module] = await Promise.all([
                 fetch('/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
-                import(new URL('lab-marketers-r2221.js?v=r2223', scriptUrl).href)
+                import(new URL('lab-marketers-r2221.js?v=r2224', scriptUrl).href),
+                attachStyle('lab-marketers-workspace-r2221.css?v=r2224')
             ]);
             if (!response.ok) throw Error('loading_failed');
             const html = new DOMParser().parseFromString(await response.text(), 'text/html');

@@ -19,6 +19,11 @@ test('R2222 manager toolbar has a single marketer picker, compact actions and de
  assert.match(js,/query.set\('from',appliedFrom\)/);
  assert.match(js,/row\.hidden = summary/);
  assert.match(html,/id="marketer-picker-button"/);
+ assert(!html.includes('id="account-title"'));
+ assert(!html.includes('<h3>واریزی‌ها</h3>'));
+ assert(!html.includes('<h2>دعوت‌نامه ورود بازاریاب</h2>'));
+ assert(!html.includes('<h2>چاپ و تحویل</h2>'));
+ assert.match(css,/data-top-layer/);
  assert.match(js,/detail\.dataset\.invoiceDetail/);
  assert.match(js,/byId\('statement-tools'\).hidden = view !== 'statement'/);
  new Function(js.replace(/^export function /m,'function '));

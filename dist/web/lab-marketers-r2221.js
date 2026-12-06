@@ -630,7 +630,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         }, 30000);
         on('pagehide', () => clearInterval(pickupPoll));
         byId('pickup-open').onclick=()=>changeView('requests');
-        byId('pickup-refresh').onclick=()=>loadPickupRequests();
+        byId('pickup-refresh').onclick=async()=>{await loadPickupRequests();void updatePickupNotice();};
         byId('pickup-pager').onclick=event=>{
             const step=Number(event.target.dataset.step);if(!step)return;
             pickupPage=Math.max(1,pickupPage+step);void loadPickupRequests();
@@ -764,7 +764,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             badge.hidden=!count;badge.textContent=count?formattedNumber(count):'';
             notice.hidden=!count;
             byId('pickup-notice-text').textContent=count?formattedNumber(count)+' درخواست تحویل فعال؛ '+formattedNumber(unconfirmed)+' در انتظار تأیید شما.':'';
-            if(view==='requests'&&pickupPage===1&&key!==lastPendingKey)renderPickupCards(result);
+            if(view==='requests'&&pickupPage===1&&key!==lastPendingKey&&!pendingAccepts.size)renderPickupCards(result);
             if(!unconfirmed){
                 lastReminder=0;lastPendingKey=key;
                 try{const reg=await navigator.serviceWorker?.getRegistration(location.href);for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}

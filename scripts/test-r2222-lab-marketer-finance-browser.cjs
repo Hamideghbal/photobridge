@@ -179,3 +179,44 @@ test('R2226 installed mobile marketer entry, separate pickup dock and live queue
   await page.locator('.pb2226-empty').waitFor();
  }finally{await browser.close()}
 });
+
+test('R2228 marketer accepts the request before Lab can register physical handover',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const manager=await browser.newPage({viewport:{width:1440,height:900}});
+  let accepted=null,handed=null;
+  const order={id:'a1',number:'43',photographer:'عکاس نمونه',marketer_name:'بازاریاب نمونه',status:'ready',updated_at:'2026-12-07T10:00:00Z',requested_at:'2026-12-07T10:00:00Z',sms_sent:true,files:1,copies:3,items:[{size:'20x30',paper:'matte',copies:3}]};
+  const state=()=>({...order,accepted_at:accepted,handover_confirmed_at:handed});
+  for(const p of [page,manager]){
+   p.on('dialog',d=>d.accept());
+   await p.route('**/*',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/lab/marketer')return route.fulfill({contentType:'text/html',body:read('dist/api/lab-marketer-portal.html')});
+    if(path==='/lab/marketers')return route.fulfill({contentType:'text/html',body:read('dist/api/lab-marketers.html')});
+    if(path==='/api/lab/marketer-portal')return route.fulfill({json:{labName:'لابراتوار نمونه',slug:'test',profile:{name:'بازاریاب نمونه'},photographers:[]}});
+    if(path==='/api/lab/marketers')return route.fulfill({json:{marketers:[],photographers:[],assignments:[]}});
+    if(path==='/api/lab/marketer-portal/requests')return route.fulfill({json:{count:handed?0:1,unconfirmed_count:accepted?0:1,requests:handed?[]:[state()]}});
+    if(path==='/api/lab/marketer-portal/requests/a1/accept'){accepted='2026-12-07T10:01:00Z';return route.fulfill({json:{accepted_at:accepted}});}
+    if(path==='/api/lab/marketers/orders')return route.fulfill({json:{orders:[state()],hasMore:false}});
+    if(path==='/api/lab/marketers/orders/a1/handover'){if(!accepted)return route.fulfill({status:409,json:{error:'pickup_confirmation_required'}});handed='2026-12-07T10:02:00Z';return route.fulfill({json:{accepted_at:accepted,handover_confirmed_at:handed}});}
+    if(path.endsWith('.js')||path.endsWith('.css')||path.endsWith('.webmanifest'))return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'application/manifest+json',body:read('dist/web'+path)});
+    return route.fulfill({status:404,body:''});
+   });
+  }
+  await page.goto('https://marketers.test/lab/marketer#requests');
+  await page.locator('#portal-install:not([hidden])').waitFor();
+  await page.locator('#portal-install-later').click();
+  await page.locator('.pb2228-accept').waitFor();
+  await manager.goto('https://marketers.test/lab/marketers#orders');
+  await manager.locator('#order-rows [data-state="waiting"]').waitFor();
+  assert.equal(await manager.getByRole('button',{name:'ثبت تحویل به بازاریاب'}).count(),0);
+  await page.locator('.pb2228-accept').click();
+  await page.locator('.pb2228-confirmed-copy').waitFor();
+  await manager.locator('#refresh-orders').click();
+  await manager.getByRole('button',{name:'ثبت تحویل به بازاریاب'}).click();
+  await manager.locator('#order-rows [data-state="done"]').waitFor();
+  await page.locator('#pickup-refresh').click();
+  await page.locator('.pb2226-empty').waitFor();
+ }finally{await browser.close()}
+});

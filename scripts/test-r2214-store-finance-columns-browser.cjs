@@ -4,6 +4,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 test('R2214 invoices and receipts keep column centers and sticky headings at narrow and wide viewport',async()=>{
  const portal=read('dist/api/equipment-rental-portal.html'),css=portal.match(/<style id="pb2214FinanceLayout">([\s\S]*?)<\/style>/)[1];
  const final=portal.match(/<style id="pb2215FinalFinance">([\s\S]*?)<\/style>/)[1];
+ const theme=portal.match(/<style id="pb2216FinanceTheme">([\s\S]*?)<\/style>/)[1];
  const previous=portal.match(/<style id="pb2213StoreLayout">([\s\S]*?)<\/style>/)[1];
  const invoiceContext=vm.createContext({window:{},data:{shop:{business_category:'equipment_rental'}},document:{readyState:'loading',addEventListener(){}},dateFa:v=>v});
  vm.runInContext(read('dist/web/photobridge-r2180-equipment-invoice.js'),invoiceContext);
@@ -15,8 +16,8 @@ test('R2214 invoices and receipts keep column centers and sticky headings at nar
  const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
  try{for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}});
-  await page.setContent('<html dir="rtl" class="pb1824CameraScroll"><body class="rentalAppReady pb2180EquipmentFinance pb2181InvoicesActive pb2186Equipment pb1442StoreFinance"><div id="app"><section id="accounting"><div data-pb842-pane="invoices"><div id="pb855FinanceInvoices" style="--pb2214-list-height:200px">'+invoices.invoiceHeader()+invoiceRows.join('')+'</div></div><div id="pb2186Receipts">'+receipts+'</div></section></div></body></html>');
-  for(const style of [read('dist/web/photobridge-r2180-equipment-invoice.css'),read('dist/web/photobridge-r2186-equipment-finance.css'),read('scripts/r2197-store-ui.css'),previous,css,final])await page.addStyleTag({content:style});
+  await page.setContent('<html dir="rtl" class="pb1824CameraScroll"><body class="rentalAppReady pb2180EquipmentFinance pb2181InvoicesActive pb2186Equipment pb1442StoreFinance"><div id="app"><section id="accounting" class="panel active"><section class="pb1442Overview"><h2>داشبورد امور مالی</h2></section><div data-pb842-pane="invoices"><div id="pb855FinanceInvoices" style="--pb2214-list-height:200px">'+invoices.invoiceHeader()+invoiceRows.join('')+'</div></div><div id="pb2186Receipts">'+receipts+'</div></section></div></body></html>');
+  for(const style of [read('dist/web/photobridge-r2180-equipment-invoice.css'),read('dist/web/photobridge-r2186-equipment-finance.css'),read('scripts/r2197-store-ui.css'),previous,css,final,theme])await page.addStyleTag({content:style});
   const result=await page.evaluate(()=>{
    const inv=document.querySelector('#pb855FinanceInvoices'),head=inv.querySelector('.pb2213InvoiceHead'),row=inv.querySelector('.pb2180InvoiceRow'),wrap=document.querySelector('#pb2186Receipts>.pb2186TableWrap'),th=wrap.querySelector('th'),td=wrap.querySelector('td');
    wrap.style.setProperty('--pb2214-list-height','200px');
@@ -25,8 +26,9 @@ test('R2214 invoices and receipts keep column centers and sticky headings at nar
    const valueGaps=[...row.querySelectorAll('.pb2215InvoiceValue')].map((e,i)=>{const range=document.createRange();range.selectNodeContents(e);const r=range.getBoundingClientRect();return Math.abs((r.left+r.right)/2-center(head.children[i]))});
    const invoiceBefore=head.getBoundingClientRect().top,receiptBefore=th.getBoundingClientRect().top;
    inv.scrollTop=150;wrap.scrollTop=150;
-   return {gaps,valueGaps,invoiceScroll:inv.scrollTop,receiptScroll:wrap.scrollTop,invoiceDelta:Math.abs(head.getBoundingClientRect().top-invoiceBefore),receiptDelta:Math.abs(th.getBoundingClientRect().top-receiptBefore),receiptColumnDelta:Math.abs(center(th)-center(td))};
+   return {theme:{body:getComputedStyle(document.body).backgroundImage,panel:getComputedStyle(document.querySelector('#accounting')).backgroundImage,invoice:getComputedStyle(head).backgroundColor,receipt:getComputedStyle(th).backgroundColor,dashboard:getComputedStyle(document.querySelector('.pb1442Overview>h2')).backgroundColor},gaps,valueGaps,invoiceScroll:inv.scrollTop,receiptScroll:wrap.scrollTop,invoiceDelta:Math.abs(head.getBoundingClientRect().top-invoiceBefore),receiptDelta:Math.abs(th.getBoundingClientRect().top-receiptBefore),receiptColumnDelta:Math.abs(center(th)-center(td))};
   });
+  assert.match(result.theme.body,/linear-gradient/);assert.equal(result.theme.panel,'none');for(const c of ['invoice','receipt','dashboard'])assert.equal(result.theme[c],'rgb(220, 228, 236)');
   assert(result.gaps.every(g=>g<1.5),JSON.stringify(result));assert.equal(result.valueGaps.length,7);assert(result.valueGaps.every(g=>g<2),JSON.stringify(result));assert(result.invoiceScroll>0&&result.receiptScroll>0,JSON.stringify(result));assert(result.invoiceDelta<1.5&&result.receiptDelta<1.5,JSON.stringify(result));assert(result.receiptColumnDelta<1.5,JSON.stringify(result));
   await page.close();
  }}finally{await browser.close()}

@@ -1794,3 +1794,7 @@ runR1314(process.execPath,['--test','scripts/test-r2216-store-sms-finance-theme.
 
 // Integrate the browser marketer workspace after the existing header transforms.
 await deployStep('./enable-r2221-lab-marketer-workspace.mjs');
+
+// R2222: refresh marketer toolbar, modal and range-filter release assets.
+await deployStep('./enable-r2222-lab-marketer-finance-ui.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2222-lab-marketer-finance-ui.mjs'],{stdio:'inherit'});

@@ -104,6 +104,23 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
             [firstLab, randomUUID(), first, userId]);
         assert.equal((await manage('')).data.marketers.length, 2);
 
+        // R2222: manager date range is applied before pagination, not to the visible page.
+        const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        const accountPath = '/' + first + '/statement';
+        const allAccount = (await manage(accountPath)).data;
+        assert.deepEqual([allAccount.total,allAccount.paid,allAccount.balance],['100','30','70']);
+        const inRange = (await manage(accountPath+'?from='+today+'&to='+today)).data;
+        assert.equal(inRange.count,1);assert.equal(inRange.range_total,'100');
+        assert.equal(inRange.lines[0].photographer,'عکاس یک');
+        const emptyRange=(await manage(accountPath+'?from=2001-01-01&to=2001-01-02')).data;
+        assert.equal(emptyRange.count,0);assert.equal(emptyRange.payment_count,0);
+        assert.deepEqual([emptyRange.range_total,emptyRange.range_paid,emptyRange.range_net],['0','0','0']);
+        assert.deepEqual([emptyRange.total,emptyRange.paid,emptyRange.balance],['100','30','70']);
+        assert.equal((await manage(accountPath+'?from=2026-02-30&to=2026-03-01')).status,400);
+        assert.equal((await manage(accountPath+'?from=2026-12-01')).status,400);
+        assert.equal((await manage(accountPath+'?from=2026-12-02&to=2026-12-01')).status,400);
+        assert.equal((await manage('/'+foreign+'/statement?from='+today+'&to='+today)).status,404);
+
         smsError = new Error('service_wallet_insufficient');
         assert.equal((await invite(first)).status, 402);
         smsError = null;

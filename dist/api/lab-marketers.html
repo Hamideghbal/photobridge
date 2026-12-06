@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers-r2220.css">
-  <script type="module" src="/lab-marketers-r2221.js"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css?v=r2222">
+  <script type="module" src="/lab-marketers-r2221.js?v=r2222"></script>
 </head>
 <body data-marketer-standalone>
 <main>
@@ -23,29 +23,16 @@
       <a href="#invitations" data-view="invitations">دعوت‌نامه‌ها</a>
       <a href="#orders" data-view="orders">چاپ و تحویل</a>
     </nav>
-    <section id="management-view" aria-labelledby="directory-title">
-      <div class="section-header">
-        <h2 id="directory-title">فهرست بازاریاب‌ها</h2>
-        <div class="actions">
-          <label class="search">جست‌وجو <input id="search" type="search" placeholder="نام، موبایل یا کد ملی"></label>
-          <button id="new-profile" type="button" disabled>افزودن بازاریاب</button>
-        </div>
+    <section id="management-view" aria-label="مدیریت بازاریاب‌ها">
+      <div class="section-header pb2222-management-tools">
+        <div class="pb2222-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" aria-label="جستجوی بازاریاب" placeholder="جستجوی نام، موبایل یا کد ملی…"></div>
+        <button id="new-profile" class="pb2222-primary" type="button" disabled>＋ افزودن بازاریاب</button>
       </div>
       <div class="scroll">
         <table>
           <thead><tr><th>نام</th><th>موبایل</th><th>کد ملی</th><th>نشانی</th><th>عکاس‌ها</th><th>پورسانت</th><th>واریزی</th><th>مانده</th><th>عملیات</th></tr></thead>
           <tbody id="directory"></tbody>
         </table>
-      </div>
-      <div id="assignment-panel" hidden>
-        <div class="section-header"><h3 id="assignment-heading" tabindex="-1"></h3><button id="add-assignment" class="secondary" type="button">اتصال عکاس</button></div>
-        <p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
-        <div class="scroll">
-          <table>
-            <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>تحویل چاپ</th><th>عملیات</th></tr></thead>
-            <tbody id="assignments"></tbody>
-          </table>
-        </div>
       </div>
     </section>
     <section id="invitations-view" hidden>
@@ -69,8 +56,16 @@
       </nav>
     </section>
     <div id="account-toolbar-home"><div id="account-toolbar" class="actions toolbar" hidden>
-      <label>انتخاب بازاریاب <select id="account-selector"></select></label>
-      <button id="add-payment" type="button" disabled hidden>ثبت واریزی</button>
+      <select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب"></select>
+      <div id="statement-tools" class="pb2222-statement-tools" hidden>
+        <div class="pb2222-date"><button id="from-date" type="button" class="pb2222-control" aria-expanded="false">از تاریخ</button></div>
+        <div class="pb2222-date"><button id="to-date" type="button" class="pb2222-control" aria-expanded="false">تا تاریخ</button></div>
+        <button id="show-range" class="pb2222-control" type="button">نمایش بازه</button>
+        <button id="show-all" class="pb2222-control" type="button" aria-pressed="true">نمایش همه</button>
+        <button id="show-month" class="pb2222-control" type="button">نمایش ماه آخر</button>
+        <div class="pb2222-mode" role="group" aria-label="نوع نمایش حساب"><button id="show-summary" class="pb2222-control" type="button" aria-pressed="false">نمایش خلاصه</button><button id="show-details" class="pb2222-control" type="button" aria-pressed="true">نمایش جزئیات</button></div>
+      </div>
+      <button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی</button>
     </div>
     </div>
     <section id="account" aria-labelledby="account-title" hidden>
@@ -83,7 +78,8 @@
           <div><dt>مجموع واریزی</dt><dd id="paid"></dd></div>
           <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
         </dl>
-        <h3>پورسانت فاکتورها</h3>
+        <dl id="range-totals" class="totals" hidden><div><dt>پورسانت بازه</dt><dd id="range-total"></dd></div><div><dt>واریزی بازه</dt><dd id="range-paid"></dd></div><div><dt>خالص گردش بازه</dt><dd id="range-net"></dd></div></dl>
+        <div id="statement-details"><h3>پورسانت فاکتورها</h3>
         <div class="scroll">
           <table>
             <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
@@ -92,7 +88,7 @@
         </div>
         <nav id="invoice-pager" aria-label="صفحه‌های فاکتورها" hidden>
           <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
-        </nav>
+        </nav></div>
       </div>
       <div id="payments-view" hidden>
         <h3>واریزی‌ها</h3>
@@ -109,6 +105,16 @@
     </section>
   </div>
 </main>
+<dialog id="assignment-panel" aria-labelledby="assignment-heading">
+        <div class="section-header"><h3 id="assignment-heading" tabindex="-1"></h3><div class="actions"><button id="add-assignment" class="pb2222-primary" type="button">＋ اتصال عکاس</button><button id="close-assignments" class="secondary" type="button" aria-label="بستن">بستن</button></div></div>
+        <p id="assignment-status" role="status"></p><p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>تحویل چاپ</th><th>عملیات</th></tr></thead>
+            <tbody id="assignments"></tbody>
+          </table>
+        </div>
+      </dialog>
 <dialog id="profile-dialog" aria-labelledby="profile-title">
   <form id="profile-form">
     <h2 id="profile-title"></h2>

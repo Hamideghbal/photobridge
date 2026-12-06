@@ -56,11 +56,11 @@
         const controller = new AbortController();
         mounted = { panel, workspace, controller, hidden: new Map() };
         hideUnderlyingContent();
-        attachStyle('lab-marketers-workspace-r2221.css');
+        attachStyle('lab-marketers-workspace-r2221.css?v=r2222');
         try {
             const [response, module] = await Promise.all([
                 fetch('/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
-                import(new URL('lab-marketers-r2221.js', scriptUrl).href)
+                import(new URL('lab-marketers-r2221.js?v=r2222', scriptUrl).href)
             ]);
             if (!response.ok) throw Error('loading_failed');
             const html = new DOMParser().parseFromString(await response.text(), 'text/html');

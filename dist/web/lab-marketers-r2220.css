@@ -77,3 +77,45 @@ dialog::backdrop { background: rgb(18 36 57 / .5); }
 .section-nav a[aria-current="page"] { color: var(--blue); background: #eaf2ff; border-color: #b6cef3; }
 #portal-invite { margin-block-start: 1rem; }
 #portal-profile dd { overflow-wrap: anywhere; }
+
+
+/* R2222: Lab manager marketer workspace, same 34px financial controls. */
+:is([data-marketer-standalone],[data-marketer-workspace]) #management-view .pb2222-management-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+:is([data-marketer-standalone],[data-marketer-workspace]) .pb2222-search{display:flex;align-items:center;gap:8px;flex:0 1 320px;min-width:0;height:36px;border:1px solid #d5deef;border-radius:8px;padding:0 10px;background:#fff;color:#61738e}
+.pb2222-search svg{width:17px;height:17px;flex:none}
+:is([data-marketer-standalone],[data-marketer-workspace]) .pb2222-search input{flex:1;min-width:0;width:100%;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;height:32px!important;font-size:12px}
+:is([data-marketer-standalone],[data-marketer-workspace]) button.pb2222-primary,html body #root#root#root .labRoleWorkspace .pb1372ThirdHeader [data-marketer-toolbar] #add-payment{display:inline-flex;align-items:center;justify-content:center;min-height:34px;height:34px;padding:4px 12px;border:1px solid #315efb;border-radius:8px;background:#315efb;color:white;font:650 11px/1.5 Vazirmatn,sans-serif;white-space:nowrap;box-shadow:none}
+:is([data-marketer-standalone],[data-marketer-workspace]) #assignment-panel{width:min(94vw,900px);max-width:900px;max-height:85dvh;margin:auto;padding:18px;border:1px solid #dce5ef;border-radius:14px;overflow:auto;background:white;color:#17283e}
+#assignment-panel:not([open]){display:none!important}
+#assignment-panel .section-header{gap:10px;margin-bottom:12px}
+#assignment-panel #assignment-heading{margin:0}
+#assignment-status:empty{display:none}
+#assignment-status{margin:6px 0;color:#425675}
+#assignment-panel .scroll{max-height:55dvh;overflow:auto}
+#assignment-panel th{position:sticky;top:0;z-index:1}
+:is([data-marketer-standalone],[data-marketer-workspace]) #account-toolbar,html body #root#root#root .labRoleWorkspace .pb1372ThirdHeader [data-marketer-toolbar]{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex:1 1 auto;min-width:0;width:100%;padding:4px 6px;box-sizing:border-box;direction:rtl;overflow:visible}
+#account-toolbar[hidden],#account-toolbar [hidden]{display:none!important}
+#account-toolbar .pb2222-statement-tools,#account-toolbar .pb2222-mode{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+#account-toolbar .pb2222-mode{margin-inline-start:auto}
+#account-toolbar .pb2222-picker{flex:0 1 220px;width:220px;min-width:120px;max-width:220px}
+#account-toolbar .pb2222-date{position:relative;flex:0 0 116px;width:116px;overflow:visible}
+#account-toolbar .pb2222-date>.pb2222-control{width:100%}
+:is([data-marketer-standalone],[data-marketer-workspace],.pb1372ThirdHeader) #account-toolbar :is(.pb2222-picker,.pb2222-control){display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:34px;height:34px;padding:4px 9px;margin:0;border:1px solid #d5deef;border-radius:8px;background:#fff;color:#425675;font:650 11px/1.5 Vazirmatn,sans-serif;white-space:nowrap;box-shadow:none}
+:is([data-marketer-standalone],[data-marketer-workspace],.pb1372ThirdHeader) #account-toolbar .pb2222-control[aria-pressed=true]{background:#315efb;color:#fff;border-color:#315efb}
+#account-toolbar #add-payment{margin-inline-start:auto}
+#account-toolbar .pb2222-calendar{position:absolute;top:calc(100% + 6px);right:0;width:min(292px,calc(100vw - 24px));max-width:292px;background:white;border:1px solid #d5deef;border-radius:12px;padding:10px;box-shadow:0 6px 18px #17283e20;z-index:2147483000;direction:rtl;color:#17283e}
+#account-toolbar .pb2222-calendar-head{display:grid;grid-template-columns:30px 1fr 30px;align-items:center;gap:5px;text-align:center;margin-bottom:6px}
+#account-toolbar .pb2222-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center;text-align:center}
+#account-toolbar .pb2222-calendar :is(button,span){display:grid;place-items:center;min-width:0;min-height:28px;padding:2px!important;font-size:11px!important;line-height:1!important;box-sizing:border-box}
+#account-toolbar .pb2222-calendar button{background:#f6f9ff;color:#425675;border:1px solid #d5deef;border-radius:7px;cursor:pointer}
+#account-toolbar .pb2222-calendar button[aria-pressed=true]{background:#315efb;color:white}
+#account-toolbar .pb2222-calendar-today{width:100%;margin-top:7px}
+@media(min-width:821px){html body #root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader:has([data-marketer-toolbar]){overflow:visible!important;min-height:44px!important;height:auto!important;max-height:none!important}html body #root#root#root .labRoleWorkspace .pb1372ThirdHeader [data-marketer-toolbar]{flex-wrap:wrap!important}}
+@media(max-width:1150px){#account-toolbar .pb2222-picker{width:160px;flex-basis:160px}#account-toolbar .pb2222-date{width:100px;flex-basis:100px}}
+@media(max-width:820px){#account-toolbar{flex-wrap:wrap!important}#account-toolbar .pb2222-statement-tools{flex-wrap:wrap}#account-toolbar .pb2222-mode{margin-inline-start:0}#account-toolbar .pb2222-calendar{position:fixed;top:30%;left:50%;right:auto;transform:translateX(-50%)}}
+
+/* Match final Lab third-header controls even when legacy action-row rules are present. */
+html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader #account-toolbar :is(.pb2222-picker,.pb2222-control,.pb2222-primary){box-sizing:border-box!important;min-height:34px!important;height:34px!important;max-height:34px!important;padding:4px 9px!important;border:1px solid #d5deef!important;border-radius:8px!important;background:#fff!important;color:#425675!important;box-shadow:none!important;font:650 11px/1.5 Vazirmatn,sans-serif!important;white-space:nowrap!important;position:static!important;margin-block:0!important}
+html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader #account-toolbar :is(.pb2222-control[aria-pressed=true],.pb2222-primary){background:#315efb!important;color:#fff!important;border-color:#315efb!important}
+html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader #account-toolbar[hidden],html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader #account-toolbar [hidden]{display:none!important}
+html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1372ThirdHeader #account-toolbar .pb2222-calendar button{width:100%!important;min-width:0!important;height:30px!important;min-height:30px!important;max-height:30px!important;position:static!important;padding:2px!important;margin:0!important;border-radius:7px!important}

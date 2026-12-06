@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {marketerStatementRange} from '../dist/api/lab-marketers.js';
+const read=p=>fs.readFileSync(p,'utf8');
+test('R2222 manager toolbar has a single marketer picker, compact actions and detached photographer modal',()=>{
+ const html=read('dist/api/lab-marketers.html'),js=read('dist/web/lab-marketers-r2221.js'),css=read('dist/web/lab-marketers-workspace-r2221.css');
+ const management=html.slice(html.indexOf('id="management-view"'),html.indexOf('id="invitations-view"'));
+ assert(!management.includes('فهرست بازاریاب‌ها'));
+ assert(!management.includes('assignment-panel'));
+ assert.match(html,/<dialog id="assignment-panel" aria-labelledby="assignment-heading">/);
+ assert.match(html,/<select id="account-selector" class="pb2222-picker" aria-label="انتخاب بازاریاب">/);
+ assert(!html.includes('<label>انتخاب بازاریاب'));
+ assert.match(html,/<button id="add-payment" class="pb2222-primary" type="button" disabled hidden>＋ ثبت واریزی/);
+ assert(!js.includes("action('حساب معین',"));
+ assert.match(js,/if \(!dialog.open\) dialog.showModal\(\)/);
+ for(const id of ['from-date','to-date','show-range','show-all','show-month','show-summary','show-details'])assert(html.includes('id="'+id+'"')&&js.includes("byId('"+id+"')"));
+ assert.match(css,/min-height:34px;height:34px/);
+ assert.match(js,/query.set\('from',appliedFrom\)/);
+ assert.match(js,/byId\('statement-details'\).hidden=summary/);
+ assert.match(js,/byId\('statement-tools'\).hidden = view !== 'statement'/);
+ new Function(js.replace(/^export function /m,'function '));
+});
+test('R2222 range validation and full-range SQL retain unfiltered lifetime balance',()=>{
+ const parse=q=>marketerStatementRange(new URL('https://test/statement'+q));
+ assert.deepEqual(parse(''),[null,null]);
+ assert.deepEqual(parse('?from=2026-12-01&to=2026-12-06'),['2026-12-01','2026-12-06']);
+ for(const q of ['?from=2026-12-01','?from=2026-02-30&to=2026-03-01','?from=2026-12-06&to=2026-12-01','?from=x&to=y'])assert.throws(()=>parse(q),/invalid_range/);
+ const sql=read('dist/api/lab-marketers.js');
+ assert.match(sql,/account AS \(\$\{totals\}\),\s*filtered_amounts AS/);
+ assert.match(sql,/issued_at AT TIME ZONE 'Asia\/Tehran'/);
+ assert.match(sql,/FROM filtered_amounts ORDER BY issued_at DESC,id DESC LIMIT 50 OFFSET \$3/);
+ assert.match(sql,/FROM filtered_payments\s+ORDER BY paid_on DESC,created_at DESC,id DESC LIMIT 50 OFFSET \$4/);
+ assert.match(sql,/statement\(pool, labId, path\[0\], \.\.\.statementPages\(url\), \.\.\.marketerStatementRange\(url\)\)/);
+ assert.match(sql,/statement\(pool, labId, marketerId, \.\.\.statementPages\(url\)\)/);
+});

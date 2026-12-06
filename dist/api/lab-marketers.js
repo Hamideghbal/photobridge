@@ -467,18 +467,42 @@ function statementPages(url) {
     return pages;
 }
 
-async function statement(pool, labId, marketerId, page, paymentPage) {
-    const result = await pool.query(commissions + `, account AS (${totals})
-        SELECT account.*,(SELECT count(*)::int FROM amounts) AS count,
+// R2222: manager-only date filters, before pagination, using Tehran invoice dates.
+export function marketerStatementRange(url) {
+    const from = url.searchParams.get('from') || null, to = url.searchParams.get('to') || null;
+    const valid = value => {
+        if (!value) return true;
+        if (!/^20\d{2}-\d{2}-\d{2}$/.test(value)) return false;
+        const d = new Date(value + 'T00:00:00Z');
+        return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === value;
+    };
+    if (!valid(from) || !valid(to) || (!!from !== !!to) || (from && from > to)) throw fail('invalid_range');
+    return [from,to];
+}
+
+async function statement(pool, labId, marketerId, page, paymentPage, from = null, to = null) {
+    const result = await pool.query(commissions + `, account AS (${totals}),
+        filtered_amounts AS (
+            SELECT * FROM amounts WHERE ($5::date IS NULL OR (issued_at AT TIME ZONE 'Asia/Tehran')::date >= $5::date)
+              AND ($6::date IS NULL OR (issued_at AT TIME ZONE 'Asia/Tehran')::date <= $6::date)
+        ), filtered_payments AS (
+            SELECT * FROM lab_marketer_payments WHERE lab_id=$1 AND marketer_id=$2
+              AND ($5::date IS NULL OR paid_on >= $5::date) AND ($6::date IS NULL OR paid_on <= $6::date)
+        )
+        SELECT account.*,
+               COALESCE((SELECT sum(commission) FROM filtered_amounts),0)::text AS range_total,
+               COALESCE((SELECT sum(amount) FROM filtered_payments),0)::text AS range_paid,
+               (COALESCE((SELECT sum(commission) FROM filtered_amounts),0)-COALESCE((SELECT sum(amount) FROM filtered_payments),0))::text AS range_net,
+               (SELECT count(*)::int FROM filtered_amounts) AS count,
                COALESCE((SELECT json_agg(line ORDER BY line.issued_at DESC,line.id DESC)
                    FROM (SELECT id,number::text,issued_at,photographer,source,rate::text,invoice_total::text,commission::text
-                         FROM amounts ORDER BY issued_at DESC,id DESC LIMIT 50 OFFSET $3) line),'[]'::json) AS lines,
-               (SELECT count(*)::int FROM lab_marketer_payments WHERE lab_id=$1 AND marketer_id=$2) AS payment_count,
+                         FROM filtered_amounts ORDER BY issued_at DESC,id DESC LIMIT 50 OFFSET $3) line),'[]'::json) AS lines,
+               (SELECT count(*)::int FROM filtered_payments) AS payment_count,
                COALESCE((SELECT json_agg(line ORDER BY line.paid_on DESC,line.created_at DESC,line.id DESC)
                    FROM (SELECT id,amount::text,method,reference,note,paid_on,created_at
-                         FROM lab_marketer_payments WHERE lab_id=$1 AND marketer_id=$2
+                         FROM filtered_payments
                          ORDER BY paid_on DESC,created_at DESC,id DESC LIMIT 50 OFFSET $4) line),'[]'::json) AS payments
-        FROM account`, [labId, marketerId, (page - 1) * 50, (paymentPage - 1) * 50]);
+        FROM account`, [labId, marketerId, (page - 1) * 50, (paymentPage - 1) * 50, from, to]);
     return result.rows[0];
 }
 
@@ -567,7 +591,7 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
             return reply(201, await recordPayment(pool, actor, path[0], await bodyJson(req, 8192) || {}));
         }
         if (path.length === 2 && uuid.test(path[0]) && path[1] === 'statement' && method === 'GET') {
-            const account = await statement(pool, labId, path[0], ...statementPages(url));
+            const account = await statement(pool, labId, path[0], ...statementPages(url), ...marketerStatementRange(url));
             return account ? reply(200, account) : reply(404, { error: 'marketer_missing' });
         }
         return reply(404, { error: 'not_found' });

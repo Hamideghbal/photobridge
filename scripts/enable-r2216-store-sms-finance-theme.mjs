@@ -30,7 +30,19 @@ function patchServer(s){
  part=once(part,"        const resolvedInviteName=targetName||officeIdentity?.photographer_name||officeIdentity?.name||officeBooking?.customer_name||inviteIdentity?.name||null;","        const resolvedInviteName=targetName||officeIdentity?.photographer_name||officeIdentity?.name||officeBooking?.customer_name||inviteIdentity?.name||null;\n        const invitePreviousDebt=resend?equipmentRentalMoney(inv?.metadata?.previousDebt):previousDebt;");
  part=once(part,"JSON.stringify({ previousDebt, targetName:resolvedInviteName,","JSON.stringify({ previousDebt:invitePreviousDebt, targetName:resolvedInviteName,");
  part=once(part,"            const full=await photographerInviteByCode(inv.code);\n            return sendJson(res,200,{ok:true,preRegistered:","            // A successful gateway submission must remain successful even if the history lookup fails.\n            const full=await photographerInviteByCode(inv.code).catch(()=>null)||inv;\n            return sendJson(res,200,{ok:true,preRegistered:");
- part=once(part,"        } catch(e){ const code=String(e?.message||'sms_send_failed'), status=code==='service_wallet_insufficient'?402:code==='service_disabled'||code==='sms_notifications_disabled'?409:code==='sms_not_configured'?503:502; return sendJson(res,status,{error:code,balance:e?.balance,required:e?.required}); }","        } catch(e){ const code=String(e?.message||'sms_send_failed'), status=code==='service_wallet_insufficient'?402:code==='service_disabled'||code==='sms_notifications_disabled'?409:code==='sms_not_configured'?503:502; await pool.query(`UPDATE photographer_invites SET metadata=COALESCE(metadata,'{}'::jsonb) || $2::jsonb,updated_at=now() WHERE id=$1`,[inv.id,JSON.stringify({lastSmsStatus:'failed',lastSmsError:code,lastSmsFailedAt:new Date().toISOString()})]).catch(()=>{}); return sendJson(res,status,{error:code,balance:e?.balance,required:e?.required}); }");
+ // R2217: earlier build steps may extend the provider error mapping. Keep their
+ // response and status logic verbatim; insert recording into the final gateway catch only.
+ const sendAt=part.indexOf('const out=await sendSms(');
+ const successAt=part.indexOf('return sendJson(res,200,{ok:true,preRegistered:',sendAt);
+ if(sendAt<0||successAt<=sendAt)throw Error('R2217 SMS success boundary missing');
+ const tail=part.slice(successAt);
+ const catches=[...tail.matchAll(/\}\s*catch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{/g)];
+ if(catches.length!==1)throw Error('R2217 SMS final catch count '+catches.length);
+ const hit=catches[0],err=hit[1],at=successAt+hit.index+hit[0].length;
+ const record=" /* R2217 provider failure history */ await pool.query("+
+  "\x60UPDATE photographer_invites SET metadata=COALESCE(metadata,'{}'::jsonb) || $2::jsonb,updated_at=now() WHERE id=$1\x60"+
+  ",[inv.id,JSON.stringify({lastSmsStatus:'failed',lastSmsError:String("+err+"?.message||'sms_send_failed'),lastSmsFailedAt:new Date().toISOString()})]).catch(()=>{}); ";
+ part=part.slice(0,at)+record+part.slice(at);
  return s.slice(0,a)+part+s.slice(b);
 }
 export {patchPortal,patchServer};

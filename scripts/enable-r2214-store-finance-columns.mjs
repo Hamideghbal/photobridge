@@ -57,7 +57,7 @@ function patchPortal(s){
  const m=s.match(/<script id="pb2187EquipmentFinanceRuntime">([\s\S]*?)<\/script>/g);if(m?.length!==1)throw Error('R2214 receipt inline runtime count');
  const inner=m[0].slice('<script id="pb2187EquipmentFinanceRuntime">'.length,-'</script>'.length);
  s=once(s,m[0],'<script id="pb2187EquipmentFinanceRuntime">'+patchReceipts(inner)+'</script>');
- s=s.replace(/photobridge-r2186-equipment-finance\.js(?:\?[^"'<> \t\r\n]*)?/g,'photobridge-r2186-equipment-finance.js?v=r2186&r2214');
+ s=s.replace(/photobridge-r2186-equipment-finance\.js(?:\?[^"'<> \t\r\n]*)?/g,'photobridge-r2186-equipment-finance.js?v=r2186&r2187&r2190&r2214');
  const at=s.lastIndexOf('</body>');if(at<0)throw Error('R2214 closing body missing');
  return s.slice(0,at)+'<style id="pb2214FinanceLayout">'+css+'</style><script id="pb2214FinanceMeasure">'+layoutRuntime+'</script>'+s.slice(at);
 }

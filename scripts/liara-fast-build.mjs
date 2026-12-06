@@ -1771,3 +1771,7 @@ await deployStep('./enable-r2206-store-smooth-header.mjs', true);
 
 // Guard existing Store installations through the hot-update portal.
 await deployStep('./enable-r2208-store-write-guard.mjs', true);
+
+// R2212: final Windows Store scroll and pending-booking reasons.
+await deployStep('./enable-r2212-store-request-reasons.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2212-store-request-reasons.mjs'],{stdio:'inherit'});

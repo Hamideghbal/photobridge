@@ -10,8 +10,8 @@ export function normalizeReach(input, fallback={mode:'all',provinces:[],cities:[
 const locationKey=value=>String(value||'').normalize('NFKC')
   .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u0640\u064b-\u065f\u0670]/g,'')
   .replace(/[\s\u200c\u200d\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g,'');
-const provinceKey=value=>locationKey(value).replace(/^استان/,'');
-const cityKey=value=>locationKey(value).replace(/^(?:شهرستان|شهر)/,'');
+const provinceKey=value=>locationKey(String(value||'').trim().replace(/^استان[\s\u200c:：]+/,''));
+const cityKey=value=>locationKey(String(value||'').trim().replace(/^(?:شهرستان|شهر)[\s\u200c:：]+/,''));
 export function reachAllows(shop,channel,location){
   if(!shop||shop.active===false||shop[`${channel}_enabled`]===false)return false;
   const reach=normalizeReach(shop[`${channel}_reach`]);
@@ -25,7 +25,7 @@ export function reachAllows(shop,channel,location){
 // The same decision is used for discovery cards and collaboration POST/PUT.
 // Store approval and OTP remain independent access gates.
 export function collaborationReach(shop,location,available){
-  if(!available)return {allowed:false,reason:'rental_shop_unavailable'};
+  if(!shop||!available)return {allowed:false,reason:'rental_shop_unavailable'};
   const channel=shop.rental_enabled===false&&shop.sale_enabled===true?'sale':'rental';
   if(shop[`${channel}_enabled`]===false)return {allowed:false,reason:'rental_shop_unavailable'};
   if(reachAllows(shop,channel,location))return {allowed:true,reason:null};

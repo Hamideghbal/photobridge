@@ -1775,3 +1775,7 @@ await deployStep('./enable-r2208-store-write-guard.mjs', true);
 // R2212: final Windows Store scroll and pending-booking reasons.
 await deployStep('./enable-r2212-store-request-reasons.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2212-store-request-reasons.mjs'],{stdio:'inherit'});
+
+// R2213: compose final Store UI and refresh the verified native snapshot once.
+await deployStep('./enable-r2213-store-mobile-scan-invoice.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2213-store-mobile-scan-invoice.mjs'],{stdio:'inherit'});

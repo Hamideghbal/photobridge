@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {patchPortal,patchServer} from './enable-r2216-store-sms-finance-theme.mjs';
+import {patchPortal,patchServer,insertGatewayFailureHistory} from './enable-r2216-store-sms-finance-theme.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
 test('R2216 final portal and Windows snapshot have a single viewport finance wash and slate table headers',()=>{
  const portal=read('dist/api/equipment-rental-portal.html'),server=read('dist/api/server.js');
@@ -29,14 +29,16 @@ test('R2216 confirmed gateway response is independent of list refresh and real e
  assert.equal(statuses.at(-1).state,'error');assert.match(statuses.at(-1).text,/تنظیم نشده/);
  failure=null;response={ok:true};
  assert.equal(await ctx.pb904r22SendInvite('09121234567','test',0,opts),false);assert.equal(statuses.at(-1).state,'error');
- assert.equal(requests.length,3);assert.equal(refreshes,1);
+ response={ok:true,inviteCreated:true,url:'https://test/invite',sms:{sent:false,error:'sms_not_configured'}};
+ assert.equal(await ctx.pb904r22SendInvite('09121234567','test',0,opts),false);assert.equal(statuses.at(-1).state,'error');assert.match(statuses.at(-1).text,/دعوتنامه ساخته شد، اما پیامک ارسال نشد/);assert.match(statuses.at(-1).text,/تنظیم نشده/);
+ assert.equal(requests.length,4);assert.equal(refreshes,1);
 });
 test('R2216 API requires explicit resend fields, preserves prior debt, reports provider failure, and does not undo confirmed success on history read failure',async()=>{
  const s=read('dist/api/server.js'),a=s.indexOf("if (req.method === 'POST' && url.pathname === '/api/rental/photographer-invites/send-sms')"),b=s.indexOf('\n    // Store-origin photographers',a);
  assert(a>=0&&b>a);const inv={id:'i',code:'PB-TEST',metadata:{previousDebt:900}};
- let body={},sent=0,updates=[],providerError=null;
+ let body={},sent=0,updates=[],providerError=null,category='';
  const ctx=vm.createContext({
-  equipmentRentalCurrentShop:async()=>({id:'s',name:'store'}),equipmentRentalShopSubscriptionActive:()=>true,bodyJson:async()=>body,normalizeMobile:String,equipmentRentalMoney:v=>Number(v||0),
+  equipmentRentalCurrentShop:async()=>({id:'s',name:'store',business_category:category}),equipmentRentalShopSubscriptionActive:()=>true,bodyJson:async()=>body,normalizeMobile:String,equipmentRentalMoney:v=>Number(v||0),
   equipmentRentalNormalizeRequiredFields:v=>({...v}),equipmentRentalMembershipRequiredFields:()=>({}),equipmentRentalSmsAutoAllowed:async()=>true,
   pool:{query:async(sql,args)=>{if(sql.includes('UPDATE photographer_invites')){updates.push(JSON.parse(args[1]));return {rows:[]}}return {rows:[inv]}}},
   equipmentRentalEnsurePhotographerPreRegistration:async()=>({preRegistered:true}),photographerInviteMobileBinding:()=> 'binding',PUBLIC_APP_URL:'https://test',sendSms:async()=>{sent++;if(providerError)throw Error(providerError);return {reference:'mock-accepted'}},
@@ -48,24 +50,32 @@ test('R2216 API requires explicit resend fields, preserves prior debt, reports p
  const fields={nationalId:false,birthCertificateNo:false,businessLicenseNo:true,businessLicenseImage:false};
  const ok=await run(fields);assert.equal(ok.status,200);assert.equal(ok.value.sms.sent,true);assert.equal(ok.value.sms.reference,'mock-accepted');assert.equal(updates[0].previousDebt,900);assert.equal(updates[0].requiredFields.businessLicenseNo,true);
  providerError='sms_not_configured';const fail=await run(fields);assert.equal(fail.status,503);assert.equal(fail.value.error,providerError);assert.equal(updates.at(-1).lastSmsStatus,'failed');assert.equal(sent,2);
+ category='equipment_rental';const partial=await run(fields);
+ if(partial.status===200){assert.equal(partial.value.inviteCreated,true);assert.equal(partial.value.sms.sent,false);assert.equal(partial.value.sms.error,providerError)}else{assert.equal(partial.status,503);assert.equal(partial.value.error,providerError)}
+ assert.equal(updates.at(-1).lastSmsStatus,'failed');assert.equal(sent,3);
 });
 
-test('R2217 late build patch accepts extended provider error mapping without changing it',()=>{
+test('R2218 selects the outer provider catch even when the equipment fallback contains a nested promise catch',()=>{
  const s=read('dist/api/server.js'),a=s.indexOf("if (req.method === 'POST' && url.pathname === '/api/rental/photographer-invites/send-sms')"),b=s.indexOf('\n    // Store-origin photographers',a);
  const route=s.slice(a,b);
  assert(a>=0&&b>a);assert.match(route,/R2217 provider failure history/);
- // Reconstruct the unpatched route from the compiled one, retaining any
- // status mapping introduced by the preceding build stages.
- const raw=route.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'')
- .replace(/        \/\* R2216 explicit resend \*\/[\s\S]*?        let requiredFields=/,'        let requiredFields=')
- .replace(/\n        const invitePreviousDebt=resend\?equipmentRentalMoney\(inv\?\.metadata\?\.previousDebt\):previousDebt;/,'')
- .replace('JSON.stringify({ previousDebt:invitePreviousDebt, targetName:resolvedInviteName,','JSON.stringify({ previousDebt, targetName:resolvedInviteName,')
- .replace('            // A successful gateway submission must remain successful even if the history lookup fails.\n            const full=await photographerInviteByCode(inv.code).catch(()=>null)||inv;','            const full=await photographerInviteByCode(inv.code);');
- const tail=raw.lastIndexOf('catch');
- assert(tail>=0);
- const changed=raw.slice(0,tail)+raw.slice(tail).replace(/catch\s*\(\s*e\s*\)\s*\{/,'catch (e) {\n /* preceding build formatting */ ');
- const out=patchServer(changed+'\n    // Store-origin photographers');
+ const raw=route.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
+ assert.doesNotMatch(raw,/R2217 provider failure history/);
+ const start=raw.indexOf('return sendJson(res,200,{ok:true,preRegistered:',raw.indexOf('const out=await sendSms('));
+ assert(start>=0);
+ const outer=[...raw.slice(start).matchAll(/\}\s*catch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{/g)];
+ assert.equal(outer.length,1);
+ const pos=start+outer[0].index;
+ const changed=raw.slice(0,pos)+'} catch ('+outer[0][1]+') {\n /* preceding build formatting */ '+raw.slice(pos+outer[0][0].length);
+ const out=insertGatewayFailureHistory(changed);
  assert.match(out,/R2217 provider failure history/);assert.match(out,/preceding build formatting/);
- assert.equal(patchServer(out),out);
+ assert.equal(insertGatewayFailureHistory(out),out);
+ const removed=out.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'');
+ assert.equal(removed,changed,'existing error handling must be preserved verbatim');
  new Function('return async function(req,res,url,a){'+out+'\n}');
+ const fixture="const out=await sendSms({mobile});return sendJson(res,200,{ok:true,preRegistered:true}); } catch (e) { const code=String(e?.message||'sms_send_failed');const full=await photographerInviteByCode(inv.code).catch(()=>null);return sendJson(res,200,{ok:true,inviteCreated:true,sms:{sent:false,error:code}}); }";
+ const result=insertGatewayFailureHistory(fixture);
+ assert.match(result,/\} catch \(e\) \{ \/\* R2217 provider failure history/);
+ assert(result.includes('photographerInviteByCode(inv.code).catch(()=>null)'));
+ assert.equal(insertGatewayFailureHistory(result),result);
 });

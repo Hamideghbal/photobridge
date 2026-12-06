@@ -11,7 +11,7 @@ test('R2224 Lab native manifest includes the same marketer renderer, CSS and loc
  assert.equal(m.build,hash(JSON.stringify(m.files)));
  assert.equal(read(root+'lab-marketers-manager-r2224.html'),read('dist/api/lab-marketers.html'));
  assert.equal(read(root+'lab-marketers-r2221.js'),read('dist/web/lab-marketers-r2221.js'));
- assert.match(read(root+'index.html'),/lab-marketers-nav-r2221\.js\?v=r2224/);
+ assert.match(read(root+'index.html'),/lab-marketers-nav-r2221\.js\?v=r2225/);
  assert.match(read(root+'photobridge-r1147-lab-admin-header.js'),/R2221 marketer header/);
  assert.match(read(root+'photobridge-r1372-third-header.js'),/_marketerToolbar/);
  assert.match(read(root+'lab-marketers-nav-r2221.js'),/lab-marketers-manager-r2224\.html/);

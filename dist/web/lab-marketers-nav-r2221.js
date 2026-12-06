@@ -66,14 +66,15 @@
         panel.textContent = 'در حال دریافت اطلاعات بازاریاب…';
         scrollArea.append(panel);
         workspace.dataset.marketerOpen = '';
+        workspace.querySelectorAll('#pb1137LocalIntakeButton,.pb1174QueueLaunch').forEach(button=>button.remove());
         const controller = new AbortController();
         mounted = { panel, workspace, controller, hidden: new Map() };
         hideUnderlyingContent();
         try {
             const [response, module] = await Promise.all([
                 fetch(native ? new URL('lab-marketers-manager-r2224.html',scriptUrl).href : '/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
-                import(new URL('lab-marketers-r2221.js?v=r2224', scriptUrl).href),
-                attachStyle('lab-marketers-workspace-r2221.css?v=r2224')
+                import(new URL('lab-marketers-r2221.js?v=r2225', scriptUrl).href),
+                attachStyle('lab-marketers-workspace-r2221.css?v=r2225')
             ]);
             if (!response.ok) throw Error('loading_failed');
             const html = new DOMParser().parseFromString(await response.text(), 'text/html');

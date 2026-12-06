@@ -11,7 +11,7 @@ test('R2222 actual manager UI opens photographer modal and switches finance tool
    const url=new URL(route.request().url()),path=url.pathname;
    if(path==='/lab/marketers')return route.fulfill({contentType:'text/html',body:read('dist/api/lab-marketers.html')});
    if(path==='/api/lab/marketers')return route.fulfill({json:data});
-   if(path==='/api/lab/marketers/m1/statement'){requests.push(url.searchParams.toString());return route.fulfill({json:{total:'100',paid:'30',balance:'70',range_total:'100',range_paid:'30',range_net:'70',count:1,payment_count:0,lines:[{number:'1',source:'online',issued_at:'2026-12-06T10:00:00Z',photographer:'عکاس نمونه',rate:'10',invoice_total:'1000',commission:'100',items:[{description:'چاپ 20×30',quantity:3}]}],payments:[]}})}
+   if(path==='/api/lab/marketers/m1/statement'){requests.push(url.searchParams.toString());return route.fulfill({json:{total:'100',paid:'30',balance:'70',range_total:'100',range_paid:'30',range_net:'70',count:1,payment_count:0,lines:[{number:'1',source:'online',issued_at:'2026-12-06T10:00:00Z',photographer:'عکاس نمونه',rate:'10',invoice_total:'1000.00',commission:'100.00',items:[{description:'چاپ 20×30',quantity:3}]}],payments:[{amount:'30.00',method:'cash',paid_on:'2026-12-06T00:00:00.000Z'}]}})}
    if(path==='/lab-marketers-r2221.js')return route.fulfill({contentType:'application/javascript',body:read('dist/web/lab-marketers-r2221.js')});
    if(path==='/lab-marketers-r2220.css')return route.fulfill({contentType:'text/css',body:read('dist/web/lab-marketers-r2220.css')});
    return route.fulfill({status:404,body:''});
@@ -57,6 +57,8 @@ test('R2222 actual manager UI opens photographer modal and switches finance tool
   assert.match(await page.locator('#lines tr[data-invoice-detail]').innerText(),/۳/);
   await page.locator('#marketer-nav [data-view="payments"]').click();
   await page.locator('#add-payment').waitFor();
+  await page.locator('#account:not([hidden])').waitFor();
+  assert.match(await page.locator('#payment-rows').innerText(),/۳۰/);
   assert.equal(await page.locator('#statement-tools').isVisible(),false);
   assert.equal(await page.locator('#account-selector').inputValue(),'m1');
   await page.locator('#add-payment').click();
@@ -109,7 +111,7 @@ test('R2224 Windows snapshot opens the same marketer workspace and requires conf
  const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
-  const fixture=`<!doctype html><html dir="rtl"><head><script>window.pbNativeStorage={}</script><link rel="stylesheet" href="/photobridge-r1372-third-header.css"></head><body><div id="root"><div class="labRoleWorkspace"><header class="labSingleHeader" style="height:64px"><nav class="pb1147LabNav"></nav></header><nav class="pb1148SecondaryHeader" style="height:44px"></nav><main style="padding-top:60px"><div class="labRolePageScrollArea"><section id="underlying">سفارش آلبوم</section></div></main></div></div><script src="/photobridge-r1372-third-header.js"></script><script src="/lab-marketers-nav-r2221.js"></script></body></html>`;
+  const fixture=`<!doctype html><html dir="rtl"><head><script>window.pbNativeStorage={}</script><link rel="stylesheet" href="/photobridge-r1372-third-header.css"></head><body><div id="root"><div class="labRoleWorkspace"><header class="labSingleHeader" style="height:64px"><nav class="pb1147LabNav"></nav></header><nav class="pb1148SecondaryHeader" style="height:44px"><button id="pb1137LocalIntakeButton" class="pb1137Launch">ثبت سفارش آلبوم حضوری</button></nav><main style="padding-top:60px"><div class="labRolePageScrollArea"><section id="underlying">سفارش آلبوم</section></div></main></div></div><script src="/photobridge-r1372-third-header.js"></script><script src="/lab-marketers-nav-r2221.js"></script></body></html>`;
   const writes=[];let confirmed=false;
   await page.route('**/*',async route=>{
    const path=new URL(route.request().url()).pathname;
@@ -128,6 +130,7 @@ test('R2224 Windows snapshot opens the same marketer workspace and requires conf
   await page.locator('.pb1147LabNav [data-lab-marketers]').click();
   await page.locator('#management-view:not([hidden]) #directory tr').first().waitFor();
   assert.equal(await page.locator('#underlying').isVisible(),false);
+  assert.equal(await page.locator('#pb1137LocalIntakeButton').count(),0);
   await page.locator('#marketer-nav [data-view="payments"]').click();
   await page.locator('.pb1372ThirdHeader #marketer-picker-button').click();
   await page.locator('#marketer-picker-menu button').filter({hasText:'بازاریاب نمونه'}).click();

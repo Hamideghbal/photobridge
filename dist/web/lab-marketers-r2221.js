@@ -8,8 +8,22 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     const on = (event, callback) => addEventListener(event, callback, { signal });
     const number = new Intl.NumberFormat('fa-IR');
     const date = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran' });
-    const dateInput = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', dateStyle: 'short' });
-    const money = value => number.format(BigInt(value)) + ' تومان';
+    const dateInput = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year:'numeric', month:'2-digit', day:'2-digit' });
+    const todayISO = () => { const parts = Object.fromEntries(dateInput.formatToParts(new Date()).map(x=>[x.type,x.value])); return parts.year+'-'+parts.month+'-'+parts.day; };
+    const formattedNumber = value => {
+        if (value == null || value === '') return '—';
+        const raw = String(value).trim();
+        if (/^-?\d+(?:\.0+)?$/.test(raw)) return number.format(BigInt(raw.split('.')[0]));
+        if (/^-?\d+\.\d+$/.test(raw) && Number.isFinite(Number(raw))) return number.format(Number(raw));
+        return raw;
+    };
+    const money = value => value == null || value === '' ? '—' : formattedNumber(value) + ' تومان';
+    const safeDate = (value,dayOnly=false) => {
+        if (!value) return '—';
+        const raw = String(value);
+        const parsed = new Date(dayOnly && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw+'T12:00:00Z' : raw);
+        return Number.isFinite(parsed.getTime()) ? date.format(parsed) : '—';
+    };
     const digits = value => value.replace(/[۰-۹٠-٩]/g, digit => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
     const methods = { transfer: 'انتقال بانکی', cash: 'نقدی', card: 'کارتخوان', cheque: 'چک', other: 'سایر' };
     const messages = {
@@ -135,7 +149,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         if (calendar?.trigger === trigger) { closeCalendar(); return; }
         closeCalendar();
         const value = which === 'from' ? fromDay : toDay;
-        let focus = parseDay(value || dateInput.format(new Date()));
+        let focus = parseDay(value || todayISO());
         const node = document.createElement('div');
         node.className = 'pb2222-calendar';
         node.setAttribute('role','group');node.setAttribute('aria-label','تقویم شمسی');
@@ -156,7 +170,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
                 const day=d, btn=action(number.format(parts(day).day),()=>choose(day));
                 btn.setAttribute('aria-pressed',String(isoDay(day)===value));grid.append(btn);
             }
-            const today=action('امروز',()=>choose(parseDay(dateInput.format(new Date()))));
+            const today=action('امروز',()=>choose(parseDay(todayISO())));
             today.classList.add('pb2222-calendar-today');node.replaceChildren(head,grid,today);
         }
         draw();
@@ -242,7 +256,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         paymentAccount = selected;
         const form = byId('payment-form');
         form.reset();
-        form.elements.paidOn.value = dateInput.format(new Date());
+        form.elements.paidOn.value = todayISO();
         if (paymentAttempt?.account === selected) {
             for (const field of ['amount','paidOn','method','reference','note']) {
                 form.elements[field].value = paymentAttempt.payload[field];
@@ -279,15 +293,17 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         if (!portal && view === 'statement' && appliedFrom && appliedTo) { query.set('from',appliedFrom); query.set('to',appliedTo); }
         const result = await api(path + '?' + query);
         
-        if (request !== statementRequest) return;
+        if (request !== statementRequest) return false;
+        if (!result || !Array.isArray(result.lines) || !Array.isArray(result.payments))
+            throw Error('پاسخ حساب معین کامل نیست. دوباره تلاش کنید.');
         for (const field of ['total','paid','balance']) byId(field).textContent = money(result[field]);
         if (!portal) {
             byId('range-totals').hidden = !(appliedFrom && appliedTo && view === 'statement');
             if (!byId('range-totals').hidden) for (const field of ['total','paid','net']) byId('range-'+field).textContent = money(result['range_'+field]);
         }
         renderRows('lines', result.lines.map(line => ({ values: [
-            number.format(BigInt(line.number)), line.source === 'manual_invoice' ? 'دستی' : 'سفارش',
-            date.format(new Date(line.issued_at)), line.photographer, number.format(line.rate) + '٪',
+            formattedNumber(line.number), line.source === 'manual_invoice' ? 'دستی' : 'سفارش',
+            safeDate(line.issued_at), line.photographer, number.format(line.rate) + '٪',
             money(line.invoice_total), money(line.commission)
         ] })), 7, 'پورسانتی برای این بازاریاب ثبت نشده است.');
         if (!portal && result.lines.length) {
@@ -327,12 +343,13 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             });
         }
         renderRows('payment-rows', result.payments.map(line => ({ values: [
-            date.format(new Date(line.paid_on + 'T12:00:00Z')), money(line.amount),
+            safeDate(line.paid_on,true), money(line.amount),
             methods[line.method], line.reference || '—', ...(portal ? [] : [line.note || '—'])
         ] })), portal ? 4 : 5, 'واریزی ثبت نشده است.');
         pagination('invoice-pager', page, result.count);
         pagination('payment-pager', paymentPage, result.payment_count);
         account.hidden = false;
+        return true;
     }
 
     function closePicker() {
@@ -351,8 +368,8 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         const choices = [{id:'',name:'انتخاب بازاریاب'}, ...data.marketers];
         for (const row of choices) {
             const option = action(row.name, () => {
-                selectMarketer(row.id);
                 closePicker();
+                selectMarketer(row.id);
                 picker.focus();
                 void openAccount();
             });
@@ -368,26 +385,33 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         page = paymentPage = 1;
         byId('account-selector').value = id || '';
         syncPicker();
-        directory();
     }
 
     async function openAccount() {
         const id = selected;
         ++statementRequest;
+        const request = statementRequest;
         account.hidden = true;
-        byId('add-payment').disabled = !id;
+        byId('retry-load').hidden = true;
+        byId('add-payment').disabled = true;
         updateRangeControls();
         if (!id) {
             status.textContent = data.marketers.length ? 'یک بازاریاب را انتخاب کنید.' : 'ابتدا یک بازاریاب اضافه کنید.';
             return;
         }
         status.textContent = 'در حال دریافت اطلاعات…';
-        account.setAttribute('aria-label', 'حساب ' + data.marketers.find(row => row.id === id).name);
+        account.setAttribute('aria-label', 'حساب ' + (data.marketers.find(row => row.id === id)?.name || 'بازاریاب'));
         try {
-            await statement();
-            if (selected === id && (view === 'statement' || view === 'payments')) status.textContent = '';
+            const loaded = await statement();
+            if (loaded && statementRequest === request + 1 && selected === id && (view === 'statement' || view === 'payments')) {
+                status.textContent = '';
+                byId('add-payment').disabled = false;
+            }
         } catch (error) {
-            if (selected === id && (view === 'statement' || view === 'payments')) status.textContent = error.message;
+            if (statementRequest === request + 1 && selected === id && (view === 'statement' || view === 'payments')) {
+                status.textContent = 'دریافت اطلاعات حساب انجام نشد: ' + error.message;
+                byId('retry-load').hidden = false;
+            }
         }
     }
 
@@ -621,7 +645,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             const result = await api('/orders?page=' + ordersPage);
             if (request !== ordersRequest || view !== 'orders') return;
             renderRows('order-rows', result.orders.map(order => ({ values: [
-                number.format(BigInt(order.number)), order.photographer, orderLabels[order.status],
+                formattedNumber(order.number), order.photographer, orderLabels[order.status],
                 date.format(new Date(order.updated_at)), order.requested_at ? 'درخواست دریافت ثبت شد' : '—',
                 ...(portal ? [] : [order.status === 'ready' && !order.sms_sent
                     ? action(order.requested_at ? 'ارسال دوباره پیامک' : 'اعلام دریافت به بازاریاب', async button => {
@@ -713,7 +737,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     }
 
     on('hashchange', () => { if (data && (!embedded || location.hash.startsWith('#marketers/'))) showView(); });
-    byId('retry-load').onclick = event => { event.preventDefault(); void refresh(''); };
+    byId('retry-load').onclick = event => { event.preventDefault(); if (data && selected && ['statement','payments'].includes(view)) void openAccount(); else void refresh(''); };
     byId('account-selector').onchange = event => {
         selectMarketer(event.target.value);
         void openAccount();
@@ -763,7 +787,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     byId('to-date').onclick = () => openCalendar(byId('to-date'),'to');
     byId('show-range').onclick = () => applyRange(fromDay,toDay,'range');
     byId('show-all').onclick = () => applyRange('','','all');
-    byId('show-month').onclick = () => {const today=parseDay(dateInput.format(new Date()));applyRange(isoDay(plusDays(today,-29)),isoDay(today),'month')};
+    byId('show-month').onclick = () => {const today=parseDay(todayISO());applyRange(isoDay(plusDays(today,-29)),isoDay(today),'month')};
     byId('show-summary').onclick = () => {summary=true;updateRangeControls()};
     byId('show-details').onclick = () => {summary=false;updateRangeControls()};
     document.addEventListener('pointerdown',event=>{if(calendar&&!calendar.node.contains(event.target)&&!calendar.trigger.contains(event.target))closeCalendar()}, {signal});

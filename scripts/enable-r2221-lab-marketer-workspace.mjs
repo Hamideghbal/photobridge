@@ -27,6 +27,12 @@ if (!header.includes('/* R2221 marketer header */')) {
         "const active=h.closest('.labRoleWorkspace')?.hasAttribute('data-marketer-open')?button.hasAttribute('data-lab-marketers'):original?original.classList.contains('active')");
     fs.writeFileSync(primary, header);
 }
+if (!header.includes('/* R2225 marketer excludes order launchers */')) {
+    header = header.replace('const isQueue=','const isQueue=!location.hash.startsWith("#marketers/")&&');
+    header = header.replace('if(retainedIntake)row.prepend(retainedIntake);','if(retainedIntake&&!location.hash.startsWith("#marketers/"))row.prepend(retainedIntake);');
+    header += '\n/* R2225 marketer excludes order launchers */\n';
+    fs.writeFileSync(primary, header);
+}
 
 const third = root + '/photobridge-r1372-third-header.js';
 let actions = fs.readFileSync(third, 'utf8');
@@ -83,7 +89,7 @@ const entry = root + '/index.html';
 const page = fs.readFileSync(entry, 'utf8');
 const updated = page.replace(
     /(photobridge-r(?:1147-lab-admin-header|1372-third-header)\.js\?[^"']+)/g,
-    asset => asset.replace(/&marketers=r\d+/g,'') + '&marketers=r2224'
+    asset => asset.replace(/&marketers=r\d+/g,'') + '&marketers=r2225'
 );
 if (updated !== page) fs.writeFileSync(entry, updated);
 

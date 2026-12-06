@@ -499,7 +499,7 @@ async function statement(pool, labId, marketerId, page, paymentPage, from = null
                          FROM filtered_amounts ORDER BY issued_at DESC,id DESC LIMIT 50 OFFSET $3) line),'[]'::json) AS lines,
                (SELECT count(*)::int FROM filtered_payments) AS payment_count,
                COALESCE((SELECT json_agg(line ORDER BY line.paid_on DESC,line.created_at DESC,line.id DESC)
-                   FROM (SELECT id,amount::text,method,reference,note,paid_on,created_at
+                   FROM (SELECT id,amount::text,method,reference,note,paid_on::text AS paid_on,created_at
                          FROM filtered_payments
                          ORDER BY paid_on DESC,created_at DESC,id DESC LIMIT 50 OFFSET $4) line),'[]'::json) AS payments
         FROM account`, [labId, marketerId, (page - 1) * 50, (paymentPage - 1) * 50, from, to]);

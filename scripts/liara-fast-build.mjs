@@ -1805,3 +1805,7 @@ runR1314(process.execPath,['--test','scripts/test-r2224-lab-marketer-native.cjs'
 
 // R2226 marketer installed-app entry and scoped pickup requests.
 runR1314(process.execPath,['--test','scripts/test-r2226-marketer-app-pickup.cjs'],{stdio:'inherit'});
+
+// R2227 final Store finance table design, independently of Lab and Store data.
+runR1314(process.execPath,['scripts/enable-r2227-equipment-finance-tables.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2227-equipment-finance-tables.cjs'],{stdio:'inherit'});

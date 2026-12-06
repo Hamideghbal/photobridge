@@ -28,6 +28,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         invalid_national_id: 'کد ملی معتبر ده‌رقمی وارد کنید.',
         invalid_assignment: 'یک عکاس و درصدی از صفر تا صد انتخاب کنید.',
         assignment_changed: 'انتساب عکاس تغییر کرده است. فهرست را دوباره بررسی کنید.',
+        invalid_range: 'تاریخ شروع و پایان بازه را بررسی کنید.',
         invalid_payment: 'مبلغ مثبت، تاریخ معتبر و روش پرداخت را وارد کنید.',
         payment_already_recorded: 'واریزی قبلاً ثبت شده است. صورت‌حساب را بررسی کنید.'
     };
@@ -35,6 +36,9 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     const account = byId('account');
     let data;
     let selected;
+    let assignmentMarketer;
+    let fromDay = '', toDay = '', appliedFrom = '', appliedTo = '', rangeKind = 'all', summary = false;
+    let calendar;
     let view = '';
     let profileId;
     let editingAssignment;
@@ -105,6 +109,70 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         }
     }
 
+
+    // Persian calendar backed by ISO dates, independent of browser locale.
+    const persian = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+    const persianLabel = new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',timeZone:'UTC'});
+    const parts = d => Object.fromEntries(persian.formatToParts(d).filter(p=>['year','month','day'].includes(p.type)).map(p=>[p.type,Number(p.value)]));
+    const isoDay = d => d.toISOString().slice(0,10);
+    const parseDay = value => new Date(value+'T12:00:00Z');
+    const plusDays = (d,n) => new Date(d.getTime()+n*86400000);
+    function closeCalendar() {
+        if (!calendar) return;
+        calendar.trigger.setAttribute('aria-expanded','false');
+        calendar.node.remove();
+        calendar = null;
+    }
+    function openCalendar(trigger, which) {
+        if (calendar?.trigger === trigger) { closeCalendar(); return; }
+        closeCalendar();
+        const value = which === 'from' ? fromDay : toDay;
+        let focus = parseDay(value || dateInput.format(new Date()));
+        const node = document.createElement('div');
+        node.className = 'pb2222-calendar';
+        node.setAttribute('role','group');node.setAttribute('aria-label','تقویم شمسی');
+        trigger.parentElement.append(node);trigger.setAttribute('aria-expanded','true');
+        calendar = {trigger,node};
+        function draw() {
+            const first = plusDays(focus,1-parts(focus).day);
+            const head = document.createElement('div');head.className='pb2222-calendar-head';
+            const prev = action('‹',()=>{focus=plusDays(first,-1);draw()});
+            const next = action('›',()=>{let d=plusDays(first,28);while(parts(d).month===parts(first).month)d=plusDays(d,1);focus=d;draw()});
+            prev.setAttribute('aria-label','ماه قبل');next.setAttribute('aria-label','ماه بعد');
+            const title=document.createElement('b');title.textContent=persianLabel.format(first);head.append(prev,title,next);
+            const grid=document.createElement('div');grid.className='pb2222-calendar-grid';
+            for(const label of ['ش','ی','د','س','چ','پ','ج']){const el=document.createElement('span');el.textContent=label;grid.append(el)}
+            for(let i=0;i<(first.getUTCDay()+1)%7;i++)grid.append(document.createElement('span'));
+            const choose = d => {if(which==='from')fromDay=isoDay(d);else toDay=isoDay(d);closeCalendar();updateRangeControls();trigger.focus()};
+            for(let d=first;parts(d).month===parts(first).month;d=plusDays(d,1)){
+                const day=d, btn=action(number.format(parts(day).day),()=>choose(day));
+                btn.setAttribute('aria-pressed',String(isoDay(day)===value));grid.append(btn);
+            }
+            const today=action('امروز',()=>choose(parseDay(dateInput.format(new Date()))));
+            today.classList.add('pb2222-calendar-today');node.replaceChildren(head,grid,today);
+        }
+        draw();
+    }
+    function updateRangeControls(){
+        if(portal)return;
+        for(const [id,value,label] of [['from-date',fromDay,'از تاریخ'],['to-date',toDay,'تا تاریخ']]){
+            byId(id).textContent=value ? date.format(parseDay(value)) : label;
+        }
+        for(const [id,kind] of [['show-range','range'],['show-all','all'],['show-month','month']]){
+            byId(id).setAttribute('aria-pressed',String(rangeKind===kind));byId(id).disabled=!selected;
+        }
+        for(const id of ['from-date','to-date','show-summary','show-details'])byId(id).disabled=!selected;
+        byId('show-summary').setAttribute('aria-pressed',String(summary));
+        byId('show-details').setAttribute('aria-pressed',String(!summary));
+        byId('statement-details').hidden=summary;
+    }
+    function applyRange(from,to,kind) {
+        if(!selected)return;
+        if(kind==='range'&&(!from||!to||from>to)){status.textContent=messages.invalid_range;return}
+        fromDay=appliedFrom=from;toDay=appliedTo=to;rangeKind=kind;
+        page=paymentPage=1;closeCalendar();updateRangeControls();void openAccount();
+    }
+
     function directory() {
         const search = digits(byId('search').value.trim()).toLocaleLowerCase('fa');
         const counts = new Map();
@@ -114,12 +182,12 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         renderRows('directory', matches.map(row => ({ id: row.id, values: [
             row.name, row.mobile, row.national_id, row.address || '—', number.format(counts.get(row.id) ?? 0),
             money(row.total), money(row.paid), money(row.balance),
-            actions(action('حساب معین', () => {
-                selectMarketer(row.id);
-                changeView('statement');
-            }), action('عکاس‌ها', () => {
-                selectMarketer(row.id);
+            actions(action('عکاس‌ها', () => {
+                assignmentMarketer = row.id;
+                byId('assignment-status').textContent = '';
                 assignments();
+                const dialog = byId('assignment-panel');
+                if (!dialog.open) dialog.showModal();
                 byId('assignment-heading').focus();
             }), action('ویرایش', () => openProfile(row)))
         ] })), 9, search ? 'بازاریابی با این مشخصات پیدا نشد.' : 'هنوز بازاریابی ثبت نشده است.');
@@ -148,7 +216,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         const form = byId('assignment-form');
         form.reset();
         editingAssignment = row;
-        editAccount = selected;
+        editAccount = assignmentMarketer;
         byId('assignment-title').textContent = row ? 'تغییر درصد پورسانت' : 'اتصال عکاس';
         const linked = new Set(data.assignments.map(item => item.photographer_id));
         const options = row ? [{ id: row.photographer_id, name: row.name, mobile: row.mobile }]
@@ -177,12 +245,12 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
 
     function assignments() {
         const panel = byId('assignment-panel');
-        panel.hidden = !selected;
-        if (!selected) return;
-        byId('assignment-heading').textContent = 'عکاس‌های متصل به ' + data.marketers.find(row => row.id === selected).name;
+        const marketer = data.marketers.find(row => row.id === assignmentMarketer);
+        if (!marketer) { if (panel.open) panel.close(); return; }
+        byId('assignment-heading').textContent = 'عکاس‌های متصل به ' + marketer.name;
         const linked = new Set(data.assignments.map(item => item.photographer_id));
         byId('add-assignment').disabled = !data.photographers.some(item => !linked.has(item.id));
-        renderRows('assignments', data.assignments.filter(row => row.marketer_id === selected).map(row => ({ values: [
+        renderRows('assignments', data.assignments.filter(row => row.marketer_id === assignmentMarketer).map(row => ({ values: [
             row.name || 'عکاس', row.mobile, number.format(row.rate) + '٪', row.handles_pickup ? 'با بازاریاب' : '—',
             actions(action('تغییر درصد', () => openAssignment(row)), action('قطع اتصال', button => disconnect(row, button), 'danger'))
         ] })), 5, 'عکاسی به این بازاریاب متصل نیست.');
@@ -199,9 +267,16 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     async function statement() {
         const request = ++statementRequest;
         const path = portal ? '/statement' : '/' + selected + '/statement';
-        const result = await api(path + '?page=' + page + '&paymentPage=' + paymentPage);
+        const query = new URLSearchParams({page:String(page),paymentPage:String(paymentPage)});
+        if (!portal && view === 'statement' && appliedFrom && appliedTo) { query.set('from',appliedFrom); query.set('to',appliedTo); }
+        const result = await api(path + '?' + query);
+        
         if (request !== statementRequest) return;
         for (const field of ['total','paid','balance']) byId(field).textContent = money(result[field]);
+        if (!portal) {
+            byId('range-totals').hidden = !(appliedFrom && appliedTo && view === 'statement');
+            if (!byId('range-totals').hidden) for (const field of ['total','paid','net']) byId('range-'+field).textContent = money(result['range_'+field]);
+        }
         renderRows('lines', result.lines.map(line => ({ values: [
             number.format(BigInt(line.number)), line.source === 'manual_invoice' ? 'دستی' : 'سفارش',
             date.format(new Date(line.issued_at)), line.photographer, number.format(line.rate) + '٪',
@@ -229,6 +304,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         ++statementRequest;
         account.hidden = true;
         byId('add-payment').disabled = !id;
+        updateRangeControls();
         if (!id) {
             status.textContent = data.marketers.length ? 'یک بازاریاب را انتخاب کنید.' : 'ابتدا یک بازاریاب اضافه کنید.';
             return;
@@ -267,6 +343,10 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         byId('add-payment').hidden = view !== 'payments';
         byId('statement-view').hidden = view !== 'statement';
         byId('payments-view').hidden = view !== 'payments';
+        if (!management && byId('assignment-panel').open) byId('assignment-panel').close();
+        closeCalendar();
+        byId('statement-tools').hidden = view !== 'statement';
+        updateRangeControls();
         if (!accountView) {
             ++statementRequest;
             account.hidden = true;
@@ -293,7 +373,8 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
             if (!view) showView();
             else if (view === 'management') {
                 assignments();
-                status.textContent = message;
+                if (byId('assignment-panel').open) byId('assignment-status').textContent = message || '';
+                else status.textContent = message || '';
             } else if (view === 'invitations') {
                 invitations();
                 status.textContent = message;
@@ -563,8 +644,19 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     };
     byId('new-profile').onclick = () => openProfile();
     byId('add-assignment').onclick = () => openAssignment();
+    byId('close-assignments').onclick = () => byId('assignment-panel').close();
+    byId('assignment-panel').addEventListener('close', () => { assignmentMarketer = undefined; });
     byId('add-payment').onclick = openPayment;
     byId('search').oninput = directory;
+    byId('from-date').onclick = () => openCalendar(byId('from-date'),'from');
+    byId('to-date').onclick = () => openCalendar(byId('to-date'),'to');
+    byId('show-range').onclick = () => applyRange(fromDay,toDay,'range');
+    byId('show-all').onclick = () => applyRange('','','all');
+    byId('show-month').onclick = () => {const today=parseDay(dateInput.format(new Date()));applyRange(isoDay(plusDays(today,-29)),isoDay(today),'month')};
+    byId('show-summary').onclick = () => {summary=true;updateRangeControls()};
+    byId('show-details').onclick = () => {summary=false;updateRangeControls()};
+    document.addEventListener('pointerdown',event=>{if(calendar&&!calendar.node.contains(event.target)&&!calendar.trigger.contains(event.target))closeCalendar()}, {signal});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&calendar){const trigger=calendar.trigger;closeCalendar();trigger.focus()}}, {signal});
 
     bindForm('profile-form', fields => api(profileId ? '/' + profileId : '', profileId ? 'PUT' : 'POST',
         { ...fields, name: fields.fullName }), 'مشخصات بازاریاب ذخیره شد.');

@@ -2,17 +2,19 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {patchServer,patchPanel,patchBook,patchIndex,patchLabs} from './enable-r2114-mobile-directory-speed.mjs';
+import {collaborationReach} from '../dist/api/equipmentShopPolicy.js';
 const read=p=>fs.readFileSync(p,'utf8');
 const server=read('dist/api/server.js'),panel=read('dist/web/photobridge-r1106-mobile-store-panel.js'),labs=read('dist/web/photobridge-v904r99-lab-chooser.js'),book=read('dist/api/equipment-rental-book.html'),index=read('dist/web/index.html');
 test('mobile Store directory skips inventory aggregates; desktop/full SQL retains them and both enforce access rules',async()=>{
  const a=server.indexOf("if (req.method === 'GET' && url.pathname === '/api/customer/equipment-rental/shops')"),b=server.indexOf('const customerRentalShopSelect',a);
  const body=server.slice(a,b);
- const run=new Function('req','url','a','res','sendJson','ensureEquipmentRentalV727Schema','photographerInitialOriginContext','pool','equipmentRentalInvitedShopIds','testAccountSql','adminMobileViewerSql','testAccountVisibleSql','normalizeMobile','EQUIPMENT_STORE_PREVIEW_ADMIN_MOBILE_V802','isProductionShop','reachAllows','return (async()=>{'+body+'})()');
+ const run=new Function('req','url','a','res','sendJson','ensureEquipmentRentalV727Schema','photographerInitialOriginContext','pool','equipmentRentalInvitedShopIds','testAccountSql','adminMobileViewerSql','testAccountVisibleSql','normalizeMobile','EQUIPMENT_STORE_PREVIEW_ADMIN_MOBILE_V802','isProductionShop','reachAllows','equipmentRentalShopSubscriptionActive','collaborationReach','return (async()=>{'+body+'})()');
  for(const mode of ['1','0']){
   let queries=[],origins=0;
   const rows=[{id:'invited',name:'Invited',connected:true,rental_enabled:true},{id:'outside',name:'Outside',rental_enabled:true},{id:'production',name:'Production',business_category:'frame',sale_enabled:true}];
   const pool={query:async sql=>{queries.push(sql);return {rows:sql.includes('SELECT province,city')?[{}]:rows}}};
-  const result=await run({method:'GET'},new URL('https://x/api/customer/equipment-rental/shops?pbDirectory='+mode),{labRole:'customer',userId:'u'},null,(_r,status,data)=>({status,data}),async()=>{},async()=>{origins++;return {originType:'rental',primaryShopId:'invited'}},pool,async()=>['invited'],()=> 'false',()=> 'false',()=> 'true',x=>x,'test',s=>s.business_category==='frame',()=>true);
+  const result=await run({method:'GET'},new URL('https://x/api/customer/equipment-rental/shops?pbDirectory='+mode),{labRole:'customer',userId:'u'},null,(_r,status,data)=>({status,data}),async()=>{},async()=>{origins++;return {originType:'rental',primaryShopId:'invited'}},pool,async()=>['invited'],()=> 'false',()=> 'false',()=> 'true',x=>x,'test',s=>s.business_category==='frame',()=>true,s=>s.active!==false,collaborationReach);
+  assert.equal(result.data.shops[0].canRequestCollaboration,true);assert.equal(result.data.shops[0].collaborationBlockedReason,null);
   assert.equal(origins,1);assert.equal(result.status,200);assert.deepEqual(result.data.shops.map(s=>s.id),['invited','production']);
   const q=queries.find(sql=>sql.includes('FROM equipment_rental_shops s'));
   assert.match(q,/s\.active=true/);assert.match(q,/collaboration_status/);assert.match(q,/connected/);

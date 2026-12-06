@@ -73,3 +73,45 @@ test('collaboration honors reach without granting access to another inviter-only
  visible=false;
  assert.equal(await can(db,'photo','shop','rental',{collaboration:true}),false);
 });
+
+
+test('R2211 Karaj collaboration uses the same canonical reach policy for directory and authenticated request',async()=>{
+ const {reachAllows,collaborationReach}=await import('../dist/api/equipmentShopPolicy.js');
+ const shop={active:true,activation_status:'approved',rental_enabled:true,sale_enabled:false,province:'البرز',city:'کرج',rental_reach:{mode:'local'}};
+ let viewer={province:'استان البرز',city:'شهر كرج'},visible=true;
+ const available=s=>s.active&&s.activation_status==='approved'&&!s.suspended;
+ const db={query:async(sql,params)=>{
+  if(sql.includes('photographer_profiles'))return {rows:[viewer]};
+  assert.match(sql,/s\.deleted_at IS NULL/);
+  assert.deepEqual(params,['shop','photo']);
+  return {rows:visible?[shop]:[]};
+ }};
+ const decide=new Function('ensureEquipmentRentalV727Schema','testAccountVisibleSql','equipmentRentalShopSubscriptionActive','collaborationReach',
+  source('equipmentRentalCollaborationDecision')+'\nreturn equipmentRentalCollaborationDecision;'
+ )(async()=>{},()=> 'true',available,collaborationReach);
+ async function check(allowed,reason=null){
+  const expected={allowed,reason};
+  assert.deepEqual(collaborationReach(shop,viewer,available(shop)),expected);
+  assert.deepEqual(await decide(db,'photo','shop'),expected);
+ }
+ await check(true);
+ shop.rental_reach={mode:'selected',cities:['استان البرز/شهر کرج']};
+ await check(true);
+ viewer={province:'البرز',city:'فردیس'};
+ await check(false,'rental_shop_scope_forbidden');
+ viewer={province:'البرز',city:''};
+ await check(false,'rental_photographer_location_required');
+ shop.rental_reach={mode:'selected',provinces:['البرز']};
+ await check(true);
+ shop.activation_status='requested';
+ await check(false,'rental_shop_unavailable');
+ shop.activation_status='approved';visible=false;
+ assert.deepEqual(await decide(db,'photo','shop'),{allowed:false,reason:'rental_shop_unavailable'});
+ assert.equal(reachAllows({active:true,rental_reach:{mode:'local'},province:'چهارمحال و بختیاری',city:'شهرکرد'},'rental',{province:'چهارمحال و بختیاری',city:'کرد'}),false);
+ const requestRoute=server.slice(server.indexOf("const customerRentalMembershipProfile="),server.indexOf("if (req.method === 'GET' && url.pathname === '/api/customer/equipment-rental/finance')"));
+ assert.equal(requestRoute.split('equipmentRentalCollaborationDecision(pool,a.userId,shopId)').length,3);
+ assert.match(server,/canRequestCollaboration:cooperation\.allowed,collaborationBlockedReason:cooperation\.reason/);
+ const html=fs.readFileSync('dist/api/equipment-rental-book.html','utf8');
+ assert.match(html,/s\.canRequestCollaboration===false/);
+ assert.match(html,/rental_photographer_location_required/);
+});

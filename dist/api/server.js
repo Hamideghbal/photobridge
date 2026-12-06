@@ -37,7 +37,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
 import webpush from 'web-push';
 import {beginDesktopOperation,finishDesktopOperation} from './desktopIdempotency.js';
-import {normalizeReach,reachAllows,discountedAmount} from './equipmentShopPolicy.js';
+import {normalizeReach,reachAllows,collaborationReach,discountedAmount} from './equipmentShopPolicy.js';
 import {validateOutline,composeProtectedSubject,PRINT_WIDTH,PRINT_HEIGHT,PRINT_DPI} from './subjectComposite.js';
 // v0.17.201 — keep the API process cache-free on memory-limited hosts.
 // Face detection already runs in a disposable child process; retaining libvips
@@ -10804,6 +10804,15 @@ async function equipmentRentalPhotographerCanDiscoverShop(db, userId, shopId, ch
     const effectiveChannel=isProductionShop(shop)||shop.rental_enabled===false&&shop.sale_enabled===true?'sale':channel==='sale'?'sale':'rental';
     return reachAllows(shop,effectiveChannel,pq.rows[0]||{});
 }
+async function equipmentRentalCollaborationDecision(db,userId,shopId){
+    if(!userId||!shopId)return {allowed:false,reason:'rental_shop_scope_forbidden'};
+    await ensureEquipmentRentalV727Schema();
+    const sq=await db.query(`SELECT s.* FROM equipment_rental_shops s WHERE s.id=$1 AND s.deleted_at IS NULL AND ${testAccountVisibleSql('shop','s','$2')} LIMIT 1`,[shopId,userId]);
+    const shop=sq.rows[0];
+    if(!shop||!equipmentRentalShopSubscriptionActive(shop))return {allowed:false,reason:'rental_shop_unavailable'};
+    const viewer=(await db.query('SELECT province,city FROM photographer_profiles WHERE user_id=$1 LIMIT 1',[userId])).rows[0]||{};
+    return collaborationReach(shop,viewer,true);
+}
 async function equipmentRentalPhotographerCanAccessShop(db, userId, shopId, channel='rental') {
     if (!(await equipmentRentalPhotographerCanDiscoverShop(db,userId,shopId,channel))) return false;
     if(channel==='sale'){const sq=await db.query('SELECT business_category FROM equipment_rental_shops WHERE id=$1',[shopId]);if(isProductionShop(sq.rows[0]))return true;}
@@ -16748,7 +16757,7 @@ ${inviteUrl}`;
         const scopedShopIds = scoped ? await equipmentRentalInvitedShopIds(pool, a.userId) : [];
         const invitedShopSet = new Set(scopedShopIds.map(String));
         const viewer=(await pool.query('SELECT province,city FROM photographer_profiles WHERE user_id=$1 LIMIT 1',[a.userId])).rows[0]||{};
-        const q = await pool.query(`SELECT ${testAccountSql('shop','s')} AS admin_test_account,${adminMobileViewerSql('$1')} AS admin_mobile_viewer,s.id,s.name,s.slug,s.business_category,s.province,s.city,s.address,s.description,s.deposit_policy,s.private_admin_only,s.sales_wallet_checkout_enabled,s.membership_required_fields,s.birthday_discount_enabled,s.birthday_discount_percent,s.birthday_discount_days_before,s.birthday_discount_days_after,s.birthday_sms_enabled,s.rental_enabled,s.sale_enabled,s.rental_reach,s.sale_reach,s.sale_birthday_discount_enabled,s.sale_birthday_discount_percent,
+        const q = await pool.query(`SELECT ${testAccountSql('shop','s')} AS admin_test_account,${adminMobileViewerSql('$1')} AS admin_mobile_viewer,s.id,s.name,s.slug,s.business_category,s.province,s.city,s.address,s.description,s.deposit_policy,s.private_admin_only,s.sales_wallet_checkout_enabled,s.membership_required_fields,s.birthday_discount_enabled,s.birthday_discount_percent,s.birthday_discount_days_before,s.birthday_discount_days_after,s.birthday_sms_enabled,s.rental_enabled,s.sale_enabled,s.rental_reach,s.sale_reach,s.sale_birthday_discount_enabled,s.sale_birthday_discount_percent,s.active,s.suspended,s.activation_status,s.active_from,s.active_until,
           count(i.id) FILTER (WHERE i.active=true AND i.deleted_at IS NULL AND (i.sku IS NULL OR i.sku NOT ILIKE 'SOFIA-DEMO-%'))::int active_items,COALESCE(min(i.daily_price) FILTER (WHERE i.active=true AND i.deleted_at IS NULL AND (i.sku IS NULL OR i.sku NOT ILIKE 'SOFIA-DEMO-%')),0)::bigint min_daily_price,
           (SELECT count(*)::int FROM equipment_sale_items si WHERE si.shop_id=s.id AND si.active=true AND si.deleted_at IS NULL AND si.stock_total>0 AND (si.sku IS NULL OR si.sku NOT ILIKE 'SOFIA-DEMO-%')) sale_items,
           (SELECT COALESCE(min(si.sale_price),0)::bigint FROM equipment_sale_items si WHERE si.shop_id=s.id AND si.active=true AND si.deleted_at IS NULL AND si.stock_total>0 AND (si.sku IS NULL OR si.sku NOT ILIKE 'SOFIA-DEMO-%')) min_sale_price,
@@ -16767,11 +16776,11 @@ ${inviteUrl}`;
           (SELECT m.birth_certificate_no FROM equipment_rental_shop_memberships m WHERE m.shop_id=s.id AND m.user_id=$1 AND m.role='photographer' LIMIT 1) birth_certificate_no,
           (SELECT m.business_license_no FROM equipment_rental_shop_memberships m WHERE m.shop_id=s.id AND m.user_id=$1 AND m.role='photographer' LIMIT 1) business_license_no
           FROM equipment_rental_shops s LEFT JOIN equipment_rental_items i ON i.shop_id=s.id AND i.deleted_at IS NULL
-          WHERE s.active=true AND COALESCE(s.suspended,false)=false AND ${testAccountVisibleSql('shop','s','$1')} AND (s.active_from IS NULL OR s.active_from<=now()) AND (s.active_until IS NULL OR s.active_until>=now())
+          WHERE s.active=true AND s.deleted_at IS NULL AND COALESCE(s.suspended,false)=false AND ${testAccountVisibleSql('shop','s','$1')} AND (s.active_from IS NULL OR s.active_from<=now()) AND (s.active_until IS NULL OR s.active_until>=now())
           GROUP BY s.id ORDER BY connected DESC,active_items DESC,s.created_at DESC`, [a.userId]);
         const previewAllowed=normalizeMobile(String(a.mobile||''))===EQUIPMENT_STORE_PREVIEW_ADMIN_MOBILE_V802 || String(a.platformRole||'')==='platform_admin';
         const originContext=await photographerInitialOriginContext(a.userId),primaryShopId=originContext.originType==='rental'?originContext.primaryShopId:null;
-        const shops=q.rows.filter(shop=>isProductionShop(shop) || shop.admin_test_account || !scoped || shop.rental_enabled===false && shop.sale_enabled===true || invitedShopSet.has(String(shop.id))).map(({admin_test_account,admin_mobile_viewer,...shop})=>{const previewPrivate=isProductionShop(shop)&&shop.sale_enabled!==false&&admin_mobile_viewer===true;return {...shop,is_primary:String(shop.id)===String(primaryShopId||''),rental_enabled:isProductionShop(shop)?false:shop.rental_enabled,canRent:!isProductionShop(shop)&&reachAllows(shop,'rental',viewer),canBuy:previewPrivate||reachAllows(shop,'sale',viewer)}}).sort((x,y)=>Number(Boolean(y.is_primary))-Number(Boolean(x.is_primary)));
+        const shops=q.rows.filter(shop=>isProductionShop(shop) || shop.admin_test_account || !scoped || shop.rental_enabled===false && shop.sale_enabled===true || invitedShopSet.has(String(shop.id))).map(({admin_test_account,admin_mobile_viewer,...shop})=>{const previewPrivate=isProductionShop(shop)&&shop.sale_enabled!==false&&admin_mobile_viewer===true;const available=equipmentRentalShopSubscriptionActive(shop),cooperation=collaborationReach(shop,viewer,available);return {...shop,is_primary:String(shop.id)===String(primaryShopId||''),rental_enabled:isProductionShop(shop)?false:shop.rental_enabled,canRent:available&&!isProductionShop(shop)&&reachAllows(shop,'rental',viewer),canBuy:available&&(previewPrivate||reachAllows(shop,'sale',viewer)),canRequestCollaboration:cooperation.allowed,collaborationBlockedReason:cooperation.reason}}).sort((x,y)=>Number(Boolean(y.is_primary))-Number(Boolean(x.is_primary)));
         return sendJson(res, 200, { shops, scoped, primaryShopId:primaryShopId||null, scopedShopId: scopedShopIds.length===1?scopedShopIds[0]:null, scopedShopIds });
     }
     const customerRentalShopSelect = url.pathname.match(/^\/api\/customer\/equipment-rental\/shops\/([0-9a-f-]{36})\/select$/i);
@@ -16802,7 +16811,8 @@ ${inviteUrl}`;
     if(req.method==='PUT'&&customerRentalMembershipProfile){
         if(!a||a.labRole!=='customer')return sendJson(res,401,{error:'photographer_auth_required'});
         await ensureEquipmentRentalV727Schema();const shopId=String(customerRentalMembershipProfile[1]);
-        if(!(await equipmentRentalPhotographerCanDiscoverShop(pool,a.userId,shopId,'rental',{collaboration:true})))return sendJson(res,403,{error:'rental_shop_scope_forbidden'});
+        const decision=await equipmentRentalCollaborationDecision(pool,a.userId,shopId);
+        if(!decision.allowed)return sendJson(res,403,{error:decision.reason});
         const b=await bodyJson(req,80_000),birthJalali=String(b.birthJalali||'').trim().slice(0,20),nationalId=String(b.nationalId||'').trim().slice(0,30),birthCertificateNo=String(b.birthCertificateNo||'').trim().slice(0,40),businessLicenseNo=String(b.businessLicenseNo||'').trim().slice(0,60);
         await pool.query(`INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active,birth_jalali,national_id,birth_certificate_no,business_license_no,updated_at)
           VALUES($1,$2,'photographer',false,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),now())
@@ -16816,7 +16826,8 @@ ${inviteUrl}`;
         await ensureEquipmentRentalV727Schema();
         const b = await bodyJson(req, 50_000), shopId = String(b.shopId || '');
         if (!/^[0-9a-f-]{36}$/i.test(shopId)) return sendJson(res, 400, { error: 'invalid_shop' });
-        if (!(await equipmentRentalPhotographerCanDiscoverShop(pool, a.userId, shopId, 'rental', { collaboration:true }))) return sendJson(res, 403, { error: 'rental_shop_scope_forbidden' });
+        const decision=await equipmentRentalCollaborationDecision(pool,a.userId,shopId);
+        if(!decision.allowed)return sendJson(res,403,{error:decision.reason});
         const sq = await pool.query(`SELECT * FROM equipment_rental_shops WHERE id=$1 AND active=true AND COALESCE(suspended,false)=false AND (active_from IS NULL OR active_from<=now()) AND (active_until IS NULL OR active_until>=now()) LIMIT 1`, [shopId]);
         if (!sq.rowCount) return sendJson(res, 404, { error: 'rental_shop_unavailable' });
         const profile=await equipmentRentalMembershipProfile(pool,shopId,a.userId),missing=equipmentRentalMissingMembershipFields(sq.rows[0],profile);

@@ -14,5 +14,15 @@ const collaborationPatches=[["dist/api/equipment-rental-book.html", "alert('ار
 for(const [path,before,after] of collaborationPatches){
  const source=fs.readFileSync(path,'utf8');
  if(source.includes(before))fs.writeFileSync(path,source.replace(before,after));
- else if(!source.includes(after))throw new Error('R1302 collaboration anchor missing: '+path);
+ else if(!source.includes(after)){
+  // R2211 supersedes the photographer-side legacy error patch; do not overwrite
+  // its shared collaboration eligibility messages on every production build.
+  const currentCollaboration = path==='dist/api/equipment-rental-book.html' &&
+   source.includes('function pb2211CollaborationMessage(reason)') &&
+   source.includes("rental_shop_scope_forbidden:pb2211CollaborationMessage('rental_shop_scope_forbidden')") &&
+   source.includes("rental_photographer_location_required:pb2211CollaborationMessage('rental_photographer_location_required')") &&
+   source.includes("rental_shop_unavailable:pb2211CollaborationMessage('rental_shop_unavailable')") &&
+   source.includes("renderShops();renderStoreChooserR96();");
+  if(!currentCollaboration)throw new Error('R1302 collaboration anchor missing: '+path);
+ }
 }

@@ -32,3 +32,12 @@ test('R2199 retains first-party ZIP only as no-managed-release fallback',()=>{
  assert(route.indexOf("if(managed?.objectKey)")<route.indexOf("const file="));
  assert(route.includes('release_download_unavailable'));
 });
+
+test('FIX5 readback exposes only the verified manual release manifest',()=>{
+ const s=read('dist/api/server.js'),a=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-release')"),b=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-ui-manifest')",a);
+ const route=s.slice(a,b);
+ assert(route.includes('equipmentRentalCurrentShop(a)'));
+ assert(route.includes("manualOnly:true,releaseTrack:'shared-manual',verifiedManifest:managed.verifiedManifest||null"));
+ assert(!route.includes('autoUpdate:true'));
+ assert(!route.includes('privateKey'));
+});

@@ -1,1 +1,1 @@
-2026-12-06-r2216-store-sms-finance-theme
+2026-12-06-r2217-store-sms-build-compat

@@ -51,8 +51,7 @@ test('existing and new invite forms, delayed invite response, OTP and Persian ca
         if(!scenario.birth){
           await page.locator('#pbR94InviteRequired .pbR95BirthInput').click();
           assert.equal(await page.locator('[data-jalali-month] option').count(),12);
-          await page.locator('[data-jalali-year-open]').click();
-          await page.locator('[data-jalali-year="1370"]').click();
+          await page.locator('[data-jalali-year-select]').selectOption('1370');
           await page.locator('[data-jalali-month]').selectOption('12');
           await page.locator('[data-jalali-day="1"]').click();
         }
@@ -77,8 +76,7 @@ test('existing and new invite forms, delayed invite response, OTP and Persian ca
         const birth=page.locator('.photographerSignupForm .pbR95BirthInput');
         await birth.click();
         assert.equal(await page.locator('[data-jalali-month] option').count(),12);
-        await page.locator('[data-jalali-year-open]').click();
-        await page.locator('[data-jalali-year="1370"]').click();
+        await page.locator('[data-jalali-year-select]').selectOption('1370');
         await page.locator('[data-jalali-month]').selectOption('12');
         await page.locator('[data-jalali-day="1"]').click();
         assert.equal(await birth.inputValue(),'1370/12/01');

@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 
 const root = '/api/lab/marketers';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,6 +80,17 @@ const sessionSeconds = 30 * 86400;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const newToken = () => randomBytes(32).toString('base64url');
 const digest = token => createHash('sha256').update(token).digest('hex');
+const derivePassword = promisify(scrypt);
+const validPassword = password => typeof password === 'string' && password.length >= 10 && password.length <= 128;
+async function hashPassword(password) {
+    const salt = randomBytes(16).toString('hex');
+    return salt + ':' + (await derivePassword(password, salt, 64)).toString('hex');
+}
+async function matchesPassword(password, hash) {
+    const [salt, saved] = hash.split(':');
+    if (!/^[0-9a-f]{32}$/.test(salt) || !/^[0-9a-f]{128}$/.test(saved)) return false;
+    return timingSafeEqual(await derivePassword(password, salt, 64), Buffer.from(saved, 'hex'));
+}
 
 async function marketerSettings(pool, actor) {
     if (actor?.labRole !== 'lab_admin' || actor.mustChangePassword || !actor.labId) return null;
@@ -120,23 +132,25 @@ async function sendInvitation({ pool, sendSms, publicUrl }, actor, id) {
     let recipient;
     try {
         await client.query('BEGIN');
-        const lab = (await client.query(`SELECT l.name FROM labs l WHERE l.id=$1 AND ${eligibleLab} FOR SHARE`,
+        const lab = (await client.query(`SELECT l.name,l.slug FROM labs l WHERE l.id=$1 AND ${eligibleLab} FOR SHARE`,
             [actor.labId])).rows[0];
         if (!lab) throw fail('not_found', 404);
         const marketer = (await client.query('SELECT mobile FROM lab_marketers WHERE lab_id=$1 AND id=$2 FOR SHARE',
             [actor.labId, id])).rows[0];
         if (!marketer) throw missing();
         const result = await client.query(`
-            INSERT INTO lab_marketer_access(lab_id,marketer_id,mobile,invite_hash,invite_expires_at)
-            VALUES($1,$2,$3,$4,now()+interval '48 hours')
+            INSERT INTO lab_marketer_access(lab_id,marketer_id,mobile,invite_hash,invite_expires_at,invite_sent_at)
+            VALUES($1,$2,$3,$4,'infinity',now())
             ON CONFLICT(lab_id,marketer_id) DO UPDATE SET
-                mobile=EXCLUDED.mobile,invite_hash=EXCLUDED.invite_hash,invite_expires_at=EXCLUDED.invite_expires_at,
+                mobile=EXCLUDED.mobile,invite_hash=EXCLUDED.invite_hash,
+                invite_expires_at=EXCLUDED.invite_expires_at,invite_sent_at=EXCLUDED.invite_sent_at,
+                password_hash=CASE WHEN lab_marketer_access.mobile=EXCLUDED.mobile THEN lab_marketer_access.password_hash END,
                 session_hash=CASE WHEN lab_marketer_access.mobile=EXCLUDED.mobile THEN lab_marketer_access.session_hash END,
                 session_expires_at=CASE WHEN lab_marketer_access.mobile=EXCLUDED.mobile THEN lab_marketer_access.session_expires_at END
-            WHERE lab_marketer_access.invite_expires_at <= now()+interval '47 hours 59 minutes'
+            WHERE lab_marketer_access.invite_sent_at IS NULL OR lab_marketer_access.invite_sent_at<=now()-interval '1 minute'
             RETURNING mobile`, [actor.labId, id, marketer.mobile, hash]);
         if (!result.rowCount) throw fail('invite_cooldown', 429);
-        recipient = { mobile: result.rows[0].mobile, labName: lab.name };
+        recipient = { mobile: result.rows[0].mobile, labName: lab.name, slug: lab.slug };
         await client.query('COMMIT');
     } catch (error) {
         await client.query('ROLLBACK');
@@ -145,17 +159,18 @@ async function sendInvitation({ pool, sendSms, publicUrl }, actor, id) {
         client.release();
     }
     const link = new URL(portalPath, publicUrl);
+    link.searchParams.set('lab', recipient.slug);
     link.hash = 'invite=' + token;
     try {
         await sendSms({
             mobile: recipient.mobile,
-            message: `PhotoBridge\nدعوت ورود به پنل بازاریاب لابراتوار «${recipient.labName}»\nلینک یک‌بارمصرف تا ۴۸ ساعت معتبر است.\n${link}`,
+            message: `PhotoBridge\nدعوت ورود به پنل بازاریاب لابراتوار «${recipient.labName}»\nبرای ساخت حساب یا تعیین دوباره رمز، این پیوند را باز کنید.\n${link}`,
             purpose: 'lab_marketer_invite', eventKey: 'lab_marketer_invite',
             labId: actor.labId, chargeLabId: actor.labId, serviceKey: 'sms_customer_notification',
             userId: actor.userId, metadata: { marketerId: id }
         });
     } catch (error) {
-        await pool.query(`UPDATE lab_marketer_access SET invite_hash=NULL,invite_expires_at=now()
+        await pool.query(`UPDATE lab_marketer_access SET invite_hash=NULL,invite_expires_at=now(),invite_sent_at=NULL
             WHERE lab_id=$1 AND marketer_id=$2 AND invite_hash=$3`, [actor.labId, id, hash]);
         const code = error?.message;
         const status = { service_wallet_insufficient: 402, sms_not_configured: 503, service_disabled: 409 }[code];
@@ -168,6 +183,90 @@ function setMarketerCookie(res, token = '') {
     res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=${portalApi}; Max-Age=${token ? sessionSeconds : 0}${secure}`);
 }
 
+async function loginMarketer(pool, body) {
+    const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : '';
+    const mobile = text(body.mobile).replace(/^(?:\+98|0098)/, '0');
+    if (!slug || slug.length > 150 || !/^09[0-9]{9}$/.test(mobile) || !validPassword(body.password)) {
+        throw fail('invalid_credentials', 401);
+    }
+    const { rows: [account] } = await pool.query(`
+        UPDATE lab_marketer_access x SET
+            login_attempts=CASE WHEN login_window_at>now()-interval '15 minutes' THEN login_attempts+1 ELSE 1 END,
+            login_window_at=CASE WHEN login_window_at>now()-interval '15 minutes' THEN login_window_at ELSE now() END
+        FROM labs l, lab_marketers m
+        WHERE l.slug=$1 AND l.id=x.lab_id AND ${eligibleLab} AND m.lab_id=x.lab_id AND m.id=x.marketer_id
+            AND x.mobile=$2 AND m.mobile=x.mobile AND x.password_hash IS NOT NULL
+            AND (x.login_attempts<8 OR x.login_window_at<=now()-interval '15 minutes')
+        RETURNING x.lab_id,x.marketer_id,x.password_hash`, [slug, mobile]);
+    if (!account || !await matchesPassword(body.password, account.password_hash)) throw fail('invalid_credentials', 401);
+    const token = newToken();
+    const update = await pool.query(`
+        UPDATE lab_marketer_access x SET session_hash=$4,session_expires_at=now()+interval '30 days',
+            login_attempts=0,login_window_at=NULL
+        FROM labs l WHERE l.id=x.lab_id AND ${eligibleLab} AND x.lab_id=$1 AND x.marketer_id=$2 AND x.password_hash=$3`,
+        [account.lab_id, account.marketer_id, account.password_hash, digest(token)]);
+    if (!update.rowCount) throw fail('invalid_credentials', 401);
+    return token;
+}
+
+const pickupOrders = `
+    FROM lab_marketer_assignments s
+    JOIN lab_memberships m ON m.lab_id=s.lab_id AND m.user_id=s.photographer_id AND m.role='customer' AND m.active
+    JOIN users u ON u.id=s.photographer_id AND u.active
+    JOIN orders o ON o.lab_id=s.lab_id AND o.customer_id=s.photographer_id
+    JOIN labs l ON l.id=s.lab_id
+    JOIN lab_marketers marketing ON marketing.lab_id=s.lab_id AND marketing.id=s.marketer_id
+    LEFT JOIN lab_marketer_pickup_requests r ON r.lab_id=s.lab_id AND r.marketer_id=s.marketer_id AND r.order_id=o.id
+    WHERE s.lab_id=$1 AND ($2::uuid IS NULL OR s.marketer_id=$2) AND s.ends_at IS NULL AND s.handles_pickup
+        AND o.mode='print' AND o.delivery='pickup' AND o.status IN ('sent','received','downloaded','printing','reviewing','ready_print','printed','ready','completed')
+        AND (o.status<>'completed' OR o.updated_at>now()-interval '30 days')`;
+
+async function listPickupOrders(pool, labId, marketerId, page) {
+    const { rows } = await pool.query(`SELECT o.id,o.number::text,o.status,o.updated_at,u.name AS photographer,
+        s.marketer_id,r.requested_at,(r.sms_sent_at IS NOT NULL) AS sms_sent ${pickupOrders}
+        ORDER BY (o.status='ready') DESC,r.requested_at DESC NULLS LAST,o.updated_at DESC,o.id
+        LIMIT 51 OFFSET $3`, [labId, marketerId, (page - 1) * 50]);
+    return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
+}
+
+async function requestPickup({ pool, sendSms, publicUrl }, actor, orderId) {
+    const params = [actor.labId, null, orderId];
+    await pool.query(`
+        INSERT INTO lab_marketer_pickup_requests(lab_id,marketer_id,order_id)
+        SELECT s.lab_id,s.marketer_id,o.id ${pickupOrders} AND o.id=$3 AND o.status='ready'
+        ON CONFLICT(lab_id,marketer_id,order_id) DO NOTHING`, params);
+    const { rows: [order] } = await pool.query(`
+        SELECT s.marketer_id,l.name AS lab_name,l.slug,marketing.mobile,o.number,r.sms_sent_at
+        ${pickupOrders}
+        AND o.id=$3 AND o.status='ready' AND r.requested_at IS NOT NULL`, params);
+    if (!order) throw fail('pickup_unavailable', 409);
+    if (order.sms_sent_at) return { smsSent: true };
+    const key = [actor.labId, order.marketer_id, orderId];
+    const { rowCount } = await pool.query(`
+        UPDATE lab_marketer_pickup_requests SET sms_attempted_at=now()
+        WHERE lab_id=$1 AND marketer_id=$2 AND order_id=$3 AND sms_sent_at IS NULL
+            AND (sms_attempted_at IS NULL OR sms_attempted_at<now()-interval '2 minutes')`, key);
+    if (!rowCount) return { smsSent: false };
+    const link = new URL(portalPath, publicUrl);
+    link.searchParams.set('lab', order.slug);
+    link.hash = 'orders';
+    try {
+        await sendSms({
+            mobile: order.mobile,
+            message: `PhotoBridge\nلابراتوار «${order.lab_name}» سفارش چاپ ${order.number} را برای دریافت آماده کرده است. لطفاً برای تحویل گرفتن مراجعه کنید.\n${link}`,
+            purpose: 'lab_marketer_pickup', eventKey: 'lab_marketer_pickup',
+            labId: actor.labId, chargeLabId: actor.labId, serviceKey: 'sms_customer_notification',
+            userId: actor.userId, metadata: { marketerId: order.marketer_id, orderId }
+        });
+    } catch {
+        return { smsSent: false };
+    }
+    await pool.query(`
+        UPDATE lab_marketer_pickup_requests SET sms_sent_at=now()
+        WHERE lab_id=$1 AND marketer_id=$2 AND order_id=$3`, key);
+    return { smsSent: true };
+}
+
 export async function handleMarketerPortal(req, res, url, { pool, bodyJson, sendJson }) {
     if (url.pathname !== portalApi && !url.pathname.startsWith(portalApi + '/')) return false;
     const reply = (status, data) => { sendJson(res, status, data); return true; };
@@ -176,20 +275,28 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
     const method = req.method;
     try {
         if (method === 'POST' && !sameOrigin(req)) return reply(403, { error: 'origin_required' });
+        if (method === 'POST' && action === '/login') {
+            setMarketerCookie(res, await loginMarketer(pool, await bodyJson(req, 2048) || {}));
+            return reply(200, { ok: true });
+        }
         if (method === 'POST' && action === '/accept') {
-            const { token } = await bodyJson(req, 1024) || {};
+            const { token, password } = await bodyJson(req, 2048) || {};
             if (typeof token !== 'string' || !tokenPattern.test(token)) throw fail('invite_invalid', 400);
+            if (!validPassword(password)) throw fail('invalid_password', 400);
+            const hash = digest(token);
+            const valid = await pool.query(`SELECT 1 FROM lab_marketer_access WHERE invite_hash=$1 AND invite_expires_at>now()`, [hash]);
+            if (!valid.rowCount) throw fail('invite_invalid', 404);
             const session = newToken();
-            const { rowCount } = await pool.query(`
-                UPDATE lab_marketer_access x SET invite_hash=NULL, session_hash=$2,
-                    session_expires_at=now()+interval '30 days'
+            const { rows } = await pool.query(`
+                UPDATE lab_marketer_access x SET invite_hash=NULL, session_hash=$2,password_hash=$3,
+                    login_attempts=0,login_window_at=NULL,session_expires_at=now()+interval '30 days'
                 FROM labs l, lab_marketers m
                 WHERE x.invite_hash=$1 AND x.invite_expires_at>now() AND l.id=x.lab_id AND ${eligibleLab}
-                    AND m.lab_id=x.lab_id AND m.id=x.marketer_id AND m.mobile=x.mobile`,
-                [digest(token), digest(session)]);
-            if (!rowCount) throw fail('invite_invalid', 404);
+                    AND m.lab_id=x.lab_id AND m.id=x.marketer_id AND m.mobile=x.mobile RETURNING l.slug`,
+                [hash, digest(session), await hashPassword(password)]);
+            if (!rows.length) throw fail('invite_invalid', 404);
             setMarketerCookie(res, session);
-            return reply(200, { ok: true });
+            return reply(200, { ok: true, slug: rows[0].slug });
         }
         const token = req.headers.cookie?.split(';').map(part => part.trim())
             .find(part => part.startsWith(sessionCookie + '='))?.slice(sessionCookie.length + 1);
@@ -199,15 +306,23 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             setMarketerCookie(res);
             return reply(200, { ok: true });
         }
-        if (method !== 'GET' || !['', '/statement'].includes(action)) return reply(404, { error: 'not_found' });
+        if (method !== 'GET' || !['', '/statement', '/orders'].includes(action)) return reply(404, { error: 'not_found' });
         if (!token || !tokenPattern.test(token)) throw fail('marketer_login_required', 401);
         const { rows: [scope] } = await pool.query(`
-            SELECT x.lab_id,x.marketer_id,l.name AS lab_name,m.name,m.mobile,m.address
+            SELECT x.lab_id,x.marketer_id,l.name AS lab_name,l.slug,m.name,m.mobile,m.address
             FROM lab_marketer_access x JOIN labs l ON l.id=x.lab_id
             JOIN lab_marketers m ON m.lab_id=x.lab_id AND m.id=x.marketer_id AND m.mobile=x.mobile
             WHERE x.session_hash=$1 AND x.session_expires_at>now() AND ${eligibleLab}`, [digest(token)]);
         if (!scope) throw fail('marketer_login_required', 401);
         const { lab_id: labId, marketer_id: marketerId, lab_name: labName, name, mobile, address } = scope;
+        if (action === '/orders') {
+            const { orders, hasMore } = await listPickupOrders(pool, labId, marketerId, statementPages(url)[0]);
+            return reply(200, {
+                hasMore,
+                orders: orders.map(({ number, status, updated_at, photographer, requested_at }) =>
+                    ({ number, status, updated_at, photographer, requested_at }))
+            });
+        }
         if (action === '/statement') {
             const account = await statement(pool, labId, marketerId, ...statementPages(url));
             if (!account) throw missing();
@@ -224,7 +339,7 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             JOIN lab_memberships m ON m.lab_id=s.lab_id AND m.user_id=s.photographer_id AND m.role='customer' AND m.active
             JOIN users u ON u.id=s.photographer_id AND u.active
             WHERE s.lab_id=$1 AND s.marketer_id=$2 AND s.ends_at IS NULL ORDER BY u.name,u.id`, [labId, marketerId]);
-        return reply(200, { labName, profile: { name, mobile, address }, photographers: photographers.rows });
+        return reply(200, { labName, slug: scope.slug, profile: { name, mobile, address }, photographers: photographers.rows });
     } catch (error) {
         if (error instanceof SyntaxError || error.message === 'payload_too_large') return reply(400, { error: 'invalid_request' });
         if (error.status) return reply(error.status, { error: error.message });
@@ -237,7 +352,7 @@ async function list(pool, labId) {
         pool.query(commissions + `, accounts AS (${totals})
             SELECT accounts.*, CASE WHEN x.mobile IS DISTINCT FROM accounts.mobile THEN 'none'
                 WHEN x.invite_hash IS NOT NULL AND x.invite_expires_at>now() THEN 'invited'
-                WHEN x.session_hash IS NOT NULL AND x.session_expires_at>now() THEN 'connected'
+                WHEN x.password_hash IS NOT NULL OR x.session_hash IS NOT NULL AND x.session_expires_at>now() THEN 'connected'
                 ELSE 'none' END AS access_status
             FROM accounts LEFT JOIN lab_marketer_access x ON x.lab_id=$1 AND x.marketer_id=accounts.id
             ORDER BY accounts.name,accounts.id`, [labId, null]),
@@ -245,7 +360,7 @@ async function list(pool, labId) {
             JOIN users u ON u.id=m.user_id JOIN photographer_profiles p ON p.user_id=u.id
             WHERE m.lab_id=$1 AND m.role='customer' AND m.active AND u.active
             ORDER BY u.name,u.id`, [labId]),
-        pool.query(`SELECT s.photographer_id,s.marketer_id,s.rate,u.name,u.mobile
+        pool.query(`SELECT s.photographer_id,s.marketer_id,s.rate,s.handles_pickup,u.name,u.mobile
             FROM lab_marketer_assignments s LEFT JOIN users u ON u.id=s.photographer_id
             WHERE s.lab_id=$1 AND s.ends_at IS NULL ORDER BY u.name,s.photographer_id`, [labId])
     ]);
@@ -288,6 +403,7 @@ async function saveMarketer(pool, labId, id, body) {
 async function assign(pool, labId, photographerId, body) {
     const marketerId = body.marketerId;
     const rate = text(String(body.rate ?? '')).replace('٫', '.');
+    if (body.handlesPickup !== undefined && typeof body.handlesPickup !== 'boolean') throw fail('invalid_assignment');
     if (marketerId !== null && (!uuid.test(String(marketerId)) || !/^\d{1,3}(?:\.\d{1,2})?$/.test(rate) || Number(rate) > 100)) throw fail('invalid_assignment');
     const client = await pool.connect();
     try {
@@ -318,17 +434,24 @@ async function assign(pool, labId, photographerId, body) {
         }
         await client.query(`
             WITH boundary AS MATERIALIZED (SELECT clock_timestamp() AS stamp),
+            prior AS MATERIALIZED (
+                SELECT marketer_id,handles_pickup FROM lab_marketer_assignments
+                WHERE lab_id=$1 AND photographer_id=$2 AND ends_at IS NULL
+            ),
+            pickup AS (
+                SELECT COALESCE($6::boolean,(SELECT handles_pickup FROM prior WHERE marketer_id=$3),false) AS enabled
+            ),
             closed AS (
-                UPDATE lab_marketer_assignments s SET ends_at=b.stamp FROM boundary b
+                UPDATE lab_marketer_assignments s SET ends_at=b.stamp FROM boundary b,pickup p
                 WHERE s.lab_id=$1 AND s.photographer_id=$2 AND s.ends_at IS NULL
-                  AND (s.marketer_id,s.rate) IS DISTINCT FROM ($3::uuid,$4::numeric)
+                  AND (s.marketer_id,s.rate,s.handles_pickup) IS DISTINCT FROM ($3::uuid,$4::numeric,p.enabled)
                 RETURNING 1
             )
-            INSERT INTO lab_marketer_assignments(lab_id,photographer_id,marketer_id,rate,starts_at,photographer_mobile)
-            SELECT $1,$2,$3,$4,b.stamp,$5 FROM boundary b WHERE $3 IS NOT NULL AND
+            INSERT INTO lab_marketer_assignments(lab_id,photographer_id,marketer_id,rate,starts_at,photographer_mobile,handles_pickup)
+            SELECT $1,$2,$3,$4,b.stamp,$5,p.enabled FROM boundary b,pickup p WHERE $3 IS NOT NULL AND
                 ((SELECT count(*) FROM closed)>0 OR NOT EXISTS (
                     SELECT 1 FROM lab_marketer_assignments WHERE lab_id=$1 AND photographer_id=$2 AND ends_at IS NULL))`,
-            [labId, photographerId, marketerId, marketerId === null ? null : rate, uniqueMobile]);
+            [labId, photographerId, marketerId, marketerId === null ? null : rate, uniqueMobile, body.handlesPickup ?? null]);
         await client.query('COMMIT');
     } catch (error) {
         await client.query('ROLLBACK');
@@ -420,6 +543,16 @@ export async function handleLabMarketers(req, res, url, actor, dependencies) {
                 await pool.query('DELETE FROM lab_marketer_access WHERE lab_id=$1 AND marketer_id=$2', [labId, path[0]]);
                 await audit(actor.userId, labId, 'lab.marketer_access_revoked', 'lab_marketer', path[0], {}).catch(() => {});
                 return reply(200, { ok: true });
+            }
+        }
+        if (path[0] === 'orders') {
+            if (path.length === 1 && method === 'GET') {
+                const marketerId = url.searchParams.get('marketerId');
+                if (marketerId && !uuid.test(marketerId)) throw fail('invalid_request');
+                return reply(200, await listPickupOrders(pool, labId, marketerId || null, statementPages(url)[0]));
+            }
+            if (path.length === 3 && path[2] === 'pickup' && uuid.test(path[1]) && method === 'POST') {
+                return reply(200, await requestPickup(dependencies, actor, path[1]));
             }
         }
         if (!path.length && method === 'GET') return reply(200, await list(pool, labId));

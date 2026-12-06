@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
   <link rel="stylesheet" href="/lab-marketers-r2220.css">
-  <script defer src="/lab-marketers-r2220.js"></script>
+  <script type="module" src="/lab-marketers-r2221.js"></script>
 </head>
-<body>
+<body data-marketer-standalone>
 <main>
   <header class="page-header">
     <div><a href="/lab/finance/statement">بازگشت به پنل لابراتوار</a><h1>بازاریاب‌ها</h1></div>
@@ -21,6 +21,7 @@
       <a href="#statement" data-view="statement">حساب معین</a>
       <a href="#payments" data-view="payments">واریزی‌ها</a>
       <a href="#invitations" data-view="invitations">دعوت‌نامه‌ها</a>
+      <a href="#orders" data-view="orders">چاپ و تحویل</a>
     </nav>
     <section id="management-view" aria-labelledby="directory-title">
       <div class="section-header">
@@ -41,7 +42,7 @@
         <p class="hint">تغییر درصد یا قطع اتصال از زمان ثبت اعمال می‌شود.</p>
         <div class="scroll">
           <table>
-            <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>عملیات</th></tr></thead>
+            <thead><tr><th>عکاس</th><th>موبایل</th><th>پورسانت</th><th>تحویل چاپ</th><th>عملیات</th></tr></thead>
             <tbody id="assignments"></tbody>
           </table>
         </div>
@@ -49,7 +50,7 @@
     </section>
     <section id="invitations-view" hidden>
       <div class="section-header"><h2>دعوت‌نامه ورود بازاریاب</h2></div>
-      <p class="hint">پیامک به شماره ثبت‌شده بازاریاب می‌رسد. لینک ورود یک‌بارمصرف است و تا ۴۸ ساعت اعتبار دارد. هزینه پیامک از کیف پول خدمات کسر می‌شود.</p>
+      <p class="hint">پیامک به شماره ثبت‌شده بازاریاب می‌رسد. بازاریاب با لینک دعوت رمز خود را تعیین می‌کند و سپس با حساب خودش وارد می‌شود. هزینه پیامک از کیف پول خدمات کسر می‌شود.</p>
       <div class="scroll">
         <table>
           <thead><tr><th>نام</th><th>موبایل</th><th>وضعیت دسترسی</th><th>عملیات</th></tr></thead>
@@ -57,9 +58,20 @@
         </table>
       </div>
     </section>
-    <div id="account-toolbar" class="actions toolbar" hidden>
+    <section id="orders-view" hidden>
+      <div class="section-header"><h2>چاپ و تحویل</h2><button id="refresh-orders" type="button" class="secondary">به‌روزرسانی</button></div>
+      <div class="scroll"><table>
+        <thead><tr><th>شماره سفارش</th><th>عکاس</th><th>وضعیت چاپ</th><th>آخرین تغییر</th><th>پیام لابراتوار</th><th>درخواست دریافت</th></tr></thead>
+        <tbody id="order-rows"></tbody>
+      </table></div>
+      <nav id="order-pager" aria-label="صفحه‌های سفارش‌ها" hidden>
+        <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+      </nav>
+    </section>
+    <div id="account-toolbar-home"><div id="account-toolbar" class="actions toolbar" hidden>
       <label>انتخاب بازاریاب <select id="account-selector"></select></label>
       <button id="add-payment" type="button" disabled hidden>ثبت واریزی</button>
+    </div>
     </div>
     <section id="account" aria-labelledby="account-title" hidden>
       <div class="section-header">
@@ -116,6 +128,7 @@
     <h2 id="assignment-title"></h2>
     <label>عکاس <select name="photographer" required></select></label>
     <label>درصد پورسانت <input name="rate" inputmode="decimal" maxlength="6" dir="ltr" required></label>
+    <label class="pickup-toggle"><input name="pickup" type="checkbox"> دریافت و تحویل چاپ با بازاریاب</label>
     <p class="form-status" role="status"></p>
     <div class="actions"><button>ذخیره</button><button class="secondary" type="button" data-close>انصراف</button></div>
   </form>

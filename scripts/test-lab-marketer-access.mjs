@@ -14,20 +14,22 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
     const pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
     try {
         await pool.query(`
-            CREATE TABLE labs(id uuid PRIMARY KEY,name text,active boolean DEFAULT true,suspended boolean DEFAULT false,
+            CREATE TABLE labs(id uuid PRIMARY KEY,name text,slug text,active boolean DEFAULT true,suspended boolean DEFAULT false,
                 service_only boolean DEFAULT false,active_from timestamptz,active_until timestamptz);
             CREATE TABLE users(id uuid PRIMARY KEY,name text,mobile text,active boolean DEFAULT true);
             CREATE TABLE lab_memberships(lab_id uuid,user_id uuid,role text,active boolean DEFAULT true);
             CREATE TABLE photographer_profiles(user_id uuid PRIMARY KEY);
-            CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,source text,walkin_customer_mobile text);
+            CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,source text,walkin_customer_mobile text,
+                customer_id uuid,number bigint,mode text DEFAULT 'print',delivery text DEFAULT 'pickup',
+                status text DEFAULT 'ready',updated_at timestamptz DEFAULT now());
             CREATE TABLE invoices(id uuid PRIMARY KEY,lab_id uuid,order_id uuid,customer_id uuid,number bigint,
                 created_at timestamptz,issued_at timestamptz,total bigint);
             CREATE TABLE finance_corrections(lab_id uuid,target_type text,target_id uuid,correction_kind text,amount bigint)
         `);
         const firstLab = randomUUID();
         const secondLab = randomUUID();
-        await pool.query("INSERT INTO labs(id,name) VALUES($1,'لابراتوار یک'),($2,'لابراتوار دو')", [firstLab, secondLab]);
-        for (const migration of ['2184_lab_marketers', '2200_lab_marketer_accounts', '2220_lab_marketer_access']) {
+        await pool.query("INSERT INTO labs(id,name,slug) VALUES($1,'لابراتوار یک','first'),($2,'لابراتوار دو','second')", [firstLab, secondLab]);
+        for (const migration of ['2184_lab_marketers', '2200_lab_marketer_accounts', '2220_lab_marketer_access', '2221_lab_marketer_workspace']) {
             await pool.query(await readFile(new URL('../migrations/' + migration + '.sql', import.meta.url), 'utf8'));
         }
         const userId = randomUUID();
@@ -62,7 +64,10 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         const portal = (path, options) => request(handleMarketerPortal, path, options);
         const access = enabled => ({ method: 'PUT', body: { enabled } });
         const invite = id => manage('/' + id + '/invitation', { method: 'POST' });
-        const accept = token => portal('/accept', { method: 'POST', body: { token } });
+        const password = 'marketer-test-password';
+        const accept = token => portal('/accept', { method: 'POST', body: { token, password } });
+        const login = (value = password, slug = 'first') =>
+            portal('/login', { method: 'POST', body: { slug, mobile: '09120000001', password: value } });
         const smsToken = () => new URLSearchParams(new URL(sms.message.split('\n').at(-1)).hash.slice(1)).get('invite');
 
         assert.deepEqual((await manage('/access')).data, { enabled: false, manageable: true, available: false });
@@ -80,14 +85,19 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
             [secondLab, foreign]);
         assert.equal((await invite(foreign)).status, 404);
 
+        const orderIds = [];
+        const photographerIds = [];
         for (const [marketer, name, total] of [[first, 'عکاس یک', 1000], [other, 'عکاس دو', 17000]]) {
             const photographer = randomUUID();
             const order = randomUUID();
+            orderIds.push(order);
+            photographerIds.push(photographer);
             await pool.query("INSERT INTO users(id,name,mobile) VALUES($1,$2,'09123334444')", [photographer, name]);
+            await pool.query('INSERT INTO photographer_profiles(user_id) VALUES($1)', [photographer]);
             await pool.query("INSERT INTO lab_memberships(lab_id,user_id,role) VALUES($1,$2,'customer')", [firstLab, photographer]);
             await pool.query("INSERT INTO lab_marketer_assignments(lab_id,photographer_id,marketer_id,rate,starts_at) VALUES($1,$2,$3,10,now()-interval '1 day')",
                 [firstLab, photographer, marketer]);
-            await pool.query("INSERT INTO orders(id,lab_id,source) VALUES($1,$2,'online')", [order, firstLab]);
+            await pool.query("INSERT INTO orders(id,lab_id,source,customer_id,number) VALUES($1,$2,'online',$3,17)", [order, firstLab, photographer]);
             await pool.query("INSERT INTO invoices VALUES($1,$2,$3,$4,17,now(),now(),$5)", [randomUUID(), firstLab, order, photographer, total]);
         }
         await pool.query("INSERT INTO lab_marketer_payments(lab_id,id,marketer_id,amount,method,note,paid_on,created_by) VALUES($1,$2,$3,30,'cash','یادداشت داخلی',now(),$4)",
@@ -119,9 +129,35 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         assert.equal((await portal('/' + other + '/statement', { cookie })).status, 404);
         assert.equal((await portal('/statement', { cookie, method: 'PUT' })).status, 404);
         assert.equal((await manage('/' + first + '/statement', { actor: null, cookie })).status, 404);
+        assert.deepEqual((await portal('/orders', { cookie })).data.orders, []);
+        for (const [index, marketerId] of [first, other].entries()) {
+            assert.equal((await manage('/assignments/' + photographerIds[index], {
+                method: 'PUT', body: { marketerId, expectedMarketerId: marketerId, rate: '10', handlesPickup: true }
+            })).status, 200);
+        }
+        assert.deepEqual((await portal('/orders?marketerId=' + other, { cookie })).data.orders.map(order => order.photographer), ['عکاس یک']);
+        await pool.query("UPDATE orders SET status='printing' WHERE id=$1", [orderIds[0]]);
+        assert.equal((await manage('/orders/' + orderIds[0] + '/pickup', { method: 'POST' })).status, 409);
+        await pool.query("UPDATE orders SET status='ready' WHERE id=$1", [orderIds[0]]);
+        sms = null;
+        assert.deepEqual((await manage('/orders/' + orderIds[0] + '/pickup', { method: 'POST' })).data, { smsSent: true });
+        assert.equal(sms.mobile, '09120000001');
+        assert.equal(sms.purpose, 'lab_marketer_pickup');
+        sms = null;
+        assert.deepEqual((await manage('/orders/' + orderIds[0] + '/pickup', { method: 'POST' })).data, { smsSent: true });
+        assert.equal(sms, null);
+        assert.ok((await portal('/orders', { cookie })).data.orders[0].requested_at);
+        assert.equal((await login('wrong-password')).status, 401);
+        assert.equal((await login(password, 'second')).status, 401);
+        assert.equal((await portal('/logout', { method: 'POST', cookie })).status, 200);
+        const returned = await login();
+        assert.equal(returned.status, 200);
+        const permanentCookie = returned.headers['set-cookie'].split(';')[0];
+        assert.equal((await portal('', { cookie: permanentCookie })).status, 200);
+
 
         await pool.query('UPDATE labs SET suspended=true WHERE id=$1', [firstLab]);
-        assert.equal((await portal('', { cookie })).status, 401);
+        assert.equal((await portal('', { cookie: permanentCookie })).status, 401);
         await pool.query('UPDATE labs SET suspended=false WHERE id=$1', [firstLab]);
         assert.equal((await manage('/' + first + '/invitation', { method: 'DELETE' })).status, 200);
         assert.equal((await portal('', { cookie })).status, 401);
@@ -135,7 +171,9 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
 
         assert.equal((await invite(first)).status, 200);
         const expiryTest = smsToken();
-        await pool.query("UPDATE lab_marketer_access SET invite_expires_at=now()-interval '1 second' WHERE lab_id=$1", [firstLab]);
+        const { rows } = await pool.query("SELECT invite_expires_at='infinity' AS permanent FROM lab_marketer_access WHERE lab_id=$1", [firstLab]);
+        assert.equal(rows[0].permanent, true);
+        await pool.query("UPDATE lab_marketer_access SET invite_expires_at=now()-interval '1 second',invite_sent_at=NULL WHERE lab_id=$1", [firstLab]);
         assert.equal((await accept(expiryTest)).status, 404);
         assert.equal((await invite(first)).status, 200);
         const newSession = (await accept(smsToken())).headers['set-cookie'].split(';')[0];

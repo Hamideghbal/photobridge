@@ -310,12 +310,14 @@ test('Windows equipment Store hides sync header, anchors active tab and keeps ca
             await resend.locator('[type="submit"]').click();
             await page.waitForFunction(()=>!document.getElementById('pb2215ResendDocuments'));
             assert.equal(invitationSms,1);
+            await page.locator('#storeNoticeOk').click();
             assert.deepEqual(resendRequests[0].requiredFields,{nationalId:true,birthCertificateNo:false,businessLicenseNo:false,businessLicenseImage:false});
             await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);
             await resend.waitFor({state:'visible'});
             await resend.locator('[type="submit"]').click();
             await page.waitForFunction(()=>!document.getElementById('pb2215ResendDocuments'));
             assert.equal(invitationSms,2);
+            await page.locator('#storeNoticeOk').click();
             assert.deepEqual(resendRequests[1].requiredFields,{nationalId:false,birthCertificateNo:false,businessLicenseNo:false,businessLicenseImage:false});
 
             await page.evaluate(id=>{void window.pb904r22ResendInviteByUser(id)},candidateId);

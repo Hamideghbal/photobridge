@@ -1809,3 +1809,6 @@ runR1314(process.execPath,['--test','scripts/test-r2226-marketer-app-pickup.cjs'
 // R2227 final Store finance table design, independently of Lab and Store data.
 runR1314(process.execPath,['scripts/enable-r2227-equipment-finance-tables.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2227-equipment-finance-tables.cjs'],{stdio:'inherit'});
+
+// R2228 marketer app installation and two-party physical handover regression.
+runR1314(process.execPath,['--test','scripts/test-r2228-marketer-pwa-handover.cjs'],{stdio:'inherit'});

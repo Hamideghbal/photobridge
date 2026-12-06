@@ -49,3 +49,23 @@ test('R2216 API requires explicit resend fields, preserves prior debt, reports p
  const ok=await run(fields);assert.equal(ok.status,200);assert.equal(ok.value.sms.sent,true);assert.equal(ok.value.sms.reference,'mock-accepted');assert.equal(updates[0].previousDebt,900);assert.equal(updates[0].requiredFields.businessLicenseNo,true);
  providerError='sms_not_configured';const fail=await run(fields);assert.equal(fail.status,503);assert.equal(fail.value.error,providerError);assert.equal(updates.at(-1).lastSmsStatus,'failed');assert.equal(sent,2);
 });
+
+test('R2217 late build patch accepts extended provider error mapping without changing it',()=>{
+ const s=read('dist/api/server.js'),a=s.indexOf("if (req.method === 'POST' && url.pathname === '/api/rental/photographer-invites/send-sms')"),b=s.indexOf('\n    // Store-origin photographers',a);
+ const route=s.slice(a,b);
+ assert(a>=0&&b>a);assert.match(route,/R2217 provider failure history/);
+ // Reconstruct the unpatched route from the compiled one, retaining any
+ // status mapping introduced by the preceding build stages.
+ const raw=route.replace(/\/\* R2217 provider failure history \*\/ await pool\.query\([\s\S]*?\.catch\(\(\)=>\{\}\); /,'')
+ .replace(/        \/\* R2216 explicit resend \*\/[\s\S]*?        let requiredFields=/,'        let requiredFields=')
+ .replace(/\n        const invitePreviousDebt=resend\?equipmentRentalMoney\(inv\?\.metadata\?\.previousDebt\):previousDebt;/,'')
+ .replace('JSON.stringify({ previousDebt:invitePreviousDebt, targetName:resolvedInviteName,','JSON.stringify({ previousDebt, targetName:resolvedInviteName,')
+ .replace('            // A successful gateway submission must remain successful even if the history lookup fails.\n            const full=await photographerInviteByCode(inv.code).catch(()=>null)||inv;','            const full=await photographerInviteByCode(inv.code);');
+ const tail=raw.lastIndexOf('catch');
+ assert(tail>=0);
+ const changed=raw.slice(0,tail)+raw.slice(tail).replace(/catch\s*\(\s*e\s*\)\s*\{/,'catch (e) {\n /* preceding build formatting */ ');
+ const out=patchServer(changed+'\n    // Store-origin photographers');
+ assert.match(out,/R2217 provider failure history/);assert.match(out,/preceding build formatting/);
+ assert.equal(patchServer(out),out);
+ new Function('return async function(req,res,url,a){'+out+'\n}');
+});

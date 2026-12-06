@@ -26,11 +26,11 @@ export function reachAllows(shop,channel,location){
 // Store approval and OTP remain independent access gates.
 export function collaborationReach(shop,location,available){
   if(!shop||!available)return {allowed:false,reason:'rental_shop_unavailable'};
-  const channel=shop.rental_enabled===false&&shop.sale_enabled===true?'sale':'rental';
+  const channel=['frame','chassis','frame_chassis'].includes(shop.business_category)||shop.rental_enabled===false&&shop.sale_enabled===true?'sale':'rental';
   if(shop[`${channel}_enabled`]===false)return {allowed:false,reason:'rental_shop_unavailable'};
   if(reachAllows(shop,channel,location))return {allowed:true,reason:null};
   const reach=normalizeReach(shop[`${channel}_reach`]);
-  if(!provinceKey(location?.province)||(!cityKey(location?.city)&&reach.mode==='local'))return {allowed:false,reason:'rental_photographer_location_required'};
+  if(!provinceKey(location?.province)||(!cityKey(location?.city)&&(reach.mode==='local'||reach.mode==='selected'&&reach.cities.some(pair=>provinceKey(String(pair).split('/')[0])===provinceKey(location?.province)))))return {allowed:false,reason:'rental_photographer_location_required'};
   return {allowed:false,reason:'rental_shop_scope_forbidden'};
 }
 export function discountedAmount(gross,permanent,birthday){

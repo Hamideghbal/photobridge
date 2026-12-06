@@ -6520,7 +6520,7 @@ async function completePublicPhotographerSignupVerification(challengeId, code, w
             const officePlaceholder = inv.issuer_type==='rental' && !existingPhotographer &&
                 !existing.mobile_verified_at && !existing.public_retouch_enabled &&
                 existing.platform_role==='user' && existing.name==='عکاس پیش‌ثبت‌نام';
-            const updateSharedStudioName = officePlaceholder || Boolean(adminDeletedPhotographer && String(existing.name||'').trim()===adminDeletedPhotographer.name);
+            const updateSharedStudioName = Boolean(adminDeletedPhotographer && String(existing.name||'').trim()===adminDeletedPhotographer.name) || officePlaceholder;
             await c.query(`UPDATE users SET name=CASE WHEN $5::boolean THEN $6::text ELSE name END,mobile_verified_at=COALESCE(mobile_verified_at,now()),location_lat=COALESCE($2::double precision,location_lat),location_lng=COALESCE($3::double precision,location_lng),location_address=COALESCE(NULLIF($4,''),location_address),location_updated_at=CASE WHEN $2::double precision IS NOT NULL THEN now() ELSE location_updated_at END,updated_at=now() WHERE id=$1`, [userId, lat, lng, locationAddress || '', updateSharedStudioName, name]);
         }
         else {

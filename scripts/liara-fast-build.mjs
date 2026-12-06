@@ -1779,3 +1779,7 @@ runR1314(process.execPath,['--test','scripts/test-r2212-store-request-reasons.mj
 // R2213: compose final Store UI and refresh the verified native snapshot once.
 await deployStep('./enable-r2213-store-mobile-scan-invoice.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2213-store-mobile-scan-invoice.mjs'],{stdio:'inherit'});
+
+// R2214: final finance grids, sticky heads and server-side receipts sorting.
+await deployStep('./enable-r2214-store-finance-columns.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2214-store-finance-columns.mjs'],{stdio:'inherit'});

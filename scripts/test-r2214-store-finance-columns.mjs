@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {patchReceipts,patchServer,patchPortal} from './enable-r2214-store-finance-columns.mjs';
+const read=p=>fs.readFileSync(p,'utf8');
+test('R2214 final web and Windows assets have identical sticky finance layouts and sortable headers',()=>{
+ const portal=read('dist/api/equipment-rental-portal.html'),receipt=read('dist/web/photobridge-r2186-equipment-finance.js'),server=read('dist/api/server.js');
+ assert.equal(patchPortal(portal),portal);assert.equal(patchReceipts(receipt),receipt);assert.equal(patchServer(server),server);
+ assert.equal(read('dist/web/desktop-ui/equipment-rental-portal.html'),portal);
+ assert.equal(read('dist/web/desktop-ui/photobridge-r2186-equipment-finance.js'),receipt);
+ const css=portal.match(/<style id="pb2214FinanceLayout">([\s\S]*?)<\/style>/)[1];
+ assert.match(css,/grid-column:7!important/);assert.match(css,/grid-column:8!important/);
+ assert.match(css,/\.pb2213InvoiceHead\{position:sticky!important;top:0!important/);
+ assert.match(css,/\.pb2186ReceiptTable thead th\{position:sticky!important;top:0!important/);
+ const ctx=vm.createContext({window:{},document:{readyState:'loading',addEventListener(){}},isoToJalaliInput:v=>v});
+ vm.runInContext(receipt,ctx);
+ const html=ctx.window.pb2186.receiptMarkup([{id:'a',photographer_name:'test',amount:120,entry_type:'payment'}]);
+ assert.equal((html.match(/data-pb2214-receipt-sort=/g)||[]).length,4);
+ assert.match(html,/aria-sort="descending"><button type="button" data-pb2214-receipt-sort="day"/);
+ assert.match(html,/data-r2186-mark="a"/);
+ assert.match(receipt,/sort:pb2214ReceiptSort.key,sortDir:pb2214ReceiptSort.dir/);
+});
+test('R2214 receipt ordering precedes pagination and accepts only whitelisted sort expressions',async()=>{
+ const calls=[],helper=patchServer(read('scripts/r2186-equipment-receipts-server.js.txt'));
+ const ctx=vm.createContext({equipmentRentalCurrentShop:async()=>({id:'shop',business_category:'equipment_rental'}),pb2180EnsureSchema:async()=>{},ensureExternalAccountingMarksSchema:async()=>{},equipmentRentalDate:v=>v,pool:{query:async(sql,args)=>{calls.push({sql,args});return {rows:[]}}},sendJson:(r,status,value)=>Object.assign(r,{status,value})});
+ vm.runInContext(helper,ctx);
+ const run=async(sort,sortDir)=>{const res={};await ctx.pb2186ReceiptsRoute({method:'GET'},res,new URL('https://test/api/rental/accounting/receipts?'+new URLSearchParams({sort,sortDir,offset:'100',from:'2026-12-01'})),{});assert.equal(res.status,200);return calls.at(-1)};
+ let q=await run('amount','asc');
+ assert.match(q.sql,/ORDER BY CASE WHEN e\.receipt_correction_of IS NOT NULL AND e\.direction='debit' THEN -e\.amount ELSE e\.amount END ASC,e\.entry_date DESC,e\.created_at DESC,e\.id DESC LIMIT 101 OFFSET \$3/);
+ assert.deepEqual(Array.from(q.args),['shop','2026-12-01',100]);
+ q=await run('photographer','desc');assert.match(q.sql,/ORDER BY COALESCE\(/);
+ q=await run('method','asc');assert.match(q.sql,/ORDER BY CASE WHEN e\.receipt_correction_of/);
+ q=await run('day','asc');assert.match(q.sql,/ORDER BY e\.entry_date ASC/);
+ q=await run('amount;DROP TABLE test','asc;DROP TABLE test');assert.match(q.sql,/ORDER BY e\.entry_date DESC/);assert(!q.sql.includes('DROP TABLE'));
+});

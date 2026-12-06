@@ -29,13 +29,13 @@ for(const base of [web,root]){
 files.push(intake);
 let html=fs.readFileSync(root+'/index.html','utf8');
 for(const [filename,tag] of [
- ['photobridge-r1372-third-header.css','<link rel="stylesheet" href="/photobridge-r1372-third-header.css?v=r2225">'],
- ['photobridge-r1372-third-header.js','<script defer src="/photobridge-r1372-third-header.js?v=r2225&marketers=r2225"></script>'],
- ['lab-marketers-nav-r2221.js','<script defer src="/lab-marketers-nav-r2221.js?v=r2225"></script>']
+ ['photobridge-r1372-third-header.css','<link rel="stylesheet" href="/photobridge-r1372-third-header.css?v=r2226">'],
+ ['photobridge-r1372-third-header.js','<script defer src="/photobridge-r1372-third-header.js?v=r2226&marketers=r2225"></script>'],
+ ['lab-marketers-nav-r2221.js','<script defer src="/lab-marketers-nav-r2221.js?v=r2226"></script>']
 ]){
  if(!html.includes(filename))html=html.replace('</head>',tag+'</head>');
 }
-html=html.replace(/lab-marketers-nav-r2221\.js(?:\?[^"'\s>]*)?/g,'lab-marketers-nav-r2221.js?v=r2225');
+html=html.replace(/lab-marketers-nav-r2221\.js(?:\?[^"'\s>]*)?/g,'lab-marketers-nav-r2221.js?v=r2226');
 if(!html.includes('photobridge-r1147-lab-admin-header.js'))throw Error('R2224 native primary header absent');
 fs.writeFileSync(root+'/index.html',html);
 const manifestFile=root+'/manifest.json',manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));

@@ -21,7 +21,8 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
             CREATE TABLE photographer_profiles(user_id uuid PRIMARY KEY);
             CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,source text,walkin_customer_mobile text,
                 customer_id uuid,number bigint,mode text DEFAULT 'print',delivery text DEFAULT 'pickup',
-                status text DEFAULT 'ready',updated_at timestamptz DEFAULT now());
+                status text DEFAULT 'ready',updated_at timestamptz DEFAULT now(),priority text DEFAULT 'normal');
+            CREATE TABLE order_files(id uuid PRIMARY KEY,lab_id uuid,order_id uuid,print_size_id text,print_type text,chassis boolean DEFAULT false,print_copies integer DEFAULT 1);
             CREATE TABLE invoices(id uuid PRIMARY KEY,lab_id uuid,order_id uuid,customer_id uuid,number bigint,
                 created_at timestamptz,issued_at timestamptz,total bigint,items jsonb DEFAULT '[]'::jsonb);
             CREATE TABLE finance_corrections(lab_id uuid,target_type text,target_id uuid,correction_kind text,amount bigint)
@@ -180,6 +181,16 @@ test('lab marketer settings, invitations, and scoped access', { skip: !connectio
         assert.deepEqual((await manage('/orders/' + orderIds[0] + '/pickup', { method: 'POST' })).data, { smsSent: true });
         assert.equal(sms, null);
         assert.ok((await portal('/orders', { cookie })).data.orders[0].requested_at);
+        await pool.query("INSERT INTO order_files(id,lab_id,order_id,print_size_id,print_type,print_copies) VALUES($1,$2,$3,'20x30','matte',3)",[randomUUID(),firstLab,orderIds[0]]);
+        await pool.query("INSERT INTO order_files(id,lab_id,order_id,print_size_id,print_type,print_copies) VALUES($1,$2,$3,'30x40','matte',8)",[randomUUID(),firstLab,orderIds[1]]);
+        await manage('/orders/' + orderIds[1] + '/pickup', { method: 'POST' });
+        const pending=(await portal('/requests?marketerId='+other,{cookie})).data;
+        assert.equal(pending.count,1);assert.equal(pending.requests[0].photographer,'عکاس یک');
+        assert.equal(pending.requests[0].files,1);assert.equal(pending.requests[0].copies,3);
+        assert.equal(pending.requests[0].items[0].size,'20x30');
+        assert.equal((await portal('/requests')).status,401);
+        await pool.query("UPDATE orders SET status='completed' WHERE id=$1",[orderIds[0]]);
+        assert.equal((await portal('/requests',{cookie})).data.count,0);
         assert.equal((await login('wrong-password')).status, 401);
         assert.equal((await login(password, 'second')).status, 401);
         assert.equal((await portal('/logout', { method: 'POST', cookie })).status, 200);

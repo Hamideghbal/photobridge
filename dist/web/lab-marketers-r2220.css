@@ -179,3 +179,27 @@ html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1148Seco
 html body #root#root#root#root .labRoleWorkspace[data-marketer-open] .pb1148SecondaryHeader [data-pb1173-index]{position:relative!important;z-index:3!important;flex-shrink:0!important}
 [data-marketer-workspace] #retry-load{display:inline-flex;align-items:center;margin:0 12px 12px;padding:6px 12px;border:1px solid #d5deef;border-radius:8px;color:#315efb;text-decoration:none}
 [data-marketer-workspace] #retry-load[hidden]{display:none!important}
+
+
+/* R2226 independent marketer app: responsive dock and persistent pickup queue. */
+[data-marketer-portal] .pb2226-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+[data-marketer-portal] .pb2226-return{font-size:12px;color:#315efb;text-decoration:none}
+[data-marketer-portal] #pickup-notice:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid #f1d49a;border-radius:12px;background:#fff8e9;color:#805618}
+[data-marketer-portal] #pickup-count{display:inline-grid;place-items:center;min-width:21px;height:21px;padding-inline:4px;background:#bc303e;color:white;border-radius:20px;font-size:11px}
+[data-marketer-portal] #pickup-count[hidden]{display:none}
+.pb2226-notify-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 14px;font-size:11px}
+.pb2226-request-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pb2226-request-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:12px 0}
+.pb2226-request-card{padding:14px;border:1px solid #d5e0f0;border-radius:13px;background:#fff;box-shadow:0 3px 12px #203c6610;display:grid;gap:8px}
+.pb2226-request-card h3,.pb2226-request-card p{margin:0}
+.pb2226-ready{color:#17643e;background:#e6f5eb;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700}
+.pb2226-priority{color:#a72935;font-weight:700}
+.pb2226-print-details{border-top:1px solid #e6ecf5;padding-top:8px;font-size:12px;line-height:1.9}
+.pb2226-print-details summary{cursor:pointer;color:#315efb;font-weight:700}
+.pb2226-empty{text-align:center;color:#65758a;padding:20px}
+@media(max-width:820px){
+ body[data-marketer-portal] main{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+ [data-marketer-portal] #marketer-nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));margin:0;background:#fff;border-top:1px solid #d8e2f0;box-shadow:0 -4px 18px #203c6610}
+ [data-marketer-portal] #marketer-nav a{min-width:0;text-align:center;padding:8px 3px;font-size:11px;border-radius:8px;white-space:normal}
+ [data-marketer-portal] #marketer-nav a[aria-current=page]{background:#e8efff;color:#315efb;font-weight:750}
+}

@@ -1802,3 +1802,6 @@ runR1314(process.execPath,['--test','scripts/test-r2222-lab-marketer-finance-ui.
 // R2224: refresh shared marketer controls in the independently patched Windows snapshot.
 await deployStep('./enable-r2224-lab-marketer-native.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2224-lab-marketer-native.cjs'],{stdio:'inherit'});
+
+// R2226 marketer installed-app entry and scoped pickup requests.
+runR1314(process.execPath,['--test','scripts/test-r2226-marketer-app-pickup.cjs'],{stdio:'inherit'});

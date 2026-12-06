@@ -65,6 +65,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
     let statementRequest = 0;
     let ordersPage = 1;
     let ordersRequest = 0;
+    let pickupPage=1, pickupRequest=0, noticeInFlight=false, pickupPoll, lastReminder=0, lastPendingKey='', portalSession=0;
 
     async function api(path = '', method = 'GET', body) {
         let response;
@@ -572,13 +573,14 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
 
     async function showPortalView() {
         const requested = requestedView();
-        view = ['payments', 'photographers', 'profile', 'orders'].includes(requested) ? requested : 'statement';
+        view = ['payments', 'photographers', 'profile', 'orders','requests'].includes(requested) ? requested : 'statement';
         for (const link of byId('marketer-nav').querySelectorAll('a')) {
             if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         }
         byId('portal-photographers').hidden = view !== 'photographers';
         byId('portal-profile').hidden = view !== 'profile';
+        byId('pickup-requests-view').hidden = view !== 'requests';
         byId('orders-view').hidden = view !== 'orders';
         byId('statement-view').hidden = view !== 'statement';
         byId('payments-view').hidden = view !== 'payments';
@@ -586,6 +588,7 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         ++statementRequest;
         const request = statementRequest;
         status.textContent = '';
+        if (view === 'requests') { await loadPickupRequests(); return; }
         if (view === 'orders') {
             await loadOrders();
             return;
@@ -614,25 +617,117 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         byId('workspace').hidden = false;
         byId('portal-logout').hidden = false;
         on('hashchange', showPortalView);
+        const session=++portalSession;
+        clearInterval(pickupPoll);
         void updatePickupNotice();
-        const poll = setInterval(() => {
-            if (!document.hidden) {
-                void updatePickupNotice();
-                if (view === 'orders' && ordersPage === 1) void loadOrders();
-            }
-        }, 45000);
-        on('pagehide', () => clearInterval(poll));
+        pickupPoll = setInterval(() => {
+            if (session!==portalSession) return;
+            void updatePickupNotice();
+            if (!document.hidden && view === 'orders' && ordersPage === 1) void loadOrders();
+        }, 30000);
+        on('pagehide', () => clearInterval(pickupPoll));
+        byId('pickup-open').onclick=()=>changeView('requests');
+        byId('pickup-refresh').onclick=()=>loadPickupRequests();
+        byId('pickup-pager').onclick=event=>{
+            const step=Number(event.target.dataset.step);if(!step)return;
+            pickupPage=Math.max(1,pickupPage+step);void loadPickupRequests();
+        };
+        byId('pickup-enable-notifications').onclick=enablePickupNotifications;
+        updateNotificationControl();
         await showPortalView();
     }
 
-    async function updatePickupNotice() {
+    function updateNotificationControl() {
+        const supported='Notification' in window;
+        const permission=supported?Notification.permission:'unsupported';
+        byId('pickup-enable-notifications').hidden=permission==='granted';
+        byId('pickup-enable-notifications').disabled=!supported||permission==='denied';
+        byId('pickup-notification-status').textContent=permission==='granted'?'اعلان دستگاه فعال است؛ یادآوری تا زمان تحویل ادامه دارد.':permission==='denied'?'اعلان در تنظیمات دستگاه غیرفعال است؛ یادآوری داخل برنامه فعال است.':supported?'برای دریافت اعلان دستگاه اجازه بدهید.':'یادآوری داخل برنامه فعال است.';
+    }
+    async function enablePickupNotifications() {
         try {
-            const result = await api('/orders');
-            const pending = result.orders.filter(order => order.status === 'ready' && order.requested_at);
-            const notice = byId('pickup-notice');
-            notice.hidden = !pending.length;
-            notice.textContent = pending.length ? 'لابراتوار برای سفارش‌های آماده، درخواست دریافت چاپ ثبت کرده است.' : '';
-        } catch { /* The selected view handles session and connectivity errors. */ }
+            if ('Notification' in window) {
+                const permission=await Notification.requestPermission();
+                if(permission==='granted'&&navigator.serviceWorker){
+                    let reg=await navigator.serviceWorker.getRegistration('/');
+                    if(!reg)reg=await navigator.serviceWorker.register('/photobridge-sw-v710.js',{scope:'/',updateViaCache:'none'});
+                }
+            }
+        } catch {}
+        updateNotificationControl();lastReminder=0;void updatePickupNotice();
+    }
+    function renderPickupCards(result) {
+        const target=byId('pickup-request-cards');
+        target.replaceChildren();
+        if (!result.requests.length) {
+            const empty=document.createElement('p');empty.className='pb2226-empty';empty.textContent='درخواست آماده تحویل ندارید.';target.append(empty);
+        }
+        const text=(tag,value,parent,className)=>{const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;parent.append(el);return el};
+        for(const row of result.requests){
+            const card=document.createElement('article');card.className='pb2226-request-card';
+            const head=document.createElement('div');head.className='pb2226-request-head';card.append(head);
+            text('strong','سفارش '+formattedNumber(row.number),head);
+            text('span','آماده دریافت',head,'pb2226-ready');
+            text('h3',row.photographer||'عکاس',card);
+            if(row.mobile){const tel=text('a',row.mobile,card);tel.href='tel:'+String(row.mobile).replace(/[^+0-9]/g,'');tel.dir='ltr';}
+            text('p','تاریخ درخواست: '+safeDate(row.requested_at),card);
+            text('p',formattedNumber(row.files)+' فایل عکس · '+formattedNumber(row.copies)+' نسخه چاپ',card);
+            if(['urgent','very_urgent'].includes(row.priority))text('p','اولویت: '+(row.priority==='very_urgent'?'خیلی فوری':'فوری'),card,'pb2226-priority');
+            const details=document.createElement('details');details.className='pb2226-print-details';card.append(details);
+            text('summary','جزئیات اقلام چاپ',details);
+            for(const item of row.items||[])text('p',item.size+' · '+item.paper+(item.chassis?' · شاسی':'')+' — '+formattedNumber(item.copies)+' نسخه',details);
+            if(!row.items?.length)text('p','جزئیات فایل در سفارش ثبت نشده است.',details);
+            target.append(card);
+        }
+        const pager=byId('pickup-pager');pager.hidden=pickupPage===1&&result.count<=50;
+        pager.querySelector('span').textContent=formattedNumber(pickupPage);
+        pager.querySelector('[data-step="-1"]').disabled=pickupPage===1;
+        pager.querySelector('[data-step="1"]').disabled=pickupPage*50>=result.count;
+    }
+    async function loadPickupRequests() {
+        const request=++pickupRequest,session=portalSession;
+        try {
+            const result=await api('/requests?page='+pickupPage);
+            if(request!==pickupRequest||session!==portalSession||view!=='requests')return;
+            renderPickupCards(result);status.textContent='';
+        }catch(error){if(request===pickupRequest&&session===portalSession&&view==='requests')status.textContent=error.message;}
+    }
+    async function updatePickupNotice() {
+        if(noticeInFlight)return;
+        noticeInFlight=true;const session=portalSession;
+        try {
+            const result=await api('/requests?page=1');
+            if(session!==portalSession)return;
+            const count=Number(result.count)||0;
+            const pending=result.requests||[];
+            const key=count+':'+pending.map(row=>row.id+':'+row.requested_at).join(',');
+            const notice=byId('pickup-notice'),badge=byId('pickup-count');
+            badge.hidden=!count;badge.textContent=count?formattedNumber(count):'';
+            notice.hidden=!count;
+            byId('pickup-notice-text').textContent=count?formattedNumber(count)+' سفارش آماده دریافت دارید.':'';
+            if(view==='requests'&&pickupPage===1&&key!==lastPendingKey)renderPickupCards(result);
+            if(!count){
+                lastReminder=0;lastPendingKey='';
+                try{const reg=await navigator.serviceWorker?.getRegistration('/');for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
+                return;
+            }
+            const now=Date.now();
+            if(key!==lastPendingKey||now-lastReminder>=120000){
+                lastReminder=now;
+                if('Notification' in window&&Notification.permission==='granted'){
+                    const body=pending.slice(0,3).map(row=>'سفارش '+formattedNumber(row.number)+' – '+row.photographer).join('، ');
+                    const options={body,tag:'pb-marketer-pickup',renotify:true,dir:'rtl',lang:'fa-IR',icon:'/photobridge-native-192-r1286.png',data:{url:'/lab/marketer#requests'}};
+                    try{
+                        const reg=await navigator.serviceWorker?.getRegistration('/');
+                        if(reg?.active)await reg.showNotification('PhotoBridge · '+formattedNumber(count)+' درخواست تحویل',options);
+                        else new Notification('PhotoBridge · '+formattedNumber(count)+' درخواست تحویل',options);
+                    }catch{}
+                }
+            }
+            lastPendingKey=key;
+        }catch(error){
+            if(error.status===401&&session===portalSession){++portalSession;clearInterval(pickupPoll);location.replace(location.pathname+location.search);}
+        }finally{noticeInFlight=false;}
     }
 
     const orderLabels = { sent: 'ارسال شده', received: 'دریافت فایل', downloaded: 'دانلود شده',
@@ -712,7 +807,9 @@ export function mountMarketers(scope, { portal = false, embedded = false, signal
         byId('portal-logout').onclick = async () => {
             try {
                 await api('/logout', 'POST');
-                location.replace(location.pathname);
+                ++portalSession;clearInterval(pickupPoll);
+                try{const reg=await navigator.serviceWorker?.getRegistration('/');for(const n of await reg?.getNotifications({tag:'pb-marketer-pickup'})||[])n.close();}catch{}
+                location.replace(location.pathname+location.search);
             } catch (error) {
                 status.textContent = error.message;
             }

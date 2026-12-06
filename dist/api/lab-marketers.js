@@ -229,6 +229,38 @@ async function listPickupOrders(pool, labId, marketerId, page) {
     return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
 }
 
+// The recipient's session, not a supplied query parameter, controls every request.
+async function listPendingPickups(pool,labId,marketerId,page) {
+    const {rows:[result]}=await pool.query(`
+      WITH pending AS (
+        SELECT o.id,o.number::text,o.status,o.updated_at,u.name AS photographer,u.mobile AS photographer_mobile,
+            r.requested_at,o.priority ${pickupOrders}
+        AND o.status='ready' AND r.requested_at IS NOT NULL
+      ), paged AS (
+        SELECT * FROM pending ORDER BY requested_at DESC,id LIMIT 50 OFFSET $3
+      )
+      SELECT (SELECT count(*)::int FROM pending) AS count,
+        COALESCE((SELECT json_agg(json_build_object(
+            'id',p.id,'number',p.number,'photographer',p.photographer,'mobile',p.photographer_mobile,
+            'status',p.status,'priority',p.priority,'requested_at',p.requested_at,
+            'files',COALESCE(f.files,0),'copies',COALESCE(f.copies,0),
+            'items',COALESCE(f.items,'[]'::json)
+        ) ORDER BY p.requested_at DESC,p.id)
+        FROM paged p LEFT JOIN LATERAL (
+          SELECT sum(g.files)::int AS files,sum(g.copies)::int AS copies,
+             json_agg(g ORDER BY g.size,g.paper,g.chassis) AS items
+          FROM (
+             SELECT COALESCE(NULLIF(ofi.print_size_id,''),'—') AS size,
+                    COALESCE(NULLIF(ofi.print_type,''),'—') AS paper,ofi.chassis,
+                    count(*)::int AS files,sum(GREATEST(COALESCE(ofi.print_copies,1),1))::int AS copies
+             FROM order_files ofi WHERE ofi.lab_id=$1 AND ofi.order_id=p.id
+             GROUP BY 1,2,3
+          ) g
+        ) f ON true),'[]'::json) AS requests
+    `,[labId,marketerId,(page-1)*50]);
+    return result;
+}
+
 async function requestPickup({ pool, sendSms, publicUrl }, actor, orderId) {
     const params = [actor.labId, null, orderId];
     await pool.query(`
@@ -249,7 +281,7 @@ async function requestPickup({ pool, sendSms, publicUrl }, actor, orderId) {
     if (!rowCount) return { smsSent: false };
     const link = new URL(portalPath, publicUrl);
     link.searchParams.set('lab', order.slug);
-    link.hash = 'orders';
+    link.hash = 'requests';
     try {
         await sendSms({
             mobile: order.mobile,
@@ -306,7 +338,7 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             setMarketerCookie(res);
             return reply(200, { ok: true });
         }
-        if (method !== 'GET' || !['', '/statement', '/orders'].includes(action)) return reply(404, { error: 'not_found' });
+        if (method !== 'GET' || !['', '/statement', '/orders', '/requests'].includes(action)) return reply(404, { error: 'not_found' });
         if (!token || !tokenPattern.test(token)) throw fail('marketer_login_required', 401);
         const { rows: [scope] } = await pool.query(`
             SELECT x.lab_id,x.marketer_id,l.name AS lab_name,l.slug,m.name,m.mobile,m.address
@@ -315,6 +347,7 @@ export async function handleMarketerPortal(req, res, url, { pool, bodyJson, send
             WHERE x.session_hash=$1 AND x.session_expires_at>now() AND ${eligibleLab}`, [digest(token)]);
         if (!scope) throw fail('marketer_login_required', 401);
         const { lab_id: labId, marketer_id: marketerId, lab_name: labName, name, mobile, address } = scope;
+        if (action === '/requests') return reply(200, await listPendingPickups(pool,labId,marketerId,statementPages(url)[0]));
         if (action === '/orders') {
             const { orders, hasMore } = await listPickupOrders(pool, labId, marketerId, statementPages(url)[0]);
             return reply(200, {

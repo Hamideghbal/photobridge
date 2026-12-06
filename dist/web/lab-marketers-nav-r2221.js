@@ -73,8 +73,8 @@
         try {
             const [response, module] = await Promise.all([
                 fetch(native ? new URL('lab-marketers-manager-r2224.html',scriptUrl).href : '/lab/marketers?workspace=1', { cache: 'no-store', signal: controller.signal }),
-                import(new URL('lab-marketers-r2221.js?v=r2225', scriptUrl).href),
-                attachStyle('lab-marketers-workspace-r2221.css?v=r2225')
+                import(new URL('lab-marketers-r2221.js?v=r2226', scriptUrl).href),
+                attachStyle('lab-marketers-workspace-r2221.css?v=r2226')
             ]);
             if (!response.ok) throw Error('loading_failed');
             const html = new DOMParser().parseFromString(await response.text(), 'text/html');

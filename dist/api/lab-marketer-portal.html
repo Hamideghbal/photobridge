@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>پنل بازاریاب | PhotoBridge</title>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css">
+  <script defer src="/lab-marketers-r2220.js"></script>
+</head>
+<body data-marketer-portal>
+<main>
+  <header class="page-header">
+    <div><small>PhotoBridge · پنل بازاریاب</small><h1 id="portal-lab">پنل بازاریاب</h1></div>
+    <button id="portal-logout" type="button" class="secondary" hidden>خروج</button>
+  </header>
+  <p id="status" role="status">در حال بررسی دسترسی…</p>
+  <section id="portal-invite" hidden>
+    <h2>دعوت‌نامه ورود به پنل بازاریاب</h2>
+    <p class="hint">با پذیرش دعوت‌نامه، پنل بازاریاب در این مرورگر باز می‌شود.</p>
+    <button id="portal-accept" type="button">پذیرش دعوت‌نامه و ورود</button>
+  </section>
+  <noscript><p>برای ورود، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
+  <div id="workspace" hidden>
+    <nav id="marketer-nav" class="section-nav" aria-label="بخش‌های پنل بازاریاب">
+      <a href="#statement" data-view="statement">حساب معین</a>
+      <a href="#payments" data-view="payments">واریزی‌ها</a>
+      <a href="#photographers" data-view="photographers">عکاس‌های من</a>
+      <a href="#profile" data-view="profile">مشخصات من</a>
+    </nav>
+    <section id="portal-photographers" hidden>
+      <div class="section-header"><h2>عکاس‌های من</h2></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>نام</th><th>موبایل</th><th>درصد پورسانت</th></tr></thead>
+          <tbody id="portal-photographer-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="portal-profile" hidden>
+      <div class="section-header"><h2>مشخصات من</h2></div>
+      <dl class="totals">
+        <div><dt>نام</dt><dd id="portal-name"></dd></div>
+        <div><dt>موبایل</dt><dd id="portal-mobile"></dd></div>
+        <div><dt>نشانی</dt><dd id="portal-address"></dd></div>
+      </dl>
+    </section>
+    <section id="account" aria-labelledby="account-title" hidden>
+      <div class="section-header">
+        <h2 id="account-title" tabindex="-1">حساب من</h2>
+      </div>
+      <div id="statement-view">
+        <dl class="totals">
+          <div><dt>مجموع پورسانت</dt><dd id="total"></dd></div>
+          <div><dt>مجموع واریزی</dt><dd id="paid"></dd></div>
+          <div><dt>مانده حساب</dt><dd id="balance"></dd></div>
+        </dl>
+        <h3>پورسانت فاکتورها</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>شماره فاکتور</th><th>نوع</th><th>تاریخ</th><th>عکاس</th><th>درصد</th><th>مبلغ فاکتور</th><th>پورسانت</th></tr></thead>
+            <tbody id="lines"></tbody>
+          </table>
+        </div>
+        <nav id="invoice-pager" aria-label="صفحه‌های فاکتورها" hidden>
+          <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+        </nav>
+      </div>
+      <div id="payments-view" hidden>
+        <h3>واریزی‌ها</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>تاریخ</th><th>مبلغ</th><th>روش پرداخت</th><th>شماره پیگیری</th></tr></thead>
+            <tbody id="payment-rows"></tbody>
+          </table>
+        </div>
+        <nav id="payment-pager" aria-label="صفحه‌های واریزی‌ها" hidden>
+          <button class="secondary" type="button" data-step="-1">قبلی</button><span></span><button class="secondary" type="button" data-step="1">بعدی</button>
+        </nav>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

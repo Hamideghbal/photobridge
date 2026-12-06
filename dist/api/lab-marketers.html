@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازاریاب‌های لابراتوار</title>
-  <link rel="stylesheet" href="/lab-marketers-r2207.css">
-  <script defer src="/lab-marketers-r2207.js"></script>
+  <link rel="stylesheet" href="/lab-marketers-r2220.css">
+  <script defer src="/lab-marketers-r2220.js"></script>
 </head>
 <body>
 <main>
   <header class="page-header">
-    <div><a href="/lab/finance/statement">بازگشت به امور مالی</a><h1>بازاریاب‌ها</h1></div>
+    <div><a href="/lab/finance/statement">بازگشت به پنل لابراتوار</a><h1>بازاریاب‌ها</h1></div>
   </header>
   <p id="status" role="status">در حال دریافت اطلاعات…</p>
   <a id="retry-load" href="/lab/marketers" hidden>تلاش دوباره</a>
   <noscript><p>برای باز کردن فهرست بازاریاب‌ها، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
   <div id="workspace" hidden>
     <nav id="marketer-nav" class="section-nav" aria-label="بخش‌های بازاریاب‌ها">
+      <a href="#management" data-view="management" aria-current="page">مدیریت بازاریاب‌ها</a>
       <a href="#statement" data-view="statement">حساب معین</a>
       <a href="#payments" data-view="payments">واریزی‌ها</a>
-      <a href="#management" data-view="management" aria-current="page">مدیریت بازاریاب‌ها</a>
+      <a href="#invitations" data-view="invitations">دعوت‌نامه‌ها</a>
     </nav>
     <section id="management-view" aria-labelledby="directory-title">
       <div class="section-header">
@@ -44,6 +45,16 @@
             <tbody id="assignments"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+    <section id="invitations-view" hidden>
+      <div class="section-header"><h2>دعوت‌نامه ورود بازاریاب</h2></div>
+      <p class="hint">پیامک به شماره ثبت‌شده بازاریاب می‌رسد. لینک ورود یک‌بارمصرف است و تا ۴۸ ساعت اعتبار دارد. هزینه پیامک از کیف پول خدمات کسر می‌شود.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>نام</th><th>موبایل</th><th>وضعیت دسترسی</th><th>عملیات</th></tr></thead>
+          <tbody id="invitations"></tbody>
+        </table>
       </div>
     </section>
     <div id="account-toolbar" class="actions toolbar" hidden>

@@ -1,4 +1,4 @@
-import { canUseLabMarketers, handleLabMarketers } from './lab-marketers.js';
+import { canUseLabMarketers, handleLabMarketers, handleMarketerPortal } from './lab-marketers.js';
 import {beginMerchantZibal,handleMerchantZibalSettings,merchantZibalCheckout,merchantZibalSettings,reconcileMerchantZibal,verifyMerchantZibal} from './merchant-zibal.js';
 import {deliverAppointmentReminders,reminderCopy} from './customer-appointments.js';
 import {createGalleryMessaging} from './gallery-messaging.js';
@@ -12377,6 +12377,7 @@ async function api(req, res, url) {
             return sendJson(res, 503, { error: 'desktop_ui_manifest_invalid' });
         }
     }
+    if (await handleMarketerPortal(req, res, url, { pool, sendJson, bodyJson })) return;
     const a = await auth(req);
     // Independent owner-scoped CRM endpoints; legacy lab/photographer flows unchanged.
     if(await handleCustomerCRM({req,res,url,a,pool,bodyJson,sendJson,portal:requestPortal(req),getReminderQuote:crmReminderQuote}))return;
@@ -19838,7 +19839,7 @@ ${inviteUrl}`;
             c.release();
         }
     }
-    if (await handleLabMarketers(req, res, url, a, { pool, sendJson, bodyJson })) return;
+    if (await handleLabMarketers(req, res, url, a, { pool, sendJson, bodyJson, sendSms, audit, publicUrl: PUBLIC_APP_URL })) return;
     // Lab admin
     if (url.pathname.startsWith('/api/lab/')) {
         if (!requireRole(a, 'lab_admin') || !a?.labId)
@@ -26492,14 +26493,17 @@ async function bootstrap() {
             if(url.pathname==='/rental/site-editor'){const html=fs.readFileSync(path.join(DIST_ROOT,'web','lab-site-editor.html'),'utf8').replace('<body>','<body data-site-kind="equipment">').replaceAll('لابراتوار','فروشگاه').replaceAll('/lab/settings','/rental/settings').replaceAll('/lab/site-preview','/rental/site-preview');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'"});res.end(html);return;}
             const state=await getEquipmentSiteState(pool,shop),nonce=crypto.randomBytes(16).toString('base64'),page=renderEquipmentPage(shop,state.config,new URL(PUBLIC_APP_URL).origin,{preview:true,nonce,pathname:url.searchParams.get('page')||'/',hostname:new URL(PUBLIC_APP_URL).hostname});res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; frame-ancestors 'self'"});res.end(page.html);return;
         }
-        if (req.method === 'GET' && url.pathname === '/lab/marketers') {
-            const actor = await auth(req);
-            if (!await canUseLabMarketers(pool, actor)) return sendJson(res, 404, { error: 'not_found' });
-            const html = fs.readFileSync(path.join(DIST_ROOT, 'api', 'lab-marketers.html'));
+        if (req.method === 'GET' && ['/lab/marketers', '/lab/marketer'].includes(url.pathname)) {
+            const management = url.pathname === '/lab/marketers';
+            if (management && !await canUseLabMarketers(pool, await auth(req))) {
+                return sendJson(res, 404, { error: 'not_found' });
+            }
+            const html = fs.readFileSync(path.join(DIST_ROOT, 'api', management ? 'lab-marketers.html' : 'lab-marketer-portal.html'));
             res.writeHead(200, {
                 'content-type': 'text/html; charset=utf-8',
                 'cache-control': 'no-store',
                 'x-robots-tag': 'noindex, nofollow',
+                'referrer-policy': 'same-origin',
                 'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
             });
             res.end(html);

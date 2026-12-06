@@ -32,3 +32,8 @@ test('R2199 retains first-party ZIP only as no-managed-release fallback',()=>{
  assert(route.indexOf("if(managed?.objectKey)")<route.indexOf("const file="));
  assert(route.includes('release_download_unavailable'));
 });
+
+test('Store manual release exposes existing verified publisher manifest without enabling auto install',()=>{
+ const s=read('dist/api/server.js'),a=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-release')"),b=s.indexOf("if(req.method==='GET'&&url.pathname==='/api/rental/desktop-ui-manifest')",a),route=s.slice(a,b);
+ assert(a>=0&&b>a);assert(route.includes('if(!shop)return sendJson(res,401'));assert(route.includes('verifiedManifest:managed.verifiedManifest||null'));assert(!route.includes('autoUpdate:'));assert(route.includes("source:'admin-upload'"));
+});

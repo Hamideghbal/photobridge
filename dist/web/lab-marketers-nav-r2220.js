@@ -1,4 +1,6 @@
 (() => {
+    if (window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__) return;
+    const stylesheet = new URL('lab-marketers-control-r2220.css', document.currentScript.src);
     const endpoint = '/api/lab/marketers/access';
     const marker = '[data-lab-marketers]';
     let scheduled = false;
@@ -55,6 +57,13 @@
         if (!rows || !access || access === 'loading') return;
         let row = rows.querySelector(marker);
         if (!row) {
+            if (!document.head.querySelector('link[data-lab-marketers-control]')) {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = stylesheet.href;
+                link.dataset.labMarketersControl = '';
+                document.head.append(link);
+            }
             row = document.createElement('div');
             row.dataset.labMarketers = '';
             const copy = document.createElement('div');

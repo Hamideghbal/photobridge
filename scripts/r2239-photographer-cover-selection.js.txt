@@ -1,0 +1,25 @@
+// R2239: select material -> model -> color, using only real orderable rows.
+function PB2239CoverSelection(covers,size,material,modelId,colorKey){
+ const custom=String(size)==="__custom__";
+ const activeColors=row=>(row?.colors||[]).filter(color=>color.active!==false);
+ const materialOf=row=>String(row.materialName||row.name||"جلد").trim();
+ const modelOf=row=>String(row.modelName||row.name||"استاندارد").trim();
+ const Gt=(covers||[]).filter(row=>row.active!==false&&(custom||!row.sizeId||String(row.sizeId)===String(size))&&activeColors(row).length);
+ const on=[...new Set(Gt.map(materialOf))];
+ const Nn=on.includes(material)?material:on[0]||"";
+ const ea=Gt.filter(row=>materialOf(row)===Nn);
+ // A custom-size catalogue may repeat a model for different priced sizes.
+ // Keep a real row (and its own color IDs), never invent a merged order ID.
+ const groups=new Map();
+ for(const row of ea){
+  const key=modelOf(row),old=groups.get(key);
+  if(!old||String(row.id)===String(modelId))groups.set(key,row);
+ }
+ const Ot=[...groups.values()];
+ const At=Ot.find(row=>String(row.id)===String(modelId))||Ot[0]||null;
+ const Et=activeColors(At);
+ const Tn=[...new Map(Et.map(color=>[ci(color),color])).values()];
+ const Je=Tn.some(color=>ci(color)===colorKey)?colorKey:Tn[0]?ci(Tn[0]):"";
+ const dn=Tn.find(color=>ci(color)===Je)||null;
+ return {Gt,on,Nn,ea,Ot,At,Et,Tn,Je,dn};
+}

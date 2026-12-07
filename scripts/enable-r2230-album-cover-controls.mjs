@@ -64,9 +64,9 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         ui = region(ui, 'function PB1380Extras(', '\nfunction PB1380AlbumEditor(', block => {
             block = once(block, "price:'',pricingMode:'flat',active:true", "price:'',pricingMode:'flat',active:true,required:false");
             block = once(block, "value:item.pricingMode||'flat',disabled:busy", "value:item.pricingMode||'flat',disabled:busy||item.required===true");
-            return once(block, "e.jsx('input',{type:'checkbox','aria-label':'نمایش خدمت'", `e.jsxs('select',{'aria-label':'نوع انتخاب خدمت','data-album-service-required':'',value:item.required===true?'required':'optional',disabled:busy,
-                onChange:v=>{const required=v.target.value==='required';onChange(items.map((it,i)=>i===index?{...it,required,pricingMode:required?'flat':it.pricingMode}:it))},
-                children:[e.jsx('option',{value:'optional',children:'انتخابی عکاس'}),e.jsx('option',{value:'required',children:'اجباری برای آلبوم'})]}),e.jsx('input',{type:'checkbox','aria-label':'نمایش خدمت'`);
+            return once(block, "e.jsx('input',{type:'checkbox','aria-label':'نمایش خدمت'", `e.jsxs('label',{className:'pb2231RequiredService','data-album-service-required':'',children:[e.jsx('input',{type:'checkbox',checked:item.required===true,disabled:busy,
+                onChange:v=>{const required=v.target.checked;onChange(items.map((it,i)=>i===index?{...it,required,pricingMode:required?'flat':it.pricingMode}:it))}}),
+                e.jsx('span',{children:'اجباری'})]}),e.jsx('input',{type:'checkbox','aria-label':'نمایش خدمت'`);
         });
         ui = once(ui, "pricingMode:r.pricingMode||'flat',active:r.active!==false", "pricingMode:r.pricingMode||'flat',required:r.required===true,active:r.active!==false");
         ui = region(ui, 'function PB1380AlbumEditor(', '\nfunction PB1381CatalogRow(', block =>

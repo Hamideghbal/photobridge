@@ -1819,3 +1819,7 @@ runR1314(process.execPath,['--test','scripts/test-r2229-cover-categories.mjs'],{
 
 // R2230 compact cover controls and mandatory album service charges.
 await deployStep('./enable-r2230-album-cover-controls.mjs');
+
+// Deliver current album controls in the web and Windows Lab shells.
+await deployStep('./enable-r2231-album-controls-freshness.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

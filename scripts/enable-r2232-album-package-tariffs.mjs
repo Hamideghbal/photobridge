@@ -166,11 +166,28 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
         ui = once(ui, "setDirty]=x.useState({catalog:false,extras:false})",
             "setDirty]=x.useState({catalog:false,extras:false,package:false})");
         ui = once(ui, "setDirty(old=>({...old,[tab==='extras'?'extras':'catalog']:true}))",
-            "setDirty(old=>({...old,[tab==='extras'?'extras':'catalog']:true,...(tab==='package'?{package:true}:{})}))");
-        ui = once(ui, "setDirty(old=>({...old,catalog:false}))", "setDirty(old=>({...old,catalog:false,package:false}))");
-        ui = once(ui, "const payload=PB1380Payload(settings,covers,packages),r=await request", `const preservePackages = dirty.package === false ||
-            (dirty.package == null && PB2233PackageStamp(settings,packages) === PB2233PackageStamp(settings,PB1380Models(settings,'package')));
-        const payload=PB2229CatalogPayload(settings,covers,packages,preservePackages),r=await request`);
+            "setDirty(old=>({...old,[tab==='extras'?'extras':'catalog']:true,...(tab==='package'?{package:true}:tab==='cover'?{cover:true}:{})}))");
+        ui = once(ui, "setNotice('تغییرات را ذخیره کنید.');setError('')",
+            "setNotice('تغییرات هنوز ثبت نشده‌اند. برای ثبت، ذخیره تغییرات را بزنید.');setError('')");
+        ui = once(ui, "const save=async()=>{if(!dirty.catalog&&!dirty.extras)return;",
+            "const canSave = dirty.extras || dirty.catalog && (tab !== 'cover' || dirty.cover !== false);\n const save=async()=>{if(!canSave)return;");
+        ui = once(ui, "disabled:busy||!dirty.catalog&&!dirty.extras,onClick:save", "disabled:busy||!canSave,onClick:save");
+        ui = once(ui, "let done=0;try{await PB1385SaveAll({settings,covers,packages,extras,dirty,scope:draftKey,request:Me,onCatalog:s=>{setSettings(s);setCovers(PB1380Models(s,'cover'));setPackages(PB1380Models(s,'package'));setDirty(old=>({...old,catalog:false}));done++}",
+            `let done=0;try{
+        const pendingPackage = dirty.catalog && PB2234HasPackageDraft(settings,packages,dirty);
+        const preservePackages = tab !== 'package' || !pendingPackage;
+        const keepPackageDraft = preservePackages && pendingPackage;
+        const savingDirty = {...dirty,catalog:dirty.catalog && (tab !== 'cover' || dirty.cover !== false)};
+        await PB1385SaveAll({settings,covers,packages,extras,dirty:savingDirty,preservePackages,scope:draftKey,request:Me,onCatalog:s=>{
+            setSettings(s);setCovers(PB1380Models(s,'cover'));
+            if(!keepPackageDraft)setPackages(PB1380Models(s,'package'));
+            setDirty(old=>({...old,catalog:keepPackageDraft,cover:false,package:keepPackageDraft}));done++;
+        }`);
+        ui = once(ui, "setNotice('همهٔ تغییرات ذخیره شد.')", "setNotice(keepPackageDraft?'تغییرات این بخش ذخیره شد. پیش‌نویس کیف و باکس را از تب خودش ذخیره کنید.':'همهٔ تغییرات ذخیره شد.')");
+        ui = once(ui, "async function PB1385SaveAll({settings,covers,packages,extras,dirty,scope,request,onCatalog,onExtras})",
+            "async function PB1385SaveAll({settings,covers,packages,extras,dirty,preservePackages,scope,request,onCatalog,onExtras})");
+        ui = once(ui, "const payload=PB1380Payload(settings,covers,packages),r=await request",
+            "const payload=PB2229CatalogPayload(settings,covers,packages,preservePackages),r=await request");
         ui = once(ui, "PB1385VerifyCatalog(covers,packages,r.settings);", "PB1385VerifyCatalog(covers,packages,r.settings,preservePackages);");
         ui = region(ui, 'function PB1385VerifyCatalog(', '\n', () =>
             `function PB1385VerifyCatalog(covers,packages,settings,preservePackages){

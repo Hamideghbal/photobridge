@@ -159,3 +159,17 @@
   border-radius: .35rem;
   padding: .25rem .4rem;
 }
+
+.pb1380AlbumEditor .pb2229CoverEditor .pb1384GalleryButton.pb2232LabeledGallery {
+  width: auto !important;
+  min-width: max-content !important;
+  height: auto !important;
+  min-height: 32px !important;
+  padding: .2rem .45rem !important;
+  font-size: .75rem !important;
+}
+.pb2229CoverEditor .pb2232LabeledGallery > span { font-size: inherit; }
+.pb2229CoverEditor .pb2232LabeledGallery > small {
+  position: static;
+  background: transparent;
+}

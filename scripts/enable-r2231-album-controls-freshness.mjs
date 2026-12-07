@@ -22,9 +22,9 @@ for (const root of [web, native]) {
     let html = fs.readFileSync(entry, 'utf8');
     if (!html.includes('/' + css)) {
         if (!html.includes('</head>')) throw Error('R2231 missing document head');
-        html = html.replace('</head>', '<link rel="stylesheet" href="/' + css + '">\n</head>');
+        html = html.replace('</head>', '<link rel="stylesheet" href="/' + css + '?v=r2232">\n</head>');
     }
-    html = html.replaceAll('coverCategories=r2230', 'coverCategories=r2231');
+    html = html.replaceAll('coverCategories=r2230', 'coverCategories=r2232');
     fs.writeFileSync(entry, html);
     for (const [suffix, compress] of [
         ['.gz', gzipSync],

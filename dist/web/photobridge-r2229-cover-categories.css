@@ -1,0 +1,19 @@
+.pb2229CoverEditor { display: grid; gap: .75rem; }
+.pb2229CoverTools, .pb2229Create, .pb2229Colors, .pb2229Color {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+}
+.pb2229CoverTools label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.pb2229CoverTools input:not([type=color]), .pb2229CoverTools select {
+  max-width: 100%; min-width: 0; min-height: 36px; border: 1px solid #d5e0ec; border-radius: .6rem; padding: .35rem .65rem;
+}
+.pb2229CoverTools button, .pb2229Color > button {
+  min-height: 34px; border: 1px solid #d5e0ec; border-radius: .6rem; background: #f0f5ff; color: #234688; padding: .35rem .7rem;
+}
+.pb2229CoverTools button.active { background: #315efb; border-color: #315efb; color: white; }
+.pb2229CoverTools button:disabled, .pb2229Color > button:disabled { opacity: .55; cursor: default; }
+.pb2229Color { border: 1px solid #dce5ef; border-radius: .65rem; padding: .3rem; }
+.pb2229Color > button { padding: .2rem .4rem; }
+.pb2229CoverEditor input[type=color] { inline-size: 30px; block-size: 30px; padding: .12rem; cursor: pointer; }
+.pb2229CoverHint { margin: 0; color: #475b73; font-size: .85rem; }
+.pb2229CoverEditor .pb1379AlbumMatrix { margin: 0; }
+.pb2229CoverEditor .pb1379MatrixScroll { margin-block-start: .65rem; }

@@ -10,16 +10,7 @@ const server='dist/api/server.js';
 let api=read(server);
 api=once(api,"async function albumOrderSnapshot(labId, input, existingPricingMode, coverAudience = 'colleague') {","async function albumOrderSnapshot(labId, input, existingPricingMode, coverAudience = 'colleague', catalogOverride) {");
 api=region(api,'async function albumOrderSnapshot(','\nasync function ',s=>once(s,'const catalog = await albumCatalogForLab(labId, false, coverAudience);','const catalog = catalogOverride || await albumCatalogForLab(labId, false, coverAudience);'));
-api=once(api,'async function albumOrderSnapshot(',shared+String.raw`
-async function pb2241AlbumForWalkin(labId){
- const catalog=await albumCatalogForLab(labId,false,'walkin');
- const prices=await pool.query(`SELECT s.id,w.luster,w.silk,w.metallic FROM print_sizes s LEFT JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS (SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id)`,[labId]);
- return PB2241PublicAlbumCatalog(catalog,prices.rows);
-}
-function pb2241AlbumPublicView(catalog){
- return {enabled:catalog.enabled,coverCatalogEnabled:catalog.coverCatalogEnabled,sizes:catalog.sizes,covers:catalog.covers,packages:catalog.packages,extras:catalog.extras,printTariffCatalog:catalog.printTariffCatalog,imageGalleries:catalog.imageGalleries};
-}
-async function albumOrderSnapshot(`.replaceAll('\\`','`'));
+api=once(api,'async function albumOrderSnapshot(',shared+"\nasync function pb2241AlbumForWalkin(labId){\n const catalog=await albumCatalogForLab(labId,false,'walkin');\n const prices=await pool.query(\"SELECT s.id,w.luster,w.silk,w.metallic FROM print_sizes s LEFT JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS (SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id)\",[labId]);\n return PB2241PublicAlbumCatalog(catalog,prices.rows);\n}\nfunction pb2241AlbumPublicView(catalog){\n return {enabled:catalog.enabled,coverCatalogEnabled:catalog.coverCatalogEnabled,sizes:catalog.sizes,covers:catalog.covers,packages:catalog.packages,extras:catalog.extras,printTariffCatalog:catalog.printTariffCatalog,imageGalleries:{cover:catalog.imageGalleries?.cover||{}}};\n}\nasync function albumOrderSnapshot(");
 api=region(api,'const publicWalkinInfo =','const publicWalkinCreate =',s=>{
  s=once(s,'crop_delegation_enabled,walkin_enabled,walkin_show_prices FROM labs','crop_delegation_enabled,walkin_enabled,walkin_show_prices,album_enabled FROM labs');
  s=once(s,'if (!valid)','if (!valid || (req.labDomainId && String(req.labDomainId)!==String(lab.id)))');

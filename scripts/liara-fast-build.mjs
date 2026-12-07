@@ -1812,3 +1812,7 @@ runR1314(process.execPath,['--test','scripts/test-r2227-equipment-finance-tables
 
 // R2228 marketer app installation and two-party physical handover regression.
 runR1314(process.execPath,['--test','scripts/test-r2228-marketer-pwa-handover.cjs'],{stdio:'inherit'});
+
+// Keep the grouped cover editor and audience-specific pricing on the final web and Windows assets.
+await deployStep('./enable-r2229-album-cover-categories.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2229-cover-categories.mjs'],{stdio:'inherit'});

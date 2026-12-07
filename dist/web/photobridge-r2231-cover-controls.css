@@ -290,3 +290,56 @@ html body #root .photographerMain .albumOrderGrid.pb1802CompactAlbum > .albumCon
   scroll-behavior:auto!important;
   scroll-snap-type:none!important;
 }
+
+/* R2240: gallery is in the browser top layer, never below photographer headers.
+   Fixed fallback for engines without native dialog support. */
+html body dialog.pb2240CoverGallery {
+ position:fixed!important; inset:0!important; z-index:2147483647!important;
+ box-sizing:border-box!important; width:100%!important; height:100%!important;
+ max-width:none!important; max-height:none!important; margin:0!important;
+ padding:clamp(8px,2vh,20px)!important; border:0!important; border-radius:0!important;
+ background:rgba(15,23,42,.78)!important; overflow:hidden!important;
+}
+html body dialog.pb2240CoverGallery:not([open]) {display:none!important}
+html body dialog.pb2240CoverGallery[open] {display:flex!important;align-items:center!important;justify-content:center!important}
+dialog.pb2240CoverGallery::backdrop {background:transparent}
+.pb2240CoverGallery .pb2240GalleryPanel {
+ display:flex!important;flex-direction:column!important;gap:8px;
+ width:min(940px,100%);height:min(820px,100%);min-height:0;max-height:100%;
+ box-sizing:border-box;padding:10px;border-radius:16px;background:#fff;color:#152238;overflow:hidden;
+}
+.pb2240CoverGallery .pb2240GalleryHead {
+ position:static!important;display:flex!important;align-items:center;gap:10px;
+ flex:0 0 auto;min-height:40px;padding:0 6px;background:#fff;color:#152238;
+}
+.pb2240GalleryHead strong {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb2240GalleryCount {font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;color:#475569}
+.pb2240CoverGallery button {font:inherit;cursor:pointer}
+.pb2240CoverGallery .pb2240GalleryClose,
+.pb2240CoverGallery .pb2240GalleryPrev,
+.pb2240CoverGallery .pb2240GalleryNext {
+ display:grid!important;place-items:center;flex:none;width:40px;height:40px;
+ border:1px solid #d5deeb;border-radius:10px;background:#fff!important;color:#16345c!important;
+ font-size:26px!important;line-height:1!important;box-shadow:none!important;
+}
+.pb2240CoverGallery .pb2240GalleryStage {
+ display:flex;align-items:center;justify-content:center;position:relative;
+ flex:1 1 0;min-height:0;min-width:0;overflow:hidden;border-radius:10px;background:#eef2f6;
+}
+.pb2240GalleryStage>img {display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+.pb2240GalleryStage>button {position:absolute;top:50%;transform:translateY(-50%);z-index:1}
+.pb2240GalleryStage>.pb2240GalleryPrev {right:8px}
+.pb2240GalleryStage>.pb2240GalleryNext {left:8px}
+.pb2240CoverGallery .pb2240GalleryThumbs {
+ display:flex!important;align-items:center;gap:6px;flex:0 0 auto;
+ min-height:0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px;
+}
+.pb2240GalleryThumbs>button {flex:0 0 64px;width:64px;height:54px;padding:2px;background:#f1f5f9;border:2px solid transparent;border-radius:7px;overflow:hidden}
+.pb2240GalleryThumbs>button[aria-pressed="true"] {border-color:#2563eb!important}
+.pb2240GalleryThumbs img {display:block;width:100%;height:100%;object-fit:cover;border-radius:3px}
+.pb2240CoverGallery button:focus-visible {outline:2px solid #2563eb;outline-offset:2px}
+@media(max-width:600px){
+ .pb2240CoverGallery .pb2240GalleryPanel{padding:7px;gap:6px;border-radius:12px}
+ .pb2240GalleryThumbs>button{flex-basis:50px;width:50px;height:46px}
+ .pb2240GalleryHead strong{font-size:13px}
+}

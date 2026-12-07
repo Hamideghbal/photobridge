@@ -13,7 +13,7 @@ test('R2185 actual public print page centers both headers and delivers the style
    try{
     await page.route('**/*',async route=>{
      const u=new URL(route.request().url());
-     if(u.pathname==='/api/public/walkin/lab')return route.fulfill({json:{lab:{name:'قصر عکس فردیس'},branding:{name:'قصر عکس فردیس',logo:''},prices:[],addonCatalog:{},showPrices:true}});
+     if(u.pathname==='/api/public/walkin/lab')return route.fulfill({json:{lab:{name:'قصر عکس فردیس'},branding:{name:'قصر عکس فردیس',logo:''},prices:[],addonCatalog:{},showPrices:true,albumEnabled:true,...(u.searchParams.get('album')==='1'?{album:{enabled:true,coverCatalogEnabled:true,sizes:[{id:'a',printSizeId:'print',label:'۲۰×۳۰',bindingPrice:20,luster:50,minSpreads:1,maxSpreads:10}],covers:[{id:'cover',sizeId:'a',materialName:'چرم',modelName:'استاندارد',price:100,colors:[{id:'color',colorValue:'#112233',name:'آبی',price:100}]}],packages:[],extras:[],printTariffCatalog:{albumPricingMode:'separate',types:[{id:'album_binding_price',kind:'binding',name:'صحافی آلبوم'}],rates:{}}}}:{})}});
      if(u.pathname.startsWith('/api/'))return route.fulfill({json:{}});
      if(u.hostname!=='public-print.test')return route.abort();
      const root=path.resolve('dist/web');
@@ -39,6 +39,26 @@ test('R2185 actual public print page centers both headers and delivers the style
      assert.equal(await header.locator('a').getAttribute('href'),'/prices');
     }
     await checkHeader();
+    // R2241: both public entry links land on the same service selector.
+    const services=page.locator('.pb2241Service');
+    if(fs.readFileSync('dist/web/index.html','utf8').includes('walkinAlbum=r2241')){
+     await services.first().waitFor({state:'visible'});
+     assert.equal(await services.count(),2);
+     assert.match(await services.nth(0).innerText(),/چاپ عکس/);
+     assert.match(await services.nth(1).innerText(),/چاپ آلبوم/);
+     await services.nth(1).click();
+     const size=page.getByLabel('سایز آلبوم',{exact:true});
+     await size.waitFor({state:'visible'});
+     await size.selectOption('a');
+     assert.equal(await page.getByLabel('نوع کاغذ',{exact:true}).inputValue(),'luster');
+     assert.equal(await page.getByLabel('مدل جلد',{exact:true}).inputValue(),'cover');
+     assert.equal(await page.getByLabel('رنگ جلد',{exact:true}).locator('option').first().textContent(),'آبی');
+     assert.equal(await page.getByRole('button',{name:'ثبت و ارسال آلبوم',exact:true}).isDisabled(),true);
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+     await page.getByRole('button',{name:'بازگشت به انتخاب نوع سفارش',exact:true}).click();
+     await services.nth(0).click();
+     await checkHeader();
+    }
     await page.locator('.walkinContactGrid input').nth(0).fill('آزمایش');
     await page.locator('.walkinContactGrid input').nth(1).fill('09121234567');
     await page.getByRole('button',{name:'ادامه و انتخاب عکس‌ها'}).click();

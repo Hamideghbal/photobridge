@@ -1831,6 +1831,10 @@ runR1314(process.execPath,['--test','scripts/test-r2239-photographer-cover-model
 await deployStep('./enable-r2240-photographer-cover-gallery.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2240-photographer-cover-gallery.cjs'],{stdio:'inherit'});
 
+// R2241: public QR and website order paths, customer album tariff and upload.
+await deployStep('./enable-r2241-public-walkin-album.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2241-public-walkin-album.cjs'],{stdio:'inherit'});
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

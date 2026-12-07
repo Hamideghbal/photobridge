@@ -1,0 +1,27 @@
+
+/* R2241 — public album and print choices, scoped to walk-in screens. */
+.walkinPublicPage .pb2241ChoiceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.walkinPublicPage .pb2241Service{display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:12px;padding:22px;border:1px solid #c7d7ec;border-radius:16px;background:linear-gradient(150deg,#fff,#edf4ff);color:#183858;cursor:pointer;min-height:180px;font:inherit}
+.walkinPublicPage .pb2241Service:hover:not(:disabled){border-color:#376dc0;background:#e6efff}
+.walkinPublicPage .pb2241Service:disabled{opacity:.55;cursor:not-allowed}
+.walkinPublicPage .pb2241ServiceIcon{display:grid;place-items:center;width:50px;height:50px;background:#d9e8ff;border-radius:13px;font-size:30px}
+.walkinPublicPage .pb2241Service strong{font-size:20px}
+.walkinPublicPage .pb2241Service small{line-height:1.75;color:#48627d}
+.walkinPublicPage .pb2241Service b{margin-top:auto;color:#204e95;font-size:13px}
+.walkinPublicPage .pb2241Album h3{margin:18px 0 8px;border-block-start:1px solid #e3eaf3;padding-block-start:12px;font-size:16px;color:#23436d}
+.walkinPublicPage .pb2241Fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.walkinPublicPage .pb2241Field{display:flex;flex-direction:column;gap:5px;min-width:0;margin:6px 0;font-size:13px}
+.walkinPublicPage .pb2241Field :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box;font:inherit;min-height:42px;padding:8px;border-radius:8px;border:1px solid #cbd6e5;background:#fff;color:#203650}
+.walkinPublicPage .pb2241Field textarea{min-height:75px;resize:vertical}
+.walkinPublicPage .pb2241Back{margin:8px 0;border-radius:9px;padding:10px 14px;min-height:40px}
+.walkinPublicPage .pb2241CoverPreview{display:flex;align-items:center;gap:12px;padding:8px;background:#f4f8ff;color:#254d89;border:1px solid #d5e0ef;border-radius:10px;cursor:pointer;font:inherit}
+.walkinPublicPage .pb2241CoverPreview img{width:96px;height:84px;object-fit:contain}
+.walkinPublicPage .pb2241Extras label{display:flex;align-items:center;gap:8px;margin:8px 0}
+.walkinPublicPage .pb2241FileList{display:grid;gap:8px;margin:12px 0}
+.walkinPublicPage .pb2241FileList article{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;align-items:center;gap:10px;border:1px solid #dbe5f1;border-radius:10px;padding:8px;min-width:0}
+.walkinPublicPage .pb2241FileList img{width:64px;height:56px;object-fit:contain;background:#f2f5fa}
+.walkinPublicPage .pb2241FileList b{overflow-wrap:anywhere;display:block;font-size:12px}
+.walkinPublicPage .pb2241FileList small{display:block;color:#546781}
+.walkinPublicPage .pb2241FileList progress{width:100%;height:8px}
+.walkinPublicPage .pb2241FileList button{width:36px;height:36px;cursor:pointer;border:1px solid #dbe5f1;border-radius:8px;color:#a52a36;background:#fff}
+@media(max-width:600px){.walkinPublicPage .pb2241ChoiceGrid{grid-template-columns:1fr;gap:10px}.walkinPublicPage .pb2241Service{min-height:140px;padding:16px}.walkinPublicPage .pb2241Fields{grid-template-columns:1fr}.walkinPublicPage .pb2241Album .walkinSubmitBar{flex-wrap:wrap;gap:8px}}

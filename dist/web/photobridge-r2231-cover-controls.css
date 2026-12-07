@@ -271,3 +271,22 @@ html body #root dialog.pb1811AlbumModalLayer .pb1810AlbumModalScroll {
   min-height: 0 !important;
   overflow: auto !important;
 }
+
+/* R2239: explicit image zoom, with no automatic scroll lock on model change. */
+html body #root .photographerMain .albumOrderGrid.pb1802CompactAlbum .albumCoverConfigBlock button.pb1818CoverPreviewImage {
+  display:flex!important;
+  width:100%!important;
+  padding:0!important;
+  cursor:zoom-in;
+  box-shadow:none!important;
+  transform:none!important;
+  transition:none!important;
+}
+html body #root .photographerMain .albumOrderGrid.pb1802CompactAlbum .albumCoverConfigBlock button.pb1818CoverPreviewImage:focus-visible {
+  outline:2px solid #2563eb!important;
+  outline-offset:2px;
+}
+html body #root .photographerMain .albumOrderGrid.pb1802CompactAlbum > .albumConfigurator.albumConfigurator {
+  scroll-behavior:auto!important;
+  scroll-snap-type:none!important;
+}

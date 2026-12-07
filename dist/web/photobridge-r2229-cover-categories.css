@@ -17,3 +17,16 @@
 .pb2229CoverHint { margin: 0; color: #475b73; font-size: .85rem; }
 .pb2229CoverEditor .pb1379AlbumMatrix { margin: 0; }
 .pb2229CoverEditor .pb1379MatrixScroll { margin-block-start: .65rem; }
+.pb2230CoverBar { align-items: center; }
+.pb2230CoverMenu { flex: 0 1 13rem; min-inline-size: 9rem; }
+.pb2230CoverMenu summary > span:first-child { display: grid; gap: .1rem; }
+.pb2230CoverMenu summary small { color: #536983; font-size: .75rem; }
+.pb2230CoverMenu summary strong { font-size: .9rem; }
+.pb2230CoverPalette { display: grid; gap: .6rem; }
+.pb1383ServiceRow:has([data-album-service-required]) {
+  grid-template-columns: minmax(8rem, 1fr) minmax(7rem, .8fr) repeat(2, minmax(7rem, .55fr)) auto auto;
+}
+@media (max-width: 700px) {
+  .pb2230CoverMenu { flex: 1 1 calc(50% - .5rem); min-inline-size: 0; }
+  .pb1383ServiceRow:has([data-album-service-required]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

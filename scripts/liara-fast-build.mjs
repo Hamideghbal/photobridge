@@ -1816,3 +1816,6 @@ runR1314(process.execPath,['--test','scripts/test-r2228-marketer-pwa-handover.cj
 // Keep the grouped cover editor and audience-specific pricing on the final web and Windows assets.
 await deployStep('./enable-r2229-album-cover-categories.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2229-cover-categories.mjs'],{stdio:'inherit'});
+
+// R2230 compact cover controls and mandatory album service charges.
+await deployStep('./enable-r2230-album-cover-controls.mjs');

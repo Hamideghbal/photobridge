@@ -13,3 +13,32 @@ test('admin scrollbars override old hidden-scrollbar rules while styles remain s
 test('transform is idempotent and copied into the final native snapshot pipeline',()=>{const before=fs.readFileSync('dist/web/assets/index-UIRefine-v655-r84.js','utf8');execFileSync(process.execPath,['scripts/enable-r1454-admin-album-samples.mjs']);assert.equal(fs.readFileSync('dist/web/assets/index-UIRefine-v655-r84.js','utf8'),before);const build=fs.readFileSync('scripts/liara-fast-build.mjs','utf8');assert(build.indexOf('enable-r1454-admin-album-samples')<build.indexOf('prepare-lab-desktop-ui.mjs?final-after-r1344'))});
 
 test('built-in reference overrides retain category, name and safe image persistence',()=>{const clean=sanitizer(),saved=clean({items:[{key:'builtin',name:'نمونه کیف',category:'package',imageData:'/album-cover-library/x.jpg'}]});assert.equal(saved.items[0].category,'package');assert.equal(saved.items[0].name,'نمونه کیف');assert.equal(clean({items:saved.items}).items[0].category,'package')});
+
+
+test('R2237 sample selection merges only current-lab and shared photos, suppresses broken choices and preserves categories',async()=>{
+ const old='data:image/jpeg;base64,b2xk', local='data:image/jpeg;base64,bG9jYWw=', palette='data:image/png;base64,cGFs', broken='/album-cover-library/missing.jpg';
+ const settings={cover:[{title:'جلد',images:[local],colors:[{name:'سفید',images:[old]}]},{title:'چرم',categoryOnly:true,palette:[{name:'مشکی',images:[palette]}]}],package:[{title:'کیف',images:[old]}]};
+ const before=JSON.stringify(settings),calls=[];
+ const c=ctx({PB1380Models:(s,k)=>s[k],Me:async path=>{calls.push(path);return path.endsWith('presets')?{items:[{key:'shared',category:'cover',imageData:old},{key:'missing',category:'cover',imageData:broken}]}:{settings}}});
+ const result=await c.PB2237LoadSamples(async row=>row.imageData!==broken);
+ assert.equal(result.partial,false);
+ assert.equal(result.items.length,4);
+ assert.equal(result.items.filter(row=>row.imageData===old&&row.category==='cover').length,1);
+ assert(result.items.some(row=>row.imageData===palette&&row.name.startsWith('لابراتوار')));
+ assert(result.items.some(row=>row.imageData===old&&row.category==='package'));
+ assert(!result.items.some(row=>row.imageData===broken));
+ assert.deepEqual(calls,['/api/lab/album-cover-presets','/api/lab/album-settings']);
+ assert.equal(JSON.stringify(settings),before);
+ c.Me=async path=>{if(path.endsWith('presets'))throw Error('offline');return {settings}};
+ const partial=await c.PB2237LoadSamples(async()=>true);
+ assert.equal(partial.partial,true);
+ assert.equal(partial.items.length,4);
+});
+test('R2237 binding header and selected tariff state stay explicitly readable',()=>{
+ const css=fs.readFileSync('dist/web/photobridge-r2231-cover-controls.css','utf8');
+ assert(css.includes('button[aria-pressed="false"]:not(:disabled):hover'));
+ assert(css.includes('button[aria-pressed="true"]:focus'));
+ assert(css.includes('color: #fff !important;'));
+ assert(css.includes('.pb1810AlbumModalLayer .pb1810AlbumModalHead'));
+ assert(css.includes('position: relative !important;'));
+});

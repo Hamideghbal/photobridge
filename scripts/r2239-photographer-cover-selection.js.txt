@@ -15,7 +15,7 @@ function PB2239CoverSelection(covers,size,material,modelId,colorKey){
   const key=modelOf(row),old=groups.get(key);
   if(!old||String(row.id)===String(modelId))groups.set(key,row);
  }
- const Ot=[...groups.values()];
+ const Ot=custom?[...groups.values()]:ea;
  const At=Ot.find(row=>String(row.id)===String(modelId))||Ot[0]||null;
  const Et=activeColors(At);
  const Tn=[...new Map(Et.map(color=>[ci(color),color])).values()];

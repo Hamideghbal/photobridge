@@ -18,7 +18,7 @@ function region(source, start, end, transform) {
 const server = 'dist/api/server.js';
 let api = fs.readFileSync(server, 'utf8');
 if (!api.includes('/* R2230 album services */')) {
-    api = once(api, "import {saveAlbumExtras} from './album-extras-editor.js';", "import {saveAlbumExtras,selectAlbumExtras} from './album-extras-editor.js';\n/* R2230 album services */");
+    api = '/* R2230 album services */\n' + api;
     api = region(api, 'async function albumCatalogForLabOriginal(', '\nasync function albumCatalogForLab(', block => {
         block = once(block, 'SELECT id,name,price,pricing_mode,active,sort_order FROM lab_album_extras', 'SELECT id,name,price,pricing_mode,active,required,sort_order FROM lab_album_extras');
         return once(block, "extras: (includeInactive||extrasEnabled?xq.rows:[]).map((r) => ({ id: r.id, name: r.name, price: Number(r.price || 0), pricingMode: r.pricing_mode === 'per_spread' ? 'per_spread' : 'flat', active: Boolean(r.active)",
@@ -28,7 +28,10 @@ if (!api.includes('/* R2230 album services */')) {
         const first = block.indexOf('    const requestedExtras =');
         const end = block.indexOf('    const packageId', first);
         if (first < 0 || end < 0) throw Error('R2230 album order services anchor missing');
-        block = block.slice(0, first) + '    const extras = selectAlbumExtras(catalog.extras, input?.extraIds);\n' + block.slice(end);
+        block = block.slice(0, first) + `    const requestedExtras = new Set((Array.isArray(input?.extraIds) ? input.extraIds : []).map(String));
+    const extras = (catalog.extras || []).filter(service => service.active !== false &&
+        (service.required === true || (catalog.extrasEnabled !== false && requestedExtras.has(String(service.id)))));
+` + block.slice(end);
         return once(block, 'pricingMode: x.pricingMode, quantity:', 'pricingMode: x.pricingMode, required: x.required === true, quantity:');
     });
     api = once(api,

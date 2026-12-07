@@ -29,11 +29,6 @@ const publicRow = row => ({
     active: row.active, required: row.required === true, sortOrder: row.sort_order
 });
 
-export function selectAlbumExtras(services, selectedIds) {
-    const requested = new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String));
-    return services.filter(service => service.active !== false && (service.required === true || requested.has(String(service.id))));
-}
-
 export async function saveAlbumExtras({ pool, labId, extras, onChanged }) {
     const rows = validateAlbumExtras(extras);
     const client = await pool.connect();

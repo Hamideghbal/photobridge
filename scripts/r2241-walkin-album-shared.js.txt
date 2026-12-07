@@ -1,0 +1,34 @@
+// R2241: public album uses the existing audience-projected catalogue; paper rates
+// are replaced with direct-customer print rates, not photographer prices.
+const PB2241Papers=['luster','silk','metallic'];
+const PB2241Names={luster:'لاستر',silk:'سیلک',metallic:'متالیک'};
+function PB2241PublicAlbumCatalog(catalog,printPrices){
+ const prices=new Map((printPrices||[]).map(row=>[String(row.id??row.size_id),row]));
+ const tc=catalog.printTariffCatalog||{};
+ const combined=tc.albumPricingMode==='combined';
+ const types=(tc.types||[]).filter(row=>row.kind==='binding'&&row.active!==false&&(!combined||row.id==='album_binding_price'));
+ const sizes=(catalog.sizes||[]).filter(row=>row.active!==false&&row.printSizeId&&prices.has(String(row.printSizeId))).map(row=>{
+  const price=prices.get(String(row.printSizeId));
+  return {...row,...Object.fromEntries(PB2241Papers.map(p=>[p,price[p]==null?null:Number(price[p])]))};
+ }).filter(row=>PB2241Papers.some(p=>combined?Number(tc.albumCombinedRates?.[String(row.printSizeId)]?.[p])>0:row[p]!=null&&Number(row[p])>=0));
+ const ids=new Set(sizes.map(row=>String(row.id)));
+ const validPrice=v=>v!=null&&v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>0;
+ const covers=(catalog.covers||[]).filter(row=>row.active!==false&&(!row.sizeId||ids.has(String(row.sizeId)))).map(row=>({...row,colors:(row.colors||[]).filter(c=>c.active!==false&&validPrice(c.price))})).filter(row=>row.colors.length||(!(catalog.covers||[]).find(c=>c.id===row.id)?.colors?.length&&validPrice(row.price)));
+ return {...catalog,sizes,covers,packages:(catalog.packages||[]).filter(p=>p.active!==false&&ids.has(String(p.sizeId))),
+ printTariffCatalog:{albumPricingMode:combined?'combined':'separate',types,rates:Object.fromEntries(sizes.map(row=>[String(row.printSizeId),Object.fromEntries(types.filter(t=>t.id!=='album_binding_price').map(t=>[t.id,tc.rates?.[String(row.printSizeId)]?.[t.id]??null]))])),albumCombinedRates:combined?Object.fromEntries(sizes.map(row=>[String(row.printSizeId),tc.albumCombinedRates?.[String(row.printSizeId)]||{}])):{}}
+ };
+}
+function PB2241BindingRate(album,size,type,paper){
+ const tc=album?.printTariffCatalog||{};
+ const raw=tc.albumPricingMode==='combined'?tc.albumCombinedRates?.[String(size?.printSizeId)]?.[paper]:type==='album_binding_price'?size?.bindingPrice:tc.rates?.[String(size?.printSizeId)]?.[type];
+ return raw!=null&&raw!==''&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
+}
+function PB2241AlbumQuote(album,size,type,paper,count,cover,color,pkg,extras){
+ if(!size||!PB2241Papers.includes(paper)||!Number.isInteger(count)||count<1)return null;
+ const binding=PB2241BindingRate(album,size,type,paper),combined=album.printTariffCatalog?.albumPricingMode==='combined';
+ const print=combined?0:size[paper];
+ if(binding==null||print==null||!Number.isFinite(Number(print))||Number(print)<0)return null;
+ const raw=color?.price??cover?.price;
+ if(!cover||raw==null||raw===''||!Number.isFinite(Number(raw))||Number(raw)<=0)return null;
+ return (Number(print)+binding)*count+Number(raw)+Number(pkg?.price||0)+(extras||[]).reduce((sum,row)=>sum+Number(row.price||0)*(row.pricingMode==='per_spread'?count:1),0);
+}

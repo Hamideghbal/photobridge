@@ -173,3 +173,59 @@
   position: static;
   background: transparent;
 }
+
+/* R2237: isolate the album tariff controls from global Lab button/header themes. */
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="false"] {
+  background: #f0f5ff !important;
+  color: #234688 !important;
+  border-color: #b7c8e5 !important;
+}
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="false"]:not(:disabled):hover,
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="false"]:not(:disabled):active {
+  background: #dce8ff !important;
+  color: #183568 !important;
+  border-color: #9ab2dd !important;
+}
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="true"],
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="true"]:hover,
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="true"]:active,
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed="true"]:focus {
+  background: #234bc5 !important;
+  color: #fff !important;
+  border-color: #234bc5 !important;
+}
+html body #root .pb2229CoverEditor .pb2229CoverTools > button[aria-pressed]:focus-visible {
+  outline: 2px solid #153b91 !important;
+  outline-offset: 3px !important;
+}
+html body #root .pb1810AlbumModalLayer {
+  z-index: 2147483000 !important;
+  padding: 12px !important;
+}
+html body #root .pb1810AlbumModalLayer .pb1810AlbumModal {
+  min-height: 0 !important;
+  max-height: calc(100vh - 24px) !important;
+  max-height: min(900px, calc(100dvh - 24px)) !important;
+}
+html body #root .pb1810AlbumModalLayer .pb1810AlbumModalHead {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  background: #fff !important;
+  color: #172236 !important;
+  z-index: 3 !important;
+}
+html body #root .pb1810AlbumModalHead h2 {
+  color: #172236 !important;
+  white-space: normal !important;
+  line-height: 1.5 !important;
+}
+html body #root .pb1810AlbumModalLayer .pb1810AlbumModalScroll {
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+}

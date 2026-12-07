@@ -1,0 +1,72 @@
+function PB2241WalkinChoice({brand,onChoose,albumEnabled}){
+ return e.jsx("main",{className:"walkinPublicPage",dir:"rtl",children:e.jsxs("section",{className:"card walkinPublicCard",children:[
+ e.jsx(PB2184WalkinHeader,{brand,title:"ثبت سفارش مشتری آزاد",description:"نوع سفارش را انتخاب کنید"}),
+ e.jsxs("div",{className:"pb2241ChoiceGrid",children:[
+ e.jsxs("button",{type:"button",className:"pb2241Service",onClick:()=>onChoose("print"),children:[e.jsx("span",{className:"pb2241ServiceIcon","aria-hidden":true,children:"▧"}),e.jsx("strong",{children:"چاپ عکس"}),e.jsx("small",{children:"انتخاب عکس، سایز، کاغذ، قاب و شاسی"}),e.jsx("b",{children:"شروع سفارش چاپ عکس"})]}),
+ e.jsxs("button",{type:"button",className:"pb2241Service",disabled:!albumEnabled,onClick:()=>onChoose("album"),children:[e.jsx("span",{className:"pb2241ServiceIcon","aria-hidden":true,children:"▤"}),e.jsx("strong",{children:"چاپ آلبوم"}),e.jsx("small",{children:albumEnabled?"انتخاب سایز، نوع صحافی، جلد و ارسال لت‌ها":"پذیرش آلبوم فعلاً فعال نیست"}),e.jsx("b",{children:albumEnabled?"شروع سفارش چاپ آلبوم":"غیرفعال"})]})
+ ]})
+ ]})});
+}
+function PB2241WalkinAlbum({slug,info,brand,onBack}){
+ const [album,setAlbum]=x.useState(null),[loadError,setLoadError]=x.useState(""),[customer,setCustomer]=x.useState({name:"",mobile:""}),[sizeId,setSize]=x.useState(""),[bindingId,setBinding]=x.useState(""),[paper,setPaper]=x.useState(""),[material,setMaterial]=x.useState(""),[coverId,setCover]=x.useState(""),[colorKey,setColor]=x.useState(""),[packageId,setPackage]=x.useState(""),[extras,setExtras]=x.useState([]),[coverText,setCoverText]=x.useState(""),[notes,setNotes]=x.useState(""),[coverRequest,setCoverRequest]=x.useState(""),[files,setFiles]=x.useState([]),[busy,setBusy]=x.useState(false),[error,setError]=x.useState(""),[done,setDone]=x.useState(null),[zoom,setZoom]=x.useState(false);
+ const picker=x.useRef(null),draft=x.useRef(null),running=x.useRef(false),urls=x.useRef(new Set());
+ const load=()=>{setLoadError("");Me("/api/public/walkin/"+encodeURIComponent(slug)+"?album=1").then(result=>{if(!result.album?.enabled)throw Error("album_unavailable");setAlbum(result.album)}).catch(()=>setLoadError("تعرفه آلبوم در دسترس نیست؛ دوباره تلاش کنید."))};
+ x.useEffect(()=>{load();return()=>{for(const url of urls.current)URL.revokeObjectURL(url)}},[slug]);
+ const size=album?.sizes?.find(row=>String(row.id)===sizeId)||null,tc=album?.printTariffCatalog||{},combined=tc.albumPricingMode==="combined";
+ const bindings=(tc.types||[]).filter(row=>size&&PB2241Papers.some(p=>PB2241BindingRate(album,size,row.id,p)!=null&&(combined||size[p]!=null)));
+ const binding=bindings.find(row=>String(row.id)===bindingId)||bindings[0];
+ const papers=PB2241Papers.filter(p=>size&&binding&&PB2241BindingRate(album,size,binding.id,p)!=null&&(combined||size[p]!=null));
+ const selectedPaper=papers.includes(paper)?paper:papers[0]||"";
+ const selection=PB2239CoverSelection(album?.covers||[],sizeId,material,coverId,colorKey);
+ const cover=selection.At,color=selection.dn,photos=PB2240CoverPhotos(album,cover,color,color?.imageData||cover?.imageData);
+ const packages=(album?.packages||[]).filter(row=>String(row.sizeId)===sizeId),pkg=packages.find(row=>String(row.id)===packageId);
+ const selectedExtras=(album?.extras||[]).filter(row=>row.required===true||extras.includes(String(row.id)));
+ const quote=PB2241AlbumQuote(album,size,binding?.id,selectedPaper,files.length,cover,color,pkg,selectedExtras);
+ const customCover=album?.coverCatalogEnabled===false;
+ const countOK=!!size&&files.length>=Number(size.minSpreads||1)&&files.length<=Number(size.maxSpreads||500);
+ const ready=!!album?.enabled&&!!size&&!!binding&&!!selectedPaper&&countOK&&(customCover?!!coverRequest.trim():!!cover&&(!cover.colors?.length||!!color))&&!busy;
+ const money=value=>info.showPrices&&value!=null?" · "+V(value)+" تومان":"";
+ const field=(label,child)=>e.jsxs("label",{className:"pb2241Field",children:[e.jsx("span",{children:label}),child]});
+ const select=(value,options,onChange,disabled=false)=>e.jsx("select",{value,onChange:ev=>onChange(ev.target.value),disabled:busy||disabled,children:options.map(row=>e.jsx("option",{value:row[0],children:row[1]},row[0]))});
+ const add=async list=>{if(running.current)return;running.current=true;setBusy(true);setError("");try{const accepted=Array.from(list).filter(file=>Vc(file));const max=Math.min(500,Number(size?.maxSpreads||500));if(files.length+accepted.length>max)throw Error("تعداد لت‌ها بیش از ظرفیت این سایز است.");const next=[];for(const file of accepted){const meta=await Hc(file);if(!(meta.width>0&&meta.height>0))throw Error("ابعاد فایل "+file.name+" قابل تشخیص نیست.");const url=URL.createObjectURL(file);urls.current.add(url);if(meta.thumbUrl)URL.revokeObjectURL(meta.thumbUrl);next.push({id:"album-"+Math.random().toString(36).slice(2),file,url,width:meta.width,height:meta.height,dpi:meta.dpi||null})}setFiles(old=>[...old,...next])}catch(err){setError(err.message||"آماده‌سازی فایل‌ها انجام نشد.")}finally{running.current=false;setBusy(false);if(picker.current)picker.current.value=""}};
+ const remove=id=>setFiles(old=>old.filter(row=>{if(row.id!==id)return true;URL.revokeObjectURL(row.url);urls.current.delete(row.url);return false}));
+ const submit=async()=>{if(!ready||running.current)return;const mobile=Sa(customer.mobile);if(!/^09\d{9}$/.test(mobile)){setError("شماره موبایل معتبر وارد کنید.");return}running.current=true;setBusy(true);setError("");
+  const input={sizeId,spreads:files.length,paperType:selectedPaper,bindingTypeId:binding.id,coverId:cover?.id||"",colorId:color?.id||"",customCover,coverRequest,coverText,packageId:pkg?.id||"",extraIds:selectedExtras.map(row=>row.id),generalNotes:notes,printOrderMode:"backprint"};
+  try{
+   // Reuse a draft only for the identical selection and file list; continue incomplete uploads.
+   const fingerprint=JSON.stringify([input,mobile,customer.name,files.map(row=>row.id)]);
+   if(!draft.current||draft.current.fingerprint!==fingerprint){const result=await Me("/api/public/walkin/"+encodeURIComponent(slug)+"/orders",{method:"POST",body:JSON.stringify({name:customer.name,mobile,mode:"album",albumData:input})});draft.current={fingerprint,order:result.order,token:result.uploadToken,uploads:new Map()}}
+   const d=draft.current;
+   for(const row of files){let entry=d.uploads.get(row.id);if(entry?.complete)continue;
+    if(!entry){entry=await Me("/api/public/walkin/orders/"+d.order.id+"/uploads/presign",{method:"POST",body:JSON.stringify({uploadToken:d.token,name:row.file.name,relativePath:row.file.name,bytes:row.file.size,contentType:row.file.type,width:row.width,height:row.height,dpi:row.dpi,printSizeId:size.printSizeId,printType:selectedPaper})});d.uploads.set(row.id,entry)}
+    if(!entry.uploaded){await rs(entry.uploadUrl,row.file,progress=>setFiles(old=>old.map(f=>f.id===row.id?{...f,progress}:f)));entry.uploaded=true}
+    await Me("/api/public/walkin/uploads/complete",{method:"POST",body:JSON.stringify({fileId:entry.fileId,uploadToken:d.token})});entry.complete=true;setFiles(old=>old.map(f=>f.id===row.id?{...f,progress:100}:f));
+   }
+   const result=await Me("/api/public/walkin/orders/"+d.order.id+"/submit",{method:"POST",body:JSON.stringify({uploadToken:d.token})});setDone(result.order);
+  }catch(err){setError(err?.data?.display||"ارسال آلبوم کامل نشد. دوباره تلاش کنید؛ فایل‌های تکمیل‌شده دوباره ارسال نمی‌شوند.")}finally{running.current=false;setBusy(false)}
+ };
+ const shell=children=>e.jsx("main",{className:"walkinPublicPage",dir:"rtl",children:e.jsxs("section",{className:"card walkinPublicCard pb2241Album",children:[e.jsx(PB2184WalkinHeader,{brand,title:"چاپ آلبوم · مشتری آزاد"}),children]})});
+ if(done)return shell(e.jsxs("div",{role:"status",children:[e.jsx("h2",{children:"سفارش آلبوم ثبت شد"}),e.jsx("p",{children:"شماره سفارش: "+V(done.number)}),e.jsx("p",{children:"برای پیگیری، شماره سفارش را به لابراتوار اعلام کنید."})]}));
+ if(loadError)return shell(e.jsxs("div",{children:[e.jsx("p",{role:"alert",children:loadError}),e.jsx("button",{type:"button",onClick:load,children:"تلاش دوباره"}),e.jsx("button",{type:"button",onClick:onBack,children:"بازگشت"})]}));
+ if(!album)return shell("در حال دریافت تعرفه آلبوم…");
+ return shell(e.jsxs(e.Fragment,{children:[
+ e.jsx("button",{type:"button",className:"secondary pb2241Back",disabled:busy,onClick:()=>{if(!files.length||confirm("به انتخاب نوع سفارش برگردیم؟ فایل‌های انتخاب‌شده پاک می‌شوند."))onBack()},children:"بازگشت به انتخاب نوع سفارش"}),
+ e.jsxs("div",{className:"walkinContactGrid",children:[field("نام (اختیاری)",e.jsx("input",{value:customer.name,disabled:busy,onChange:ev=>setCustomer({...customer,name:ev.target.value}),autoComplete:"name"})),field("موبایل برای پیگیری",e.jsx("input",{value:customer.mobile,disabled:busy,onChange:ev=>setCustomer({...customer,mobile:ev.target.value}),type:"tel",dir:"ltr",autoComplete:"tel",placeholder:"09xxxxxxxxx"}))]}),
+ e.jsx("h3",{children:"مشخصات آلبوم"}),
+ e.jsxs("div",{className:"pb2241Fields",children:[field("سایز آلبوم",select(sizeId,[["","انتخاب سایز"],...album.sizes.map(row=>[String(row.id),row.label])],value=>{setSize(value);setBinding("");setPaper("");setMaterial("");setCover("");setColor("");setPackage("")})),field("نوع صحافی",select(binding?.id||"",bindings.length?bindings.map(row=>[row.id,row.name]):[["","انتخاب سایز"]],setBinding,!size||combined)),field("نوع کاغذ",select(selectedPaper,papers.length?papers.map(p=>[p,PB2241Names[p]+money(combined?PB2241BindingRate(album,size,binding?.id,p):size[p])]):[["","تعرفه موجود نیست"]],setPaper,!size))]}),
+ customCover?field("توضیحات جلد سفارشی",e.jsx("textarea",{value:coverRequest,disabled:busy,onChange:ev=>setCoverRequest(ev.target.value),maxLength:1200})):e.jsxs(e.Fragment,{children:[e.jsx("h3",{children:"جلد آلبوم"}),e.jsxs("div",{className:"pb2241Fields",children:[field("جنس جلد",select(selection.Nn||"",selection.on.length?selection.on.map(v=>[String(v),String(v)]):[["","جلد قیمت‌گذاری‌شده موجود نیست"]],v=>{setMaterial(v);setCover("");setColor("")},!size)),field("مدل جلد",select(cover?.id||"",selection.Ot.length?selection.Ot.map(row=>[String(row.id),row.modelName||row.name]):[["","مدلی موجود نیست"]],v=>{setCover(v);setColor("")},!size)),field("رنگ جلد",select(selection.Je||"",selection.Tn.length?selection.Tn.map(row=>[ci(row),row.name||row.colorValue]):[["","بدون انتخاب رنگ"]],setColor,!selection.Tn.length))]}),
+ photos.length>0&&e.jsxs("button",{type:"button",className:"pb2241CoverPreview",onClick:()=>setZoom(true),children:[e.jsx("img",{src:photos[0],alt:"جلد انتخاب‌شده",decoding:"async"}),e.jsx("span",{children:"مشاهده "+V(photos.length)+" عکس جلد"})]}),
+ zoom&&e.jsx(PB2240CoverGallery,{photos,title:"گالری جلد آلبوم",onClose:()=>setZoom(false)})]}),
+ e.jsxs("div",{className:"pb2241Fields",children:[field("کیف / باکس (اختیاری)",select(pkg?.id||"",[["","بدون کیف / باکس"],...packages.map(row=>[String(row.id),[row.modelName,row.colorName].filter(Boolean).join(" · ")+money(row.price)])],setPackage,!size)),field("نوشته روی جلد (اختیاری)",e.jsx("input",{value:coverText,disabled:busy,onChange:ev=>setCoverText(ev.target.value),maxLength:160}))]}),
+ (album.extras||[]).length>0&&e.jsxs("div",{className:"pb2241Extras",children:[e.jsx("h3",{children:"خدمات تکمیلی"}),...(album.extras||[]).map(row=>e.jsxs("label",{children:[e.jsx("input",{type:"checkbox",checked:row.required===true||extras.includes(String(row.id)),disabled:busy||row.required===true,onChange:ev=>setExtras(old=>ev.target.checked?[...old,String(row.id)]:old.filter(id=>id!==String(row.id)))}),row.name+money(row.price)+(row.required===true?" (الزامی)":"")]},row.id))]}),
+ field("توضیحات سفارش (اختیاری)",e.jsx("textarea",{value:notes,disabled:busy,onChange:ev=>setNotes(ev.target.value),maxLength:2500})),
+ e.jsx("h3",{children:"فایل لت‌های آلبوم"}),
+ e.jsx("p",{children:"فایل‌های آماده چاپ آلبوم را به ترتیب انتخاب کنید. هر فایل یک لت محسوب می‌شود."}),
+ e.jsx("button",{type:"button",className:"primary walkinPickButton",disabled:busy||!size,onClick:()=>picker.current?.click(),children:"＋ افزودن لت آلبوم"}),
+ e.jsx("input",{ref:picker,hidden:true,type:"file",multiple:true,accept:"image/*,.psd,.tif,.tiff",onChange:ev=>add(ev.target.files)}),
+ e.jsx("div",{className:"pb2241FileList",children:files.map((row,i)=>e.jsxs("article",{children:[e.jsx("img",{src:row.url,alt:"لت "+(i+1),loading:"lazy"}),e.jsxs("div",{children:[e.jsx("b",{children:V(i+1)+" · "+row.file.name}),e.jsx("small",{children:row.width+" × "+row.height+" px"}),row.progress!=null&&e.jsx("progress",{max:100,value:row.progress})]}),e.jsx("button",{type:"button",disabled:busy,onClick:()=>remove(row.id),"aria-label":"حذف لت "+(i+1),children:"×"})]},row.id))}),
+ size&&!countOK&&e.jsx("small",{children:"تعداد لت مجاز: "+V(size.minSpreads||1)+" تا "+V(size.maxSpreads||500)}),
+ error&&e.jsx("p",{role:"alert",className:"alert error",children:error}),
+ e.jsxs("div",{className:"walkinSubmitBar",children:[e.jsxs("div",{children:[e.jsx("small",{children:V(files.length)+" لت"}),info.showPrices&&e.jsx("b",{children:quote==null?"مبلغ پس از تکمیل انتخاب‌ها مشخص می‌شود":"مبلغ تقریبی: "+V(quote)+" تومان"}),customCover&&e.jsx("small",{children:"هزینه جلد سفارشی پس از بررسی لابراتوار اعلام می‌شود."})]}),e.jsx("button",{type:"button",className:"primary",disabled:!ready,onClick:submit,children:busy?"در حال آماده‌سازی / ارسال…":"ثبت و ارسال آلبوم"})]})
+ ]}));
+}

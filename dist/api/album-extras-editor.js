@@ -1,11 +1,75 @@
-export function validateAlbumExtras(input){
- const fail=()=>{throw Object.assign(Error('album_extra_invalid'),{status:400,display:'نام خدمت، مبلغ معتبر و روش محاسبه را کامل کنید.'})};
- if(!Array.isArray(input)||input.length>60)fail();const names=new Set(),ids=new Set();
- return input.map(row=>{if(!row||typeof row!=='object')fail();const name=String(row.name||'').trim(),raw=String(row.price??'').trim(),price=Number(raw),id=String(row.id||'');if(!name||name.length>90||!raw||!Number.isSafeInteger(price)||price<0||price>9000000000||!['flat','per_spread'].includes(row.pricingMode)||names.has(name.toLocaleLowerCase('fa-IR'))||(id&&ids.has(id)))fail();names.add(name.toLocaleLowerCase('fa-IR'));if(id)ids.add(id);return {id,name,price,pricingMode:row.pricingMode,active:row.active!==false};});
+function invalidExtra() {
+    return Object.assign(Error('album_extra_invalid'), { status: 400, display: 'نام خدمت، مبلغ معتبر و روش محاسبه را کامل کنید.' });
 }
-export async function saveAlbumExtras({pool,labId,extras,onChanged}){
- const rows=validateAlbumExtras(extras),c=await pool.connect();let released=false;try{await c.query('BEGIN');await c.query('SELECT id FROM labs WHERE id=$1 FOR UPDATE',[labId]);const old=(await c.query('SELECT id,name,price,pricing_mode,active,sort_order FROM lab_album_extras WHERE lab_id=$1 FOR UPDATE',[labId])).rows,owned=new Set(old.map(r=>String(r.id))),keep=[];
- for(let i=0;i<rows.length;i++){const row=rows[i];let q;if(owned.has(row.id)){q=await c.query('UPDATE lab_album_extras SET name=$3,price=$4,pricing_mode=$5,active=$6,sort_order=$7 WHERE id=$1 AND lab_id=$2 RETURNING id',[row.id,labId,row.name,row.price,row.pricingMode,row.active,i]);}else{if(/^[0-9a-f-]{36}$/i.test(row.id))throw Object.assign(Error('album_extra_not_found'),{status:409});q=await c.query('INSERT INTO lab_album_extras(lab_id,name,price,pricing_mode,active,sort_order) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[labId,row.name,row.price,row.pricingMode,row.active,i]);}keep.push(String(q.rows[0].id));}
- await c.query('DELETE FROM lab_album_extras WHERE lab_id=$1 AND NOT(id=ANY($2::uuid[]))',[labId,keep]);const result=(await c.query('SELECT id,name,price,pricing_mode,active,sort_order FROM lab_album_extras WHERE lab_id=$1 ORDER BY sort_order',[labId])).rows.map(r=>({id:String(r.id),name:r.name,price:Number(r.price),pricingMode:r.pricing_mode,active:r.active,sortOrder:r.sort_order}));await c.query('COMMIT');c.release();released=true;if(onChanged)try{await onChanged(old.map(r=>({id:String(r.id),name:r.name,price:Number(r.price),pricingMode:r.pricing_mode,active:r.active})),result)}catch{console.warn('[album-extras] tariff notification failed after save')}return result;
- }catch(e){await c.query('ROLLBACK');throw e}finally{if(!released)c.release()}
+
+export function validateAlbumExtras(input) {
+    if (!Array.isArray(input) || input.length > 60) throw invalidExtra();
+    const names = new Set();
+    const ids = new Set();
+    return input.map(row => {
+        if (!row || typeof row !== 'object') throw invalidExtra();
+        const name = String(row.name || '').trim();
+        const raw = String(row.price ?? '').trim();
+        const price = Number(raw);
+        const id = String(row.id || '');
+        const key = name.toLocaleLowerCase('fa-IR');
+        if (!name || name.length > 90 || !raw || !Number.isSafeInteger(price) || price < 0 ||
+            price > 9_000_000_000 || !['flat', 'per_spread'].includes(row.pricingMode) ||
+            (row.required !== undefined && typeof row.required !== 'boolean') ||
+            names.has(key) || (id && ids.has(id))) throw invalidExtra();
+        names.add(key);
+        if (id) ids.add(id);
+        return { id, name, price, pricingMode: row.pricingMode, active: row.active !== false, required: row.required };
+    });
+}
+
+const selection = 'SELECT id,name,price,pricing_mode,active,required,sort_order FROM lab_album_extras WHERE lab_id=$1';
+const publicRow = row => ({
+    id: String(row.id), name: row.name, price: Number(row.price), pricingMode: row.pricing_mode,
+    active: row.active, required: row.required === true, sortOrder: row.sort_order
+});
+
+export async function saveAlbumExtras({ pool, labId, extras, onChanged }) {
+    const rows = validateAlbumExtras(extras);
+    const client = await pool.connect();
+    let before, after;
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT id FROM labs WHERE id=$1 FOR UPDATE', [labId]);
+        before = (await client.query(selection + ' FOR UPDATE', [labId])).rows.map(publicRow);
+        const existing = new Map(before.map(row => [row.id, row]));
+        const keep = [];
+        for (const [index, row] of rows.entries()) {
+            const prior = existing.get(row.id);
+            const required = row.required ?? prior?.required ?? false;
+            const pricingMode = required ? 'flat' : row.pricingMode;
+            const fields = [labId, row.name, row.price, pricingMode, row.active, required, index];
+            let saved;
+            if (prior) {
+                saved = await client.query(`UPDATE lab_album_extras SET name=$2,price=$3,pricing_mode=$4,active=$5,required=$6,sort_order=$7
+                    WHERE lab_id=$1 AND id=$8 RETURNING id`, [...fields, row.id]);
+            } else {
+                if (/^[0-9a-f-]{36}$/i.test(row.id)) throw Object.assign(Error('album_extra_not_found'), { status: 409 });
+                saved = await client.query(`INSERT INTO lab_album_extras(lab_id,name,price,pricing_mode,active,required,sort_order)
+                    VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, fields);
+            }
+            keep.push(String(saved.rows[0].id));
+        }
+        await client.query('DELETE FROM lab_album_extras WHERE lab_id=$1 AND NOT(id=ANY($2::uuid[]))', [labId, keep]);
+        after = (await client.query(selection + ' ORDER BY sort_order', [labId])).rows.map(publicRow);
+        await client.query('COMMIT');
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+    if (onChanged) {
+        try {
+            await onChanged(before, after);
+        } catch {
+            console.warn('[album-extras] tariff notification failed after save');
+        }
+    }
+    return after;
 }

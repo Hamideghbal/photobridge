@@ -29,7 +29,9 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  const file=root+'/'+asset;
  let src=read(file);
  src=region(src,'function Kv(','function ',kv=>{
-  kv=once(kv,colorTail,'children:"برای این جنس و سایز رنگ قیمت‌گذاری‌شده‌ای وجود ندارد."})]}),'+modelField+']}),',root+' model dropdown beside material and color');
+  if(!kv.includes(colorTail))throw Error('[R2238] '+root+' color field end missing');
+  const colorStart='e.jsxs("div",{className:"albumCoverOrderColor",children:[';
+  kv=once(kv,colorStart,modelField+','+colorStart,root+' model dropdown before color choices');
   const start=kv.indexOf(galleryOpen);
   const end=start<0?-1:kv.indexOf(galleryClose,start);
   if(start<0||end<=start||end-start>6000)throw Error('[R1819] '+root+' duplicate gallery boundaries');

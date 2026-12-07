@@ -1,1 +1,1 @@
-2026-12-07-r2235-album-cover-save-scope
+2026-12-07-r2236-album-cover-save-retry

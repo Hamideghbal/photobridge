@@ -151,18 +151,33 @@ function PB2229PriceText(value) {
 
 function PB2230CoverMenu({ label, current, options, busy, value, setValue, add, remove, select, placeholder, addLabel }) {
     const menu = x.useRef(null);
+    const popup = x.useRef(null);
+    const place = () => {
+        if (!menu.current?.open || !popup.current) return;
+        const bounds = menu.current.getBoundingClientRect();
+        const below = Math.max(0, window.innerHeight - bounds.bottom - 14);
+        const above = Math.max(0, bounds.top - 14);
+        const up = popup.current.scrollHeight > below && above > below;
+        popup.current.dataset.placement = up ? 'above' : 'below';
+        popup.current.style.maxHeight = (up ? above : below) + 'px';
+    };
     x.useEffect(() => {
         const close = event => {
             if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false;
         };
         document.addEventListener('pointerdown', close);
         document.addEventListener('focusin', close);
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
         return () => {
             document.removeEventListener('pointerdown', close);
             document.removeEventListener('focusin', close);
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
         };
     }, []);
-    return e.jsxs('details', { ref: menu, className: 'pb1381ModelMenu pb2230CoverMenu',
+    x.useEffect(place, [options.length]);
+    return e.jsxs('details', { ref: menu, onToggle: place, className: 'pb1381ModelMenu pb2230CoverMenu',
         onKeyDown: event => { if (event.key === 'Escape' && menu.current?.open) {
             menu.current.open = false;
             menu.current.querySelector('summary')?.focus();
@@ -172,7 +187,7 @@ function PB2230CoverMenu({ label, current, options, busy, value, setValue, add, 
                 e.jsxs('span', { children: [e.jsx('small', { children: label }), e.jsx('strong', { children: current })] }),
                 e.jsx('span', { 'aria-hidden': true, children: '⌄' })
             ] }),
-            e.jsxs('div', { className: 'pb1381ModelMenuBody', children: [
+            e.jsxs('div', { ref: popup, className: 'pb1381ModelMenuBody', children: [
                 ...options.map(option => e.jsxs('div', { className: 'pb1381ModelMenuItem', children: [
                     e.jsx('button', { type: 'button', disabled: busy, 'aria-pressed': option.active, onClick: () => {
                         select(option);
@@ -352,7 +367,9 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
                 e.jsx('thead', { children: e.jsxs('tr', { children: [
                     e.jsx('th', { children: 'سایز صحافی' }),
                     ...(uniform ? [e.jsx('th', { children: 'همهٔ رنگ‌ها' }, 'uniform')]
-                        : colors.map(color => e.jsx('th', { children: PB2229Hex(color.colorValue) }, color.id || color.colorValue)))
+                        : colors.map(color => e.jsx('th', { scope: 'col', children: e.jsxs('span', { className: 'pb2231CoverColorHeading', dir: 'ltr',
+                            children: [e.jsx('span', { className: 'pb2231CoverSwatch', style: { backgroundColor: PB2229Hex(color.colorValue) }, 'aria-hidden': true }),
+                                e.jsx('span', { children: PB2229Hex(color.colorValue) })] }) }, color.id || color.colorValue)))
                 ] }) }),
                 e.jsx('tbody', { children: activeSizes.map(size => {
                     const targets = priceColors.map(color => PB2229Hex(color.colorValue));

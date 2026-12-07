@@ -54,7 +54,14 @@ if (!api.includes('/* R2232 package tariffs */')) {
  }
  const preferences=await pool.query('SELECT ui_preferences FROM labs WHERE id=$1',[labId]);`);
     api = region(api, "req.method === 'PUT' && url.pathname === '/api/lab/album-settings')", "await audit(a.userId, labId, 'album.settings_update'", block => {
-        block = once(block, '            // Package catalogue editing', `            const packageTariffsEnabled = Array.isArray(rawPackageCatalog?.groups);
+        block = once(block, '            const packageModels = Array.isArray', `            const preservePackages = b.preservePackages === true;
+            const packageModels = preservePackages ? [] : Array.isArray`);
+        block = once(block, "albumPackageCatalogEnabled:b.packageCatalogEnabled??albumBase.packageCatalogEnabled??true",
+            "albumPackageCatalogEnabled:preservePackages?(locked.rows[0]?.ui_preferences?.albumPackageCatalogEnabled??true):b.packageCatalogEnabled??albumBase.packageCatalogEnabled??true");
+        block = once(block, "albumColorImages:b.colorImages??albumBase.colorImages??{},albumImageGalleries:b.imageGalleries??albumBase.imageGalleries??{}", `albumColorImages:preservePackages?{...(b.colorImages??albumBase.colorImages),package:locked.rows[0]?.ui_preferences?.albumColorImages?.package||{}}:b.colorImages??albumBase.colorImages??{},albumImageGalleries:preservePackages?{...(b.imageGalleries??albumBase.imageGalleries),package:locked.rows[0]?.ui_preferences?.albumImageGalleries?.package||{}}:b.imageGalleries??albumBase.imageGalleries??{}`);
+        block = once(block, '                await c.query(`DELETE FROM lab_album_packages WHERE lab_id=$1`, [labId]);', '                if (!preservePackages) await c.query(`DELETE FROM lab_album_packages WHERE lab_id=$1`, [labId]);');
+        block = once(block, '                await c.query(`DELETE FROM lab_album_package_models WHERE lab_id=$1`, [labId]);', '                if (!preservePackages) await c.query(`DELETE FROM lab_album_package_models WHERE lab_id=$1`, [labId]);');
+        block = once(block, '            // Package catalogue editing', `            const packageTariffsEnabled = !preservePackages && Array.isArray(rawPackageCatalog?.groups);
             const packageRateRows = new Map();
             let packageGroups;
             if (packageTariffsEnabled) {
@@ -69,7 +76,7 @@ if (!api.includes('/* R2232 package tariffs */')) {
                     }
                     for (const [label, value] of Object.entries(rawPrices)) {`);
         block = once(block, '                const revision = Number(locked.rows[0]?.ui_preferences?.albumCoverGroupsRevision || 0);', `                const revision = Number(locked.rows[0]?.ui_preferences?.albumCoverGroupsRevision || 0);
-                if (locked.rows[0]?.ui_preferences?.albumPackageTariffs && !packageTariffsEnabled) {
+                if (!preservePackages && locked.rows[0]?.ui_preferences?.albumPackageTariffs && !packageTariffsEnabled) {
                     await c.query('ROLLBACK');
                     return sendJson(res, 409, { error: 'album_package_catalog_changed', display: 'برای ذخیره تعرفه کیف و باکس، صفحه را بازخوانی کنید.' });
                 }
@@ -110,7 +117,7 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
             const change = patch => onChange(items.map((row,i)=>i===index?{...row,...patch}:row));
             const automatic = item.required===true;
             const description = 'album-auto-service-'+item.id;
-            return e.jsxs('div',{className:'pb1383ServiceRow pb2232ServiceRow',children:[
+            return e.jsxs('div',{className:'pb1383ServiceRow pb2232ServiceRow','data-service-active':item.active!==false,children:[
                 e.jsxs('div',{className:'pb2232ServiceFields',children:[
                     e.jsx('input',{'aria-label':'نام خدمت',placeholder:'نام خدمت',value:item.name,maxLength:90,disabled:busy,
                         onChange:event=>change({name:event.target.value})}),
@@ -127,7 +134,7 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
                         onChange:event=>change({pricingMode:event.target.value})}),
                     e.jsxs('label',{className:'pb2232ServiceCheck',children:[
                         e.jsx('input',{type:'checkbox',checked:item.active!==false,disabled:busy,
-                            onChange:event=>change({active:event.target.checked})}),'خدمت فعال'
+                            onChange:event=>change({active:event.target.checked})}),item.active!==false?'خدمت فعال':'خدمت غیرفعال'
                     ]}),
                     e.jsx('button',{type:'button',className:'pb1383BareRemove','aria-label':'حذف خدمت '+item.name,disabled:busy,
                         onClick:()=>onChange(items.filter((_,i)=>i!==index)),children:'×'})
@@ -156,9 +163,19 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
                 ":e.jsx(PB2229CoverEditor,{key:tab,kind:tab,rows:tab==='cover'?covers:packages,sizes:settings.sizes||[],onChange:edit(tab==='cover'?setCovers:setPackages),busy})" +
                 block.slice(end);
         });
+        ui = once(ui, "setDirty]=x.useState({catalog:false,extras:false})",
+            "setDirty]=x.useState({catalog:false,extras:false,package:false})");
+        ui = once(ui, "setDirty(old=>({...old,[tab==='extras'?'extras':'catalog']:true}))",
+            "setDirty(old=>({...old,[tab==='extras'?'extras':'catalog']:true,...(tab==='package'?{package:true}:{})}))");
+        ui = once(ui, "setDirty(old=>({...old,catalog:false}))", "setDirty(old=>({...old,catalog:false,package:false}))");
+        ui = once(ui, "const payload=PB1380Payload(settings,covers,packages),r=await request", `const preservePackages = dirty.package === false ||
+            (dirty.package == null && PB2233PackageStamp(settings,packages) === PB2233PackageStamp(settings,PB1380Models(settings,'package')));
+        const payload=PB2229CatalogPayload(settings,covers,packages,preservePackages),r=await request`);
+        ui = once(ui, "PB1385VerifyCatalog(covers,packages,r.settings);", "PB1385VerifyCatalog(covers,packages,r.settings,preservePackages);");
         ui = region(ui, 'function PB1385VerifyCatalog(', '\n', () =>
-            `function PB1385VerifyCatalog(covers,packages,settings){
+            `function PB1385VerifyCatalog(covers,packages,settings,preservePackages){
     PB2229VerifyCoverSave(covers,settings);
+    if(preservePackages)return;
     const stamp = rows => JSON.stringify(PB2232PackagePayload(settings,rows), (key,value) => {
         if (key === 'imageData') return undefined;
         if (value && !Array.isArray(value) && typeof value === 'object')

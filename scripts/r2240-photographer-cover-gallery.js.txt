@@ -1,0 +1,37 @@
+// R2240: read only the selected model and selected color's saved photos.
+function PB2240CoverPhotos(settings,cover,color,fallback){
+ if(!cover)return [];
+ const material=String(cover.materialName||cover.name||"").trim();
+ const model=String(cover.modelName||"").trim();
+ const title=!model||model==="استاندارد"||material===model?material:model.startsWith(material)&&material?model:[material,model].filter(Boolean).join(" · ");
+ const galleries=settings?.imageGalleries?.cover||{};
+ const entry=Object.prototype.hasOwnProperty.call(galleries,title)?galleries[title]:null;
+ const shared=galleries["§palette:"+material];
+ const hex=String(color?.colorValue||"").toUpperCase();
+ const arr=value=>Array.isArray(value)?value:[];
+ const exact=arr(entry?.colors?.[hex]);
+ const sharedColor=arr(shared?.colors?.[hex]);
+ const photos=[...new Set([...exact,...(!exact.length?sharedColor:[]),...arr(entry?.model)].filter(v=>typeof v==="string"&&v.trim()))];
+ if(!photos.length)return [...new Set([color?.imageData,fallback,cover.imageData].filter(v=>typeof v==="string"&&v.trim()))].slice(0,1);
+ return photos;
+}
+function PB2240CoverGallery({photos,title,onClose}){
+ const ref=x.useRef(null),[index,setIndex]=x.useState(0),[failed,setFailed]=x.useState({});
+ const count=photos.length,current=Math.min(index,Math.max(0,count-1));
+ const step=delta=>setIndex(i=>(i+delta+count)%count);
+ x.useLayoutEffect(()=>{
+  const el=ref.current,previous=document.activeElement;
+  if(!el)return;
+  try{if(typeof el.showModal==="function")el.showModal();else el.setAttribute("open","")}catch{el.setAttribute("open","")}
+  el.querySelector("button")?.focus();
+  return()=>{try{if(el.open&&typeof el.close==="function")el.close();else el.removeAttribute("open")}catch{};previous?.focus?.()};
+ },[]);
+ return ra.createPortal(e.jsxs("dialog",{ref,className:"pb2240CoverGallery","aria-label":title||"گالری جلد آلبوم",dir:"rtl",
+ onCancel:ev=>{ev.preventDefault();onClose()},onMouseDown:ev=>{if(ev.target===ev.currentTarget)onClose()},
+ onKeyDown:ev=>{if(ev.key==="Escape"){ev.preventDefault();onClose()}else if(count>1&&["ArrowRight","ArrowLeft"].includes(ev.key)){ev.preventDefault();step(ev.key==="ArrowLeft"?1:-1)}},
+ children:[e.jsxs("section",{className:"pb2240GalleryPanel",children:[
+ e.jsxs("header",{className:"pb2240GalleryHead",children:[e.jsx("strong",{children:title||"گالری جلد آلبوم"}),e.jsx("span",{className:"pb2240GalleryCount","aria-live":"polite",children:count?(current+1)+" / "+count:""}),e.jsx("button",{type:"button",className:"pb2240GalleryClose","aria-label":"بستن گالری",onClick:onClose,children:"×"})]}),
+ e.jsxs("div",{className:"pb2240GalleryStage",children:[count>1&&e.jsx("button",{type:"button",className:"pb2240GalleryPrev","aria-label":"عکس قبلی",onClick:()=>step(-1),children:"›"}),count&&!failed[current]?e.jsx("img",{src:photos[current],alt:"عکس جلد "+(current+1),decoding:"async",onError:()=>setFailed(old=>({...old,[current]:true}))},photos[current]):e.jsx("span",{children:count?"این عکس در دسترس نیست؛ عکس بعدی را انتخاب کنید.":"هنوز تصویری برای این جلد ثبت نشده است."}),count>1&&e.jsx("button",{type:"button",className:"pb2240GalleryNext","aria-label":"عکس بعدی",onClick:()=>step(1),children:"‹"})]}),
+ count>1&&e.jsx("nav",{className:"pb2240GalleryThumbs","aria-label":"عکس‌های جلد",children:photos.map((src,i)=>e.jsx("button",{type:"button","aria-label":"نمایش عکس "+(i+1),"aria-pressed":i===current,onClick:()=>setIndex(i),children:failed[i]?String(i+1):e.jsx("img",{src,alt:"",loading:"lazy",decoding:"async"})},i))})
+ ]})]}),document.body);
+}

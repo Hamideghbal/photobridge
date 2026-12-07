@@ -1827,6 +1827,10 @@ runR1314(process.execPath,['--test','scripts/test-r2232-album-package-tariffs.mj
 await deployStep('./enable-r2239-photographer-cover-model-scroll.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2239-photographer-cover-model-scroll.cjs'],{stdio:'inherit'});
 
+// R2240: selected model/color cover gallery in the browser top layer.
+await deployStep('./enable-r2240-photographer-cover-gallery.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2240-photographer-cover-gallery.cjs'],{stdio:'inherit'});
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

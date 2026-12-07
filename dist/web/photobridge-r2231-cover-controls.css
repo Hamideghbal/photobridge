@@ -229,3 +229,45 @@ html body #root .pb1810AlbumModalLayer .pb1810AlbumModalScroll {
   min-height: 0 !important;
   flex: 1 1 auto !important;
 }
+
+/* R2238: browser top-layer dialog is independent of every sticky header.
+   Do not use the historic 140px offset: Lab headers vary by viewport. */
+html body #root dialog.pb1810AlbumModalLayer.pb1811AlbumModalLayer {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: clamp(8px, 2vh, 18px) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  background: rgba(15,23,42,.58) !important;
+}
+html body #root dialog.pb1811AlbumModalLayer:not([open]) {
+  display: none !important;
+}
+dialog.pb1811AlbumModalLayer::backdrop {
+  background: transparent;
+}
+html body #root dialog.pb1811AlbumModalLayer > .pb1811AlbumModal {
+  width: min(1200px, 100%) !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  flex: 0 1 auto !important;
+}
+html body #root dialog.pb1811AlbumModalLayer .pb1816ModalHeader,
+html body #root dialog.pb1811AlbumModalLayer .pb1816ModalFooter {
+  flex: 0 0 auto !important;
+}
+html body #root dialog.pb1811AlbumModalLayer .pb1810AlbumModalScroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}

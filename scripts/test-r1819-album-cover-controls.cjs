@@ -31,6 +31,9 @@ test('R1819: cover has a single selected preview, model dropdown next to materia
   const js=component(root);
   const controls=js.indexOf('className:"albumCoverOrderMaterialColorRowV409 pb1818CoverControls"');
   const model=js.indexOf('className:"pb1819CoverModelField"',controls);
+  const material=js.indexOf('className:"albumCoverOrderMaterial"',controls);
+  const color=js.indexOf('className:"albumCoverOrderColor"',controls);
+  assert(controls<material&&material<model&&model<color,'R2238 material, model, color must be in actual DOM/tab order');
   const preview=js.indexOf('className:"pb1818CoverPreview"',controls);
   assert(controls>=0&&model>controls&&preview>model,'model select and preview should follow controls');
   assert(js.includes('className:"pb1818CoverFieldLabel",children:"مدل جلد"'));

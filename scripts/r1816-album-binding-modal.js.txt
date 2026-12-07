@@ -19,6 +19,16 @@ function PB1811AlbumBindingPriceModal({audience="colleague",catalog={},rows=[],o
  const papers=[["luster","لاستر"],["silk","سیلک"],["metallic","متالیک"]];
  const models=(catalog.types||[]).filter(t=>t.kind==="binding"&&t.active!==false);
  const [chosen,setChosen]=x.useState("album_binding_price");
+ // R2238: a native modal uses the browser top layer rather than a nested
+ // workspace stacking context. This keeps both header and footer accessible.
+ const layerRef=x.useRef(null);
+ x.useLayoutEffect(()=>{
+  const layer=layerRef.current;
+  if(!layer)return;
+  try{if(typeof layer.showModal==="function"){if(!layer.open)layer.showModal();}else layer.setAttribute("open","");}
+  catch{layer.setAttribute("open","");}
+  return ()=>{if(layer.open&&typeof layer.close==="function")layer.close();};
+ },[]);
  const [busy,setBusy]=x.useState(false),[error,setError]=x.useState(""),[notice,setNotice]=x.useState("");
  const mode=catalog.albumPricingMode==="combined"?"combined":"separate";
  const model=models.find(t=>String(t.id)===chosen)||models[0]||{id:"album_binding_price",name:"صحافی اصلی"};
@@ -117,7 +127,7 @@ function PB1811AlbumBindingPriceModal({audience="colleague",catalog={},rows=[],o
   }catch(err){setError(err?.message||"ثبت قیمت صحافی انجام نشد.")}
   finally{setBusy(false)}
  };
- return e.jsx("div",{className:"pb1810AlbumModalLayer pb1811AlbumModalLayer",children:e.jsxs("section",{className:"pb1810AlbumModal pb1811AlbumModal",role:"dialog","aria-modal":true,"aria-label":"تعریف و قیمت‌گذاری صحافی",children:[
+ return e.jsx("dialog",{className:"pb1810AlbumModalLayer pb1811AlbumModalLayer",ref:layerRef,"aria-label":"تعریف و قیمت‌گذاری صحافی",onCancel:event=>{event.preventDefault();if(!busy)onClose();},children:e.jsxs("section",{className:"pb1810AlbumModal pb1811AlbumModal",role:"dialog","aria-modal":true,"aria-label":"تعریف و قیمت‌گذاری صحافی",children:[
 
   e.jsxs("header",{className:"pb1810AlbumModalHead pb1816ModalHeader",children:[
    e.jsxs("div",{className:"pb1816HeaderTitle",children:[

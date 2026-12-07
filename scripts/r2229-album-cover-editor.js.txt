@@ -134,6 +134,15 @@ function PB2232PackagePayload(settings, rows) {
     };
 }
 
+function PB2234HasPackageDraft(settings, packages, dirty) {
+    if (typeof dirty.package === 'boolean') return dirty.package;
+    try {
+        return PB2233PackageStamp(settings, packages) !== PB2233PackageStamp(settings, PB1380Models(settings, 'package'));
+    } catch {
+        return true;
+    }
+}
+
 function PB2233PackageStamp(settings, rows) {
     return JSON.stringify([PB2232PackagePayload(settings, rows), PB2233CatalogGalleries([], rows).package]);
 }

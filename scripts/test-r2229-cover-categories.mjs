@@ -85,3 +85,16 @@ test('cover-only payload omits legacy package data and retains shared color gall
     assert.equal(payload.imageGalleries.cover['§palette:چرم'].colors['#112233'][0], 'photo');
     assert.equal(Object.keys(payload.imageGalleries.package).length, 0);
 });
+
+test('package draft detection keeps explicitly edited and unreadable legacy drafts', () => {
+    const code = readFileSync(new URL('./r2229-album-cover-editor.js.txt', import.meta.url), 'utf8');
+    const hasDraft = vm.runInNewContext(code + '\n;PB2234HasPackageDraft', {
+        PB1380Models: () => [], PB1384CollectGalleries: () => ({ package: {} })
+    });
+    const settings = { sizes: [] };
+    const orphan = [{ categoryId: 'old', modelName: 'مدل قدیمی' }];
+    assert.equal(hasDraft(settings, orphan, { package: true }), true);
+    assert.equal(hasDraft(settings, orphan, { package: false }), false);
+    assert.equal(hasDraft(settings, orphan, {}), true);
+    assert.equal(hasDraft(settings, [], {}), false);
+});

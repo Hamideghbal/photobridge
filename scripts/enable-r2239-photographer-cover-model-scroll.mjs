@@ -13,7 +13,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  ui=range(ui,'function Kv(','function ',kv=>{
   kv=once(kv,'const oe=','const pb2239Selection=x.useMemo(()=>PB2239CoverSelection(l?.covers||[],m,y,E,T),[l,m,y,E,T]);x.useEffect(()=>{if(w&&!pb2239Selection.At)F(!1)},[w,pb2239Selection.At]);const oe=');
   kv=range(kv,'Wt=(Q?l.covers','kn=String(',()=> 'Wt=pb2239Selection,Gt=Wt.Gt,on=Wt.on,Nn=Wt.Nn,ea=Wt.ea,Ot=Wt.Ot,At=Wt.At,Et=Wt.Et,Tn=Wt.Tn,Je=Wt.Je,dn=Wt.dn,');
-  kv=range(kv,'const Ka=$e=>{','Wa=$e=>{',()=> 'const pb2239Apply=next=>{I(next.Nn),C(String(next.At?.id||"")),k(next.Je),B(String(next.dn?.id||""))},Ka=$e=>pb2239Apply(PB2239CoverSelection(l.covers,m,$e,"","")),Aa=$e=>{const color=Tn.find(row=>ci(row)===$e);if(color){k($e),B(String(color.id))}},Ma=$e=>pb2239Apply(PB2239CoverSelection(l.covers,m,Nn,$e,Je)),');
+  kv=range(kv,'const Ka=$e=>{','Wa=$e=>{',()=> 'const pb2239Apply=next=>{I(next.Nn),C(String(next.At?.id||"")),k(next.Je),B(String(next.dn?.id||""))},Ka=$e=>pb2239Apply(PB2239CoverSelection(l.covers,m,$e,"","")),Aa=$e=>{const color=Tn.find(row=>ci(row)===$e);if(color&&At){I(Nn),C(String(At.id)),k($e),B(String(color.id))}},Ma=$e=>pb2239Apply(PB2239CoverSelection(l.covers,m,Nn,$e,Je)),');
   kv=once(kv,'مدلی برای این رنگ وجود ندارد','مدل قیمت‌گذاری‌شده‌ای برای این جنس و سایز وجود ندارد');
   kv=once(kv,'onChange:id=>{Ma(String(id)),F(!0)}','onChange:id=>Ma(String(id))');
   kv=once(kv,'e.jsx("div",{className:"pb1818CoverPreviewImage",children:','e.jsx("button",{type:"button",className:"pb1818CoverPreviewImage",disabled:!At,"aria-label":"نمایش بزرگ جلد انتخاب‌شده",onClick:()=>F(!0),children:');

@@ -1823,6 +1823,10 @@ await deployStep('./enable-r2230-album-cover-controls.mjs');
 await deployStep('./enable-r2232-album-package-tariffs.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2232-album-package-tariffs.mjs'],{stdio:'inherit'});
 
+// R2239: photographer model-first cover selector and lighter scrolling.
+await deployStep('./enable-r2239-photographer-cover-model-scroll.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2239-photographer-cover-model-scroll.cjs'],{stdio:'inherit'});
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

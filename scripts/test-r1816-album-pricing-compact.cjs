@@ -83,3 +83,14 @@ test('R1816: web and Windows have byte-for-byte equivalent current modal and hot
  }
  assert.equal(manifest.build,crypto.createHash('sha256').update(JSON.stringify(manifest.files)).digest('hex'));
 });
+
+test('R2238 binding dialog is opened in the native top layer and Escape respects busy state',()=>{
+ assert(helper.includes('return e.jsx("dialog",{className:"pb1810AlbumModalLayer pb1811AlbumModalLayer"'));
+ assert(helper.includes('layer.showModal()'));
+ assert(helper.includes('event.preventDefault();if(!busy)onClose();'));
+ assert(helper.includes('layer.close()'));
+ const css=read('dist/web/photobridge-r2231-cover-controls.css');
+ assert(css.includes('dialog.pb1810AlbumModalLayer.pb1811AlbumModalLayer'));
+ assert(css.includes('inset: 0 !important;'));
+ assert(css.includes('dialog.pb1811AlbumModalLayer:not([open])'));
+});

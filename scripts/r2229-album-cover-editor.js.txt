@@ -85,28 +85,66 @@ function PB2229UpgradeCoverDraft(settings, draft) {
     return [...groups, ...models];
 }
 
+function PB2232PackageRows(settings, previous) {
+    const groups = new Map((settings.packageCatalog?.groups || []).map(group => [group.name, {
+        id: PB1380Id(), categoryOnly: true, title: group.name, palette: group.palette, active: group.active !== false
+    }]));
+    const models = previous.filter(model => model.modelName !== '__PB_PACKAGE_COLOR_PALETTE__').map(model => {
+        const name = model.materialName || 'کیف / باکس';
+        if (!groups.has(name)) groups.set(name, { id: PB1380Id(), categoryOnly: true, title: name, palette: [], active: true });
+        return { ...model, categoryId: groups.get(name).id, colors: model.colors.map(color => ({
+            ...color, prices: { colleague: color.prices, walkin: color.walkinPrices ?? color.prices }
+        })) };
+    });
+    return [...groups.values(), ...models];
+}
+
+function PB2232PackagePayload(settings, rows) {
+    const sizes = new Set((settings.sizes || []).filter(size => size.active !== false && Number(size.bindingPrice) > 0)
+        .map(size => size.label));
+    const groups = rows.filter(row => row.categoryOnly);
+    return {
+        groups: groups.map(group => ({ name: group.title, active: group.active !== false, palette: group.palette || [] })).map(group => ({
+            ...group, palette: group.palette.map(color => ({ colorValue: PB2229Hex(color.colorValue),
+                prices: PB2232ReadPrices(color, sizes) }))
+        })),
+        models: rows.filter(row => !row.categoryOnly).map(model => ({
+            materialName: groups.find(group => group.id === model.categoryId).title,
+            modelName: model.modelName, active: model.active !== false, imageData: model.imageData || '',
+            colors: model.colors.map(color => {
+                const { colleague, walkin } = PB2232ReadPrices(color, sizes);
+                return { name: color.name, colorValue: PB2229Hex(color.colorValue), active: color.active !== false,
+                    prices: colleague, walkinPrices: walkin };
+            })
+        }))
+    };
+}
+
+function PB2232ReadPrices(color, activeSizes) {
+    return Object.fromEntries(PB2229Audiences.map(([audience]) => [audience,
+        Object.fromEntries(Object.entries(color.prices?.[audience] || {}).flatMap(([size, value]) => {
+            if (!activeSizes.has(size) || value == null || value === '') return [];
+            if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) > 9000000000)
+                throw Error('مبلغ معتبر به تومان وارد کنید.');
+            return [[size, Number(value)]];
+        }))]));
+}
+
 function PB2229CatalogPayload(settings, rows, packages) {
-    const base = PB2229LegacyPayload(settings, [], packages);
+    const base = PB2229LegacyPayload(settings, [], []);
+    const packageCatalog = PB2232PackagePayload(settings, packages);
+    const packageModels = packages.filter(row => !row.categoryOnly);
     const catalog = { materials: [], types: [], colors: [], variants: [] };
     const activeSizes = new Set((settings.sizes || []).filter(row => row.active !== false).map(row => row.label));
     const groups = rows.filter(row => row.categoryOnly);
     const models = [];
     const categoryNames = new Set();
-    function readPrices(color) {
-        return Object.fromEntries(PB2229Audiences.map(([audience]) => [audience,
-            Object.fromEntries(Object.entries(color.prices?.[audience] || {}).flatMap(([size, value]) => {
-                if (!activeSizes.has(size) || value == null || value === '') return [];
-                if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) > 9000000000)
-                    throw Error('مبلغ معتبر به تومان وارد کنید.');
-                return [[size, Number(value)]];
-            }))]));
-    }
     for (const category of groups) {
         const name = PB2229Name(category.title);
         const key = name.toLocaleLowerCase('fa-IR');
         if (!name || categoryNames.has(key)) throw Error('نام دستهٔ اصلی باید کامل و غیرتکراری باشد.');
         categoryNames.add(key);
-        const palette = (category.palette || []).map(color => ({ colorValue: PB2229Hex(color.colorValue), prices: readPrices(color) }));
+        const palette = (category.palette || []).map(color => ({ colorValue: PB2229Hex(color.colorValue), prices: PB2232ReadPrices(color, activeSizes) }));
         catalog.materials.push({ id: category.id, name, active: category.active !== false, groupPalette: palette });
         const colorsByHex = new Map();
         const modelNames = new Set();
@@ -132,7 +170,7 @@ function PB2229CatalogPayload(settings, rows, packages) {
                 }
                 variant.attachedColorIds.push(colorId);
                 if (color.active !== false) variant.colorIds.push(colorId);
-                const { colleague, walkin } = readPrices(color);
+                const { colleague, walkin } = PB2232ReadPrices(color, activeSizes);
                 for (const sizeLabel of new Set([...Object.keys(colleague), ...Object.keys(walkin)]))
                     variant.prices.push({ colorId, sizeLabel, price: colleague[sizeLabel] ?? null, walkinPrice: walkin[sizeLabel] ?? null });
             }
@@ -141,7 +179,8 @@ function PB2229CatalogPayload(settings, rows, packages) {
         }
     }
     return { ...base, coverColorPricing: true, coverGroupsRevision: settings.coverGroupsRevision || 0,
-        coverCatalog: catalog, imageGalleries: PB1384CollectGalleries(models, packages), colorImages: PB1383CollectImages(models, packages) };
+        coverCatalog: catalog, packageCatalog, imageGalleries: PB1384CollectGalleries(models, packageModels),
+        colorImages: PB1383CollectImages(models, packageModels) };
 }
 
 function PB2229PriceText(value) {
@@ -209,7 +248,7 @@ function PB2230CoverMenu({ label, current, options, busy, value, setValue, add, 
     });
 }
 
-function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
+function PB2229CoverEditor({ rows, sizes, onChange, busy, kind = 'cover' }) {
     const [categoryId, setCategory] = x.useState('');
     const [selection, select] = x.useState('');
     const [newCategory, setNewCategory] = x.useState('');
@@ -226,7 +265,7 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
     const uniformColors = model ? colors : [...colors, ...models.flatMap(row => row.colors)];
     const priceColors = uniform ? uniformColors : colors;
 
-    const activeSizes = sizes.filter(size => size.active !== false);
+    const activeSizes = kind === 'package' ? PB1434BindingSizes(sizes) : sizes.filter(size => size.active !== false);
     const groupModels = callback => onChange(rows.map(row =>
         row.id === category.id || (!row.categoryOnly && row.categoryId === category.id) ? callback(row) : row));
     const addColor = () => {
@@ -239,10 +278,9 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
             return list.some(item => PB2229Hex(item.colorValue) === colorValue) ? row : { ...row, [key]: [...list, { ...color, id: PB1380Id() }] };
         });
     };
-    const edit = (hex, callback, includeModels = true) => {
+    const edit = (hex, callback) => {
         if (model) onChange(rows.map(row => row.id === model.id ? { ...row, colors: callback(row.colors, hex) } : row));
         else groupModels(row => {
-            if (!row.categoryOnly && !includeModels) return row;
             const key = row.categoryOnly ? 'palette' : 'colors';
             return { ...row, [key]: callback(row[key] || [], hex) };
         });
@@ -279,7 +317,7 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
             return;
         }
         const inherited = (category.palette || []).map(color => ({ ...color, id: PB1380Id(), name: color.colorValue, active: true }));
-        onChange([...rows, { id: PB1380Id(), categoryId: category.id, title: PB1380Title(category.title, modelName), modelName, active: true, colors: inherited, prices: {} }]);
+        onChange([...rows, { id: PB1380Id(), categoryId: category.id, title: PB1380Title(kind === 'package' && category.title === 'کیف / باکس' ? '' : category.title, modelName), modelName, active: true, colors: inherited, prices: {} }]);
         select(modelName); setNewModel(''); setError('');
     }
     function remove(row) {
@@ -296,17 +334,8 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
             if (/^\d*$/.test(amount) && Number(amount) <= 9000000000) setPrices(targets, size, amount);
         }
     }) }, label);
-    const colorControl = (color, index) => {
+    const colorControl = color => {
         const hex = PB2229Hex(color.colorValue);
-        function move(step) {
-            edit(hex, list => {
-                const source = list.findIndex(item => PB2229Hex(item.colorValue) === hex);
-                if (source < 0 || !list[source + step]) return list;
-                const next = [...list];
-                [next[source], next[source + step]] = [next[source + step], next[source]];
-                return next;
-            }, false);
-        }
         return e.jsxs('div', { className: 'pb2229Color', children: [
             e.jsx('input', { type: 'color', value: hex, 'aria-label': 'تغییر رنگ ' + hex, disabled: busy, onChange: event => {
                 const value = PB2229Hex(event.target.value);
@@ -318,10 +347,8 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
                 edit(hex, list => list.map(item => PB2229Hex(item.colorValue) === hex ? { ...item, colorValue: value, name: value } : item));
             } }),
             e.jsx('b', { dir: 'ltr', children: hex }),
-            model && e.jsx(PB1384GalleryButton, { title: 'عکس‌های رنگ ' + hex, images: color.images ?? (color.imageData ? [color.imageData] : []), busy,
+            model && e.jsx(PB1384GalleryButton, { title: 'عکس‌های رنگ ' + hex, label: 'عکس رنگ', images: color.images ?? (color.imageData ? [color.imageData] : []), busy,
                 onChange: images => edit(hex, list => list.map(item => PB2229Hex(item.colorValue) === hex ? { ...item, images, imageData: images[0] || '' } : item)) }),
-            e.jsx('button', { type: 'button', disabled: busy || index === 0, 'aria-label': 'بالا بردن رنگ ' + hex, onClick: () => move(-1), children: '↑' }),
-            e.jsx('button', { type: 'button', disabled: busy || index === colors.length - 1, 'aria-label': 'پایین بردن رنگ ' + hex, onClick: () => move(1), children: '↓' }),
             e.jsx('button', { type: 'button', disabled: busy, 'aria-label': 'حذف رنگ ' + hex,
                 onClick: () => { if (model || confirm('این رنگ و قیمت‌های آن از همهٔ زیرمدل‌های دسته حذف شود؟')) edit(hex, list => list.filter(item => PB2229Hex(item.colorValue) !== hex)); }, children: '×' })
         ] }, color.id || hex);
@@ -336,13 +363,13 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
                 select: ({ row }) => { setCategory(row.title); select(''); setError(''); }
             }),
             category && e.jsx(PB2230CoverMenu, {
-                label: 'زیرمدل جلد', current: model?.modelName || 'همهٔ زیرمدل‌ها',
+                label: kind === 'package' ? 'زیرمدل کیف و باکس' : 'زیرمدل جلد', current: model?.modelName || 'همهٔ زیرمدل‌ها',
                 options: [{ label: 'همهٔ زیرمدل‌ها', active: !model }, ...models.map(row => ({ row, label: row.modelName, active: row.id === model?.id }))],
                 busy, value: newModel, setValue: setNewModel, add: addModel, remove,
                 placeholder: 'نام زیرمدل جدید', addLabel: 'افزودن زیرمدل',
                 select: ({ row }) => { select(row?.modelName || ''); setError(''); }
             }),
-            model && e.jsx(PB1383ModelPhoto, { model, busy, onChange: patch => onChange(rows.map(row => row.id === model.id ? { ...row, ...patch } : row)) }),
+            model && e.jsx(PB1383ModelPhoto, { key: model.id, model, busy, label: 'عکس زیرمدل', onChange: patch => onChange(rows.map(row => row.id === model.id ? { ...row, ...patch } : row)) }),
             category && e.jsxs('div', { className: 'pb2229CoverTools', children: [
                 e.jsx('input', { type: 'color', value: newColor, 'aria-label': 'انتخاب رنگ جدید', disabled: busy, onChange: event => setNewColor(event.target.value) }),
                 e.jsx('button', { type: 'button', disabled: busy || colors.some(row => PB2229Hex(row.colorValue) === PB2229Hex(newColor)), onClick: addColor, children: model ? 'افزودن رنگ' : 'افزودن رنگ به همه' })
@@ -360,7 +387,7 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
             e.jsx('div', { className: 'pb2229Colors', children: colors.map(colorControl) })
         ] }),
         priceColors.length > 0 && activeSizes.length > 0 && e.jsxs('section', { className: 'pb1379AlbumMatrix', children: [
-            e.jsx('h3', { children: 'قیمت جلد بر اساس سایز و رنگ' }),
+            e.jsx('h3', { children: kind === 'package' ? 'قیمت کیف و باکس بر اساس سایز و رنگ' : 'قیمت جلد بر اساس سایز و رنگ' }),
             e.jsx('div', { className: 'pb2229CoverTools', children: PB2229Audiences.map(([key, title]) =>
                 e.jsx('button', { type: 'button', className: key === audience ? 'active' : '', 'aria-pressed': key === audience, onClick: () => setAudience(key), children: title }, key)) }),
             e.jsx('div', { className: 'pb1379MatrixScroll', children: e.jsxs('table', { children: [
@@ -382,7 +409,7 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy }) {
                 }) })
             ] }) })
         ] }),
-        priceColors.length > 0 && !activeSizes.length && e.jsx(PB1380PriceTable, { models: [], sizes, kind: 'cover', busy })
+        priceColors.length > 0 && !activeSizes.length && e.jsx(PB1380PriceTable, { models: [], sizes, kind, busy })
     ] });
 }
 

@@ -80,3 +80,48 @@
     left: auto;
   }
 }
+
+.pb2229CoverEditor .pb2232LabeledGallery {
+  display: inline-flex;
+  width: auto;
+  inline-size: auto;
+  align-items: center;
+  gap: .3rem;
+  padding-inline: .5rem;
+  white-space: nowrap;
+}
+.pb2229CoverEditor .pb2232LabeledGallery img {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  flex: none;
+}
+.pb1383ServiceRow.pb2232ServiceRow:has([data-album-service-required]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: 48rem;
+  gap: .65rem;
+}
+.pb2232ServiceFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.pb2232ServiceFields > input, .pb2232ServiceFields > select {
+  inline-size: 11rem;
+  max-inline-size: 100%;
+}
+.pb2232ServiceFields > .pb1383ServiceMoney { inline-size: 8.5rem; }
+.pb2232ServiceCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  white-space: nowrap;
+}
+.pb2232AutomaticService {
+  display: grid;
+  gap: .2rem;
+  padding-block-start: .5rem;
+  border-block-start: 1px solid #e4e7ec;
+}
+.pb2232AutomaticService small { color: #475b73; }

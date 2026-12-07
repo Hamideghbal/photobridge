@@ -24,8 +24,56 @@ async function PB1454SampleImage(row){
  const source=String(row?.imageData||'');if(!/^data:image\/(?:jpeg|png|webp);base64,/i.test(source)&&!/^\/album-cover-library\/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)$/i.test(source))throw Error('عکس نمونه معتبر نیست.');
  const response=await fetch(source,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('دریافت عکس نمونه انجام نشد. اتصال را بررسی کنید.');const blob=await response.blob();return PB1383ReadImage(new File([blob],'album-sample',{type:blob.type}));
 }
+/* R2237: show the current laboratory's saved album photos alongside the shared library.
+   Read only; the existing gallery confirmation and save workflow stays unchanged. */
+function PB2237LabSamples(settings){
+ const items=[];
+ for(const category of ['cover','package']){
+  for(const row of PB1380Models(settings,category)){
+   const add=(entry,label)=>{
+    const images=entry?.images??(entry?.imageData?[entry.imageData]:[]);
+    for(const [index,imageData] of images.entries()){
+     if(!imageData)continue;
+     items.push({key:'lab:'+category+':'+items.length,name:'لابراتوار · '+(label||'نمونه')+(images.length>1?' '+(index+1):''),category,imageData});
+    }
+   };
+   const name=[row.title,row.modelName].filter(Boolean).join(' · ');
+   add(row,name);
+   for(const color of row.colors||row.palette||[])add(color,name+' · '+(color.name||color.colorValue||'رنگ'));
+  }
+ }
+ return items;
+}
+function PB2237SampleAvailable(row){
+ const source=String(row?.imageData||'');
+ if(!/^data:image\/(?:jpeg|png|webp);base64,/i.test(source)&&!/^\/album-cover-library\/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)$/i.test(source))return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const img=new Image();
+  let timer;
+  const finish=ok=>{clearTimeout(timer);img.onload=null;img.onerror=null;resolve(ok)};
+  img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0);
+  img.onerror=()=>finish(false);
+  timer=setTimeout(()=>finish(false),8000);
+  img.src=source;
+ });
+}
+async function PB2237LoadSamples(available=PB2237SampleAvailable){
+ const results=await Promise.allSettled([
+  Me('/api/lab/album-cover-presets').then(data=>{if(!Array.isArray(data.items))throw Error('library');return data.items}),
+  Me('/api/lab/album-settings').then(data=>{if(!data.settings)throw Error('settings');return PB2237LabSamples(data.settings)})
+ ]);
+ const seen=new Set(),rows=[];
+ for(const result of results)if(result.status==='fulfilled')for(const row of result.value){
+  if(!row?.imageData)continue;
+  const key=PB1454Category(row)+'\n'+row.imageData;
+  if(seen.has(key))continue;
+  seen.add(key);rows.push(row);
+ }
+ const valid=await Promise.all(rows.map(row=>Promise.resolve().then(()=>available(row)).catch(()=>false)));
+ return {items:rows.filter((row,index)=>valid[index]),partial:results.some(result=>result.status==='rejected')};
+}
 function PB1454SampleChooser({disabled,onChoose}){
  const[open,setOpen]=x.useState(false),[items,setItems]=x.useState(null),[category,setCategory]=x.useState('cover'),[loading,setLoading]=x.useState(false),[error,setError]=x.useState('');
- const load=async()=>{setLoading(true);setError('');try{const data=await Me('/api/lab/album-cover-presets');if(!Array.isArray(data.items))throw Error('دریافت نمونه‌ها کامل نشد.');setItems(data.items)}catch(err){setError('دریافت نمونه‌ها انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید.')}finally{setLoading(false)}};
- return e.jsxs('section',{className:'pb1454SampleChooser',children:[e.jsx('button',{type:'button',disabled,onClick:()=>{setOpen(!open);if(!open&&!items)load()},'aria-expanded':open,children:open?'بستن نمونه‌های فوتوبریج':'انتخاب از نمونه‌های فوتوبریج'}),open&&e.jsxs('div',{children:[e.jsx('p',{children:'استفاده از نمونه‌ها اختیاری است. بعد از انتخاب، تأیید گالری و سپس ذخیره تغییرات صفحه را بزنید.'}),e.jsx('nav',{'aria-label':'نوع عکس نمونه',children:['cover','package'].map(kind=>e.jsx('button',{type:'button',disabled:disabled||loading,className:category===kind?'active':'','aria-pressed':category===kind,onClick:()=>setCategory(kind),children:PB1454CategoryName(kind)},kind))}),loading&&e.jsx('p',{role:'status',children:'در حال دریافت نمونه‌ها…'}),error&&e.jsxs('p',{role:'alert',children:[error,e.jsx('button',{type:'button',disabled:loading,onClick:load,children:'تلاش دوباره'})]}),items&&e.jsx('div',{className:'pb1454SampleChoices',children:items.filter(row=>PB1454Category(row)===category).length?items.filter(row=>PB1454Category(row)===category).map(row=>e.jsxs('button',{type:'button',disabled:disabled||loading,onClick:async()=>{setError('');try{await onChoose(row)}catch(err){setError(err.message||'انتخاب نمونه انجام نشد.')}},children:[e.jsx('img',{src:row.imageData,alt:'',loading:'lazy'}),e.jsx('span',{children:row.name})]},row.key)):e.jsx('p',{children:'برای این دسته هنوز نمونه‌ای ثبت نشده است؛ می‌توانید عکس خودتان را اضافه کنید.'})})]})]});
+ const load=async()=>{setLoading(true);setError('');try{const data=await PB2237LoadSamples();setItems(data.items);if(data.partial)setError('دریافت نمونه‌ها انجام نشد یا بخشی از گالری در دسترس نیست؛ دوباره تلاش کنید.')}catch(err){setError('دریافت نمونه‌ها انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید.')}finally{setLoading(false)}};
+ return e.jsxs('section',{className:'pb1454SampleChooser',children:[e.jsx('button',{type:'button',disabled,onClick:()=>{setOpen(!open);if(!open&&!loading)load()},'aria-expanded':open,children:open?'بستن نمونه‌های فوتوبریج':'انتخاب از نمونه‌های فوتوبریج'}),open&&e.jsxs('div',{children:[e.jsx('p',{children:'نمونه‌های فوتوبریج و عکس‌های ذخیره‌شده همین لابراتوار در دسترس هستند. پس از انتخاب، تأیید گالری و سپس ذخیره تغییرات صفحه را بزنید.'}),e.jsx('nav',{'aria-label':'نوع عکس نمونه',children:['cover','package'].map(kind=>e.jsx('button',{type:'button',disabled:disabled||loading,className:category===kind?'active':'','aria-pressed':category===kind,onClick:()=>setCategory(kind),children:PB1454CategoryName(kind)},kind))}),loading&&e.jsx('p',{role:'status',children:'در حال دریافت نمونه‌ها…'}),error&&e.jsxs('p',{role:'alert',children:[error,e.jsx('button',{type:'button',disabled:loading,onClick:load,children:'تلاش دوباره'})]}),items&&e.jsx('div',{className:'pb1454SampleChoices',children:items.filter(row=>PB1454Category(row)===category).length?items.filter(row=>PB1454Category(row)===category).map(row=>e.jsxs('button',{type:'button',disabled:disabled||loading,onClick:async()=>{setError('');try{await onChoose(row)}catch(err){setError(err.message||'انتخاب نمونه انجام نشد.')}},children:[e.jsx('img',{src:row.imageData,alt:'',loading:'lazy'}),e.jsx('span',{children:row.name})]},row.key)):e.jsx('p',{children:'برای این دسته هنوز نمونه‌ای ثبت نشده است؛ می‌توانید عکس خودتان را اضافه کنید.'})})]})]});
 }

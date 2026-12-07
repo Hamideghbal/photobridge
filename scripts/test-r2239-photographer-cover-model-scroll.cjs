@@ -45,3 +45,8 @@ test('production web/native editors only zoom on explicit click, defer image dec
   assert(fs.readFileSync(root+'/index.html','utf8').includes('albumModel=r2239'));
  }
 });
+
+test('legacy plain covers stay orderable, but covers with only disabled colors stay hidden',()=>{
+ const s=select([cover('plain','بدون رنگ',[],{price:400}),cover('off','غیرفعال',[color('off','black',500,{active:false})])],'20','چرم','plain','');
+ assert.deepEqual(Array.from(s.Ot,r=>r.id),['plain']);assert.equal(s.At.id,'plain');assert.equal(s.At.price,400);assert.equal(s.dn,null);
+});

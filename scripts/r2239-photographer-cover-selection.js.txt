@@ -4,7 +4,7 @@ function PB2239CoverSelection(covers,size,material,modelId,colorKey){
  const activeColors=row=>(row?.colors||[]).filter(color=>color.active!==false);
  const materialOf=row=>String(row.materialName||row.name||"جلد").trim();
  const modelOf=row=>String(row.modelName||row.name||"استاندارد").trim();
- const Gt=(covers||[]).filter(row=>row.active!==false&&(custom||!row.sizeId||String(row.sizeId)===String(size))&&activeColors(row).length);
+ const Gt=(covers||[]).filter(row=>row.active!==false&&(custom||!row.sizeId||String(row.sizeId)===String(size))&&(!(row.colors||[]).length||activeColors(row).length));
  const on=[...new Set(Gt.map(materialOf))];
  const Nn=on.includes(material)?material:on[0]||"";
  const ea=Gt.filter(row=>materialOf(row)===Nn);

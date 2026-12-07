@@ -88,8 +88,8 @@ ui=once(ui,'function PB2184WalkinDetails({brand,customer,onChange,onNext})','fun
 ui=once(ui,'children:"ادامه و انتخاب عکس‌ها"})','children:"ادامه و انتخاب عکس‌ها"}),onBack&&e.jsx("button",{type:"button",className:"secondary pb2241Back",onClick:onBack,children:"بازگشت به انتخاب نوع سفارش"})');
 ui+='\n'+shared+'\n'+read('scripts/r2241-walkin-album-ui.js.txt')+'\n';
 write(uiFile,ui);execFileSync(process.execPath,['--check',uiFile]);
-const css='dist/web/photobridge-public-print-r2185.css';
-write(css,read(css)+'\n'+read('scripts/r2241-walkin-album.css'));
+const css='dist/web/photobridge-public-album-r2241.css';
+write(css,read('scripts/r2241-walkin-album.css'));
 const html='dist/web/index.html';
-write(html,read(html).replace('photobridge-public-print-r2185.css?v=r2185','photobridge-public-print-r2185.css?v=r2241').replace(/walkinLayout=r2185/g,'walkinLayout=r2185&walkinAlbum=r2241'));
+write(html,read(html).replace('</head>','<link rel="stylesheet" href="/photobridge-public-album-r2241.css?v=r2241">\n</head>').replace(/walkinLayout=r2185/g,'walkinLayout=r2185&walkinAlbum=r2241'));
 console.log('[R2241] QR and website public service chooser, album order API with walk-in tariffs and complete upload validation');

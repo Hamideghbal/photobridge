@@ -66,3 +66,22 @@ test('editor round-trips existing unequal color prices and independent model ove
     assert.equal(updated.coverCatalog.materials[0].groupPalette[0].prices.walkin['۲۰×۳۰'], 150);
     assert.throws(() => helpers.PB2229VerifyCoverSave(rows, settings), /پیش‌نویس/);
 });
+
+test('cover-only payload omits legacy package data and retains shared color galleries', () => {
+    const code = readFileSync(new URL('./r2229-album-cover-editor.js.txt', import.meta.url), 'utf8');
+    const helpers = vm.runInNewContext(code + '\n;({PB2229CoverRows, PB2229CatalogPayload})', {
+        PB2229LegacyPayload: () => ({}), PB1383CollectImages: () => ({}),
+        PB1384CollectGalleries: (covers, packages) => Object.fromEntries([['cover', covers], ['package', packages]].map(([kind, rows]) =>
+            [kind, Object.fromEntries(rows.map(row => [row.title, { colors: Object.fromEntries(row.colors.map(color => [color.colorValue, color.images])) }]))]))
+    });
+    const settings = { coverCatalog: { materials: [{ name: 'چرم', groupPalette: [{ colorValue: '#112233' }] }] },
+        imageGalleries: { cover: { '§palette:چرم': { colors: { '#112233': ['photo'] } } } } };
+    const covers = helpers.PB2229CoverRows(settings, []);
+    // This orphan package could not be serialized as part of a cover save.
+    const packages = [{ categoryId: 'missing', modelName: 'مدل قدیمی' }];
+    const payload = helpers.PB2229CatalogPayload(settings, covers, packages, true);
+    assert.equal(payload.preservePackages, true);
+    assert.equal(payload.packageCatalog, undefined);
+    assert.equal(payload.imageGalleries.cover['§palette:چرم'].colors['#112233'][0], 'photo');
+    assert.equal(Object.keys(payload.imageGalleries.package).length, 0);
+});

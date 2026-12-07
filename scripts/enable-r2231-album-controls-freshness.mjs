@@ -18,6 +18,12 @@ for (const suffix of ['', '.br', '.gz']) {
 
 fs.copyFileSync(web + '/' + css, native + '/' + css);
 for (const root of [web, native]) {
+    const file = root + '/' + css, data = fs.readFileSync(file);
+    if (fs.existsSync(file + '.br')) fs.writeFileSync(file + '.br', brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }));
+    if (fs.existsSync(file + '.gz')) fs.writeFileSync(file + '.gz', gzipSync(data));
+}
+
+for (const root of [web, native]) {
     const entry = root + '/index.html';
     let html = fs.readFileSync(entry, 'utf8');
     if (!html.includes('/' + css)) {

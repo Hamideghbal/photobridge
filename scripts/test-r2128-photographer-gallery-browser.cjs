@@ -10,6 +10,9 @@ const gallery = {
 
 (async () => {
     const browser = await chromium.launch({ executablePath: process.env.PB_BROWSER_EXECUTABLE || '/usr/bin/chromium', args: ['--no-sandbox'] });
+    let releaseStoreFrame, releasePrintFrame;
+    const storeFrameGate=new Promise(resolve=>{releaseStoreFrame=resolve});
+    const printFrameGate=new Promise(resolve=>{releasePrintFrame=resolve});
     try {
         const page = await browser.newPage({
             viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block'
@@ -47,7 +50,14 @@ const gallery = {
         });
         await page.route('**/api/photographer/navigation-tabs**', route => route.fulfill({ json: { tabs: {}, connectedLab: true } }));
         await page.route('**/api/customer/equipment-rental/shops**', route => route.fulfill({ json: { shops: [{ id: 'demo', name: 'فروشگاه آزمایشی' }] } }));
-        await page.route('**/equipment-rental/book?**', route => route.fulfill({ path: process.cwd() + '/dist/api/equipment-rental-book.html' }));
+        await page.route('**/equipment-rental/book?**', async route => {
+            if(route.request().frame()!==page.mainFrame())await storeFrameGate;
+            return route.fulfill({path:process.cwd()+'/dist/api/equipment-rental-book.html'}).catch(()=>{});
+        });
+        await page.route('**/photographer/orders/flow**',async route=>{
+            if(route.request().isNavigationRequest()&&route.request().frame()!==page.mainFrame())await printFrameGate;
+            return route.fallback().catch(()=>{});
+        });
         await page.route('**/api/customer/entry-context**', route => route.fulfill({ json: { destination: 'none', connectedCount: 0 } }));
         await page.route('**/api/auth/logout', route => {
             assert.equal(route.request().method(), 'POST');
@@ -112,9 +122,38 @@ const gallery = {
         assert.equal(await dock.count(), 1);
 
         const store = dock.getByRole('button', { name: 'فروشگاه', exact: true });
+        const printTab = dock.getByRole('button',{name:'چاپ',exact:true});
+        await page.locator('#pbF37PhotographerHeader').waitFor({timeout:2500});
+        const headerGeometry=await page.evaluate(()=>{
+            const node=document.getElementById('pbF37PhotographerHeader');
+            window.r2251HeaderNode=node;
+            const r=node.getBoundingClientRect();
+            return [r.x,r.y,r.width,r.height];
+        });
+        assert.equal(headerGeometry[1],0);
+        const assertStationaryHeader=async()=>{
+            const state=await page.evaluate(()=>{
+                const node=document.getElementById('pbF37PhotographerHeader'),r=node.getBoundingClientRect();
+                const style=getComputedStyle(node),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                return {same:node===window.r2251HeaderNode,rect:[r.x,r.y,r.width,r.height],visible:style.visibility==='visible'&&Number(style.opacity)===1,front:node.contains(hit)};
+            });
+            assert.deepEqual(state,{same:true,rect:headerGeometry,visible:true,front:true});
+            assert.equal(await page.locator('#pbR1361MobileSplash').isVisible(),false);
+        };
         await store.click({ timeout: 2500 });
         await page.locator('#pb1106StorePanel').waitFor({ timeout: 2500 });
         assert.equal(await page.locator('#pb1106StorePanel').isVisible(), true);
+        await assertStationaryHeader();
+        // Both cold iframes are blocked: the top-level account header must
+        // remain the same painted DOM node even before their first response.
+        await printTab.click({timeout:2500});
+        await page.locator('#pb1106PrintPanel').waitFor({timeout:2500});
+        await assertStationaryHeader();
+        releasePrintFrame();
+        await store.click({timeout:2500});
+        await page.locator('#pb1106StorePanel').waitFor({timeout:2500});
+        await assertStationaryHeader();
+        releaseStoreFrame();
         await galleryTab.click({ timeout: 2500 });
         await page.locator('#pb1106StorePanel').waitFor({ state: 'hidden', timeout: 2500 });
         await page.locator('.clientGalleryWorkspace').waitFor({ timeout: 2500 });
@@ -146,6 +185,7 @@ const gallery = {
         assert.deepEqual(errors, []);
         console.log('PASS R2128 linked Android fixture: Print → Gallery in the same document, single Gallery read, retry, Store history, and menu logout while Gallery is pending.');
     } finally {
+        releaseStoreFrame();releasePrintFrame();
         await browser.close();
     }
 })().catch(error => { console.error(error); process.exitCode = 1; });

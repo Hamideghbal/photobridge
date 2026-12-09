@@ -1,3 +1,17 @@
+/* R2251: print price groups include every active custom chassis/frame model, never binding or stock. */
+function pb2251PrintModels(models){
+ return (models||[]).filter(model=>model&&model.active!==false&&!model.legacy&&['frame','chassis'].includes(model.kind)&&/^[A-Za-z0-9_-]+$/.test(String(model.id||''))&&!['frame','chassis'].includes(model.id));
+}
+function pb2251PrintRateGroups(models){
+ const custom=pb2251PrintModels(models);
+ return [{label:'چاپ',fields:['luster','silk','metallic']},
+  {label:'شاسی',fields:['chassis',...new Set(custom.filter(model=>model.kind==='chassis').map(model=>'pb1539_'+model.id))]},
+  {label:'قاب',fields:['frame',...new Set(custom.filter(model=>model.kind==='frame').map(model=>'pb1539_'+model.id))]}];
+}
+function pb2251ProjectPrintRates(rows,models,readRate){
+ const custom=pb2251PrintModels(models);
+ return rows.map(row=>{const next={...row};for(const model of custom){const key='pb1539_'+model.id;if(!Object.hasOwn(next,key))next[key]=readRate(row,model)??null}return next});
+}
 /* R1584: stage percentage tariff edits in the existing form; never save or issue invoices here. */
 function pb1584Digits(value){return String(value??'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.').trim()}
 function pb1584PlanIncrease(rows,{fields,percent,mode='none',step='1000'}){

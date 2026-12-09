@@ -159,9 +159,11 @@ test('the installed mobile web shell animates the complete logo and respects red
                 await logo.waitFor({timeout:5000});
                 assert.deepEqual(await logo.evaluate(splash => {
                     const style = selector => getComputedStyle(splash.querySelector(selector));
-                    return [style('.pb1838UserLogo').animationName, style('.pb1838UserTrack i').animationName,
-                        style('#pb1838Userdeck').strokeDashoffset];
-                }), reducedMotion==='reduce' ? ['none','none','0px'] : ['pb2249LogoIn','pb1838Loading','0px']);
+                    return [style('#pb1838Userdeck').animationName, style('#pb1838Userblade1').animationName,
+                        style('#pb1838Userword').animationName,style('#pb1838Usershine').animationName,
+                        style('.pb1838UserTrack i').animationName];
+                }), reducedMotion==='reduce' ? ['none','none','none','none','none'] :
+                    ['pb1838Draw','pb1838Iris','pb1838Letter','pb1838Shine','pb1838Loading']);
                 roles.release();
                 await page.locator('#pb2087AccountPicker[open]').waitFor({timeout:5000});
                 await logo.waitFor({state:'hidden',timeout:5000});

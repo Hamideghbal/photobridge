@@ -1839,6 +1839,10 @@ runR1314(process.execPath,['--test','scripts/test-r2241-public-walkin-album.cjs'
 await deployStep('./enable-r2243-album-endpaper-cover-delete.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2243-album-endpaper-cover-delete.cjs'],{stdio:'inherit'});
 
+// R2244: pending invite placeholders must choose a new password before OTP.
+await deployStep('./enable-r2244-invite-new-password.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2244-invite-new-password.cjs'],{stdio:'inherit'});
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

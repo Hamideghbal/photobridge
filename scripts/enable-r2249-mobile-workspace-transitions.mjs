@@ -75,17 +75,10 @@ function patchPanel(source) {
   // An explicit Gallery choice satisfies the first-entry landing decision.`);
 }
 
+// R2251: leave the approved R1838 bridge, shutter, lettering and shine animations intact.
+// Only preserve the launch visibility rule; reduced-motion behavior belongs to R1838.
 const motionStyle = `@media(max-width:820px){
 html.pb1479Launching:not(:has(#pb2087AccountPicker[open]:not([data-pb2248-wait]))) body > #pbR1361MobileSplash{display:flex!important;visibility:visible!important}
-#pbR1361MobileSplash::before{animation:none}
-#pbR1361MobileSplash .pb1838UserBloom,#pb1838Usershine{display:none!important}
-#pbR1361MobileSplash .pb1838UserVector *{animation:none!important}
-#pbR1361MobileSplash [pathLength="1"]{stroke-dashoffset:0}
-#pbR1361MobileSplash .pb1838UserLogo{animation:pb2249LogoIn 250ms ease-out both}
-@keyframes pb2249LogoIn{from{transform:translate(-50%,-46%) scale(.97)}to{transform:translate(-50%,-50%) scale(1)}}
-}
-@media(max-width:820px) and (prefers-reduced-motion:reduce){
-#pbR1361MobileSplash .pb1838UserLogo{animation:none!important}
 }`;
 
 function patchHtml(html) {
@@ -117,7 +110,7 @@ function patchHtml(html) {
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const ready=()=>{painted=true;schedule()};
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)ready();
-   else setTimeout(ready,250);
+   else setTimeout(ready,2300); // R1838 shine ends at 1s + 1.3s
   }));`);
         new Function(script);
         return open + script + close;

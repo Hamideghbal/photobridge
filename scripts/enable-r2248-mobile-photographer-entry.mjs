@@ -62,7 +62,7 @@ export function patchPicker(source) {
         "if(selected==='photographer'){document.documentElement.dataset.pb2248PhotoEntry='';chooser?.setAttribute('data-pb2248-wait','');}\n       const valid=selectedAccount(accounts,selected);/* PB2111 selected account probe:");
 }
 
-const active = 'html:not(:has(#pb2087AccountPicker[open]:not([data-pb2248-wait]))):is(.pb1721MobileEntryPending,.pb2248LabLoading,.pb2248LabSubmitting,.pbR100F14LabChooserBoot,:has(#root .pb2248HomePending):not(:has(#pbR99LabChooser[data-pb2248-ready])),.pbR100F37LabEnterBoot:has(#root:empty,#root > .center:only-child),.pb2087AccountPending[data-pb2248-photo-entry],:has(#pb1106PrintPanel:not([hidden]) #pb1106PrintLoading:not([hidden]):not(:has(button))))';
+const active = 'html:not([data-pb2099-panel]):not(:has(#pb2087AccountPicker[open]:not([data-pb2248-wait]))):is(.pb1721MobileEntryPending,.pb2248LabLoading,.pb2248LabSubmitting,.pbR100F14LabChooserBoot,:has(#root .pb2248HomePending):not(:has(#pbR99LabChooser[data-pb2248-ready])),.pbR100F37LabEnterBoot:has(#root:empty,#root > .center:only-child),.pb2087AccountPending[data-pb2248-photo-entry])';
 const css = `@media(max-width:820px){
 ${active} body::after{content:none!important}
 ${active} body > :not(#pbR1361MobileSplash){opacity:0!important;visibility:hidden!important;pointer-events:none!important}

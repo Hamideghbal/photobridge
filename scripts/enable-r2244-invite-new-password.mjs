@@ -57,7 +57,20 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  write(file,js);execFileSync(process.execPath,['--check',file]);
  }
  const html=root+'/index.html';
- write(html,read(html).replace(/(photobridge-signup-sms\\.js\\?[^"']*)/g,u=>u+'&invitePassword=r2244').replace(/(photobridge-v904r98-invite-stable\\.js\\?[^"']*)/g,u=>u+'&invitePassword=r2244'));
+ const htmlSource=read(html);
+ let signupRefs=0;
+ const versionedHtml=htmlSource.replace(/(<script\b[^>]*?\s+src\s*=\s*)(["'])([^"']+)\2/gi,(all,prefix,quote,src)=>{
+  const fragmentAt=src.indexOf('#'),fragment=fragmentAt<0?'':src.slice(fragmentAt),url=fragmentAt<0?src:src.slice(0,fragmentAt);
+  const queryAt=url.indexOf('?'),pathname=queryAt<0?url:url.slice(0,queryAt),query=queryAt<0?'':url.slice(queryAt+1);
+  const name=pathname.split('/').pop();
+  if(name!=='photobridge-signup-sms.js'&&name!==stable)return all;
+  if(name==='photobridge-signup-sms.js')signupRefs++;
+  const params=query.split('&').filter(p=>p&&p.split('=')[0]!=='invitePassword');
+  params.push('invitePassword=r2244');
+  return prefix+quote+pathname+'?'+params.join('&')+fragment+quote;
+ });
+ if(!signupRefs)throw Error('R2244 missing signup script reference in '+html);
+ write(html,versionedHtml);
 }
 for(const p of [shared,api,'dist/web/photobridge-signup-sms.js','dist/web/lab-desktop-ui/photobridge-signup-sms.js'])execFileSync(process.execPath,['--check',p]);
 const native='dist/web/lab-desktop-ui',mp=native+'/manifest.json',m=JSON.parse(read(mp)),hash=b=>createHash('sha256').update(b).digest('hex');

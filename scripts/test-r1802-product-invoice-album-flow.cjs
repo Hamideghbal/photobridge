@@ -52,6 +52,9 @@ test('R1802 actual album automation accepts fully uploaded sheets without advanc
 test('R1802 disabled cover catalog accepts text and freezes deferred pricing rather than a zero-priced cover',async()=>{
  const s=fs.readFileSync('dist/api/server.js','utf8'),a=s.indexOf('async function albumOrderSnapshot('),b=s.indexOf('\nasync function ',a+20);
  const catalog={enabled:true,coverCatalogEnabled:false,packageCatalogEnabled:false,extrasEnabled:false,sizes:[{id:'s',label:'20×30',bindingPrice:5000,luster:1000,minSpreads:1,maxSpreads:500}],covers:[],extras:[],packages:[]};
- const fn=vm.runInNewContext('('+s.slice(a,b)+')',{albumCatalogForLab:async()=>catalog,albumMoney:n=>Number(n||0),invoicePrintTypeLabel:t=>t,Date});
+ // The isolated VM must load the same real endpaper helper used by the composed API.
+ const snapshotSource=s.slice(a,b);
+ const endpaper=snapshotSource.includes('PB2243EndpaperLine(')?fs.readFileSync('scripts/r2243-endpaper.js.txt','utf8')+'\n':'';
+ const fn=vm.runInNewContext(endpaper+'('+snapshotSource+')',{albumCatalogForLab:async()=>catalog,albumMoney:n=>Number(n||0),invoicePrintTypeLabel:t=>t,Date});
  const snapshot=await fn('lab',{sizeId:'s',spreads:2,paperType:'luster',coverRequest:'چرم مشکی با نوشته طلایی'});assert.equal(snapshot.cover.customRequest,'چرم مشکی با نوشته طلایی');assert.equal(snapshot.pricing.manualCoverRequired,true);assert.equal(snapshot.pricing.coverPrice,null);
 });

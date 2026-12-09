@@ -65,6 +65,32 @@ function PB1811AlbumBindingPriceModal({audience="colleague",catalog={},rows=[],o
   if(!Number.isSafeInteger(n)||n<0||n>9000000000)throw Error("قیمت باید عدد صحیح و غیرمنفی باشد.");
   return n;
  };
+ const pb2250Draft=x.useRef(draft);pb2250Draft.current=draft;
+ const pb2250Scope=x.useRef("");pb2250Scope.current=JSON.stringify([activeId,audience,mode,rows.map(row=>String(row.id))]);
+ const pb2250Increase=event=>{
+  const scope=pb2250Scope.current,fields=combined?papers.map(([key])=>key):["album_binding_price"];
+  const project=()=>rows.map(row=>{
+   const id=String(row.id),entry=pb2250Draft.current[id]||{};
+   return {id,label:row.label,...Object.fromEntries(fields.map(key=>[key,entry[combined?key:"price"]??null]))};
+  });
+  pb1584OpenPriceIncrease({
+   title:"صحافی — "+model.name+" — "+(audience==="walkin"?"مشتری آزاد":"همکار"),
+   ownerElement:event.currentTarget,preselected:true,
+   groups:[{label:"صحافی",fields}],
+   fieldLabels:combined?Object.fromEntries(papers):{album_binding_price:"قیمت صحافی"},
+   getRows:project,
+   onApply:planned=>{
+    if(scope!==pb2250Scope.current)throw Error("مدل یا روش تعرفه تغییر کرده است؛ پیش‌نمایش جدید بگیرید.");
+    for(const row of planned)for(const key of fields)clean(row[key]);
+    const next={...pb2250Draft.current};
+    for(const row of planned){const old=next[row.id]||{},entry={...old};
+     for(const key of fields){const field=combined?key:"price";if(String(row[key]??"")!==String(old[field]??""))entry[field]=String(row[key]??"");}
+     next[row.id]=entry;
+    }
+    setDraft(next);setError("");setNotice("قیمت‌های جدید در جدول قرار گرفتند؛ برای ثبت نهایی ذخیره را بزنید.");
+   }
+  });
+ };
  const refresh=async()=>{await Promise.resolve(onSaved?.())};
  const changeMode=async next=>{
   if(busy||next===mode)return;
@@ -176,6 +202,7 @@ function PB1811AlbumBindingPriceModal({audience="colleague",catalog={},rows=[],o
     e.jsx("button",{type:"button",className:"pb1816RenameModel",disabled:busy,onClick:()=>action("rename"),title:"ویرایش نام مدل انتخاب‌شده",children:"ویرایش نام"})
    ]}),
    e.jsxs("div",{className:"pb1816FooterActions",children:[
+    e.jsx("button",{type:"button",className:"pbActionButton secondary",onClick:pb2250Increase,disabled:busy||!rows.length,children:"افزایش درصدی قیمت صحافی"}),
     e.jsx("button",{type:"button",className:"pbActionButton secondary",onClick:onClose,disabled:busy,children:"بستن"}),
     e.jsx("button",{type:"button",className:"primary",onClick:save,disabled:busy||!rows.length,children:busy?"در حال ثبت…":"ذخیره قیمت‌های "+model.name})
    ]})

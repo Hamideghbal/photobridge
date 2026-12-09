@@ -7,15 +7,9 @@ const one=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2244 anchor '+a.slice
 function write(p,s){fs.writeFileSync(p,s);if(fs.existsSync(p+'.gz'))fs.writeFileSync(p+'.gz',gzipSync(s));if(fs.existsSync(p+'.br'))fs.writeFileSync(p+'.br',brotliCompressSync(s,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}))}
 const shared='dist/api/shared-credentials.js';
 let s=read(shared);
-s=one(s,'pp.password_hash photographer_password_hash FROM users u LEFT JOIN photographer_profiles pp',`pp.password_hash photographer_password_hash,
- u.mobile_verified_at,u.account_deleted_at,u.public_retouch_enabled,pp.user_id photographer_profile_user_id,
- EXISTS(SELECT 1 FROM lab_memberships lm WHERE lm.user_id=u.id AND lm.role<>'customer') AS signup_has_lab_role,
- EXISTS(SELECT 1 FROM equipment_rental_shop_memberships rm WHERE rm.user_id=u.id AND rm.role<>'photographer') AS signup_has_rental_role,
- EXISTS(SELECT 1 FROM photographer_invite_redemptions pir WHERE pir.user_id=u.id) AS signup_redeemed,
- EXISTS(SELECT 1 FROM signup_mobile_verifications sv WHERE sv.status='used' AND right(regexp_replace(coalesce(sv.mobile,''),'[^0-9]','','g'),10)=right($1,10)) AS signup_verified_history,
- (EXISTS(SELECT 1 FROM lab_memberships lm JOIN invitations i ON i.lab_id=lm.lab_id AND right(regexp_replace(coalesce(i.target_mobile,''),'[^0-9]','','g'),10)=right($1,10) WHERE lm.user_id=u.id AND lm.role='customer' AND lm.active=false AND i.active=true AND i.uses=0)
- OR EXISTS(SELECT 1 FROM equipment_rental_shop_memberships rm WHERE rm.user_id=u.id AND rm.role='photographer')) AS signup_pending_invite
- FROM users u LEFT JOIN photographer_profiles pp`);
+s=one(s,'credentialRows(db,mobile,lock=false){','credentialRows(db,mobile,lock=false,inviteState=false){');
+const inviteFields=",\n u.mobile_verified_at,u.account_deleted_at,u.public_retouch_enabled,pp.user_id photographer_profile_user_id,\n EXISTS(SELECT 1 FROM lab_memberships lm WHERE lm.user_id=u.id AND lm.role<>'customer') AS signup_has_lab_role,\n EXISTS(SELECT 1 FROM equipment_rental_shop_memberships rm WHERE rm.user_id=u.id AND rm.role<>'photographer') AS signup_has_rental_role,\n EXISTS(SELECT 1 FROM photographer_invite_redemptions pir WHERE pir.user_id=u.id) AS signup_redeemed,\n EXISTS(SELECT 1 FROM signup_mobile_verifications sv WHERE sv.status='used' AND right(regexp_replace(coalesce(sv.mobile,''),'[^0-9]','','g'),10)=right($1,10)) AS signup_verified_history,\n (EXISTS(SELECT 1 FROM lab_memberships lm JOIN invitations i ON i.lab_id=lm.lab_id AND right(regexp_replace(coalesce(i.target_mobile,''),'[^0-9]','','g'),10)=right($1,10) WHERE lm.user_id=u.id AND lm.role='customer' AND lm.active=false AND i.active=true AND i.uses=0)\n OR EXISTS(SELECT 1 FROM equipment_rental_shop_memberships rm WHERE rm.user_id=u.id AND rm.role='photographer')) AS signup_pending_invite";
+s=one(s,'pp.password_hash photographer_password_hash FROM users u LEFT JOIN photographer_profiles pp','pp.password_hash photographer_password_hash${inviteState?'+JSON.stringify(inviteFields)+':""} FROM users u LEFT JOIN photographer_profiles pp');
 s=one(s,'export function signupSmsIdentity(rows,preferredId){',`// R2244: an invitation placeholder is not a login account. Fail closed
 // unless there is actual pre-registration evidence and no established identity.
 export function pendingInviteCredential(row){
@@ -25,19 +19,21 @@ export function invitePasswordRequired(rows){
  return !rows.length||rows.every(pendingInviteCredential);
 }
 export function signupSmsIdentity(rows,preferredId){`);
-s=one(s," const rows=await credentialRows(db,mobile),user=signupSmsIdentity(rows,payload.existingUserId||payload.existingCredentialUserId);\n if(!user)",` const rows=await credentialRows(db,mobile),user=signupSmsIdentity(rows,payload.existingUserId||payload.existingCredentialUserId);
+s=one(s," const rows=await credentialRows(db,mobile),user=signupSmsIdentity(rows,payload.existingUserId||payload.existingCredentialUserId);\n if(!user)",` const rows=await credentialRows(db,mobile,false,['photographer','invite'].includes(kind)),user=signupSmsIdentity(rows,payload.existingUserId||payload.existingCredentialUserId);
  const claimPending=['photographer','invite'].includes(kind)&&!!user&&rows.every(pendingInviteCredential);
  if(claimPending){
   if(String(password||'').length<8||payload.existingAccount===true)throw fail('password_too_short',400);
   return {...payload,sharedCredential:{mobile:sharedMobile(mobile),snapshot:snapshot(rows),userId:String(user.id),claimPending:true,revokeSessions:true}};
  }
  if(!user)`);
+s=one(s,'const rows=await credentialRows(db,mobile,true);if(!proof.snapshot','const rows=await credentialRows(db,mobile,true,proof.claimPending===true);if(!proof.snapshot');
 s=one(s,"if(proof.snapshot&&snapshot(rows)!==proof.snapshot)throw fail('existing_account_invalid');}","if(proof.snapshot&&snapshot(rows)!==proof.snapshot)throw fail('existing_account_invalid');if(proof.claimPending&&(!rows.length||!rows.every(pendingInviteCredential)||!rows.some(r=>String(r.id)===proof.userId)))throw fail('existing_account_invalid');}");
 s=one(s,"if(!proof.linkOnly)return setSharedPassword(db,userId,String(challenge.password_hash),{proof:true,mobile:challenge.mobile,revokeSessions:proof.revokeSessions!==false});",`if(proof.claimPending&&(String(userId)!==proof.userId||sharedMobile(challenge.mobile)!==proof.mobile))throw fail('existing_account_invalid');
  if(!proof.linkOnly)return setSharedPassword(db,userId,String(challenge.password_hash),{proof:true,mobile:challenge.mobile,revokeSessions:proof.revokeSessions!==false});`);
 write(shared,s);
 const api='dist/api/server.js';s=read(api);
 s=one(s,'credentialRows,signupSmsIdentity,signupCredentialPasswordHash,','credentialRows,invitePasswordRequired,signupSmsIdentity,signupCredentialPasswordHash,');
+s=one(s,"const rows=await credentialRows(pool,mobile);\n      res.setHeader('Cache-Control','no-store');","const rows=await credentialRows(pool,mobile,false,body.purpose==='invite');\n      res.setHeader('Cache-Control','no-store');");
 s=one(s,'return sendJson(res,200,{existingAccount:rows.length>0,canVerify:rows.some(row=>row.active===true)});',`const newInvite=body.purpose==='invite'&&invitePasswordRequired(rows);
       return sendJson(res,200,{existingAccount:!newInvite&&rows.length>0,canVerify:rows.some(row=>row.active===true)});`);
 write(api,s);

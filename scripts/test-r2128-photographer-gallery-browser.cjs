@@ -17,6 +17,12 @@ const gallery = {
         const { errors } = await setup(page, { native: false });
         await page.addInitScript(() => {
             window.galleryNavigationFixture = crypto.randomUUID();
+            window.galleryRouteCovers = 0;
+            new MutationObserver(records => {
+                for (const record of records) for (const added of record.addedNodes) {
+                    if (added.id === 'pbR100F18RouteCover') window.galleryRouteCovers++;
+                }
+            }).observe(document, {subtree:true, childList:true});
             const set = window.setTimeout;
             window.setTimeout = (fn, delay, ...args) => set(fn, delay === 12000 ? 4500 : delay, ...args);
         });
@@ -76,10 +82,12 @@ const gallery = {
         const dock = page.locator('#root .photographerBottomAppNav');
         const galleryTab = dock.getByRole('button', { name: 'گالری', exact: true });
         const doc = await page.evaluate(() => window.galleryNavigationFixture);
+        const covers = await page.evaluate(() => window.galleryRouteCovers);
         await galleryTab.click({ timeout: 12000 });
         await page.waitForURL(url => url.pathname === '/photographer/gallery', { timeout: 9000 });
         await page.getByText('در حال دریافت گالری‌های مشتریان…', { exact: true }).waitFor({ timeout: 3000 });
         assert.equal(await page.evaluate(() => window.galleryNavigationFixture), doc);
+        assert.equal(await page.evaluate(() => window.galleryRouteCovers), covers, 'the first Gallery navigation adds no blank cover');
         assert.equal(embeddedGalleries, 0);
         assert.equal(topGalleryDocs, 0);
         await page.evaluate(() => {

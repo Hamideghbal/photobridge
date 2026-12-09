@@ -292,8 +292,26 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy, kind = 'cover' }) {
     const colors = model ? model.colors : category?.palette || [];
     const uniformColors = model ? colors : [...colors, ...models.flatMap(row => row.colors)];
     const priceColors = uniform ? uniformColors : colors;
+    const pb2250CurrentRows = x.useRef(rows);
+    pb2250CurrentRows.current = rows;
+    const pb2250CurrentChange = x.useRef(onChange);
+    pb2250CurrentChange.current = onChange;
 
     const activeSizes = kind === 'package' ? PB1434BindingSizes(sizes) : sizes.filter(size => size.active !== false);
+    const pb2250Open = event => {
+        const scopeIds = (model ? [model] : [category, ...models]).filter(Boolean).map(row => row.id);
+        const sizeLabels = activeSizes.map(size => size.label);
+        const section = kind === 'package' ? 'کیف و باکس' : 'جلد آلبوم';
+        const audienceLabel = PB2229Audiences.find(([key]) => key === audience)?.[1] || audience;
+        pb1584OpenPriceIncrease({
+            title: section + ' — ' + audienceLabel + ' — ' + (model?.modelName || category?.title || ''),
+            ownerElement: event.currentTarget, preselected: true,
+            groups: [{label: section, fields:['album_variant_price']}],
+            fieldLabels: {album_variant_price: 'قیمت'},
+            getRows: () => pb2250AlbumVariantRows(pb2250CurrentRows.current, scopeIds, sizeLabels, audience),
+            onApply: planned => pb2250CurrentChange.current(pb2250ApplyAlbumVariantRows(pb2250CurrentRows.current, scopeIds, sizeLabels, audience, planned))
+        });
+    };
     const groupModels = callback => onChange(rows.map(row =>
         row.id === category.id || (!row.categoryOnly && row.categoryId === category.id) ? callback(row) : row));
     const addColor = () => {
@@ -419,8 +437,12 @@ function PB2229CoverEditor({ rows, sizes, onChange, busy, kind = 'cover' }) {
         ] }),
         priceColors.length > 0 && activeSizes.length > 0 && e.jsxs('section', { className: 'pb1379AlbumMatrix', children: [
             e.jsx('h3', { children: kind === 'package' ? 'قیمت کیف و باکس بر اساس سایز و رنگ' : 'قیمت جلد بر اساس سایز و رنگ' }),
-            e.jsx('div', { className: 'pb2229CoverTools', children: PB2229Audiences.map(([key, title]) =>
-                e.jsx('button', { type: 'button', className: key === audience ? 'active' : '', 'aria-pressed': key === audience, onClick: () => setAudience(key), children: title }, key)) }),
+            e.jsx('div', { className: 'pb2229CoverTools', children: [
+                ...PB2229Audiences.map(([key, title]) =>
+                    e.jsx('button', { type: 'button', className: key === audience ? 'active' : '', 'aria-pressed': key === audience, onClick: () => setAudience(key), children: title }, key)),
+                e.jsx('button', { type: 'button', disabled: busy, onClick: pb2250Open,
+                    children: kind === 'package' ? 'افزایش درصدی قیمت کیف و باکس' : 'افزایش درصدی قیمت جلد آلبوم' }, 'pb2250-increase')
+            ] }),
             e.jsx('div', { className: 'pb1379MatrixScroll', children: e.jsxs('table', { children: [
                 e.jsx('thead', { children: e.jsxs('tr', { children: [
                     e.jsx('th', { children: 'سایز صحافی' }),

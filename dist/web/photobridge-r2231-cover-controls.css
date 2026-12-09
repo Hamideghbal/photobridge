@@ -343,3 +343,32 @@ dialog.pb2240CoverGallery::backdrop {background:transparent}
  .pb2240GalleryThumbs>button{flex-basis:50px;width:50px;height:46px}
  .pb2240GalleryHead strong{font-size:13px}
 }
+
+/* R2243: album fee, unclipped body-portal editor and cancel-first confirmation. */
+.pb1810AlbumModalScroll .pb2243EndpaperHint{color:#415775;background:#edf4ff;border:1px solid #d5e1f3;border-radius:8px;padding:8px 10px;margin:0 0 8px;line-height:1.75;font-size:12px}
+.pb1810AlbumModalScroll th:last-child{min-width:106px}
+.pb2229CoverEditor .pb2243MenuTrigger{width:100%;height:auto!important;min-height:34px!important;display:flex!important;align-items:center;justify-content:space-between;gap:6px;border:1px solid #c7d4e5!important;border-radius:8px;background:#fff!important;color:#233c60!important;text-align:start}
+.pb2243MenuTrigger>span:first-child{display:flex;align-items:center;min-width:0;gap:5px}
+.pb2243MenuTrigger strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb2243MenuTrigger small{white-space:nowrap;color:#526984}
+html body .pb2243MenuPopup{position:fixed!important;right:auto!important;bottom:auto!important;z-index:2147482000!important;box-sizing:border-box;max-width:calc(100vw - 24px)!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;background:#fff!important;color:#23354f!important;border:1px solid #c4d2e3;border-radius:12px;padding:12px;box-shadow:0 10px 32px #10274436;font:inherit;direction:rtl}
+.pb2243MenuPopup .pb2243MenuHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px}
+.pb2243MenuPopup .pb2243MenuAdd{display:flex!important;position:sticky;top:0;z-index:2;background:#fff;padding:6px 0 10px;margin:0 0 6px;border-bottom:1px solid #e3eaf3;border-top:0;gap:8px}
+.pb2243MenuPopup input{display:block!important;visibility:visible!important;pointer-events:auto!important;flex:1;min-width:0;min-height:38px;box-sizing:border-box;padding:8px;border:1px solid #b6c8df;border-radius:8px;background:#fff;color:#152238;font:inherit}
+.pb2243MenuPopup button{min-height:34px;padding:5px 10px;border:1px solid #cdd9e8;border-radius:8px;background:#f6f9ff;color:#203e6b;font:inherit;cursor:pointer}
+.pb2243MenuPopup button:disabled{opacity:.5;cursor:default}
+.pb2243MenuPopup .pb1381ModelMenuItem{margin-block:4px}
+.pb2243MenuPopup .pb1381ModelMenuItem>button:first-child{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.pb2243MenuPopup .pb1381ModelMenuItem>button[aria-pressed=true]{background:#e8f0ff;color:#244b9e}
+html body dialog.pb2243DeleteConfirm{position:fixed!important;inset:0!important;z-index:2147483647!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:16px!important;box-sizing:border-box;border:0!important;background:#10223888!important}
+html body dialog.pb2243DeleteConfirm:not([open]){display:none!important}
+html body dialog.pb2243DeleteConfirm[open]{display:flex!important;justify-content:center;align-items:center}
+dialog.pb2243DeleteConfirm::backdrop{background:transparent}
+.pb2243DeleteConfirm>section{width:min(420px,100%);box-sizing:border-box;padding:20px;background:#fff;color:#26364b;border-radius:14px;box-shadow:0 12px 40px #10223844}
+.pb2243DeleteConfirm h3{margin:0 0 10px;font-size:17px}
+.pb2243DeleteConfirm p{font-size:13px;line-height:1.9;margin:0 0 18px}
+.pb2243DeleteConfirm section>div{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.pb2243DeleteConfirm button{min-height:40px;padding:8px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f5f7fb;color:#21364f;font:inherit;cursor:pointer}
+.pb2243DeleteConfirm button.pb2243DeleteYes{background:#b91c1c!important;border-color:#b91c1c!important;color:white!important}
+.pb2243DeleteConfirm button:focus-visible{outline:2px solid #315db5;outline-offset:3px}
+.pb1137Intake .pb2243ClearPhotos{display:block;align-self:flex-end;margin:6px 0 10px;padding:6px 12px;border:1px solid #e3b4b4;border-radius:8px;background:#fff1f1;color:#9e2626;font:inherit;cursor:pointer}

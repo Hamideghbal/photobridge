@@ -1835,6 +1835,10 @@ runR1314(process.execPath,['--test','scripts/test-r2240-photographer-cover-galle
 await deployStep('./enable-r2241-public-walkin-album.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2241-public-walkin-album.cjs'],{stdio:'inherit'});
 
+// R2243: fixed endpaper fee, cover model text inputs and group-photo confirmation.
+await deployStep('./enable-r2243-album-endpaper-cover-delete.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2243-album-endpaper-cover-delete.cjs'],{stdio:'inherit'});
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

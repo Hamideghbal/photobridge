@@ -1,0 +1,40 @@
+function PB2230CoverMenu({ label, current, options, busy, value, setValue, add, remove, select, placeholder, addLabel, footer }) {
+    const trigger=x.useRef(null),popup=x.useRef(null),input=x.useRef(null);
+    const [open,setOpen]=x.useState(false),[position,setPosition]=x.useState(null);
+    const place=()=>{
+        if(!trigger.current)return;
+        const r=trigger.current.getBoundingClientRect(),vw=document.documentElement.clientWidth||window.innerWidth,vh=window.innerHeight;
+        const width=Math.min(432,Math.max(0,vw-24));
+        const left=Math.max(12,Math.min(r.right-width,vw-width-12));
+        const below=vh-r.bottom-12,above=r.top-12;
+        const height=Math.max(100,Math.min(460,Math.max(below,above)));
+        const top=Math.max(12,Math.min(below>=Math.min(320,height)||below>=above?r.bottom+6:r.top-height-6,vh-height-12));
+        setPosition({position:"fixed",left,top,width,maxHeight:height});
+    };
+    x.useLayoutEffect(()=>{if(open)place()},[open]);
+    x.useEffect(()=>{
+        if(!open)return;
+        const outside=event=>{if(trigger.current?.contains(event.target)||popup.current?.contains(event.target)||event.target?.closest?.(".pb1384GalleryBackdrop"))return;setOpen(false)};
+        const escape=event=>{if(event.key!=="Escape"||document.querySelector(".pb1384GalleryBackdrop"))return;event.preventDefault();setOpen(false);trigger.current?.focus()};
+        document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",escape);
+        window.addEventListener("resize",place);window.addEventListener("scroll",place,true);
+        return()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",escape);window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true)};
+    },[open]);
+    const close=()=>{setOpen(false);trigger.current?.focus()};
+    return e.jsxs("div",{className:"pb1381ModelMenu pb2230CoverMenu pb2243Menu",children:[
+        e.jsxs("button",{ref:trigger,type:"button",className:"pb2243MenuTrigger","aria-label":label,"aria-expanded":open,disabled:busy,onClick:()=>{if(!open){place();setOpen(true)}else setOpen(false)},children:[
+            e.jsxs("span",{children:[e.jsx("small",{children:label}),e.jsx("strong",{children:current})]}),e.jsx("span",{"aria-hidden":true,children:"⌄"})
+        ]}),
+        open&&position&&ra.createPortal(e.jsxs("div",{ref:popup,role:"region","aria-label":label,className:"pb1381ModelMenuBody pb2243MenuPopup",dir:"rtl",style:position,children:[
+            e.jsxs("div",{className:"pb2243MenuHead",children:[e.jsx("strong",{children:label}),e.jsx("button",{type:"button","aria-label":"بستن "+label,onClick:close,children:"×"})]}),
+            e.jsxs("div",{className:"pb1381ModelMenuAdd pb2243MenuAdd",children:[
+                e.jsx("input",{ref:input,value,placeholder,"aria-label":placeholder,maxLength:100,disabled:busy,onChange:event=>setValue(event.target.value),onKeyDown:event=>{if(event.key==="Enter"&&!busy&&value.trim()){event.preventDefault();add()}}}),
+                e.jsx("button",{type:"button",disabled:busy||!value.trim(),onClick:add,children:addLabel})
+            ]}),
+            ...options.map(option=>e.jsxs("div",{className:"pb1381ModelMenuItem",children:[
+                e.jsx("button",{type:"button",disabled:busy,"aria-pressed":option.active,onClick:()=>{select(option);close()},children:option.label}),
+                option.row&&e.jsx("button",{type:"button",className:"pb1383BareRemove",disabled:busy,"aria-label":"حذف "+option.label,onClick:()=>remove(option.row),children:"×"})
+            ]},option.row?.id||"all")),footer
+        ]}),document.body)
+    ]});
+}

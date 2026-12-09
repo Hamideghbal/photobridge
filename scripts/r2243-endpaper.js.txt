@@ -1,0 +1,19 @@
+/* R2243: a size-level, once-per-album fee, independent of binding model or sheet count. */
+function PB2243CleanEndpaperRates(raw){
+ const out=Object.create(null);
+ for(const [id,value] of Object.entries(raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{})){
+  if(!/^[a-zA-Z0-9_-]{1,110}$/.test(id)||value==null||value==="")continue;
+  const n=Number(value);if(Number.isSafeInteger(n)&&n>=0&&n<=9000000000)out[id]=n;
+ }
+ return out;
+}
+function PB2243Endpaper(catalog,size,audience="colleague"){
+ const id=String(size?.printSizeId||"");
+ if(!id)return 0;
+ const raw=(audience==="walkin"?catalog?.walkinAlbumEndpaperRates:catalog?.albumEndpaperRates)?.[id];
+ const n=Number(raw);return Number.isSafeInteger(n)&&n>0&&n<=9000000000?n:0;
+}
+function PB2243EndpaperLine(catalog,size,audience){
+ const fee=PB2243Endpaper(catalog,size,audience);
+ return fee>0?{id:"pb2243-endpaper",name:"بدرقه",pricingMode:"flat",required:true,quantity:1,unitPrice:fee,lineTotal:fee}:null;
+}

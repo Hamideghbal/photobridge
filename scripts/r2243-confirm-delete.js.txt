@@ -1,0 +1,19 @@
+/* R2243: confirmation independent of Electron's native message-box support. */
+function PB2243ConfirmDelete(count,all=false){
+ if(!count)return Promise.resolve(false);
+ if(document.querySelector(".pb2243DeleteConfirm"))return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const dialog=document.createElement("dialog");dialog.className="pb2243DeleteConfirm";dialog.dir="rtl";dialog.setAttribute("aria-label","تأیید حذف عکس‌ها");
+  const section=document.createElement("section"),title=document.createElement("h3"),message=document.createElement("p"),actions=document.createElement("div");
+  title.textContent=all?"حذف همه عکس‌ها":"حذف گروه عکس‌ها";
+  message.textContent=Number(count).toLocaleString("fa-IR")+" عکس از انتخاب فعلی حذف می‌شود. آیا مطمئن هستید؟ فایل‌های اصلی روی دستگاه حذف نمی‌شوند.";
+  const no=document.createElement("button"),yes=document.createElement("button");no.type=yes.type="button";no.textContent="انصراف";yes.textContent="بله، حذف شود";yes.className="pb2243DeleteYes";
+  let settled=false;const previous=document.activeElement;
+  const finish=value=>{if(settled)return;settled=true;try{if(dialog.open&&dialog.close)dialog.close()}catch{}dialog.remove();previous?.focus?.();resolve(value)};
+  no.onclick=()=>finish(false);yes.onclick=()=>finish(true);dialog.addEventListener("cancel",ev=>{ev.preventDefault();finish(false)});dialog.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();finish(false)}});
+  dialog.addEventListener("close",()=>finish(false));dialog.addEventListener("click",ev=>{if(ev.target===dialog)finish(false)});
+  actions.append(no,yes);section.append(title,message,actions);dialog.append(section);document.body.append(dialog);
+  try{if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","")}catch{dialog.setAttribute("open","")}
+  no.focus();
+ });
+}

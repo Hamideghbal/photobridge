@@ -45,6 +45,11 @@ test('web and native use body portal for the cover/package inputs and guard dest
   assert(ui.includes('await PB2243ConfirmDelete(1,false,"single")'));
   assert(ui.includes("await PB2243ConfirmDelete(1,false,'queued')"));
   assert(read(root+'/index.html').includes('photoDelete=r2246'));
+  assert(read(root+'/index.html').includes('manualSize=r2247'));
+  assert(manual.includes('function pb2247SizeReady()'));
+  assert(manual.includes("add.onclick=async()=>{if(!pb2247SizeReady())return;"));
+  assert(manual.includes("if(event.target===fileInput&&!pb2247SizeReady())"));
+  assert(manual.includes("if(!albumMode&&!String(size||'').trim())throw Error"));
   assert(manual.includes('total+=pb2243Fee'));
   assert(read(root+'/index.html').includes('albumEndpaper=r2243'));
  }

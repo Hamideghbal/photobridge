@@ -1,1 +1,1 @@
-2026-12-09-r2246-single-photo-delete-confirmation
+2026-12-09-r2247-manual-print-size-required

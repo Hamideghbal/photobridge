@@ -82,11 +82,17 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   return{rows,total,missing,count:list.length,sizeLabel:`));
  local=one(local,"remove.onclick=()=>{if(locked||submitting)return;groups=groups.filter(x=>x!==group);","remove.onclick=async()=>{const count=group.items.length;if(locked||submitting||!await PB2243ConfirmDelete(count)||locked||submitting||!groups.includes(group)||group.items.length!==count)return;groups=groups.filter(x=>x!==group);");
  local=one(local,"del.onclick=()=>{if(locked||submitting)return;URL.revokeObjectURL(item.preview);","del.onclick=async()=>{if(locked||submitting||!await PB2243ConfirmDelete(1,false,'single')||locked||submitting||!groups.includes(group)||!group.items.includes(item))return;URL.revokeObjectURL(item.preview);");
+ local=one(local,'function syncEntries(){',"/* R2247: refuse file picking before a print size is selected. */\n function pb2247SizeReady(){\n  if(albumMode||String(defaultSize.value||'').trim())return true;\n  pendingFiles=[];fileInput.value='';delete modal.dataset.pb1924SelectArmed;\n  error.textContent='ابتدا سایز چاپ را انتخاب کنید، سپس عکس‌ها را انتخاب کنید.';\n  PB2247SizeNotice(defaultSize);return false;\n }\n modal.addEventListener('click',event=>{\n  const button=event.target?.closest?.('button');\n  const mainPicker=event.target===fileInput||button===choose||button===add||!!(button&&settings.contains(button)&&['انتخاب عکس‌ها','کپی عکس','انتقال عکس'].includes(button.getAttribute('aria-label')||button.textContent.trim()));\n  if(mainPicker&&!pb2247SizeReady()){event.preventDefault();event.stopImmediatePropagation()}\n },true);\n modal.addEventListener('change',event=>{\n  if(event.target===fileInput&&!pb2247SizeReady()){event.preventDefault();event.stopImmediatePropagation()}\n },true);\n function syncEntries(){");
+ // Cover direct file selection and the return from a native / browser picker.
+ const pickerStart=local.indexOf('const selectPhotos=async mode=>{'),pickerEnd=local.indexOf('const list=',pickerStart);
+ if(pickerStart>=0&&pickerEnd>pickerStart){let part=local.slice(pickerStart,pickerEnd);part=one(part,'const selectPhotos=async mode=>{','const selectPhotos=async mode=>{if(!pb2247SizeReady())return;');const call='await window.pb1466IntakeMove.pick(mode);';if(part.includes(call))part=one(part,call,call+'if(!pb2247SizeReady())return;');local=local.slice(0,pickerStart)+part+local.slice(pickerEnd);}
+ local=one(local,'add.onclick=async()=>{','add.onclick=async()=>{if(!pb2247SizeReady())return;');
+ const appendAnchor=/async function appendFiles\(group,files,size,paper(?:,sourceAction='copy')?\)\{/g;const appendMatches=[...local.matchAll(appendAnchor)];if(appendMatches.length!==1)throw Error('R2247 appendFiles anchor');local=local.replace(appendAnchor,m=>m+"if(!albumMode&&!String(size||'').trim())throw Error('ابتدا سایز چاپ را انتخاب کنید، سپس عکس‌ها را انتخاب کنید.');");
  // Keep these helpers in the intake closure's lexical scope via hoisted declarations.
  local+='\n'+fee+'\n'+confirm+'\n';
  write(ip,local);
  const html=root+'/index.html';
- write(html,read(html).replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,u=>u+'&albumEndpaper=r2243&photoDelete=r2246').replace(/(photobridge-r1137-lab-local-intake\.js\?[^"']*)/g,u=>u+'&photoDelete=r2246'));
+ write(html,read(html).replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,u=>u+'&albumEndpaper=r2243&photoDelete=r2246').replace(/(photobridge-r1137-lab-local-intake\.js\?[^"']*)/g,u=>u+'&photoDelete=r2246&manualSize=r2247'));
  for(const file of [p,ip])execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
 }
 for(const file of [server,catalogPath])execFileSync(process.execPath,['--check',file],{stdio:'inherit'});

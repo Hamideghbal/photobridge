@@ -63,6 +63,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   return one(s,'className:"albumQuoteRows",children:[','className:"albumQuoteRows",children:[pb2243Fee>0&&e.jsxs("div",{children:[e.jsx("span",{children:"بدرقه · یک بار برای آلبوم"}),e.jsx("b",{children:V(pb2243Fee)})]}),');
  });
  ui=region(ui,'function ej(','function ',s=>{
+  s=one(s,'A=(ue,P)=>{if(PB1854snapshot?.orderId){void PB1855remove(P);return;}','A=async(ue,P)=>{if(PB1854snapshot?.orderId){void PB1855remove(P);return;}const pb2246manager=PB1854manager.current,pb2246context=PB1854context.current,pb2246photo=E.current.find(g=>g.id===ue)?.files.find(f=>f.id===P);if(!pb2246photo||h.current||PB1855actionRef.current||!await PB2243ConfirmDelete(1,false,"single")||h.current||PB1855actionRef.current||PB1854manager.current!==pb2246manager||PB1854context.current!==pb2246context||pb2246manager?.snapshot()?.orderId||E.current.find(g=>g.id===ue)?.files.find(f=>f.id===P)!==pb2246photo)return;');
   s=one(s,'D=ue=>{','D=async ue=>{');
   s=one(s,'const P=E.current.find(b=>b.id===ue);if(P)for(const b of P.files)zs(b);','const P=E.current.find(b=>b.id===ue);if(!P||!await PB2243ConfirmDelete(P.files.length)||E.current.find(b=>b.id===ue)!==P)return;for(const b of P.files)zs(b);');
   return one(s,"!window.confirm('این ارسال از صف کنار گذاشته شود؟ عکس‌های اصلیِ ذخیره‌شده در سرور پاک نمی‌شوند.')","!await PB2243ConfirmDelete(E.current.reduce((n,g)=>n+g.files.length,0),true)||PB1855actionRef.current||PB1854manager.current!==manager");
@@ -80,13 +81,12 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   if(pb2243Fee>0){total+=pb2243Fee;rows.push(['بدرقه · یک بار',pb2243Fee.toLocaleString('fa-IR')+' تومان'])}
   return{rows,total,missing,count:list.length,sizeLabel:`));
  local=one(local,"remove.onclick=()=>{if(locked||submitting)return;groups=groups.filter(x=>x!==group);","remove.onclick=async()=>{const count=group.items.length;if(locked||submitting||!await PB2243ConfirmDelete(count)||locked||submitting||!groups.includes(group)||group.items.length!==count)return;groups=groups.filter(x=>x!==group);");
- local=one(local,"function renderGroups(){",`function renderGroups(){
-  const clearAll=node('button','حذف همه عکس‌ها','pb2243ClearPhotos');clearAll.type='button';clearAll.disabled=locked||submitting;clearAll.onclick=async()=>{const old=groups.slice(),count=old.reduce((n,g)=>n+g.items.length,0);if(locked||submitting||!await PB2243ConfirmDelete(count,true)||locked||submitting||groups.length!==old.length||groups.some((g,i)=>g!==old[i])||groups.reduce((n,g)=>n+g.items.length,0)!==count)return;for(const g of groups)for(const item of g.items)URL.revokeObjectURL(item.preview);groups=[];syncEntries();renderGroups()};queueMicrotask(()=>{if(groups.length&&!list.querySelector('.pb2243ClearPhotos'))list.prepend(clearAll)});`);
+ local=one(local,"del.onclick=()=>{if(locked||submitting)return;URL.revokeObjectURL(item.preview);","del.onclick=async()=>{if(locked||submitting||!await PB2243ConfirmDelete(1,false,'single')||locked||submitting||!groups.includes(group)||!group.items.includes(item))return;URL.revokeObjectURL(item.preview);");
  // Keep these helpers in the intake closure's lexical scope via hoisted declarations.
  local+='\n'+fee+'\n'+confirm+'\n';
  write(ip,local);
  const html=root+'/index.html';
- write(html,read(html).replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,u=>u+'&albumEndpaper=r2243').replace(/(photobridge-r1137-lab-local-intake\.js\?[^"']*)/g,u=>u+'&photoDelete=r2243'));
+ write(html,read(html).replace(/(index-UIRefine-v655-r84\.js\?[^"']*)/g,u=>u+'&albumEndpaper=r2243&photoDelete=r2246').replace(/(photobridge-r1137-lab-local-intake\.js\?[^"']*)/g,u=>u+'&photoDelete=r2246'));
  for(const file of [p,ip])execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
 }
 for(const file of [server,catalogPath])execFileSync(process.execPath,['--check',file],{stdio:'inherit'});

@@ -30,6 +30,14 @@ test('confirmation remains visible above manual intake dialog; cancel keeps all 
     await modal.getByRole('button',{name:'بله، حذف شود',exact:true}).click();
     await page.waitForFunction(()=>window.photos.length===0);
     assert.equal(await page.locator('#intake').evaluate(el=>el.open),true);
+    await page.evaluate(()=>{window.photos=[1,2,3];document.querySelector('#remove').onclick=async()=>{if(await PB2243ConfirmDelete(1,false,'single'))window.photos=window.photos.filter(x=>x!==2)}});
+    await page.locator('#remove').click();await modal.waitFor({state:'visible'});
+    assert.match(await modal.innerText(),/این عکس از سفارش فعلی/);
+    await modal.getByRole('button',{name:'انصراف',exact:true}).click();
+    assert.deepEqual(await page.evaluate(()=>window.photos),[1,2,3]);
+    await page.locator('#remove').click();await modal.getByRole('button',{name:'بله، حذف شود',exact:true}).click();
+    await page.waitForFunction(()=>window.photos.length===2);
+    assert.deepEqual(await page.evaluate(()=>window.photos),[1,3]);
    }finally{await page.close()}
   }
  }finally{await browser.close()}

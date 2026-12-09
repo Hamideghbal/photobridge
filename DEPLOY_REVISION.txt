@@ -1,1 +1,1 @@
-2026-12-09-r2245-store-gallery-performance
+2026-12-09-r2246-single-photo-delete-confirmation

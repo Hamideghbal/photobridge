@@ -106,6 +106,8 @@ const PB1855preview=async id=>{
 };
 const PB1855remove=async id=>{
  const manager=PB1854manager.current;if(!manager||PB1855actionRef.current)return;
+ const context=PB1854context.current,orderId=manager.snapshot()?.orderId;
+ if(!await PB2243ConfirmDelete(1,false,'queued')||PB1854manager.current!==manager||PB1854context.current!==context||PB1855actionRef.current||manager.snapshot()?.orderId!==orderId)return;
  const token=Symbol();PB1855actionRef.current=token;PB1855setAction('remove:'+id);Ze('');
  try{
   const groups=await manager.exclude(id);

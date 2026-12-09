@@ -39,7 +39,12 @@ test('web and native use body portal for the cover/package inputs and guard dest
   assert(ui.includes('await PB2243ConfirmDelete(P.files.length)'));
   assert(ui.includes('await PB2243ConfirmDelete(E.current.reduce'));
   assert(manual.includes('await PB2243ConfirmDelete(count)'));assert(manual.includes('group.items.length!==count'));
-  assert(manual.includes('await PB2243ConfirmDelete(count,true)'));
+  assert(!manual.includes('pb2243ClearPhotos'));
+  assert(manual.includes("await PB2243ConfirmDelete(1,false,'single')"));
+  assert(manual.includes('!group.items.includes(item)'));
+  assert(ui.includes('await PB2243ConfirmDelete(1,false,"single")'));
+  assert(ui.includes("await PB2243ConfirmDelete(1,false,'queued')"));
+  assert(read(root+'/index.html').includes('photoDelete=r2246'));
   assert(manual.includes('total+=pb2243Fee'));
   assert(read(root+'/index.html').includes('albumEndpaper=r2243'));
  }

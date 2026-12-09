@@ -22,7 +22,7 @@ test('mobile Gallery → Store → Print → Gallery → Store retains one docum
  await page.addInitScript(()=>{window.dockFrames=[];function sample(){const nav=document.querySelector('.photographerBottomAppNavGrid');if(nav){const visible=[...nav.children].filter(x=>getComputedStyle(x).display!=='none');window.dockFrames.push({count:visible.length,height:nav.getBoundingClientRect().height,visible:getComputedStyle(nav).visibility!=='hidden'})}requestAnimationFrame(sample)}requestAnimationFrame(sample)});
  await page.goto('https://panel.test/photographer/gallery');
  await page.waitForFunction(()=>document.querySelector('.photographerBottomAppNavGrid')?.style.getPropertyValue('--pb1099-tabs')==='3');
- const nav=page.locator('.photographerBottomAppNav');const original=await nav.elementHandle();
+ const nav=page.locator('.photographerBottomAppNav');const original=await nav.elementHandle();const sharedHeader=page.locator('#pbF37PhotographerHeader');await sharedHeader.waitFor({state:'visible'});const headerNode=await sharedHeader.elementHandle();const headerRect=await sharedHeader.boundingBox();
  const readyFrame=await page.evaluate(()=>dockFrames.length);
  assert((await page.evaluate(()=>dockFrames)).every(x=>!x.visible||x.count===3),'disabled tabs must never flash before settings load');
  await nav.getByRole('button',{name:'فروشگاه',exact:true}).click();await page.waitForSelector('#pb1106StorePanel iframe');
@@ -31,15 +31,17 @@ test('mobile Gallery → Store → Print → Gallery → Store retains one docum
  assert.equal(await frame.locator('#photographerStoreBottomNav').isVisible(),false,'store content must not duplicate the dock');await frame.evaluate(()=>{document.body.classList.remove('pbR96ChoosingStore');});await nav.getByRole('button',{name:'فروشگاه',exact:true}).click();assert.equal(await frame.evaluate(()=>document.body.classList.contains('pbR96ChoosingStore')),true);await frame.evaluate(()=>document.body.classList.remove('pbR96ChoosingStore'));await nav.getByRole('button',{name:'فروشگاه',exact:true}).click();assert.equal(await frame.evaluate(()=>document.body.classList.contains('pbR96ChoosingStore')),true);
  await frame.locator('#photographerStoreBottomNav').evaluate(nav=>nav.style.setProperty('display','flex','important'));await frame.waitForFunction(()=>document.querySelector('#photographerStoreBottomNav').style.getPropertyValue('display')==='none');assert.equal(await frame.locator('#photographerStoreBottomNav').isVisible(),false,'legacy inline styles cannot restore an embedded dock');
  assert(await nav.isVisible());
- for(const y of [30,140,260]){
+ assert.equal(await page.evaluate(node=>node===document.querySelector('#pbF37PhotographerHeader')&&node.contains(document.elementFromPoint(innerWidth/2,30)),headerNode),true,'shared account header stays mounted above Store');
+ assert.deepEqual(await sharedHeader.boundingBox(),headerRect);
+ for(const y of [140,260]){
  const topOwner=await page.evaluate(y=>document.elementFromPoint(innerWidth/2,y)?.closest('#pb1106StorePanel')?.id||null,y);
- assert.equal(topOwner,'pb1106StorePanel','Gallery header, subheader and New Gallery action must not cover Store');
+ assert.equal(topOwner,'pb1106StorePanel','Gallery subheader and New Gallery action must not cover Store content');
  }
  if(process.env.PB_CAPTURE_UI)await page.screenshot({path:'/tmp/r1107-store-'+width+'.png'});
  assert.deepEqual(await nav.locator('button.active').evaluateAll(list=>list.map(b=>b.getAttribute('aria-label'))),['فروشگاه'],'only Store is selected, not the underlying Gallery');
  await nav.getByRole('button',{name:'چاپ',exact:true}).click();await page.waitForSelector('#pb1106StorePanel',{state:'hidden'});
  await page.waitForSelector('#pb1106PrintPanel',{state:'visible'});
- assert.equal(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,30)?.closest('#pb1106PrintPanel')?.id),'pb1106PrintPanel','Print covers the old Gallery header');
+ assert.equal(await page.evaluate(node=>node===document.querySelector('#pbF37PhotographerHeader')&&node.contains(document.elementFromPoint(innerWidth/2,30)),headerNode),true,'Print keeps the same shared account header');assert.deepEqual(await sharedHeader.boundingBox(),headerRect);assert.equal(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,140)?.closest('#pb1106PrintPanel')?.id),'pb1106PrintPanel','Print owns the content below the header');
  assert.deepEqual(await nav.locator('button.active').evaluateAll(list=>list.map(b=>b.getAttribute('aria-label'))),['چاپ']);
  await nav.getByRole('button',{name:'گالری',exact:true}).click({timeout:5000});await page.waitForURL('**/photographer/gallery');
  assert.deepEqual(await nav.locator('button.active').evaluateAll(list=>list.map(b=>b.getAttribute('aria-label'))),['گالری'],'closing Print restores the Gallery selection');

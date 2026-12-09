@@ -17,3 +17,22 @@ test('R2250 variant increase scopes the selected audience, models and sizes with
  assert.throws(()=>context.pb2250ApplyAlbumVariantRows(rows,['a'],['S','U'],'colleague',[{...staged.rows[0],album_variant_price:9000000001},staged.rows[1]]));
  assert.throws(()=>context.pb2250ApplyAlbumVariantRows(rows,['a'],['S','U'],'colleague',[staged.rows[0],{...staged.rows[1],album_variant_price:123}]));
 });
+
+
+test('R2251 print increase includes all active chassis/frame models, never binding, inventory or archived models',()=>{
+ const models=[{id:'f1',kind:'frame'},{id:'f2',kind:'frame'},{id:'c1',kind:'chassis'},{id:'c2',kind:'chassis'},{id:'b1',kind:'binding'},{id:'old',kind:'frame',active:false},{id:'frame',kind:'frame',legacy:true}];
+ const groups=context.pb2251PrintRateGroups(models);
+ assert.equal(JSON.stringify(groups.map(g=>g.label)),JSON.stringify(['چاپ','شاسی','قاب']));
+ assert.equal(JSON.stringify(groups[1].fields),JSON.stringify(['chassis','pb1539_c1','pb1539_c2']));
+ assert.equal(JSON.stringify(groups[2].fields),JSON.stringify(['frame','pb1539_f1','pb1539_f2']));
+ const rows=[{id:'s',frame:1000,chassis:3000,pb1539_f1:2000,frame_stock:8,pb1789_stock_f2:4,album_binding_price:400,pb1539_b1:600}],before=JSON.stringify(rows);
+ for(const offset of [0,1000]){
+  const projected=context.pb2251ProjectPrintRates(rows,models,(_row,m)=>({f1:100,f2:4000+offset,c1:5000+offset,c2:null}[m.id]));
+  const frame=plan(projected,{fields:groups[2].fields,percent:10});
+  assert.equal(frame.rows[0].frame,1100);assert.equal(frame.rows[0].pb1539_f1,2200);assert.equal(frame.rows[0].pb1539_f2,4400+offset*1.1);assert.equal(frame.rows[0].chassis,3000);
+  const chassis=plan(frame.rows,{fields:groups[1].fields,percent:10});
+  assert.equal(chassis.rows[0].chassis,3300);assert.equal(chassis.rows[0].pb1539_c1,5500+offset*1.1);assert.equal(chassis.rows[0].pb1539_c2,null);
+  assert.equal(chassis.rows[0].pb1539_f1,2200);assert.equal(chassis.rows[0].frame_stock,8);assert.equal(chassis.rows[0].pb1789_stock_f2,4);assert.equal(chassis.rows[0].album_binding_price,400);assert.equal(chassis.rows[0].pb1539_b1,600);assert(!Object.hasOwn(chassis.rows[0],'pb1539_old'));
+ }
+ assert.equal(JSON.stringify(rows),before);
+});

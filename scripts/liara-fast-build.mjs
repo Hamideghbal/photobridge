@@ -1810,6 +1810,10 @@ runR1314(process.execPath,['--test','scripts/test-r2226-marketer-app-pickup.cjs'
 runR1314(process.execPath,['scripts/enable-r2227-equipment-finance-tables.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2227-equipment-finance-tables.cjs'],{stdio:'inherit'});
 
+// R2245: final equipment gallery and shared web/Windows performance; refresh native manifest.
+runR1314(process.execPath,['scripts/enable-r2245-store-gallery-performance.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2245-store-gallery-performance.mjs'],{stdio:'inherit'});
+
 // R2228 marketer app installation and two-party physical handover regression.
 runR1314(process.execPath,['--test','scripts/test-r2228-marketer-pwa-handover.cjs'],{stdio:'inherit'});
 

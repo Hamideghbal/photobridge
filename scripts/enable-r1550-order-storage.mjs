@@ -10,7 +10,7 @@ for(const root of ['dist/web',native]){
   if(start<0||end<start)throw Error('R1550 local target missing');
   source=source.slice(0,start)+'async function el(t,a){return pb1550Target(await pb1550Root(t,false),t,a)}'+source.slice(end);
   once('const key = Uy(detail,file);','const key = String(file.id);');
-  once('root = await pb1450Root(true);','root = await pb1450Root(true,detail);');
+  once('root = await pb1450Root(true);','root = await pb1450Root(true,detail,options.allowFolderPicker!==false);');
   once('root = await pb1450Root(false);','root = await pb1450Root(false,detail);');
   once('const root=await pb1450Root(false),targets=new Map(),receipts={};','const root=await pb1450Root(false,prepared),targets=new Map(),receipts={};');
   const old='let s=await qs();if(s||(s=await no()),!await Vs(s))throw new Error("folder_permission_denied");';

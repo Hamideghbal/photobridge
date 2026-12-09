@@ -13,10 +13,22 @@ async function pb1450FileInfo(handle) {
   }
   return handle.getFile();
 }
-async function pb1450Root(choose = false) {
+async function pb1450ReadDevice() {
+  try {
+    return await Hu();
+  } catch (error) {
+    const code = pb1450Code(error);
+    if (![502,503,504].includes(error?.status) && error?.name !== 'TimeoutError' &&
+        !['registration_offline','Failed to fetch','fetch failed','ETIMEDOUT','ECONNRESET'].includes(code)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return Hu();
+  }
+}
+async function pb1450Root(choose = false, knownDevice) {
   if (!ai()) throw Error('folder_picker_unsupported');
-  const device = await Hu();
+  const device = knownDevice || await pb1450ReadDevice();
   if (device.registered && !device.isThisDevice) throw Error('not_primary_download_device');
+  if (device.paired) return pb2132RequireDownloadRoot(device);
   let root = await qs();
   if (!root && choose) root = await no();
   if (!root) throw Error('folder_not_selected');
@@ -195,7 +207,8 @@ function pb1450Notify(error) {
     download_size_mismatch:'اندازه فایل دریافتی کامل نیست. ارتباط یا فضای هارد را بررسی کنید و «دانلود مجدد» را بزنید.',
     download_busy:'دریافت همین سفارش هنوز در حال انجام است. تا پایان آن صبر کنید.'
   };
-  alert((messages[code] || 'بررسی یا دریافت فایل‌ها انجام نشد. اتصال اینترنت، مسیر ذخیره و دسترسی هارد را بررسی و دوباره تلاش کنید.')+'\n'+(messages[code]?'':'جزئیات: '+String(error?.message || code))+(error.report && !error.report.complete?'\n'+pb1450ReportText(error.report):''));
+  const message = messages[code] || error?.display;
+  alert((message || 'بررسی یا دریافت فایل‌ها انجام نشد. اتصال اینترنت، مسیر ذخیره و دسترسی هارد را بررسی و دوباره تلاش کنید.')+'\n'+(message?'':'جزئیات: '+String(error?.message || code))+(error.report && !error.report.complete?'\n'+pb1450ReportText(error.report):''));
 }
 const pb1450Flights = new Set();
 async function pb1450Download(detail, progress = () => {}, options = {}) {

@@ -22,7 +22,10 @@ function setup({files,stored={},extra={},native=false}={}){
  const detail={order:{id:'279',number:279,status:'ready',downloaded_at:'2026-10-25'},files};
  const context={console,Date,Set,Map,Error,String,Number,Math,Uint8Array,File,Blob,navigator:{userAgent:'Windows'},V:String,Ya:x=>x,Uy:(_,f)=>f.group||'one',pb1769OrderFirst:order=>!(order?.downloaded_at||state.get(order?.id)?.startedAt),ai:()=>true,Hu:async()=>({registered:true,isThisDevice:primary}),qs:async()=>({name:'Lab folder'}),Vs:async()=>true,no:async()=>({name:'Lab folder'}),vc:async()=>{},yc:id=>state.get(id)||null,pb1769OrderFirst:order=>{const saved=state.get(order?.id)||{};return saved.pathLayout==='order-v2'||!(saved.pathLayout==='legacy'||saved.startedAt||order?.downloaded_at)},hr:(id,s)=>state.set(id,s),alert:msg=>alerts.push(msg),Me:async(path,opts)=>{requests.push([path,opts]);return detail},Ky:async id=>{downloads.push(id);if(fail)throw fail;const f=files.find(f=>f.id===id);return {pbDownloadName:f.original_name,pbDownloadBytes:f.bytes,body:{getReader(){let read=false;return {async read(){if(read)return {done:true};read=true;return {done:false,value:new Uint8Array(f.bytes)}},async cancel(){},releaseLock(){}}}}}},pb1581Report:()=>{},pb1483Phone:()=>false,window:{pbLabLocalIntakeStorage:{target:async(root,detail,f)=>({root,dir:dir(f.group||'one'),day:'today'})}},...extra};
  if(native)context.window.pbNativeStorage={invoke:async(action,{parts})=>{statCalls++;assert.equal(action,'stat');const key=parts.join('/');return disk.has(key)?{ok:true,value:{size:disk.get(key)}}:{ok:false,error:{code:'ENOENT',name:'Error',message:'not found'}}}};
- vm.createContext(context);vm.runInContext(fs.readFileSync('scripts/r1445-download-safety.js','utf8')+'\n'+helper,context);
+ vm.createContext(context);
+ // Later builds pass order details through a wrapper outside this isolated helper.
+ vm.runInContext(fs.readFileSync('scripts/r1445-download-safety.js','utf8')+'\n'+helper+
+  '\nconst rootWithoutOrderContext=pb1450Root;pb1450Root=choose=>rootWithoutOrderContext(choose);',context);
  return {c:context,disk,state,alerts,requests,downloads,detail,dir,setPrimary:v=>primary=v,setFailure:e=>fail=e,get statCalls(){return statCalls}};
 }
 test('same count with wrong names and short files is not a complete order',async()=>{const r=setup({stored:{'one/a.jpg':1,'one/other.jpg':3}}),p=await r.c.pb1450Verify(r.detail,{name:'folder'});assert.equal(p.expected,2);assert.equal(p.actual,2);assert.equal(p.valid,0);assert.deepEqual(Array.from(p.missing),['b.jpg']);assert.deepEqual(Array.from(p.invalid),['a.jpg']);assert.deepEqual(Array.from(p.extra),['other.jpg']);assert.equal(p.complete,false)});
@@ -76,12 +79,18 @@ test('failed download remains visible in the original order action',()=>{
  assert.match(code,/pb1450Notify\(error\)/);
  assert.match(code,/finally/);
 });
-test('ready and complete handlers guard disk verification before mutating an order',()=>{
+test('ready and complete handlers follow the applicable server stage policy',()=>{
+ const serverStages=ui.includes('/* PB1894 invoice-first server stages */');
  for(const [start,end,operation] of [
   ['un=async le=>',',Cn=async(le,nt)=>','await Me('],
   ['gn=async le=>',',Vn=async(le,options={})=>','await It(']
  ]){
   const code=compiledHandler(start,end);
+  if(serverStages){
+   assert.doesNotMatch(code,/pb1450AllowStage\(/);
+   assert.match(code,start.startsWith('un=')?/await It\(le,"ready"\)/:/await It\((?:le|current),"completed"\)/);
+   continue;
+  }
   const guard=code.indexOf('pb1450AllowStage(');
   const mutation=code.indexOf(operation);
   assert(guard>=0,'missing disk verification in '+start);

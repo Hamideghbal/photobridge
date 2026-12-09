@@ -1,19 +1,50 @@
 // PB2132: marker recovery never changes the server pairing or guesses from a path name.
 const PB2132Backup='.photobridge-folder-id.backup.json';
 const pb2132Uuid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+const pb2132DownloadFolderMessages={
+ paired_folder_unavailable:'مسیر مشترک ثبت است، اما این برنامه فعلاً به پوشه دسترسی ندارد. اتصال درایو و بخش «مسیر ذخیره روی هارد» را بررسی کنید.',
+ paired_folder_check_failed:'بررسی پوشهٔ ثبت‌شده کامل نشد. اتصال درایو و اینترنت را بررسی کنید و دانلود را دوباره بزنید.',
+ paired_folder_mismatch:'شناسهٔ پوشهٔ در دسترس با مسیر ثبت‌شده متفاوت است. اتصال همان درایو را بررسی کنید.',
+ paired_folder_identity_unavailable:'مسیر ذخیره ثبت است، اما شناسهٔ پوشه پیدا نشد یا معتبر نیست. در بخش «مسیر ذخیره روی هارد»، وضعیت همان پوشه را بررسی کنید.'
+};
+function pb2132DownloadFolderError(code){
+ return Object.assign(Error(code),{display:pb2132DownloadFolderMessages[code]});
+}
+async function pb2132RetryLocalRead(read){
+ try{return await read();}
+ catch(error){
+  const transient=['EAGAIN','EBUSY','UnknownError','NotReadableError','InvalidStateError'];
+  if(!transient.includes(error?.code)&&!transient.includes(error?.name))throw error;
+  await new Promise(resolve=>setTimeout(resolve,300));
+  return read();
+ }
+}
+async function pb2132ReadBrowserRoot(){
+ let failure;
+ for(const name of [Iy+'_v2',Iy]){
+  try{const root=await pb2132RetryLocalRead(()=>pb1143ReadRoot(name));if(root)return root;}
+  catch(error){failure=error;}
+ }
+ if(failure)throw failure;
+ return null;
+}
+async function pb2132StoredRoot(){
+ return window.pbNativeFolder?pb2132RetryLocalRead(()=>window.pbNativeFolder.root()):pb2132ReadBrowserRoot();
+}
 function pb2132Missing(error,name){
- const code=String(error?.code||error?.name||'');
  const message=String(error?.message||'');
  // Native lstat can fail on getFile(), even after a handle was returned.
  // Never interpret an explicit missing *different* path as our marker.
  if(/\blstat\b|\bstat\b|no such file or directory/i.test(message)&&/['"]/.test(message)&&!message.includes(name))return false;
- return code==='NotFoundError'||code==='ENOENT'||(/\bENOENT\b|no such file or directory/i.test(message)&&message.includes(name));
+ return error?.name==='NotFoundError'||error?.code==='ENOENT'||(/\bENOENT\b|no such file or directory/i.test(message)&&message.includes(name));
 }
 async function pb2132Read(root,name){
  let file;
  try{
-  const handle=await root.getFileHandle(name);
-  file=await handle.getFile();
+  file=await pb2132RetryLocalRead(async()=>{
+   const handle=await root.getFileHandle(name);
+   return handle.getFile();
+  });
  }catch(error){if(pb2132Missing(error,name))return {kind:'missing'};throw error;}
  if(file.size>512)return {kind:'invalid',size:file.size};
  let value;try{value=JSON.parse(await file.text())}catch(error){if(error instanceof SyntaxError)return {kind:'invalid',size:file.size};throw error;}
@@ -38,7 +69,8 @@ async function pb2132Write(root,name,id,allowInvalid=false){
  if(verified.kind!=='valid'||verified.id!==id)throw Error('بازیابی شناسه تأیید نشد.');
 }
 async function pb2132LiveTarget(){
- const target=await Me('/api/lab/storage-target',{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+ // The request helper already includes the device, session and portal headers.
+ const target=await Me('/api/lab/storage-target',{cache:'no-store'});
  if(!target||target.queued||target.operationId)throw Error('تطبیق مسیر با سرور ممکن نیست؛ مسیر قبلی حفظ شد.');
  return target;
 }
@@ -98,14 +130,15 @@ async function pb2132SelectIdentity(root,target){
  return {id:target.folderId,expectedPairRevision:target.revision,expectedPairFolderId:target.folderId};
 }
 async function pb2132ReadPanel(){
- let current;
- try{current=await qs();}catch(error){if(!pb1395MissingMarker(error))throw error;}
+ const saved=await pb2132StoredRoot().then(root=>({root}),error=>({error}));
+ let current=saved.root;
  Uc();
  let target;
  try{target=await pb2132LiveTarget()}catch(error){return {root:current,state:{paired:true,isThisDevice:false,message:'ارتباط با سرور برای تطبیق مسیر تأیید نشد؛ تنظیمات قبلی حفظ شده‌اند.',identityState:'unverified'}}}
  if(!target.paired)return {root:current,state:target};
  const result={...target};
  if(!target.isThisDevice){result.message='این محیط برای مسیر مشترک ثبت نشده است؛ همان پوشه را انتخاب کنید.';return {root:current,state:result};}
+ if(saved.error){result.isThisDevice=false;result.message=pb2132DownloadFolderMessages.paired_folder_check_failed;return {root:current,state:result};}
  if(!current){result.isThisDevice=false;result.message='پوشه فعلاً در دسترس نیست یا شناسه تأیید نشده است؛ مسیر قبلی حفظ شده است. پس از اتصال دوباره بررسی کنید یا همان پوشه را انتخاب کنید.';return {root:current,state:result};}
  try{
   if(await current.queryPermission({mode:'readwrite'})!=='granted'){result.isThisDevice=false;result.message='دسترسی خواندن و نوشتن پوشه تأیید نشد؛ مسیر قبلی حفظ شده است.';}
@@ -116,7 +149,41 @@ async function pb2132ReadPanel(){
    else {result.isThisDevice=false;result.message=check.kind==='different'?'شناسه پوشه با مسیر ثبت‌شده متفاوت است؛ هیچ شناسه‌ای تغییر نکرد.':check.kind==='invalid'?'شناسه پوشه خراب است؛ برای بازیابی، همان پوشه را انتخاب و تأیید کنید.':'شناسه پوشه پیدا نشد؛ برای بازیابی شناسه قبلی، همان پوشه را انتخاب و تأیید کنید.';}
   }
  }catch{result.isThisDevice=false;result.message='خواندن یا بررسی شناسه پوشه موقتاً ناموفق بود؛ مسیر قبلی حفظ شده است.';}
+ if(!result.isThisDevice){
+  const previous=await pb2132PreviousBrowserRoot(current,target);
+  if(previous){current=previous;result.isThisDevice=true;result.message='مسیر ذخیره‌سازی فعال است؛ شناسه پوشه تأیید شد.';}
+ }
  return {root:current,state:result};
+}
+
+async function pb2132VerifyDownloadRoot(root,target,requestPermission){
+ if(!root)throw pb2132DownloadFolderError('paired_folder_unavailable');
+ const allowed=requestPermission?await Vs(root):await root.queryPermission({mode:'readwrite'})==='granted';
+ if(!allowed)throw Error('folder_permission_denied');
+ const result=await pb2132Check(root,target).catch(()=>{throw pb2132DownloadFolderError('paired_folder_check_failed');});
+ if(result.kind==='valid'||result.kind==='restored')return root;
+ throw pb2132DownloadFolderError(result.kind==='different'?'paired_folder_mismatch':'paired_folder_identity_unavailable');
+}
+
+async function pb2132RequireDownloadRoot(target){
+ const root=await pb2132StoredRoot().catch(()=>{throw pb2132DownloadFolderError('paired_folder_check_failed');});
+ try{return await pb2132VerifyDownloadRoot(root,target,true);}
+ catch(error){
+  const previous=await pb2132PreviousBrowserRoot(root,target);
+  if(previous&&await pb2132LiveTarget().then(live=>pb2132SamePair(target,live),()=>false))return previous;
+  throw error;
+ }
+}
+
+async function pb2132PreviousBrowserRoot(current,target){
+ if(window.pbNativeFolder||!current)return null;
+ // An earlier picker could leave a stale newer record. A previously granted
+ // browser handle is reusable only if its marker verifies the same server pair.
+ try{
+  const previous=await pb2132RetryLocalRead(()=>pb1143ReadRoot(Iy));
+  if(previous&&!await current.isSameEntry(previous))return await pb2132VerifyDownloadRoot(previous,target,false);
+ }catch{}
+ return null;
 }
 
 async function pb2132GuardIdentity(root,target){

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import {execFileSync} from 'node:child_process';
-const asset='assets/index-UIRefine-v655-r84.js',tag='folderRecovery=r2132';
+const asset='assets/index-UIRefine-v655-r84.js',tag='folderRecovery=r2132',downloadTag='savedDownloadFolder=r2242';
 const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2132 anchor '+a.slice(0,100));return s.replace(a,()=>b);};
 function write(file,bytes){fs.writeFileSync(file,bytes);for(const [ext,compress] of [['.gz',zlib.gzipSync],['.br',zlib.brotliCompressSync]])if(fs.existsSync(file+ext))fs.writeFileSync(file+ext,compress(bytes));}
 export function run(){
@@ -13,6 +13,8 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   const readEnd=source.indexOf('\n  choose:async()=>',readStart);
   if(readStart<0||readEnd<0)throw Error('R2132 storage panel read missing');
   source=source.slice(0,readStart)+'  read:pb2132ReadPanel,'+source.slice(readEnd);
+  const stored='for(const name of [Iy+"_v2",Iy]){try{const root=await pb1143ReadRoot(name);if(root)return await pb1395GuardRoot(root)}catch{}}return null';
+  source=once(source,stored,'try{const root=await pb2132ReadBrowserRoot();if(root)return await pb1395GuardRoot(root)}catch{}return null');
   // The existing browser root guard otherwise returns null before the panel can
   // see a missing primary marker. Only the verified-backup path can restore it.
   source=once(source,"return await pb1395FolderId(root)===target.folderId?root:null","return await pb2132GuardIdentity(root,target)");
@@ -25,7 +27,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  write(file,source);execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
  let html=fs.readFileSync(index,'utf8');const re=/index-UIRefine-v655-r84\.js\?[^"'\s]+/g;
  if([...html.matchAll(re)].length!==1)throw Error('R2132 bundle reference');
- html=html.replace(re,v=>{if(!v.includes(tag))v+='&'+tag;return v.includes('privateStorageBackup=r2133')?v:v+'&privateStorageBackup=r2133';});write(index,html);
+ html=html.replace(re,v=>{if(!v.includes(tag))v+='&'+tag;if(!v.includes('privateStorageBackup=r2133'))v+='&privateStorageBackup=r2133';return v.includes(downloadTag)?v:v+'&'+downloadTag;});write(index,html);
  if(root.endsWith('lab-desktop-ui')){
   const file=root+'/manifest.json',manifest=JSON.parse(fs.readFileSync(file,'utf8')),hash=v=>crypto.createHash('sha256').update(v).digest('hex');
   for(const name of [asset,'index.html']){const entry=manifest.files.find(f=>f.name===name);if(!entry)throw Error('R2132 manifest '+name);entry.sha256=hash(fs.readFileSync(root+'/'+name));}

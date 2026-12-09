@@ -60,9 +60,11 @@ async function pb1550NativeLegacy(detail){
  const fresh=await Me('/api/lab/orders/'+encodeURIComponent(detail.order.id));if(fresh.order?.localFiles?.length===detail.files.length)detail.order.localFiles=fresh.order.localFiles;
  }catch{}
 }
-async function pb1550Root(detail,choose=false,candidate){
+async function pb1550Root(detail,choose=false,candidate,allowPicker=choose){
  if(!ai())throw Error('folder_picker_unsupported');
- if(choose){const device=await Hu();if(device.registered&&!device.isThisDevice)throw Error('not_primary_download_device');}
+ const device=choose?await pb1450ReadDevice():null;
+ if(device?.registered&&!device.isThisDevice)throw Error('not_primary_download_device');
+ if(choose&&!allowPicker&&!device.registered)throw Error('download_device_not_registered');
  return pb1550Serial(detail,async()=>{
   const saved=await pb1550Db(detail);
   if(saved){const root=pb1550Decode(saved.root);if(!await Vs(root))throw Error('پوشهٔ ثبت‌شدهٔ این سفارش در دسترس نیست؛ اتصال همان هارد و مجوز آن را بررسی کنید. مسیر پیش‌فرض جدید جایگزین آن نمی‌شود.');return root;}
@@ -71,11 +73,11 @@ async function pb1550Root(detail,choose=false,candidate){
   if(legacy&&!local&&window.pbNativeStorage){await pb1550NativeLegacy(detail);local=(detail.files||[]).map(file=>pb1550LocalFile(detail,file)).find(Boolean);}
   let root;
   if(local?.rootId)root=pb1550Decode({native:true,rootId:local.rootId,parts:[],kind:'directory'});
-  else root=candidate||await pb1550DefaultRoot(choose);
+  else root=candidate||await pb1550DefaultRoot(allowPicker,device);
   if(!root||!await Vs(root))throw Error('folder_permission_denied');
   if(legacy&&!local){
    let record=await pb1550Probe(root,detail);
-   if(!record&&choose&&!window.pbNativeStorage){root=await window.showDirectoryPicker({mode:'readwrite',id:'photobridge-order-folder'});record=await pb1550Probe(root,detail);}
+   if(!record&&allowPicker&&!window.pbNativeStorage){root=await window.showDirectoryPicker({mode:'readwrite',id:'photobridge-order-folder'});record=await pb1550Probe(root,detail);}
    /* PB1943 legacy-folder retry: pb1550Target invokes this with choose=false.
     A previously downloaded native order with no saved folder manifest must be
     repairable only inside an actual pb1450Download flight. The initial
@@ -188,5 +190,5 @@ async function pb1550Target(candidate,detail,file){
 }
 // Preserve the existing device registration checks for new downloads.
 const pb1550DefaultRoot=pb1450Root;
-pb1450Root=async function(choose=false,detail){return detail?pb1550Root(detail,choose):pb1550DefaultRoot(choose)};
+pb1450Root=async function(choose=false,detail,allowPicker=choose){return detail?pb1550Root(detail,choose,undefined,allowPicker):pb1550DefaultRoot(choose)};
 window.pbLabLocalIntakeStorage.target=pb1550Target;

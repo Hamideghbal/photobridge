@@ -70,13 +70,30 @@ function pb1584OpenPriceIncrease({title,getRows,groups,onApply,fieldLabels={},ow
  let plan=null,snapshot='',applied=false,pageIndex=0;const drafts=new Map(),errors=new Map(),pageSize=100,labels=Object.fromEntries(groups.flatMap(g=>g.fields.map(field=>[field,g.label])));
  const summarize=()=>{apply.disabled=!plan||!plan.changes.length||!!errors.size;if(errors.size){status.textContent=errors.values().next().value;return;}status.textContent=plan?plan.changes.length.toLocaleString('fa-IR')+' قیمت آمادهٔ تغییر؛ '+plan.empty.toLocaleString('fa-IR')+' تعرفهٔ خالی بدون تغییر'+(plan.protectedCount?'؛ '+plan.protectedCount.toLocaleString('fa-IR')+' قیمت برای جلوگیری از کاهش ثابت ماند.':''):'';};
  const invalidate=()=>{plan=null;drafts.clear();errors.clear();pageIndex=0;apply.disabled=true;preview.replaceChildren();status.textContent=''};
- function renderPreview(){preview.replaceChildren();if(!plan)return;const table=node('table'),head=node('thead'),tr=node('tr');for(const text of ['سایز / بخش','قیمت قبلی','قیمت جدید (قابل ویرایش)','تغییر'])tr.append(node('th',{},text));head.append(tr);table.append(head);const body=node('tbody');
- for(let index=pageIndex*pageSize;index<Math.min(plan.entries.length,(pageIndex+1)*pageSize);index++){
-  const item=plan.entries[index],label=item.label+' / '+(fieldLabels[item.field]||labels[item.field]),row=node('tr'),identity=node('td',{},label),before=node('td',{},item.before.toLocaleString('fa-IR')),cell=node('td'),input=node('input',{className:'pb1585PreviewPrice',type:'text',inputMode:'numeric',value:drafts.has(index)?drafts.get(index):item.after.toLocaleString('fa-IR')}),difference=node('td',{},(item.after-item.before).toLocaleString('fa-IR'));input.setAttribute('aria-label','قیمت جدید '+label);input.setAttribute('aria-invalid',errors.has(index)?'true':'false');
-  input.oninput=()=>{drafts.set(index,input.value);try{plan=pb1585EditPrice(plan,index,input.value);errors.delete(index);input.setAttribute('aria-invalid','false');difference.textContent=(plan.entries[index].after-item.before).toLocaleString('fa-IR')}catch(error){errors.set(index,label+'؛ '+error.message);input.setAttribute('aria-invalid','true')}summarize();};
-  input.onblur=()=>{if(!errors.has(index)){input.value=plan.entries[index].after.toLocaleString('fa-IR');drafts.set(index,input.value)}};input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}};cell.append(input);row.append(identity,before,cell,difference);body.append(row);
+ function renderPreview(){
+ preview.replaceChildren();if(!plan)return;
+ const table=node('table'),head=node('thead'),header=node('tr'),body=node('tbody');
+ const fields=[...new Set(plan.entries.map(item=>item.field))],byRow=new Map();
+ for(const [index,item] of plan.entries.entries()){
+  if(!byRow.has(item.id))byRow.set(item.id,{label:item.label,items:new Map()});
+  byRow.get(item.id).items.set(item.field,index);
+ }
+ const rows=[...byRow.values()];
+ header.append(node('th',{scope:'col'},'سایز / مدل'));
+ for(const field of fields)header.append(node('th',{scope:'col'},fieldLabels[field]||labels[field]||field));
+ head.append(header);table.append(head);
+ for(const entry of rows.slice(pageIndex*pageSize,(pageIndex+1)*pageSize)){
+  const row=node('tr');row.append(node('th',{scope:'row'},entry.label));
+  for(const field of fields){const cell=node('td');const index=entry.items.get(field);
+   if(index===undefined){cell.textContent='—';row.append(cell);continue;}
+   const item=plan.entries[index],label=item.label+' / '+(fieldLabels[item.field]||labels[item.field]),before=node('div',{className:'pb2250PriceBefore'},'قبلی: '+item.before.toLocaleString('fa-IR')),input=node('input',{className:'pb1585PreviewPrice',type:'text',inputMode:'numeric',value:drafts.has(index)?drafts.get(index):item.after.toLocaleString('fa-IR')}),difference=node('div',{className:'pb2250PriceDiff'},'تغییر: '+(item.after-item.before).toLocaleString('fa-IR'));
+   input.setAttribute('aria-label','قیمت جدید '+label);input.setAttribute('aria-invalid',errors.has(index)?'true':'false');
+   input.oninput=()=>{drafts.set(index,input.value);try{plan=pb1585EditPrice(plan,index,input.value);errors.delete(index);input.setAttribute('aria-invalid','false');difference.textContent='تغییر: '+(plan.entries[index].after-item.before).toLocaleString('fa-IR')}catch(error){errors.set(index,label+'؛ '+error.message);input.setAttribute('aria-invalid','true')}summarize();};
+   input.onblur=()=>{if(!errors.has(index)){input.value=plan.entries[index].after.toLocaleString('fa-IR');drafts.set(index,input.value)}};input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}};
+   cell.append(before,input,difference);row.append(cell);
+  }body.append(row);
  }table.append(body);preview.append(table);
- if(plan.entries.length>pageSize){const pager=node('div',{className:'pb1585PreviewPager'}),previousPage=node('button',{type:'button',disabled:pageIndex===0},'صفحهٔ قبل'),nextPage=node('button',{type:'button',disabled:(pageIndex+1)*pageSize>=plan.entries.length},'صفحهٔ بعد');previousPage.onclick=()=>{pageIndex--;renderPreview();preview.scrollTop=0};nextPage.onclick=()=>{pageIndex++;renderPreview();preview.scrollTop=0};pager.append(previousPage,node('span',{},'صفحهٔ '+(pageIndex+1).toLocaleString('fa-IR')+' از '+Math.ceil(plan.entries.length/pageSize).toLocaleString('fa-IR')),nextPage);preview.append(pager);}
+ if(rows.length>pageSize){const pager=node('div',{className:'pb1585PreviewPager'}),previousPage=node('button',{type:'button',disabled:pageIndex===0},'صفحهٔ قبل'),nextPage=node('button',{type:'button',disabled:(pageIndex+1)*pageSize>=rows.length},'صفحهٔ بعد');previousPage.onclick=()=>{pageIndex--;renderPreview();preview.scrollTop=0};nextPage.onclick=()=>{pageIndex++;renderPreview();preview.scrollTop=0};pager.append(previousPage,node('span',{},'صفحهٔ '+(pageIndex+1).toLocaleString('fa-IR')+' از '+Math.ceil(rows.length/pageSize).toLocaleString('fa-IR')),nextPage);preview.append(pager);}
  }
  form.addEventListener('input',event=>{if(!preview.contains(event.target))invalidate()});form.addEventListener('change',event=>{if(preview.contains(event.target))return;step.disabled=mode.value==='none';invalidate()});
  form.onsubmit=event=>{event.preventDefault();invalidate();try{const rows=getRows();snapshot=JSON.stringify(rows);plan=pb1584PlanIncrease(rows,{fields:selected.filter(v=>v.input.checked).flatMap(v=>v.fields),percent:percent.value,mode:mode.value,step:step.value});renderPreview();summarize()}catch(error){status.textContent=error.message;plan=null;apply.disabled=true;}};

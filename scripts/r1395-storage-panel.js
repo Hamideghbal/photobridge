@@ -3,8 +3,7 @@ const PB1395Marker='.photobridge-folder-id.json';
 // the message instead of DOMException.name or error.code. This is safe ONLY
 // when the missing path is the selected folder's own marker file.
 function pb1395MissingMarker(err){
- const code=String(err?.code||err?.cause?.code||err?.name||'');
- if(code==='NotFoundError'||code==='ENOENT')return true;
+ if(err?.name==='NotFoundError'||err?.code==='ENOENT'||err?.cause?.code==='ENOENT')return true;
  const msg=String(err?.message||'');
  return /(?:\bENOENT\b|no such file or directory)/i.test(msg)&&msg.includes(PB1395Marker);
 }

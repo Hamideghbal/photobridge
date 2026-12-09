@@ -5,7 +5,7 @@ async function boot(page,rootName){
  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Order storage</title>'}));await page.goto('http://localhost:49001/');
  await page.evaluate(async name=>{
   const disk=await navigator.storage.getDirectory();window.currentRoot=await disk.getDirectoryHandle(name,{create:true});
-  Object.assign(window,{Iy:'pb1550-browser',Zr:'paths',ai:()=>true,Hu:async()=>({registered:true,isThisDevice:true}),Vs:async h=>await h.queryPermission({mode:'readwrite'})==='granted',uh:id=>'device:'+id,yc:()=>null,Ic:d=>d.toISOString().slice(0,10),Tg:o=>o.customer_name,Uy:(d,f)=>d.order.number+'-'+f.id,Ya:String,pb1450Missing:e=>e.name==='NotFoundError',pb1450Meta:f=>f,pb1450FileInfo:h=>h.getFile(),pb1450Root:async()=>window.currentRoot,pbLabLocalIntakeStorage:{}});
+  Object.assign(window,{Iy:'pb1550-browser',Zr:'paths',ai:()=>true,pb1450ReadDevice:async()=>({registered:true,isThisDevice:true}),Vs:async h=>await h.queryPermission({mode:'readwrite'})==='granted',uh:id=>'device:'+id,yc:()=>null,Ic:d=>d.toISOString().slice(0,10),Tg:o=>o.customer_name,Uy:(d,f)=>d.order.number+'-'+f.id,Ya:String,pb1450Missing:e=>e.name==='NotFoundError',pb1450Meta:f=>f,pb1450FileInfo:h=>h.getFile(),pb1450Root:async()=>window.currentRoot,pbLabLocalIntakeStorage:{}});
   window.Ag=name=>new Promise((resolve,reject)=>{const req=indexedDB.open(name,1);req.onupgradeneeded=()=>req.result.createObjectStore('paths');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
  },rootName);
  await page.evaluate(code=>{(0,eval)(code)},code);

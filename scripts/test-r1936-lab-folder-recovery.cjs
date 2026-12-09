@@ -37,7 +37,7 @@ function harness({active=true,hasSaved=true,allowed=true,legacy=false}={}){
    pb1550Db:async(_detail,value)=>value===undefined?saved:(saved=value,value),
    pb1550LocalFile:()=>null,pb1550NativeLegacy:async()=>{},
    pb1550DefaultRoot:async()=>root,pb1550Probe:async()=>null,
-   Vs:async()=>allowed,ai:()=>true,Hu:async()=>({registered:true,isThisDevice:true}),
+   Vs:async()=>allowed,ai:()=>true,pb1450ReadDevice:async()=>({registered:true,isThisDevice:true}),
    yc:()=>({}),Tg:()=> 'platform-admin',Uy:()=> '10-15-luster-order-953',
    Ic:()=> '1405-08-30',Ya:String,pb1450Missing:e=>e.code==='ENOENT',
  };
@@ -113,8 +113,8 @@ test('R1943: explicit native redownload with no saved manifest and choose=false 
  assert.equal(x.saved().targets['photo-1'].dir.native,true);
  assert.deepEqual(x.calls,['Hamkar','Hamkar/1405-08-30','Hamkar/1405-08-30/platform-admin','Hamkar/1405-08-30/platform-admin/10-15-luster-order-953']);
 });
-test('R1943: initial online native worker must not block a redownload on a deleted legacy child',()=>{
+test('Native automatic download delegates folder checks to the verified per-order downloader',()=>{
  const worker=require('node:fs').readFileSync('scripts/r1568-native-worker.js.txt','utf8');
- assert.match(worker,/await pb1450Root\(false\);\s*const outcome=await pb1450Download\(detail,/);
- assert.doesNotMatch(worker,/await pb1450Root\(false,detail\)/);
+ assert.match(worker,/const outcome=await pb1450Download\(detail,\(\)=>\{\},\{silent:true,allowFolderPicker:false\}\)/);
+ assert.doesNotMatch(worker,/await pb1450Root\(/);
 });

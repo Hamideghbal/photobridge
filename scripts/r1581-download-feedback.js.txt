@@ -52,7 +52,7 @@ function pb1582Explain(order,error,show=false){
  login_required:'نشست ورود پایان یافته است؛ دوباره وارد برنامه شوید.'
  };
  const network=['Failed to fetch','fetch failed','ETIMEDOUT','ECONNRESET','AbortError','ERR_NETWORK'].includes(code);
- const reason=messages[code]||(network?'ارتباط دریافت فایل قطع شد؛ اینترنت را بررسی و دوباره تلاش کنید.':'دریافت یا ذخیرهٔ فایل انجام نشد. کد خطا: '+code.slice(0,100));
+ const reason=messages[code]||error?.display||(network?'ارتباط دریافت فایل قطع شد؛ اینترنت را بررسی و دوباره تلاش کنید.':'دریافت یا ذخیرهٔ فایل انجام نشد. کد خطا: '+code.slice(0,100));
  const key=(order?.lab_id||'')+':'+code,previous=pb1582Problems.get(key);
  if(show&&(!previous||previous.code!==code)){pb1582Problems.set(key,{code,at:Date.now()});if(pb1582Problems.size>50)pb1582Problems.delete(pb1582Problems.keys().next().value);if(typeof pb1547Notice==='function')pb1547Notice('دانلود سفارش'+(order?.number?' #'+order.number:'')+' انجام نشد؛ '+reason,'warning');void window.pbDesktopEvents?.focusForPricing?.(order?.lab_id)?.catch(()=>{})}
  return reason;

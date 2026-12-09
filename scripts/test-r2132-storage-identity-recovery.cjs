@@ -6,14 +6,106 @@ const pair={paired:true,isThisDevice:true,folderId:id,revision:'rev'};
 function fixture(initial={},options={}){
  const disk=new Map(Object.entries(initial)),writes=[],state={target:pair,confirm:true,denied:false};
  const root={queryPermission:async()=>state.denied?'denied':'granted',async getFileHandle(name,opt={}){
-  if(!disk.has(name)){if(!opt.create)throw Object.assign(Error('missing'),{name:'NotFoundError'});disk.set(name,'');}
+  if(!disk.has(name)){if(!opt.create)throw new DOMException('missing','NotFoundError');disk.set(name,'');}
   return {getFile:async()=>({size:Buffer.byteLength(disk.get(name)),text:async()=>disk.get(name)}),createWritable:async()=>({write:async v=>{writes.push(name);disk.set(name,v)},close:async()=>{},abort:async()=>{}})};
  }};
- const ctx={PB1395Marker:marker,crypto,DOMException,window:{confirm:()=>state.confirm},Me:async()=>state.target,qs:async()=>root,Uc(){},...options};
+ const ctx={PB1395Marker:marker,crypto,DOMException,setTimeout:fn=>fn(),window:{confirm:()=>state.confirm},Me:async()=>state.target,qs:async()=>root,Uc(){},...options};
  vm.createContext(ctx);vm.runInContext(source,ctx);
  return {ctx,root,disk,writes,state};
 }
 const json=id=>JSON.stringify({version:1,id});
+function downloadFixture(native){
+ const f=fixture({[marker]:json(id)});
+ const calls={picker:0,registration:0,browserReads:0,nativeReads:0,permission:0};
+ let saved=f.root,readError;
+ const read=async()=>{if(readError)throw readError;return saved;};
+ Object.assign(f.ctx,{
+  Iy:'folder-db',ai:()=>true,
+  Hu:async()=>({...f.state.target,registered:true,locked:true}),
+  pb1143ReadRoot:async()=>{calls.browserReads++;return read();},
+  qs:async()=>{throw Error('paired download must use the stored handle directly');},
+  Vs:async()=>{calls.permission++;return !f.state.denied;},
+  no:async()=>{calls.picker++;throw Error('unexpected picker');},
+  vc:async()=>{calls.registration++;throw Error('unexpected registration');}
+ });
+ if(native)f.ctx.window.pbNativeFolder={root:async()=>{calls.nativeReads++;return read();}};
+ const flow=fs.readFileSync('scripts/r1450-download-workflow.js','utf8');
+ vm.runInContext(flow.slice(flow.indexOf('function pb1450Code('),flow.indexOf('function pb1450Missing('))+
+  flow.slice(flow.indexOf('async function pb1450ReadDevice('),flow.indexOf('// New order filenames')),f.ctx);
+ return {...f,calls,clearSaved:()=>{saved=null;},failRead:error=>{readError=error;}};
+}
+for(const native of [false,true]){
+ const client=native?'Windows':'browser';
+ test(`${client}: manual and automatic downloads reuse the locked folder after permission is granted`,async()=>{
+  const f=downloadFixture(native);
+  f.ctx.Vs=async root=>{assert.equal(root,f.root);assert.equal(await root.queryPermission(),'denied');f.state.denied=false;return true;};
+  f.state.denied=true;
+  assert.equal(await f.ctx.pb1450Root(true),f.root);
+  f.state.denied=true;
+  assert.equal(await f.ctx.pb1450Root(false),f.root);
+  assert.deepEqual(f.calls,{picker:0,registration:0,browserReads:native?0:2,nativeReads:native?2:0,permission:0});
+ });
+ test(`${client}: a permission, marker or read failure never opens the picker for a paired download`,async()=>{
+  const f=downloadFixture(native);
+  f.state.denied=true;
+  await assert.rejects(f.ctx.pb1450Root(true),/folder_permission_denied/);
+  f.state.denied=false;
+  f.disk.set(marker,json(other));
+  await assert.rejects(f.ctx.pb1450Root(true),/paired_folder_mismatch/);
+  f.disk.delete(marker);
+  await assert.rejects(f.ctx.pb1450Root(true),/paired_folder_identity_unavailable/);
+  f.failRead(Error('temporary read error'));
+  await assert.rejects(f.ctx.pb1450Root(true),/paired_folder_check_failed/);
+  f.failRead(null);
+  f.disk.set(marker,json(id));
+  assert.equal(await f.ctx.pb1450Root(true),f.root);
+  f.clearSaved();
+  await assert.rejects(f.ctx.pb1450Root(true),/paired_folder_unavailable/);
+  f.state.target={...pair,isThisDevice:false};
+  await assert.rejects(f.ctx.pb1450Root(true),/not_primary_download_device/);
+  assert.equal(f.calls.picker,0);
+  assert.equal(f.calls.registration,0);
+  assert.deepEqual(f.writes,[]);
+ });
+}
+test('settings keeps the saved browser handle available for a new permission grant',async()=>{
+ const f=downloadFixture(false);
+ f.state.denied=true;
+ const panel=await f.ctx.pb2132ReadPanel();
+ assert.equal(panel.root,f.root);
+ assert.equal(panel.state.isThisDevice,false);
+ assert.match(panel.state.message,/دسترسی خواندن و نوشتن/);
+ f.state.denied=false;
+ assert.equal((await f.ctx.pb2132ReadPanel()).state.isThisDevice,true);
+});
+test('transient device and marker reads recover inside one download attempt',async()=>{
+ const f=downloadFixture(true);
+ let deviceReads=0,markerReads=0;
+ f.ctx.Hu=async()=>{if(++deviceReads===1)throw Object.assign(Error('registration_offline'),{status:503});return {...pair,registered:true};};
+ const getFileHandle=f.root.getFileHandle.bind(f.root);
+ f.root.getFileHandle=async(...args)=>{if(++markerReads===1)throw Object.assign(Error('disk waking up'),{code:'EBUSY'});return getFileHandle(...args);};
+ assert.equal(await f.ctx.pb1450Root(true),f.root);
+ assert.deepEqual([deviceReads,markerReads,f.calls.picker],[2,2,0]);
+ f.ctx.Hu=async()=>{deviceReads++;throw Object.assign(Error('login_required'),{status:401});};
+ await assert.rejects(f.ctx.pb1450Root(true),/login_required/);
+ assert.equal(deviceReads,3);
+});
+test('the registered device already checked for the order is reused to open its default folder',async()=>{
+ const f=downloadFixture(false);
+ f.ctx.Hu=async()=>{throw Error('unexpected second device request');};
+ assert.equal(await f.ctx.pb1450Root(true,{...pair,registered:true}),f.root);
+});
+test('a stale browser record can reuse the previously registered and granted handle',async()=>{
+ const f=downloadFixture(false),stale=fixture({[marker]:json(other)}).root;
+ stale.isSameEntry=async handle=>handle===stale;
+ f.ctx.pb1143ReadRoot=async name=>name==='folder-db_v2'?stale:f.root;
+ assert.equal(await f.ctx.pb1450Root(true),f.root);
+ assert.equal((await f.ctx.pb2132ReadPanel()).root,f.root);
+ f.ctx.Me=async()=>({...pair,folderId:other,revision:'new'});
+ await assert.rejects(f.ctx.pb1450Root(true),/paired_folder_mismatch/);
+ assert.equal(f.calls.picker,0);
+ assert.deepEqual(f.writes,[]);
+});
 test('web UI no longer creates a visible backup; existing legacy backup can still restore',async()=>{
  const f=fixture({[marker]:json(id)});
  assert.equal((await f.ctx.pb2132Check(f.root,pair)).kind,'valid');
@@ -87,6 +179,30 @@ test('final web and native payload carry recovery code and correct hashes',()=>{
   const asset='assets/index-UIRefine-v655-r84.js',text=fs.readFileSync(root+'/'+asset,'utf8');
   assert(text.includes('read:pb2132ReadPanel,'));assert(text.includes('return await pb2132GuardIdentity(root,target)'));assert(text.includes('function pb2132SelectIdentity'));assert(fs.readFileSync(root+'/index.html','utf8').includes('folderRecovery=r2132'));assert(fs.readFileSync(root+'/index.html','utf8').includes('privateStorageBackup=r2133'));
   if(root.endsWith('lab-desktop-ui')){const m=JSON.parse(fs.readFileSync(root+'/manifest.json','utf8'));const hash=v=>crypto.createHash('sha256').update(v).digest('hex');for(const name of [asset,'index.html'])assert.equal(m.files.find(f=>f.name===name).sha256,hash(fs.readFileSync(root+'/'+name)));assert.equal(m.build,hash(JSON.stringify(m.files)));}
+ }
+});
+
+test('final browser and Windows payloads preserve device and authorization headers on live folder checks',async()=>{
+ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
+  const text=fs.readFileSync(root+'/assets/index-UIRefine-v655-r84.js','utf8');
+  const raw=text.includes('async function pb1567RawMe(')?'pb1567RawMe':'Me';
+  const start=text.indexOf('async function '+raw+'(t,a={}){');
+  const end=text.indexOf('const V=',start);
+  assert(start>=0&&end>start,root);
+  const ctx={Sr:()=> 'token',oh:()=> 'lab',yg:()=>null,localStorage:{getItem:()=> 'saved-device'},fetch:async(url,options)=>{
+   assert.equal(url,'/api/lab/storage-target');
+   assert.equal(options.headers['x-photobridge-device-id'],'saved-device');
+   assert.equal(options.headers['x-photobridge-portal'],'lab');
+   assert.equal(options.headers.authorization,'Bearer token');
+   assert.equal(options.cache,'no-store');
+   return {ok:true,json:async()=>pair};
+  }};
+  const targetStart=text.indexOf('async function pb2132LiveTarget()');
+  const targetEnd=text.indexOf('\nfunction pb2132SamePair',targetStart);
+  vm.createContext(ctx);
+  vm.runInContext(text.slice(start,end)+(raw==='Me'?'':`\nconst Me=${raw};`)+'\n'+text.slice(targetStart,targetEnd),ctx);
+  assert.equal(await ctx.pb2132LiveTarget(),pair);
+  assert(text.includes('if (device.paired) return pb2132RequireDownloadRoot(device);'),root);
  }
 });
 

@@ -69,6 +69,7 @@ function patchPanel(source) {
   return;
  }
  /* PB2128 native Gallery tab */`);
+    source = once(source, 'function close(keepRoute=false){', 'window.pb2251CloseMobilePanel=()=>close();\nfunction close(keepRoute=false){');
     return once(source, '  // An explicit Gallery choice satisfies the first-entry landing decision.',
         `  e.pb2249NativeGallery=true;
   document.getElementById('pbR100F18RouteCover')?.remove();
@@ -77,8 +78,43 @@ function patchPanel(source) {
 
 // R2251: leave the approved R1838 bridge, shutter, lettering and shine animations intact.
 // Only preserve the launch visibility rule; reduced-motion behavior belongs to R1838.
+function patchAccountHeader(source) {
+    // When the parent switches workspaces, keep its existing authenticated
+    // account chrome even if the native root is transiently remounted.
+    source=once(source,'if(!isPortal()){document.body.classList.remove(',
+        "if(!isPortal()&&!(window===window.top&&photographerRoute()&&document.documentElement.dataset.pb2099Panel&&$('#pbF37PhotographerHeader'))){document.body.classList.remove(");
+    // The persistent header owns account actions. If the currently visible
+    // child has the corresponding action, use its existing handler rather
+    // than dispatching a click to a workspace hidden under the panel.
+    source=once(source,"closeMenu();if(b.dataset.f37Menu==='archive')",
+        "closeMenu();if(pb2251PanelMenu(b.dataset.f37Menu))return;if(b.dataset.f37Menu==='archive')");
+    return once(source,'  function ensureMenu(){',`  function pb2251PanelMenu(action){
+    if(window!==window.top||!document.documentElement.dataset.pb2099Panel||action==='logout'||action==='install')return false;
+    if(action!=='archive'){
+      try{
+        const frame=document.querySelector('.pb1106ContentPanel:not([hidden]) iframe');
+        const target=[...frame?.contentDocument?.querySelectorAll('#pbF37MenuPanel [data-f37-menu]')||[]].find(el=>el.dataset.f37Menu===action);
+        if(target?.isConnected){target.click();return true;}
+      }catch{}
+    }
+    window.pb2251CloseMobilePanel?.();return false;
+  }
+  function ensureMenu(){`);
+}
+
 const motionStyle = `@media(max-width:820px){
 html.pb1479Launching:not(:has(#pb2087AccountPicker[open]:not([data-pb2248-wait]))) body > #pbR1361MobileSplash{display:flex!important;visibility:visible!important}
+/* Keep the parent's single account header above either content iframe.
+   Their existing 90px internal offsets remain intact; no layout shift. */
+html[data-pb2099-panel] body.pbF37UnifiedActive > #pbF37PhotographerHeader{
+ position:fixed!important;top:0!important;left:0!important;right:0!important;
+ display:flex!important;visibility:visible!important;opacity:1!important;transform:none!important;transition:none!important;
+ z-index:2147483050!important;pointer-events:auto!important;background:#fff!important
+}
+html[data-pb2099-panel] body.pbF37UnifiedActive > #pbF37MenuBtn{
+ visibility:visible!important;opacity:1!important;z-index:2147483051!important;pointer-events:auto!important
+}
+html[data-pb2099-panel] body.pbF37UnifiedActive > #pbF37MenuPanel{z-index:2147483350!important}
 }`;
 
 function patchHtml(html) {
@@ -131,4 +167,5 @@ const root = 'dist/web/';
 write(root + 'assets/index-UIRefine-v655-r84.js', patchBundle);
 write(root + 'photobridge-v904r99-lab-chooser.js', patchChooser);
 write(root + 'photobridge-r1106-mobile-store-panel.js', patchPanel);
+write(root + 'photobridge-v904r100f41-header-date-name-fit.js', patchAccountHeader);
 write(root + 'index.html', patchHtml);

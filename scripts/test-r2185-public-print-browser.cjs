@@ -47,12 +47,12 @@ test('R2185 actual public print page centers both headers and delivers the style
      assert.match(await services.nth(0).innerText(),/چاپ عکس/);
      assert.match(await services.nth(1).innerText(),/چاپ آلبوم/);
      await services.nth(1).click();
-     const size=page.getByLabel('سایز آلبوم',{exact:true});
+     const size=page.getByRole('combobox',{name:/^سایز آلبوم/});
      await size.waitFor({state:'visible'});
      await size.selectOption('a');
-     assert.equal(await page.getByLabel('نوع کاغذ',{exact:true}).inputValue(),'luster');
-     assert.equal(await page.getByLabel('مدل جلد',{exact:true}).inputValue(),'cover');
-     assert.equal(await page.getByLabel('رنگ جلد',{exact:true}).locator('option').first().textContent(),'آبی');
+     assert.equal(await page.getByRole('combobox',{name:/^نوع کاغذ/}).inputValue(),'luster');
+     assert.equal(await page.getByRole('combobox',{name:/^مدل جلد/}).inputValue(),'cover');
+     assert.equal(await page.getByRole('combobox',{name:/^رنگ جلد/}).locator('option').first().textContent(),'آبی');
      assert.equal(await page.getByRole('button',{name:'ثبت و ارسال آلبوم',exact:true}).isDisabled(),true);
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
      await page.getByRole('button',{name:'بازگشت به انتخاب نوع سفارش',exact:true}).click();

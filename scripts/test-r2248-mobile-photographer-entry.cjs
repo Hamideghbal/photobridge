@@ -19,8 +19,9 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         });
         await setup(page, {native:false});
         const membership = {id:'lab-two', name:'لابراتوار دوم', active:true, album_enabled:true};
+        const other = {id:'lab-three', name:'لابراتوار سوم', active:true, album_enabled:true};
         const account = {id:'photo', userId:'photo', labRole:'customer', platformRole:'platform_admin', name:'عکاسی آزمایشی'};
-        let selected = false, writes = 0, scopedProbes = 0, printDocuments = 0, directoryReads = 0;
+        let selected = null, writes = 0, scopedProbes = 0, printDocuments = 0, directoryReads = 0;
         await page.route('**/api/auth/me**', async route => {
             const photographer = route.request().headers()['x-photobridge-portal'] === 'photographer';
             if (new URL(route.request().url()).searchParams.has('pb2108Probe') && photographer) {
@@ -34,18 +35,23 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.route('**/api/customer/labs', async route => {
             directoryReads++;
             await directory.pending;
-            await route.fulfill({json:{activeLabId:selected ? membership.id : null, memberships:[membership], labs:[]}});
+            await route.fulfill({json:{activeLabId:selected?.id, memberships:[membership,other], labs:[]}});
         });
         await page.route('**/api/customer/home**', async route => {
             const confirmed = selected;
             await (confirmed ? nextHome.pending : firstHome.pending);
-            await route.fulfill({json:{lab:confirmed ? membership : null, status:{open:true}, prices:[], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
+            await route.fulfill({json:{lab:confirmed, status:{open:true}, prices:[], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
         });
         await page.route('**/api/customer/orders**', route => route.fulfill({json:{labId:membership.id, orders:[]}}));
         await page.route('**/api/customer/labs/lab-two/select', async route => {
             writes++;
             await select.pending;
-            selected = true;
+            selected = membership;
+            await route.fulfill({json:{ok:true}});
+        });
+        await page.route('**/api/customer/labs/lab-three/select', async route => {
+            writes++;
+            selected = other;
             await route.fulfill({json:{ok:true}});
         });
         await page.route('**/photographer/orders/flow**', route => {
@@ -81,6 +87,7 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         select.release();
         await page.waitForURL(url => url.searchParams.get('pbEntryDone') === 'lab',{timeout:8000});
         await logo.waitFor({timeout:5000});
+        assert.equal(await page.locator('html.pb2249LabArriving:not(.pbR100F37LabEnterBoot)').count(),1);
         assert.equal(await accountPicker.count(),0);
         assert.equal(await pendingRetry.count(),0);
         assert.equal(await page.locator('#root').evaluate(root => getComputedStyle(root).opacity),'0');
@@ -92,8 +99,79 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.locator('#root main.photographerPrintWorkspace').waitFor({timeout:10000});
         await logo.waitFor({state:'hidden',timeout:5000});
         assert.equal(await labPicker.count(),0);
+
+        // The real print hook must still warn on general exits with unsaved access.
+        await page.waitForFunction(() => window.__PB1854Managers?.get('photo:lab-two')?.contextLab === 'lab-two');
+        assert.equal(await page.evaluate(() => {
+            const manager = window.__PB1854Managers.get('photo:lab-two');
+            manager.hasUnsavedAccess = () => true;
+            const pause = manager.pause;
+            manager.pause = async () => {
+                sessionStorage.setItem('testLabSwitchPaused', 'yes');
+                await pause();
+            };
+            return window.dispatchEvent(new Event('beforeunload', {cancelable:true}));
+        }), false);
+
+        const dialogs = [];
+        page.on('dialog', async dialog => { dialogs.push(dialog.type()); await dialog.dismiss(); });
+        const printTab = page.locator('#root .photographerBottomAppNav').getByRole('button',{name:'چاپ',exact:true});
+        await printTab.click({timeout:5000});
+        await page.waitForURL(url => url.searchParams.get('pbLabChooser') === '1');
+        assert.equal(printDocuments,1,'opening the chooser keeps the current document');
+        await labPicker.locator('[data-select="lab-three"]').click({timeout:5000});
+        await page.waitForURL(url => !url.searchParams.has('pbLabChooser'),{timeout:8000});
+        await page.locator('#root main.photographerPrintWorkspace').waitFor({timeout:10000});
+        assert.equal(await page.evaluate(() => sessionStorage.getItem('testLabSwitchPaused')),'yes');
+        assert.deepEqual(dialogs,[]);
+        assert.equal(printDocuments,2);
+        assert.equal(writes,2);
     } finally {
         for (const blocker of [auth,directory,select,firstHome,nextHome]) blocker.release();
+        await browser.close();
+    }
+});
+
+test('the installed mobile web shell animates the complete logo and respects reduced motion', async () => {
+    const browser = await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE || '/usr/bin/chromium', args:['--no-sandbox']});
+    try {
+        for (const reducedMotion of ['no-preference', 'reduce']) {
+            const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion});
+            await page.addInitScript(() => {
+                const matchMedia = window.matchMedia.bind(window);
+                window.matchMedia = query => matchMedia(query.includes('(display-mode: standalone)') ? 'all' : query);
+            });
+            await setup(page,{native:false});
+            const response = gate();
+            const roles = gate();
+            // Hold the real bundle so the shell is checked before React renders anything.
+            await page.route('**/assets/index-UIRefine-v655-r84.js**',async route => {
+                await response.pending;
+                await route.fallback().catch(()=>{});
+            });
+            await page.route('**/api/auth/me**',async route => {
+                await roles.pending;
+                await route.fallback().catch(()=>{});
+            });
+            try {
+                await page.goto('https://panel.test/',{waitUntil:'commit'});
+                const logo = page.locator('html.pb1479Launching #pbR1361MobileSplash');
+                await logo.waitFor({timeout:5000});
+                assert.deepEqual(await logo.evaluate(splash => {
+                    const style = selector => getComputedStyle(splash.querySelector(selector));
+                    return [style('.pb1838UserLogo').animationName, style('.pb1838UserTrack i').animationName,
+                        style('#pb1838Userdeck').strokeDashoffset];
+                }), reducedMotion==='reduce' ? ['none','none','0px'] : ['pb2249LogoIn','pb1838Loading','0px']);
+                roles.release();
+                await page.locator('#pb2087AccountPicker[open]').waitFor({timeout:5000});
+                await logo.waitFor({state:'hidden',timeout:5000});
+            } finally {
+                roles.release();
+                response.release();
+                await page.close();
+            }
+        }
+    } finally {
         await browser.close();
     }
 });

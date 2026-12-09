@@ -1847,6 +1847,8 @@ runR1314(process.execPath,['--test','scripts/test-r2243-album-endpaper-cover-del
 await deployStep('./enable-r2244-invite-new-password.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2244-invite-new-password.cjs'],{stdio:'inherit'});
 
+await deployStep('./enable-r2248-mobile-photographer-entry.mjs');
+
 // Deliver current album controls in the web and Windows Lab shells.
 await deployStep('./enable-r2231-album-controls-freshness.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{stdio:'inherit'});

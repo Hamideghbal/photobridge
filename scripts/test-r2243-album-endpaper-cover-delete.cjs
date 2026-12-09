@@ -38,7 +38,7 @@ test('web and native use body portal for the cover/package inputs and guard dest
   assert(ui.includes('open&&position&&ra.createPortal'));
   assert(ui.includes('await PB2243ConfirmDelete(P.files.length)'));
   assert(ui.includes('await PB2243ConfirmDelete(E.current.reduce'));
-  assert(manual.includes('await PB2243ConfirmDelete(group.items.length)'));
+  assert(manual.includes('await PB2243ConfirmDelete(count)'));assert(manual.includes('group.items.length!==count'));
   assert(manual.includes('await PB2243ConfirmDelete(count,true)'));
   assert(manual.includes('total+=pb2243Fee'));
   assert(read(root+'/index.html').includes('albumEndpaper=r2243'));

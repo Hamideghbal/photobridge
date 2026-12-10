@@ -9,6 +9,7 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
  if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid_site_config');
  const out={};if(input.layout!==undefined)out.layout=normalizeSiteLayout(input.layout);if(input.textStyles!==undefined)out.textStyles=normalizeTextStyles(input.textStyles);
  for(const [key,max]of Object.entries(SITE_FIELDS)){if(input[key]===undefined)continue;if(typeof input[key]!=='string'||input[key].length>max)fail('invalid_site_text');out[key]=input[key].trim();}
+ if(out.googleSiteVerification&&!/^[A-Za-z0-9_-]{1,160}$/.test(out.googleSiteVerification))fail('invalid_site_text');
  for(const k of ['displayName','heroTitle'])if(out[k]!==undefined&&!out[k])fail('site_title_required');
  if(out.phone&&!/^[+0-9۰-۹٠-٩()\s-]{5,40}$/.test(out.phone))fail('invalid_site_phone');
  for(const key of ['primary','background','ink'])if(input[key]!==undefined){if(!/^#[0-9a-f]{6}$/i.test(input[key]))fail('invalid_site_color');out[key]=input[key];}

@@ -5,8 +5,8 @@ if(!html.includes('</head>')) throw Error('[R2254] head missing');
 fs.copyFileSync('scripts/r2254-mobile-order-dock.css','dist/web/'+name);
 const script='photobridge-r2255-mobile-order-dock.js';
 fs.copyFileSync('scripts/r2255-mobile-order-dock.js','dist/web/'+script);
-if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2259"><script defer src="/'+script+'?v=r2259"></script></head>'));
-else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2259').replace('</head>','<script defer src="/'+script+'?v=r2259"></script></head>'));
+if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2260"><script defer src="/'+script+'?v=r2260"></script></head>'));
+else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2260').replace('</head>','<script defer src="/'+script+'?v=r2260"></script></head>'));
 // The circle is a short Send label, while its real handler and accessible name are unchanged.
 const legacy='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
 let js=fs.readFileSync(legacy,'utf8');
@@ -32,4 +32,14 @@ fs.writeFileSync(legacy,layout);
 let finalHtml=fs.readFileSync(file,'utf8');
 finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2258')?u:u+'&compactComposer=r2258');
 fs.writeFileSync(file,finalHtml);
+// R2260: album viewport is not the photo-only inner scroll column.
+const legacyLayout='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
+let albumLayout=fs.readFileSync(legacyLayout,'utf8');
+const albumLabel="r.querySelector('.pbF37Send').textContent=album?'ارسال':'ارسال فایل برای چاپ'";
+if(!albumLayout.includes(albumLabel))throw Error('[R2260] short album label anchor missing');
+albumLayout=albumLayout.replace(albumLabel,"r.querySelector('.pbF37Send').textContent=album?'ارسال':'ارسال فایل برای چاپ'");
+const legacyBottom="bottom:'78px',height:'auto'";
+if(!albumLayout.includes(legacyBottom))throw Error('[R2260] legacy album viewport anchor missing');
+albumLayout=albumLayout.replace(legacyBottom,"bottom:albumComposer()&&(document.documentElement.hasAttribute('data-pb1106-embedded')||document.documentElement.hasAttribute('data-pb2255-frame'))?'0px':'78px',height:'auto'");
+fs.writeFileSync(legacyLayout,albumLayout);
 console.log('[R2254] mobile order dock: midpoint band, overview plus, native composer actions');

@@ -4,7 +4,7 @@ import test from 'node:test';
 test('R2254 final mobile-only dock delivered and midpoint is derived from same circle',()=>{
  const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
  const html=fs.readFileSync('dist/web/index.html','utf8');
- assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2259'));
+ assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2260'));
  assert(css.includes('@media(max-width:820px)'));
  assert(css.includes('--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)'));
  assert(css.includes('bottom:var(--pb2254-dock-base)!important'));assert(css.includes('height:calc(var(--pb2254-band) + 12px)!important'));
@@ -18,7 +18,7 @@ test('R2255 real dock measurement, branding and native Back are delivered',()=>{
  assert(js.includes("createTextNode('Powered by ')"));assert(js.includes("name.textContent='PhotoBridge'"));
  assert(js.includes('native.click()'));
  assert(js.includes('DOMContentLoaded'));
- assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2259'));
+ assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2260'));
 });
 
 test('R2257 pale dock tint and smaller centered brand',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');assert(css.includes('background:#e5edf8!important'));assert(css.includes('font:400 7px/10px'));});
@@ -28,3 +28,5 @@ test('R2257 band cannot cover the nav and brand uses viewport center',()=>{const
 test('R2258 compact header and one brand',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');assert(css.includes('footer.productFooter{display:none!important}'));assert(css.includes('strong{font-weight:700!important'));assert(css.includes('top:96px!important;left:auto!important;right:9px!important'));assert(css.includes('top:185px!important'));});
 
 test('R2259 size picker is a full overlay with bounded scrollable options',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');const modal=css.slice(css.indexOf('/* R2259:'));assert(modal.includes('z-index:2147483646!important'));assert(modal.includes('max-height:100%!important'));assert(modal.includes('overflow-y:auto!important'));assert(modal.includes('padding-bottom:calc(var(--pb2254-dock-base)'));});
+
+test('R2260 mobile album uses the full outer scroll area and short Send',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');const album=css.slice(css.indexOf('/* R2260:'));assert(album.includes('@media(max-width:820px)'));assert(album.includes('bottom:var(--pb2254-dock-base)!important'));assert(album.includes('overflow-y:auto!important'));assert(album.includes('height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important'));const js=fs.readFileSync('dist/web/photobridge-v904r100f41-header-date-name-fit.js','utf8');assert(js.includes("textContent=album?'ارسال':'ارسال فایل برای چاپ'"));});

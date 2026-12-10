@@ -29,6 +29,7 @@ function reconcile(){
  if(!brand){brand=document.createElement('span');brand.id='pb2255Brand';brand.append(document.createTextNode('Powered by '));const name=document.createElement('strong');name.textContent='PhotoBridge';brand.append(name);document.body.append(brand)}
  let back=document.getElementById('pb2255Back');
  if(!back){back=document.createElement('button');back.id='pb2255Back';back.type='button';back.textContent='بازگشت →';back.setAttribute('aria-label','بازگشت به فهرست سفارش‌ها');back.addEventListener('click',()=>{const native=source();if(native&&!native.disabled)native.click()});document.body.append(back)}
+ if(document.querySelector('main.photographerMain .photographerAlbumCreateFlush')){const send=document.querySelector('#pbF37PrintComposerActions:not([hidden])>.pbF37Send');if(send&&send.textContent!=='ارسال'){send.textContent='ارسال';send.setAttribute('aria-label','ارسال آلبوم برای چاپ')}}
  const native=source();const hidden=!native;
  if(back.hidden!==hidden)back.hidden=hidden;
  const disabled=!!native?.disabled;if(back.disabled!==disabled)back.disabled=disabled;

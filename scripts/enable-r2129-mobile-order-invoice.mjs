@@ -15,14 +15,14 @@ export function patchOrders(source){
  const railEnd=source.indexOf(detail,railStart);
  if(railStart<0||railEnd<railStart||railEnd-railStart>3000)throw Error('R2129 order action rail not found: '+source.slice(railStart,railStart+1200));
  const rail=source.slice(railStart,railEnd);
- const legacy=/e\.jsx\("button",\{([^{}]*?)children:"(?:مشاهده )?فاکتور"\}\)/g;
+ const legacy=/e\.jsx\("button",\{([^{}]*?)children:"(?:(?:مشاهده )?فاکتور|PDF)"\}\)/g;
  const tagged=rail.replace(legacy,(button,props)=>{
   if(/className:"[^"]*"/.test(props))return button.replace(/className:"([^"]*)"/,(_,classes)=>'className:"'+classes+' pb2129LegacyInvoice"');
   return button.replace('e.jsx("button",{','e.jsx("button",{className:"pb2129LegacyInvoice",');
  });
  source=source.slice(0,railStart)+tagged+source.slice(railEnd);
 
- source=once(source,detail,detail+', (a!=="completed"||De.invoice_id)&&e.jsx("button",{type:"button",className:"pb2129MobileInvoice",disabled:!De.invoice_id,title:De.invoice_id?"مشاهده فاکتور":"فاکتور هنوز صادر نشده است","aria-label":De.invoice_id?"مشاهده فاکتور":"مشاهده فاکتور؛ هنوز صادر نشده است",onClick:()=>{if(De.invoice_id)window.dispatchEvent(new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}}))},children:"مشاهده فاکتور"})');
+ source=once(source,detail,detail+', De.invoice_id&&e.jsx("button",{type:"button",className:"pb2129MobileInvoice",title:"مشاهده فاکتور","aria-label":"مشاهده فاکتور",onClick:()=>{if(De.invoice_id)window.dispatchEvent(new CustomEvent("pb1661-invoice-open",{detail:{invoiceId:String(De.invoice_id)}}))},children:"مشاهده فاکتور"})');
  const stagger='if(L(0),!Ce.length)return;let De=0;';
  // Render the first mobile screen at once, then batch the rest. Desktop animation is unchanged.
  if(!source.includes(stagger))return source; // preserve prior order rendering optimizations in the final bundle
@@ -41,6 +41,8 @@ export const css=`
 html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions>button.pb2129MobileInvoice{display:none!important}
 @media(max-width:820px){
  html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions>button.pb2129LegacyInvoice{display:none!important}
+ /* R2254: an issued invoice replaces the delete action, not an extra disabled button. */
+ html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions:has(>button.pb2129MobileInvoice)>button.danger{display:none!important}
  html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions>button.detail{order:-2!important}
  html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions>button.pb2129MobileInvoice{display:flex!important;align-items:center!important;justify-content:center!important;order:-1!important;min-height:34px!important;height:auto!important;white-space:normal!important;line-height:1.35!important;padding:4px 6px!important;color:#315efb!important;background:#eef3ff!important;border:1px solid #c4d2ff!important;border-radius:8px!important;box-sizing:border-box!important}
  html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .customerOrderCard.liveOrderCard .customerOrderQuickRail .customerOrderQuickActions>button.pb2129MobileInvoice:disabled{opacity:.65!important;color:#667085!important;background:#f4f5f7!important;border-color:#dfe5ef!important;cursor:default!important}

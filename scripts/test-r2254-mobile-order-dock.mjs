@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+test('R2254 final mobile-only dock delivered and midpoint is derived from same circle',()=>{
+ const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
+ const html=fs.readFileSync('dist/web/index.html','utf8');
+ assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2254'));
+ assert(css.includes('@media(max-width:820px)'));
+ assert(css.includes('--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)'));
+ assert(css.includes('bottom:var(--pb2254-dock-base)'));
+ assert(css.includes('html[data-pb1106-embedded]{--pb2254-dock-base:0px}'));
+ assert(css.includes('body.pbF37PrintComposer :is(#pb765-add,#pb762-add){display:none!important}'));
+});

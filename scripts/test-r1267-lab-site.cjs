@@ -175,3 +175,23 @@ test('shared local SEO uses each lab city, public contact facts and scoped Searc
  assert.equal(renderLabPage(second,{},'',{pathname:'/photo-printing/karaj'}).status,404);
  assert(!html('/online-photo-printing',{...configured,walkin_enabled:false}).includes('<title>چاپ آنلاین عکس در کرج'));
 });
+
+
+test('local public album page is discoverable only with both public intake and album enabled',async()=>{
+ const {renderLabPage,labSitePages,labSitemap}=await import('../dist/api/lab-site-content.js');
+ const album={...lab,album_enabled:true},hostname='album.example.com';
+ const options={hostname,pathname:'/album-printing'};
+ const page=renderLabPage(album,{},'https://photobridge.ir',options);
+ assert.equal(page.status,200);
+ assert(page.html.includes('<title>چاپ آلبوم عکس و صحافی در کرج'));
+ assert(page.html.includes('href="https://album.example.com/album-printing"'));
+ assert(page.html.includes('/walkin/roshan?returnTo=%2Falbum-printing'));
+ assert(labSitePages(album).some(([p])=>p==='/album-printing'));
+ assert(labSitemap(album,hostname).includes('/album-printing'));
+ assert(renderLabPage(album,{},'',{hostname}).html.includes('href="/album-printing"'));
+ for(const disabled of [{...album,album_enabled:false},{...album,walkin_enabled:false}]){
+  assert.equal(renderLabPage(disabled,{},'',options).status,404);
+  assert(!labSitemap(disabled,hostname).includes('/album-printing'));
+  assert(!renderLabPage(disabled,{},'',{hostname}).html.includes('href="/album-printing"'));
+ }
+});

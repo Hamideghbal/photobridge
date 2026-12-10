@@ -34,6 +34,30 @@ function patchChooser(source) {
 }
 
 function patchBundle(source) {
+    // R2254: reuse the canonical authenticated photographer tariff view in
+    // a read-only modal; opening it never navigates away from a draft.
+    const shellStart=source.indexOf('function Hf('),shellEnd=source.indexOf('function Vf(',shellStart);
+    if(shellStart<0||shellEnd<=shellStart)throw Error('R2254 photographer shell missing');
+    let shell=source.slice(shellStart,shellEnd);
+    shell=once(shell,'const PB1856orders=x.useRef(null);',
+      'const [pb2254Prices,pb2254SetPrices]=x.useState(false);x.useEffect(()=>{const show=()=>pb2254SetPrices(true);window.addEventListener("pb2254-open-prices",show);return()=>window.removeEventListener("pb2254-open-prices",show)},[]);const PB1856orders=x.useRef(null);');
+    shell=once(shell,'e.jsxs("footer",{className:"productFooter",children:',
+      'pb2254Prices&&p?.lab?.id&&!p.lab.service_only&&e.jsx(PB2254TariffDialog,{data:p,onClose:()=>pb2254SetPrices(false)},String(p.lab.id)),e.jsxs("footer",{className:"productFooter",children:');
+    source=source.slice(0,shellStart)+shell+source.slice(shellEnd);
+    const priceStart=source.indexOf('function ew('),priceEnd=source.indexOf('function tw(',priceStart);
+    if(priceStart<0||priceEnd<=priceStart)throw Error('R2254 tariff component missing');
+    let prices=source.slice(priceStart,priceEnd);
+    prices=once(prices,'function ew({','function ew({pb2254Modal=false,');
+    prices=once(prices,'c=()=>{const B=location.pathname.split','c=()=>{if(pb2254Modal)return "prices";const B=location.pathname.split');
+    const dialog=`function PB2254TariffDialog({data,onClose}){
+      const ref=x.useRef(null);
+      x.useLayoutEffect(()=>{const node=ref.current;if(node&&!node.open)node.showModal();return()=>{if(node?.open)node.close()}},[]);
+      return ra.createPortal(e.jsxs("dialog",{ref,className:"pb2254TariffDialog",dir:"rtl","aria-label":"لیست قیمت لابراتوار",onCancel:event=>{event.preventDefault();onClose()},children:[
+        e.jsxs("header",{className:"pb2254TariffHeader",children:[e.jsxs("div",{children:[e.jsx("b",{children:"لیست قیمت"}),e.jsx("small",{children:(data.lab?.name||"لابراتوار")+" · تومان"})]}),e.jsx("button",{type:"button",onClick:onClose,"aria-label":"بستن لیست قیمت",children:"×"})]}),
+        e.jsx("div",{className:"pb2254TariffScroll",children:e.jsx(ew,{d:data,pb2254Modal:true})})
+      ]}),document.body);
+    }`;
+    source=source.slice(0,priceStart)+dialog+'\\n'+prices+source.slice(priceEnd);
     // R2253: no floating AI helper in the mobile photographer workspace.
     // Leave public help, administrator features and desktop assistance intact.
     source=once(source,'return a?e.jsxs("aside",{className:"aiAssistantDock"',
@@ -153,6 +177,14 @@ function patchPanel(source) {
 // R2251: leave the approved R1838 bridge, shutter, lettering and shine animations intact.
 // Only preserve the launch visibility rule; reduced-motion behavior belongs to R1838.
 function patchAccountHeader(source) {
+    // The context/title row has room for the price-list action without
+    // squeezing the existing three Print tabs and their video guides.
+    source=once(source,'<span id="pbF37ContextMeta" hidden></span></div><nav id="pbF37Tabs"',
+      '<span id="pbF37ContextMeta" hidden></span><button id="pb2254Prices" type="button" hidden>لیست قیمت</button></div><nav id="pbF37Tabs"');
+    source=once(source,"document.body.appendChild(s);$('#pbF37Tabs').addEventListener",
+      "document.body.appendChild(s);s.querySelector('#pb2254Prices').addEventListener('click',()=>window.dispatchEvent(new Event('pb2254-open-prices')));$('#pbF37Tabs').addEventListener");
+    source=once(source,"const aa=actions(m),tabs=$('#pbF37Tabs');",
+      "const aa=actions(m),tabs=$('#pbF37Tabs');const priceButton=$('#pb2254Prices');if(priceButton){const hidden=m!=='print'||!$('.photographerMain.photographerPrintWorkspace');if(priceButton.hidden!==hidden)priceButton.hidden=hidden;}");
     // When the parent switches workspaces, keep its existing authenticated
     // account chrome even if the native root is transiently remounted.
     source=once(source,'if(!isPortal()){document.body.classList.remove(',
@@ -229,7 +261,7 @@ function patchHtml(html) {
     });
     return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style><link rel="stylesheet" href="/photobridge-r2254-mobile-print-layout.css?v=r2254"></head>')
         .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel)\.js\?[^"'<>\s]+/g,
-            url => url + '&mobileTransitions=r2253');
+            url => url + '&mobileTransitions=r2254');
 }
 
 function write(file, patch) {

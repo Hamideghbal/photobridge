@@ -55,7 +55,7 @@
 @media(max-width:820px){
  /* R2257: never lower the persistent parent navigation below its content iframe. */
  html body>#pb2255Brand{display:none}
- html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))>#pb2255Brand{
+ html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))>#pb2255Brand:not([hidden]){
   display:block!important;position:fixed!important;left:0!important;right:0!important;width:100%!important;bottom:calc(var(--pb2254-dock-base) + 2px)!important;z-index:2147481485!important;
   text-align:center!important;color:#526783!important;font:400 7px/10px system-ui,sans-serif!important;direction:ltr!important;pointer-events:none!important;white-space:nowrap!important;
  }
@@ -207,5 +207,21 @@
  html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid.pb1802CompactAlbum.pb1802CompactAlbum.pb1802CompactAlbum>.albumConfigurator.albumConfigurator{
   display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
   height:auto!important;min-height:1px!important;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important;
+ }
+}
+
+/* R2263: mounted order entry owns its brand and vertical placement. */
+@media(max-width:820px){
+ html body[data-pb2263-composer]>#pb2255Brand,
+ html body>#pb2255Brand[hidden]{display:none!important}
+ html body[data-pb2263-composer] main.photographerMain .photographerRolePageScrollArea>.productFooter{display:none!important}
+ html body #root#root .roleWorkspace:not(.labRoleWorkspace):has(main.photographerMain)>.chatDock.collapsed{
+  position:fixed!important;top:50dvh!important;bottom:auto!important;left:8px!important;right:auto!important;
+  transform:translateY(-50%)!important;margin:0!important;
+ }
+ html body[data-pb2263-album] #root#root main.photographerMain>.photographerRolePageScrollArea{
+  position:fixed!important;inset:var(--pb2263-album-top,185px) 0 var(--pb2254-dock-base) 0!important;
+  height:auto!important;max-height:none!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  display:block!important;visibility:visible!important;opacity:1!important;transform:none!important;
  }
 }

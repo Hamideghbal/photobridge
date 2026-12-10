@@ -5,7 +5,7 @@ import test from 'node:test';
 test('R2254 final mobile-only dock delivered and midpoint is derived from same circle',()=>{
  const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
  const html=fs.readFileSync('dist/web/index.html','utf8');
- assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2262'));
+ assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2263'));
  assert(css.includes('@media(max-width:820px)'));
  assert(css.includes('--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)'));
  assert(css.includes('bottom:var(--pb2254-dock-base)!important'));assert(css.includes('height:calc(var(--pb2254-band) + 12px)!important'));
@@ -19,7 +19,7 @@ test('R2255 real dock measurement, branding and native Back are delivered',()=>{
  assert(js.includes("createTextNode('Powered by ')"));assert(js.includes("name.textContent='PhotoBridge'"));
  assert(js.includes('native.click()'));
  assert(js.includes('DOMContentLoaded'));
- assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2262'));
+ assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2263'));
 });
 
 test('R2257 pale dock tint and smaller centered brand',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');assert(css.includes('background:#e5edf8!important'));assert(css.includes('font:400 7px/10px'));});
@@ -40,4 +40,13 @@ test('R2262 compressed release bytes equal plain bytes for every late web asset'
   assert.deepEqual(brotliDecompressSync(fs.readFileSync(file+'.br')),raw,file+' Brotli');
   assert.deepEqual(gunzipSync(fs.readFileSync(file+'.gz')),raw,file+' gzip');
  }
+});
+
+test('R2263 composer removes brand node; album layout is applied to actual mounted form; chat centers',()=>{
+ const js=fs.readFileSync('dist/web/photobridge-r2255-mobile-order-dock.js','utf8');
+ const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
+ assert(js.includes('if(composing||!active){brand?.remove();}'));
+ assert(js.includes('if(album)albumLayout(main,area,album)'));
+ assert(js.includes("top:'50dvh'"));
+ assert(css.includes('>#pb2255Brand:not([hidden])'));
 });

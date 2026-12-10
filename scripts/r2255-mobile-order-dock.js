@@ -19,14 +19,46 @@ function measure(){
  const value=base+'px';
  if(root.style.getPropertyValue('--pb2254-dock-base')!==value)root.style.setProperty('--pb2254-dock-base',value);
 }
+
+function important(node,values){
+ if(!node)return;
+ for(const [key,value] of Object.entries(values))
+  if(node.style.getPropertyValue(key)!==value||node.style.getPropertyPriority(key)!=='important')node.style.setProperty(key,value,'important');
+}
+function albumLayout(main,area,album){
+ const top=185;
+ const base=frame||root.hasAttribute('data-pb1106-embedded')?'0px':(root.style.getPropertyValue('--pb2254-dock-base')||'78px');
+ important(area,{position:'fixed',top:top+'px',bottom:base,left:'0px',right:'0px',width:'100%','height':'auto','max-height':'none','min-height':'0px','overflow-y':'auto','overflow-x':'hidden',display:'block',visibility:'visible',opacity:'1',transform:'none','clip-path':'none','padding-bottom':'84px','box-sizing':'border-box'});
+ const flow={position:'relative',inset:'auto',height:'auto','max-height':'none','min-height':'0px',overflow:'visible',visibility:'visible',opacity:'1',transform:'none','content-visibility':'visible'};
+ for(const node of [album,...album.querySelectorAll('.albumOrderWorkspace,.albumMultiOrderWorkspace,.albumMultiProjectShell,.albumOrderGrid')])important(node,{...flow,display:'block'});
+ for(const node of album.querySelectorAll('.albumConfigurator'))important(node,{...flow,display:'flex','flex-direction':'column','align-items':'stretch','justify-content':'flex-start'});
+ for(const node of album.querySelectorAll('.albumConfigurator>.albumConfigBlock'))important(node,{height:'auto','max-height':'none','min-height':'1px',flex:'0 0 auto',visibility:'visible',opacity:'1','content-visibility':'visible'});
+ for(const node of album.querySelectorAll('.albumQuoteCard'))important(node,{...flow,position:'static',width:'100%','max-width':'none'});
+}
+function centerChat(){
+ const chat=document.querySelector('#root .roleWorkspace:not(.labRoleWorkspace):has(main.photographerMain)>.chatDock.collapsed');
+ if(!chat)return;
+ // Use the collapsed dock only; the open conversation keeps its own layout.
+ important(chat,{position:'fixed',top:'50dvh',bottom:'auto',transform:'translateY(-50%)'});
+}
+
 function source(){return document.querySelector('main.photographerMain .photographerPrintModeBack')}
 function reconcile(){
  if(!document.body)return;
  measure();
+ centerChat();
+ const main=document.querySelector('main.photographerMain');
+ const area=main?.querySelector(':scope>.photographerRolePageScrollArea');
+ const album=area?.querySelector(':scope>.photographerAlbumCreateFlush');
  const active=!!document.querySelector('main.photographerMain.photographerPrintWorkspace,.pb2044NativePhotoActions');
- if(!active)return;
+ const composing=!!(album||document.querySelector('.pb2044NativePhotoActions')||document.body.classList.contains('pbF37PrintComposer')||main?.querySelector('.simplePrintPilot'));
+ if(document.body.hasAttribute('data-pb2263-composer')!==composing)document.body.toggleAttribute('data-pb2263-composer',composing);
+ if(document.body.hasAttribute('data-pb2263-album')!==!!album)document.body.toggleAttribute('data-pb2263-album',!!album);
+ if(album)albumLayout(main,area,album);
  let brand=document.getElementById('pb2255Brand');
- if(!brand){brand=document.createElement('span');brand.id='pb2255Brand';brand.append(document.createTextNode('Powered by '));const name=document.createElement('strong');name.textContent='PhotoBridge';brand.append(name);document.body.append(brand)}
+ if(composing||!active){brand?.remove();}
+ else if(!brand){brand=document.createElement('span');brand.id='pb2255Brand';brand.append(document.createTextNode('Powered by '));const name=document.createElement('strong');name.textContent='PhotoBridge';brand.append(name);document.body.append(brand)}
+ if(!active)return;
  let back=document.getElementById('pb2255Back');
  if(!back){back=document.createElement('button');back.id='pb2255Back';back.type='button';back.textContent='بازگشت →';back.setAttribute('aria-label','بازگشت به فهرست سفارش‌ها');back.addEventListener('click',()=>{const native=source();if(native&&!native.disabled)native.click()});document.body.append(back)}
  if(document.querySelector('main.photographerMain .photographerAlbumCreateFlush')){const send=document.querySelector('#pbF37PrintComposerActions:not([hidden])>.pbF37Send');if(send&&send.textContent!=='ارسال'){send.textContent='ارسال';send.setAttribute('aria-label','ارسال آلبوم برای چاپ')}}

@@ -42,11 +42,14 @@ function centerChat(){
  important(chat,{position:'fixed',top:'50dvh',bottom:'auto',transform:'translateY(-50%)'});
 }
 
+// The existing album editor stays mounted, and owns its layout until it unmounts.
+window.pb2264AlbumOwnsLayout=()=>media.matches&&!!document.querySelector('main.photographerMain .photographerAlbumCreateFlush');
+window.pb2264AlbumList=()=>media.matches&&!!document.querySelector('main.photographerMain .photographerAlbumListFlush');
 function source(){return document.querySelector('main.photographerMain .photographerPrintModeBack')}
 function reconcile(){
  if(!document.body)return;
  measure();
- centerChat();
+
  const main=document.querySelector('main.photographerMain');
  const area=main?.querySelector(':scope>.photographerRolePageScrollArea');
  const album=area?.querySelector(':scope>.photographerAlbumCreateFlush');

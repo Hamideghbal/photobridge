@@ -10,8 +10,8 @@ let dock=null,observer=null,queued=false;
 function measure(){
  let base=0;
  if(!frame&&!root.hasAttribute('data-pb1106-embedded')){
-  const candidates=[...document.querySelectorAll('nav.photographerBottomAppNav,#photographerStoreBottomNav')];
-  const visible=candidates.find(n=>{const r=n.getBoundingClientRect();return r.height>0&&r.top>0&&r.top<innerHeight&&getComputedStyle(n).visibility!=='hidden'});
+  const candidates=[...document.querySelectorAll('.photographerBottomAppNav,#photographerStoreBottomNav')];
+  const visible=candidates.find(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);return r.height>0&&r.top>0&&r.top<innerHeight&&r.bottom>=innerHeight-30&&s.visibility!=='hidden'&&s.display!=='none'&&!n.hidden});
   if(visible!==dock){observer?.disconnect();dock=visible;if(dock&&typeof ResizeObserver==='function'){observer=new ResizeObserver(schedule);observer.observe(dock)}}
   if(!dock)return;
   base=Math.max(0,innerHeight-dock.getBoundingClientRect().top);

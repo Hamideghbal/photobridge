@@ -57,7 +57,7 @@ function patchBundle(source) {
         e.jsx("div",{className:"pb2254TariffScroll",children:e.jsx(ew,{d:data,pb2254Modal:true})})
       ]}),document.body);
     }`;
-    source=source.slice(0,priceStart)+dialog+'\\n'+prices+source.slice(priceEnd);
+    source=source.slice(0,priceStart)+dialog+'\n'+prices+source.slice(priceEnd);
     // R2253: no floating AI helper in the mobile photographer workspace.
     // Leave public help, administrator features and desktop assistance intact.
     source=once(source,'return a?e.jsxs("aside",{className:"aiAssistantDock"',
@@ -260,7 +260,7 @@ function patchHtml(html) {
         return open + script + close;
     });
     return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style><link rel="stylesheet" href="/photobridge-r2254-mobile-print-layout.css?v=r2254"></head>')
-        .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel)\.js\?[^"'<>\s]+/g,
+        .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,
             url => url + '&mobileTransitions=r2254');
 }
 

@@ -54,7 +54,74 @@ function patchBundle(source) {
 if(x.useEffect(()=>{const lab=String(t?.lab?.id||'');`);
 }
 
+// R2252: load is only document readiness, not a fully laid-out Store chooser.
+function storeFirstPaintReady(doc){
+ if(!doc||doc.documentElement?.dataset.pb2252StoreBoot!=='settled'||!doc.body)return false;
+ const visible=el=>!!el&&el.getClientRects().length>0&&doc.defaultView.getComputedStyle(el).visibility!=='hidden'&&doc.defaultView.getComputedStyle(el).display!=='none';
+ if(!doc.body.classList.contains('pbR96ChoosingStore'))return visible(doc.getElementById('authNeeded'))||visible(doc.getElementById('app'));
+ const title=doc.getElementById('pbF37ContextTitle'),list=doc.getElementById('storeChooserListR96'),legacy=doc.querySelector('#storeChooserPanelR96 .pbR96StoreChooserHead');
+ if(!doc.body.classList.contains('pbF37UnifiedActive')||!doc.body.classList.contains('pbF37StoreChooserMode')||!visible(title)||!visible(list)||visible(legacy))return false;
+ if(doc.getElementById('pbF37ContextText')?.textContent.trim()!=='انتخاب فروشگاه')return false;
+ const r=title.getBoundingClientRect(),l=list.getBoundingClientRect(),filters=doc.getElementById('storeChooserFiltersR1231');
+ return r.top>=89&&l.top>=r.bottom-1&&(!visible(filters)||filters.getBoundingClientRect().top>=r.bottom-1&&l.top>=filters.getBoundingClientRect().bottom-1);
+}
+
+function waitStoreFirstPaint(frame,loading,panel){
+ if(!frame||!loading||!panel||panel.hidden||!panel.isConnected)return;
+ let doc;
+ try{doc=frame.contentDocument;if(!doc||frame.contentWindow.location.href==='about:blank')return}catch{return}
+ if(frame.__pb2252ReadyDoc===doc){loading.hidden=true;return}
+ if(frame.__pb2252WaitingDoc===doc)return;
+ frame.__pb2252WaitingDoc=doc;
+ loading.hidden=false;
+ loading.textContent='در حال دریافت فروشگاه…';
+ const started=Date.now();
+ let stable=0;
+ const stop=()=>{if(frame.__pb2252WaitingDoc===doc)delete frame.__pb2252WaitingDoc};
+ const check=()=>{
+  if(!panel.isConnected||panel.hidden||frame.contentDocument!==doc){stop();return}
+  if(storeFirstPaintReady(doc)){
+   if(++stable>=2){stop();frame.__pb2252ReadyDoc=doc;loading.hidden=true;return}
+  }else stable=0;
+  if(Date.now()-started>=16000){
+   stop();
+   loading.textContent='دریافت فروشگاه طول کشید.';
+   const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش دوباره';
+   retry.onclick=()=>{loading.textContent='در حال دریافت فروشگاه…';delete frame.__pb2252ReadyDoc;frame.src=frame.dataset.pb2099Entry};
+   loading.append(retry);return;
+  }
+  setTimeout(check,40);
+ };
+ check();
+}
+
+function patchStoreBook(html){
+ const end='\n}\nfunction rentalDaysV809';
+ html=once(html,end,"\n  document.documentElement.dataset.pb2252StoreBoot='settled';\n}\nfunction rentalDaysV809");
+ const headEnd=html.indexOf('</head>');
+ if(headEnd<0)throw Error('R2252 Store head missing');
+ // Hide the obsolete blue introduction on frame zero, even before the
+ // shared header's MutationObserver has reconciled the destination layout.
+ const early=`<script id="pb2252StorePrepaint">if(matchMedia('(max-width:820px)').matches&&new URLSearchParams(location.search).get('pbEmbeddedStore')==='1')document.documentElement.dataset.pb2252StoreEmbedded='';</script>
+<style id="pb2252StorePrepaintStyle">@media(max-width:820px){
+html[data-pb2252-store-embedded] body.pbR96ChoosingStore #storeChooserPanelR96 .pbR96StoreChooserHead{display:none!important}
+html[data-pb2252-store-embedded] body:not(.pbR96ChoosingStore) #authNeeded{margin-top:90px}
+}</style>`;
+ // Insert the marker before any body markup, and leave desktop unmodified.
+ return html.slice(0,headEnd)+early+html.slice(headEnd);
+}
+
 function patchPanel(source) {
+    source=once(source,'function open(kind,push=true,choose=false){',storeFirstPaintReady.toString()+'\\n'+waitStoreFirstPaint.toString()+'\\nfunction open(kind,push=true,choose=false){');
+    source=once(source,"if(kind==='gallery'){waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected);return}loading.hidden=true;return",
+      "if(kind==='gallery'){waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected);return}if(kind==='store'){waitStoreFirstPaint(frame,loading,panel);return}loading.hidden=true;return");
+    source=once(source,"const loading=panel.querySelector('.pb1106ContentLoading');if(loading)loading.hidden=true;",
+      "const loading=panel.querySelector('.pb1106ContentLoading');if(kind==='store'){waitStoreFirstPaint(frame,loading,panel);return}if(loading)loading.hidden=true;");
+    source=once(source,"document.body.classList.add('pb1106PanelOpen');mark();",
+      "document.body.classList.add('pb1106PanelOpen');mark();if(kind==='store')waitStoreFirstPaint(frame,panel.querySelector('.pb1106ContentLoading'),panel);");
+    source=once(source,"q.set('pbEmbeddedStore','1');frame.dataset.pb2099Entry=",
+      "q.set('pbEmbeddedStore','1');if(kind==='store')q.set('pbStoreFirstPaint','r2252');frame.dataset.pb2099Entry=");
+
     source = once(source, ' const kind=feature(el);\n /* PB2128 native Gallery tab */',
         ` const kind=feature(el);
  // Keep the current composer and its drafts mounted while choosing another lab.
@@ -115,6 +182,8 @@ html[data-pb2099-panel] body.pbF37UnifiedActive > #pbF37MenuBtn{
  visibility:visible!important;opacity:1!important;z-index:2147483051!important;pointer-events:auto!important
 }
 html[data-pb2099-panel] body.pbF37UnifiedActive > #pbF37MenuPanel{z-index:2147483350!important}
+#pb1106StoreLoading:not([hidden]){position:absolute!important;inset:90px 0 0!important;z-index:2!important;background:#fff!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#pb1106StoreLoading button{padding:10px 18px;border:1px solid #ccd9ed;border-radius:10px;background:white;color:#315efb;font:inherit}
 }`;
 
 function patchHtml(html) {
@@ -153,7 +222,7 @@ function patchHtml(html) {
     });
     return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style></head>')
         .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel)\.js\?[^"'<>\s]+/g,
-            url => url + '&mobileTransitions=r2249');
+            url => url + '&mobileTransitions=r2252');
 }
 
 function write(file, patch) {
@@ -169,3 +238,4 @@ write(root + 'photobridge-v904r99-lab-chooser.js', patchChooser);
 write(root + 'photobridge-r1106-mobile-store-panel.js', patchPanel);
 write(root + 'photobridge-v904r100f41-header-date-name-fit.js', patchAccountHeader);
 write(root + 'index.html', patchHtml);
+write('dist/api/equipment-rental-book.html', patchStoreBook);

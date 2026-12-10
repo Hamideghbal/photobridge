@@ -1,10 +1,11 @@
 import fs from 'node:fs';
+import {brotliDecompressSync,gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 test('R2254 final mobile-only dock delivered and midpoint is derived from same circle',()=>{
  const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
  const html=fs.readFileSync('dist/web/index.html','utf8');
- assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2261'));
+ assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2262'));
  assert(css.includes('@media(max-width:820px)'));
  assert(css.includes('--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)'));
  assert(css.includes('bottom:var(--pb2254-dock-base)!important'));assert(css.includes('height:calc(var(--pb2254-band) + 12px)!important'));
@@ -18,7 +19,7 @@ test('R2255 real dock measurement, branding and native Back are delivered',()=>{
  assert(js.includes("createTextNode('Powered by ')"));assert(js.includes("name.textContent='PhotoBridge'"));
  assert(js.includes('native.click()'));
  assert(js.includes('DOMContentLoaded'));
- assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2261'));
+ assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2262'));
 });
 
 test('R2257 pale dock tint and smaller centered brand',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');assert(css.includes('background:#e5edf8!important'));assert(css.includes('font:400 7px/10px'));});
@@ -32,3 +33,11 @@ test('R2259 size picker is a full overlay with bounded scrollable options',()=>{
 test('R2260 mobile album uses the full outer scroll area and short Send',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');const album=css.slice(css.indexOf('/* R2260:'));assert(album.includes('@media(max-width:820px)'));assert(album.includes('bottom:var(--pb2254-dock-base)!important'));assert(album.includes('overflow-y:auto!important'));assert(album.includes('height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important'));const js=fs.readFileSync('dist/web/photobridge-v904r100f41-header-date-name-fit.js','utf8');assert(js.includes("textContent=album?'ارسال':'ارسال فایل برای چاپ'"));});
 
 test('R2261 album card chain is unbounded on mobile and actions sit inside band',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');const s=css.slice(css.indexOf('/* R2261:'));assert(s.includes('inset:185px 0 var(--pb2254-dock-base) 0!important'));assert(s.includes('content-visibility:visible!important'));assert(s.includes('bottom:calc(var(--pb2254-dock-base) + 12px)!important'));const js=fs.readFileSync('dist/web/photobridge-v904r100f41-header-date-name-fit.js','utf8');assert(js.includes(fs.readFileSync('scripts/r2036-mobile-photo-actions.js.txt','utf8')),'real mobile action source stays verbatim');});
+
+test('R2262 compressed release bytes equal plain bytes for every late web asset',()=>{
+ for(const file of ['dist/web/index.html','dist/web/assets/index-UIRefine-v655-r84.js','dist/web/photobridge-v904r100f41-header-date-name-fit.js','dist/web/photobridge-r2254-mobile-order-dock.css','dist/web/photobridge-r2255-mobile-order-dock.js']){
+  const raw=fs.readFileSync(file);
+  assert.deepEqual(brotliDecompressSync(fs.readFileSync(file+'.br')),raw,file+' Brotli');
+  assert.deepEqual(gunzipSync(fs.readFileSync(file+'.gz')),raw,file+' gzip');
+ }
+});

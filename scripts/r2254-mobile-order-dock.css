@@ -178,3 +178,34 @@
   min-height:36px!important;height:36px!important;
  }
 }
+
+/* R2262: the second screen has no footer label; action row is centered
+   vertically in the actual 50px band. Overview retains the brand. */
+@media(max-width:820px){
+ html body:is(:has(>.pb2044NativePhotoActions),.pbF37PrintComposer,:has(main.photographerMain .photographerAlbumCreateFlush))>#pb2255Brand{display:none!important}
+ html body>.pb2044NativePhotoActions[data-pb-photo-revision="R2044"] .pb2044NativePhotoHeader,
+ html.pb2036PhotoComposer body #pbF37PrintComposerActions.pb2036PhotoActions,
+ html body.pbF37PrintComposer:has(main.photographerMain.photographerAlbumCreateWorkspaceMode) #pbF37PrintComposerActions:not([hidden]){
+  bottom:calc(var(--pb2254-dock-base) + 7px)!important;
+ }
+ html body.pbF37PrintComposer:has(main.photographerMain .photographerAlbumCreateFlush) #pbF37PrintComposerActions>.pbF37Choose{
+  justify-self:center!important;width:min(100%,170px)!important;max-width:170px!important;
+  border-radius:12px!important;font-size:12px!important;font-weight:700!important;
+  background:linear-gradient(180deg,#fff,#f8faff)!important;
+ }
+ /* Match the real mounted album form rather than depending on a transient
+    legacy body/class combination. Do not disturb photo/desktop geometry. */
+ html body #root#root main.photographerMain:has(>.photographerRolePageScrollArea>.photographerAlbumCreateFlush)>.photographerRolePageScrollArea{
+  position:fixed!important;inset:185px 0 var(--pb2254-dock-base) 0!important;height:auto!important;min-height:0!important;max-height:none!important;
+  display:block!important;overflow-y:auto!important;overflow-x:hidden!important;visibility:visible!important;opacity:1!important;transform:none!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush :is(.albumOrderWorkspace,.albumMultiOrderWorkspace,.albumMultiProjectShell,.albumOrderGrid){
+  display:block!important;position:relative!important;inset:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:visible!important;visibility:visible!important;opacity:1!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid.pb1802CompactAlbum.pb1802CompactAlbum.pb1802CompactAlbum>.albumConfigurator.albumConfigurator{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  height:auto!important;min-height:1px!important;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important;
+ }
+}

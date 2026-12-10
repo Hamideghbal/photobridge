@@ -166,6 +166,7 @@ jobs:
           node --test scripts/test-r2186-equipment-finance-browser.cjs scripts/test-store-native-booking-ui.cjs scripts/test-r2214-store-finance-columns-browser.cjs scripts/test-r2222-lab-marketer-finance-browser.cjs
           node scripts/test-r2128-photographer-gallery-browser.cjs
           node --test scripts/test-r2248-mobile-photographer-entry.cjs
+          node scripts/test-r2046-mobile-print-frame-browser.cjs
       - name: Verify complete deployment payload
         run: npm run verify:full
       - name: Verify frame palette, variant photos and prices in Chromium

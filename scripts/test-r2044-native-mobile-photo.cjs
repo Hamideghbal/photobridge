@@ -69,7 +69,7 @@ test('R2044 actual portal expression survives tab unmount and remount with fresh
  const e={jsx:node,jsxs:node},ra={createPortal:(tree,target)=>({tree,target})};
  const calls=[];
  const mount=(lab,phone=true,sending=false,count=1,snapshot=null,error=false)=>render(e,ra,{body},phone,slot,desktopHeader,sending,false,false,count,()=>calls.push(lab+':choose'),()=>calls.push(lab+':product'),()=>calls.push(lab+':send'),()=>calls.push(lab+':cancel'),snapshot,false,error,error);
- function buttons(portal){const [header,send,cancel]=portal.tree.props.children;return [...header.props.children,send,cancel].filter(Boolean)}
+ function buttons(portal){const [header,send]=portal.tree.props.children;const [choose,product,cancel]=header.props.children;assert.equal(header.props.className,"pb2044NativePhotoHeader");assert.equal(portal.tree.props.children.length,2,"no floating discard control");return [choose,product,send,cancel].filter(Boolean)}
  const first=mount('first');assert.equal(first.target,body);assert.equal(buttons(first).length,4);assert.equal(buttons(first)[3].props.children,'حذف ارسال');buttons(first).forEach(b=>b.props.onClick());
  const second=mount('second');assert.equal(second.target,body);assert.equal(buttons(second).length,4);assert.equal(buttons(second)[3].props.children,'حذف ارسال');buttons(second).forEach(b=>b.props.onClick());
  assert.equal(calls.join('|'),'first:choose|first:product|first:send|first:cancel|second:choose|second:product|second:send|second:cancel');

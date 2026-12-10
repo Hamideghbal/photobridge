@@ -34,6 +34,10 @@ function patchChooser(source) {
 }
 
 function patchBundle(source) {
+    // R2253: no floating AI helper in the mobile photographer workspace.
+    // Leave public help, administrator features and desktop assistance intact.
+    source=once(source,'return a?e.jsxs("aside",{className:"aiAssistantDock"',
+      'return t==="photographer"&&window.matchMedia("(max-width:820px)").matches?null:a?e.jsxs("aside",{className:"aiAssistantDock"');
     source = once(source, " const warn=event=>{if(ie||PB1854manager.current?.hasUnsavedAccess()){event.preventDefault();event.returnValue=''}};\n window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);",
         ` // Finish the local checkpoint and pause the current transfer before a confirmed lab switch.
  const checkpoints=window.pb2249PrintCheckpoints??=new Set();
@@ -225,7 +229,7 @@ function patchHtml(html) {
     });
     return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style></head>')
         .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel)\.js\?[^"'<>\s]+/g,
-            url => url + '&mobileTransitions=r2252');
+            url => url + '&mobileTransitions=r2253');
 }
 
 function write(file, patch) {

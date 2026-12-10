@@ -56,6 +56,50 @@ test('mobile Gallery → Store → Print → Gallery → Store retains one docum
  }
  }finally{await browser.close()}
 });
+test('R2252 cold Store chooser never exposes the legacy blue banner or incomplete layout',async()=>{
+ const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ let releaseHeader,releaseDirectory;
+ const headerGate=new Promise(resolve=>{releaseHeader=resolve}),directoryGate=new Promise(resolve=>{releaseDirectory=resolve});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  await serve(p,{delay:0});
+  await p.goto('https://panel.test/photographer/gallery');
+  const nav=p.locator('.photographerBottomAppNav'),header=p.locator('#pbF37PhotographerHeader');
+  await header.waitFor({state:'visible'});
+  await p.route('**/photobridge-v904r100f41-header-date-name-fit.js**',async r=>{
+   if(r.request().frame()!==p.mainFrame())await headerGate;
+   return r.fallback().catch(()=>{});
+  });
+  await p.route('**/api/customer/equipment-rental/shops?pbDirectory=1',async r=>{
+   await directoryGate;return r.fallback().catch(()=>{});
+  });
+  const original=await header.elementHandle(),rect=await header.boundingBox();
+  await nav.getByRole('button',{name:'فروشگاه',exact:true}).click();
+  const panel=p.locator('#pb1106StorePanel'),loading=p.locator('#pb1106StoreLoading');
+  await panel.waitFor({state:'visible'});await loading.waitFor({state:'visible'});
+  const frame=await panel.locator('iframe').elementHandle().then(x=>x.contentFrame());
+  const assertCovered=async()=>{
+   assert(await loading.isVisible());
+   assert.equal(await p.evaluate(()=>document.elementFromPoint(innerWidth/2,120)?.id),'pb1106StoreLoading');
+   assert.equal(await p.evaluate(node=>node===document.querySelector('#pbF37PhotographerHeader')&&node.contains(document.elementFromPoint(innerWidth/2,30)),original),true);
+   assert.deepEqual(await header.boundingBox(),rect);
+  };
+  await frame.waitForSelector('#storePhotographerWorkspace',{state:'attached'});
+  await assertCovered();
+  releaseHeader();
+  await frame.waitForFunction(()=>document.body.classList.contains('pbF37StoreChooserMode'));
+  await assertCovered();
+  releaseDirectory();
+  await loading.waitFor({state:'hidden',timeout:12000});
+  assert.equal(await frame.locator('.pbR96StoreChooserHead').isVisible(),false);
+  assert.equal(await frame.locator('#pbF37ContextText').innerText(),'انتخاب فروشگاه');
+  assert(await frame.locator('#storeChooserListR96 .pbR96StoreCard').count()>0);
+  assert.equal(await p.evaluate(()=>document.elementFromPoint(innerWidth/2,140)?.closest('#pb1106StorePanel')?.id),'pb1106StorePanel');
+  assert.deepEqual(await header.boundingBox(),rect);
+  await p.close();
+ }finally{releaseHeader();releaseDirectory();await b.close()}
+});
+
 test('direct Store entry retains the mobile dock and uses the shared desktop header',async()=>{
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});await serve(mobile,{delay:0});await mobile.goto('https://panel.test/equipment-rental/book');await mobile.waitForSelector('#pb1106StorePanel',{state:'visible',timeout:8000});await mobile.waitForSelector('#pb1106StoreLoading',{state:'hidden'});assert(await mobile.locator('.photographerBottomAppNav').isVisible());await mobile.close();

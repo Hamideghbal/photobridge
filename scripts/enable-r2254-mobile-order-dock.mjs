@@ -5,8 +5,8 @@ if(!html.includes('</head>')) throw Error('[R2254] head missing');
 fs.copyFileSync('scripts/r2254-mobile-order-dock.css','dist/web/'+name);
 const script='photobridge-r2255-mobile-order-dock.js';
 fs.copyFileSync('scripts/r2255-mobile-order-dock.js','dist/web/'+script);
-if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2258"><script defer src="/'+script+'?v=r2258"></script></head>'));
-else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2258').replace('</head>','<script defer src="/'+script+'?v=r2258"></script></head>'));
+if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2259"><script defer src="/'+script+'?v=r2259"></script></head>'));
+else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2259').replace('</head>','<script defer src="/'+script+'?v=r2259"></script></head>'));
 // The circle is a short Send label, while its real handler and accessible name are unchanged.
 const legacy='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
 let js=fs.readFileSync(legacy,'utf8');

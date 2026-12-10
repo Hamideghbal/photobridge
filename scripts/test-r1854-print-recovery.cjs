@@ -20,6 +20,21 @@ function fixture({fast=false}={}){
  const payload=(g,f)=>({name:f.name,bytes:f.size,printCopies:f.printCopies,printSizeId:g.sizeId,printType:g.paperType});
  return {manager,groups,payload,store,blobs,rows,puts,orders,requests,get record(){return record},get submits(){return submitCount},fail:v=>fail=v,offline:v=>offline=v,lostCreate:()=>lostCreate=true,lostPresign:()=>lostPresign=true,lostSubmit:()=>lostSubmit=true,emptySubmit:()=>emptySubmit=true,emptyProbe:value=>emptyProbe=value};
 }
+test('R2253 unsubmitted draft restores every thumbnail and original after a fresh manager',async()=>{
+ const f=fixture(),m=f.manager();await m.selection(f.groups(4),{delivery:'pickup',priority:'normal'});
+ assert.equal(f.orders.size,0);const reopened=f.manager();await reopened.restore();
+ const restored=await reopened.restoredGroups();assert.equal(restored[0].files.length,4);
+ for(const file of restored[0].files){
+  assert(file.thumbUrl&&file.thumbUrl.startsWith('blob:'));assert.equal(await (await fetch(file.thumbUrl)).text(),'original-photo-'+file.id.split('-').at(-1));
+  assert.equal(file.printCopies,2);URL.revokeObjectURL(file.thumbUrl);URL.revokeObjectURL(file.previewUrl);
+ }
+ assert.equal(reopened.canResumeAutomatically(),false);assert.equal(f.orders.size,0);
+});
+test('R2253 originals are saved before hashing begins',async()=>{
+ const f=fixture();let hashes=0;
+ const m=f.manager(async file=>{assert.equal(f.blobs.size,5);hashes++;return digest(file)});
+ await m.selection(f.groups(5),{});assert.equal(hashes,5);
+});
 for(const count of [1,5,9])test(`failed file after ${count} successful photos is retried without reuploading the others`,async()=>{
  const f=fixture(),m=f.manager();await m.selection(f.groups(10),{delivery:'pickup',priority:'normal'});f.fail('photo-'+count+'.jpg');assert.equal(await m.run(f.payload),null);assert.equal(m.snapshot().groups[0].files.filter(x=>x.state==='done').length,9);assert.equal(f.submits,0);f.fail(null);await m.run(f.payload);assert.equal(f.submits,1);assert.equal(f.rows.size,10);for(const [name,n]of f.puts)assert.equal(n,name===`photo-${count}.jpg`?4:1);
 });

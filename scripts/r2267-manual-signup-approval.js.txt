@@ -1,0 +1,17 @@
+// R2267: the authorization object exists only inside the server admin route.
+const pb2267ManualAuthority=Symbol('platform admin signup approval');
+async function pb2267LockManualApproval(c,kind,id,manual){
+    if(manual?.authority!==pb2267ManualAuthority||!manual.actorId||!['photographer','invite'].includes(kind))
+        throw Object.assign(new Error('forbidden'),{status:403});
+    const q=await c.query("SELECT * FROM signup_mobile_verifications WHERE id=$1 AND kind=$2 FOR UPDATE",[id,kind]);
+    const row=q.rows[0];
+    if(!row||!['pending','failed','expired'].includes(row.status)||row.mobile!==manual.mobile||Date.now()-new Date(row.created_at).getTime()>7*86400000)
+        throw Object.assign(new Error('signup_not_pending'),{status:409});
+    const latest=await c.query("SELECT id FROM signup_mobile_verifications WHERE mobile=$1 AND kind=$2 ORDER BY created_at DESC,id DESC LIMIT 1",[row.mobile,kind]);
+    if(String(latest.rows[0]?.id)!==String(id))throw Object.assign(new Error('signup_superseded'),{status:409});
+    await c.query("UPDATE signup_mobile_verifications SET status='verified',verified_at=now() WHERE id=$1",[id]);
+    return row;
+}
+async function pb2267RecordApproval(c,manual,challengeId,userId,mobile,kind){
+    await c.query("INSERT INTO audit_log(actor_id,lab_id,action,entity_type,entity_id,data) VALUES($1,NULL,'platform_admin.photographer_manual_signup','user',$2,$3)",[manual.actorId,userId,JSON.stringify({challengeId,mobile,kind,reason:manual.reason,method:'manual_identity_check'})]);
+}

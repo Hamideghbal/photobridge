@@ -1,0 +1,25 @@
+    if(url.pathname==='/api/admin/photographer-pending-signups'&&req.method==='GET'){
+        if(!requireRole(a,'platform_admin'))return sendJson(res,403,{error:'forbidden'});
+        res.setHeader('Cache-Control','no-store');
+        const q=await pool.query("WITH latest AS (SELECT DISTINCT ON (mobile,kind) id,mobile,kind,status,attempts,created_at,expires_at,payload FROM signup_mobile_verifications WHERE kind IN ('photographer','invite') ORDER BY mobile,kind,created_at DESC,id DESC) SELECT id,mobile,kind,status,attempts,created_at,expires_at,COALESCE(NULLIF(payload->>'name',''),NULLIF(payload->>'studioName',''),'') AS name,COALESCE(payload->>'issuerType',CASE WHEN kind='invite' THEN 'lab' ELSE 'site' END) AS source FROM latest WHERE status IN ('pending','failed','expired') AND created_at>=now()-interval '7 days' ORDER BY created_at DESC LIMIT 500");
+        return sendJson(res,200,{items:q.rows});
+    }
+    const pb2267ApprovalRoute=url.pathname.match(/^\/api\/admin\/photographer-pending-signups\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/approve$/i);
+    if(pb2267ApprovalRoute&&req.method==='POST'){
+        if(!requireRole(a,'platform_admin')||!a.userId)return sendJson(res,403,{error:'forbidden'});
+        const body=await bodyJson(req),mobile=normalizeMobile(String(body.mobile||'')),reason=String(body.reason||'').trim().slice(0,500);
+        if(!/^09\d{9}$/.test(mobile)||reason.length<5||body.identityChecked!==true)return sendJson(res,400,{error:'manual_identity_confirmation_required'});
+        const id=pb2267ApprovalRoute[1];
+        const q=await pool.query("SELECT kind,mobile,payload FROM signup_mobile_verifications WHERE id=$1 AND kind IN ('photographer','invite')",[id]);
+        const row=q.rows[0];
+        if(!row||row.mobile!==mobile)return sendJson(res,409,{error:'signup_not_pending'});
+        const manual={authority:pb2267ManualAuthority,actorId:a.userId,mobile,reason};
+        if(row.kind==='invite')return pb2267CompleteLegacyInvite(String(row.payload?.token||''),id,'',res,manual);
+        try{
+            let welcomeCredit=0;
+            try{const settings=await serviceWalletSettings();welcomeCredit=Math.max(0,Math.round(Number(settings.standalonePhotographerInitialCredit||0)))}catch{}
+            const out=await completePublicPhotographerSignupVerification(id,'',welcomeCredit,manual);
+            if(out.invite.issuer_type==='lab'&&out.invite.issuer_lab_id)publishLabEvent(String(out.invite.issuer_lab_id),'photographer_invite_accepted',{userId:out.userId,photographerName:out.name,mobile:out.mobile,reusedExisting:Boolean(out.reusedExisting),source:'manual_admin_signup'});
+            return sendJson(res,201,{ok:true,verified:true,userId:out.userId});
+        }catch(error){return sendJson(res,Number(error?.status)||400,{error:String(error?.message||'signup_failed')})}
+    }

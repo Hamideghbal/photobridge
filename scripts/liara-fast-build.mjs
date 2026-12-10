@@ -1857,3 +1857,7 @@ runR1314(process.execPath,['--test','scripts/test-r2231-album-controls.mjs'],{st
 // R2254 final mobile-only dock after all header writers.
 await deployStep('./enable-r2254-mobile-order-dock.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2254-mobile-order-dock.mjs'],{stdio:'inherit'});
+
+// R2267 admin-only approval of pending photographer signups.
+await deployStep('./enable-r2267-admin-pending-signups.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2267-admin-pending-signups.mjs'],{stdio:'inherit'});

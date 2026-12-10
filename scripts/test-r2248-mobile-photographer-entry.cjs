@@ -167,6 +167,37 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         assert.deepEqual(dialogs,[]);
         assert.equal(printDocuments,2);
         assert.equal(writes,2);
+        // R2254: album intake uses the main viewport, including the center
+        // of form cards. Send an actual mobile touch gesture, not scrollTop.
+        await page.route('**/api/customer/album-config**',route=>route.fulfill({json:{settings:{enabled:true,coverCatalogEnabled:false,sizes:[{id:'album-size',label:'۲۰×۲۰',widthCm:20,heightCm:20,luster:1000}],covers:[],packages:[],extras:[],bindingModels:[]}}}));
+        await page.goto('https://panel.test/photographer/album/new?workspace=print',{waitUntil:'domcontentloaded'});
+        const area=page.locator('main.photographerMain > .photographerRolePageScrollArea');
+        await area.locator('.photographerAlbumCreateFlush .albumConfigurator').waitFor({timeout:10000});
+        await logo.waitFor({state:'hidden',timeout:10000});
+        const session=await page.context().newCDPSession(page);
+        for(const width of [390,320]){
+            await page.setViewportSize({width,height:700});
+            await area.evaluate(el=>el.scrollTop=0);
+            await page.waitForFunction(()=>{
+                const area=document.querySelector('main.photographerMain > .photographerRolePageScrollArea');
+                const form=area?.querySelector('.photographerAlbumCreateFlush .albumConfigurator');
+                return area&&form&&area.scrollHeight>area.clientHeight+80&&getComputedStyle(form).overflowY==='visible';
+            },{},{timeout:5000});
+            const geometry=await area.evaluate(el=>{const r=el.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(Math.min(r.bottom-40,r.top+r.height*.72)),distance:Math.round(Math.min(180,r.height*.45))}});
+            const before=await area.evaluate(el=>el.scrollTop);
+            const {x,y,distance}=geometry;
+            await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+            for(let i=1;i<=8;i++){
+                await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-Math.round(distance*i/8)}]});
+                await page.waitForTimeout(20);
+            }
+            await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await page.waitForFunction(before=>document.querySelector('main.photographerMain > .photographerRolePageScrollArea').scrollTop>before+30,before,{timeout:5000});
+            await area.locator('.albumQuoteCard').scrollIntoViewIfNeeded();
+            assert.equal(await area.locator('.albumQuoteCard').isVisible(),true);
+        }
+        await session.detach();
+
     } finally {
         for (const blocker of [auth,directory,select,firstHome,nextHome]) blocker.release();
         await browser.close();

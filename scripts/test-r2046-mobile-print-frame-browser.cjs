@@ -42,6 +42,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     assert(form.height>0&&form.viewport>100&&form.cards.length>=3&&form.cards.slice(0,3).every(c=>c.h>0&&c.display!=='none')&&form.scroll==='auto'&&form.hit&&form.reached,'real album configuration sections have measurable visible content');
     await frame.locator('#pbF37PrintComposerActions>.pbF37Send').waitFor({state:'visible'});
     assert.equal((await frame.locator('#pbF37PrintComposerActions>.pbF37Send').textContent()).trim(),'ارسال');
+    const discard=frame.locator('body>.pb2266AlbumDiscard');await discard.waitFor({state:'visible'});
+    const pos=await discard.evaluate(b=>{const r=b.getBoundingClientRect();return {left:r.left,top:r.top,height:r.height}});assert.deepEqual(pos,{left:9,top:96,height:31});
+    page.once('dialog',d=>d.dismiss());await discard.click();assert(await album.isVisible(),'cancel confirmation keeps album');
+
     const frames=await album.evaluate(async a=>{const sc=a.closest('.photographerRolePageScrollArea');const values=[];for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,80));const r=sc.getBoundingClientRect(),c=a.getBoundingClientRect();values.push([r.top,r.bottom,c.top,c.height,getComputedStyle(sc).opacity,sc.scrollTop])}return values});assert.deepEqual(frames,Array(frames.length).fill(frames[0]),'album content and viewport do not flicker');
    }
 

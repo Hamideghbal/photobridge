@@ -5,7 +5,7 @@ import test from 'node:test';
 test('R2254 final mobile-only dock delivered and midpoint is derived from same circle',()=>{
  const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
  const html=fs.readFileSync('dist/web/index.html','utf8');
- assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2265'));
+ assert(html.includes('/photobridge-r2254-mobile-order-dock.css?v=r2266'));
  assert(css.includes('@media(max-width:820px)'));
  assert(css.includes('--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)'));
  assert(css.includes('bottom:var(--pb2254-dock-base)!important'));assert(css.includes('height:calc(var(--pb2254-band) + 12px)!important'));
@@ -19,7 +19,7 @@ test('R2255 real dock measurement, branding and native Back are delivered',()=>{
  assert(js.includes("createTextNode('Powered by ')"));assert(js.includes("name.textContent='PhotoBridge'"));
  assert(js.includes('native.click()'));
  assert(js.includes('DOMContentLoaded'));
- assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2265'));
+ assert(fs.readFileSync('dist/web/index.html','utf8').includes('photobridge-r2255-mobile-order-dock.js?v=r2266'));
 });
 
 test('R2257 pale dock tint and smaller centered brand',()=>{const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');assert(css.includes('background:#e5edf8!important'));assert(css.includes('font:400 7px/10px'));});
@@ -68,4 +68,16 @@ test('R2265: no empty-list fetch loop, no observer-triggering identical counter 
  assert(list.includes('if(c&&c.textContent!==String(counts[k]??0))'));
  assert(list.includes('if(b.innerHTML!==s.innerHTML)'));
  assert(ui.includes('!window.pbNativeStorage&&(D||Se==="album"))&&e.jsxs("footer"'));
+});
+
+test('R2266 album discard is native, confirmed, scoped to current draft, and aligned to photo discard',()=>{
+ const ui=fs.readFileSync('dist/web/assets/index-UIRefine-v655-r84.js','utf8');
+ const css=fs.readFileSync('dist/web/photobridge-r2254-mobile-order-dock.css','utf8');
+ const a=ui.indexOf('function Kv('),b=ui.indexOf('function ',a+12),kv=ui.slice(a,b);
+ assert(kv.includes('className:"pb2266AlbumDiscard"'));
+ assert(kv.includes('if(je){pb1865Cancel();return}'));
+ assert(kv.includes('if(!window.confirm(msg))return;'));
+ assert(kv.includes('await pb2266Writes.current.catch(()=>{});await Tu(Xe);'));
+ assert(kv.includes('ce.current=[];pt([]);Ee(new Set);he.current=null;'));
+ assert(css.includes('top:96px!important;left:9px!important;right:auto!important'));
 });

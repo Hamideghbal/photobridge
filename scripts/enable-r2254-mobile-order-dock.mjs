@@ -6,8 +6,8 @@ if(!html.includes('</head>')) throw Error('[R2254] head missing');
 fs.copyFileSync('scripts/r2254-mobile-order-dock.css','dist/web/'+name);
 const script='photobridge-r2255-mobile-order-dock.js';
 fs.copyFileSync('scripts/r2255-mobile-order-dock.js','dist/web/'+script);
-if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2265"><script defer src="/'+script+'?v=r2265"></script></head>'));
-else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2265').replace('</head>','<script defer src="/'+script+'?v=r2265"></script></head>'));
+if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2266"><script defer src="/'+script+'?v=r2266"></script></head>'));
+else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2266').replace('</head>','<script defer src="/'+script+'?v=r2266"></script></head>'));
 // The circle is a short Send label, while its real handler and accessible name are unchanged.
 const legacy='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
 let js=fs.readFileSync(legacy,'utf8');
@@ -31,7 +31,7 @@ if(!layout.includes("top:'185px'")||!layout.includes('top=comp?241:'))throw Erro
 layout=layout.replace('top=comp?241:','top=comp?185:');
 fs.writeFileSync(legacy,layout);
 let finalHtml=fs.readFileSync(file,'utf8');
-finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2265')?u:u+'&compactComposer=r2265');
+finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2266')?u:u+'&compactComposer=r2266');
 fs.writeFileSync(file,finalHtml);
 // R2260: album viewport is not the photo-only inner scroll column.
 const legacyLayout='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
@@ -77,7 +77,7 @@ fs.writeFileSync(legacy,stableLegacy);
 let stableEntry=fs.readFileSync(file,'utf8');
 for(const writer of changedAlbumWriters){
  const asset=writer.split('/').pop();
- stableEntry=stableEntry.replace(new RegExp(asset.replaceAll('.','\\.')+'\\?[^"\x27<>\\s]+','g'),url=>url.includes('albumStable=r2265')?url:url+'&albumStable=r2265');
+ stableEntry=stableEntry.replace(new RegExp(asset.replaceAll('.','\\.')+'\\?[^"\x27<>\\s]+','g'),url=>url.includes('albumStable=r2266')?url:url+'&albumStable=r2266');
 }
 fs.writeFileSync(file,stableEntry);
 
@@ -102,6 +102,21 @@ const footer='e.jsxs("footer",{className:"productFooter",children:["Powered by "
 const tail='`simple-upload:${_e}`),'+footer;
 photographerUI=replaceRequired(photographerUI,tail,'`simple-upload:${_e}`),!(window.matchMedia("(max-width:820px)").matches&&!window.pbNativeStorage&&(D||Se==="album"))&&'+footer);
 fs.writeFileSync(bundle,photographerUI);
+
+// R2266: native album action, using the existing per-lab draft and upload
+// cancellation. Never delete an already-created server order or original files.
+let albumUI=fs.readFileSync(bundle,'utf8');
+const albumStart=albumUI.indexOf('function Kv('),albumEnd=albumUI.indexOf('function ',albumStart+12);
+if(albumStart<0||albumEnd<=albumStart)throw Error('[R2266] album editor missing');
+let albumEditor=albumUI.slice(albumStart,albumEnd);
+albumEditor=replaceRequired(albumEditor,'Te=x.useRef(!1),Xe=x.useMemo','Te=x.useRef(!1),pb2266Discarding=x.useRef(!1),pb2266Writes=x.useRef(Promise.resolve()),Xe=x.useMemo');
+const persist='P=async($e=!1,gt)=>{const ht=gt||ce.current;ht.length&&(await Cy(Xe,{kind:"album",order:he.current,delivery:Ke,priority:He,overall:_,albumConfig:ue()},ht,$e),Pt.current=!0)}';
+albumEditor=replaceRequired(albumEditor,persist,'P=async($e=!1,gt)=>{const ht=gt||ce.current;if(pb2266Discarding.current||!ht.length)return;const snapshot={kind:"album",order:he.current,delivery:Ke,priority:He,overall:_,albumConfig:ue()};const write=pb2266Writes.current.catch(()=>{}).then(()=>pb2266Discarding.current?null:Cy(Xe,snapshot,ht,$e));pb2266Writes.current=write;await write;if(!pb2266Discarding.current)Pt.current=!0}');
+const render='return e.jsxs("section",{className:"albumOrderWorkspace albumOrderWorkspaceNoHero",children:[';
+const action='const pb2266Discard=async()=>{if(pb2266Discarding.current)return;if(je){pb1865Cancel();return}if(D&&!D.complete)return;const msg=he.current?"پیش‌نویس این آلبوم و فایل‌های انتخابی از این دستگاه حذف شوند؟ فایل‌های قبلاً ارسال‌شده در سرور حذف نمی‌شوند.":"این سفارش آلبوم و فایل‌های انتخابی حذف شوند؟";if(!window.confirm(msg))return;pb2266Discarding.current=!0;Pt.current=!1;await pb2266Writes.current.catch(()=>{});await Tu(Xe);for(const row of ce.current)zs(row);ce.current=[];pt([]);Ee(new Set);he.current=null;A(0);Re("idle");pe("");a()};';
+albumEditor=replaceRequired(albumEditor,render,action+render+'window.matchMedia("(max-width:820px)").matches&&!window.pbNativeStorage&&ra.createPortal(e.jsx("button",{type:"button",className:"pb2266AlbumDiscard",disabled:!je&&!!D&&!D.complete,onClick:pb2266Discard,children:je?"لغو ارسال":"حذف سفارش"}),document.body),');
+albumUI=albumUI.slice(0,albumStart)+albumEditor+albumUI.slice(albumEnd);
+fs.writeFileSync(bundle,albumUI);
 
 // R2262: this is the last web writer. Never deliver a previous revision from
 // the precompressed .br/.gz file after the plain asset has been changed.

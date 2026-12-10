@@ -241,3 +241,17 @@
  html body #root#root main.photographerMain.photographerAlbumWorkspaceMode .productFooter,
  html body.pbF37PrintMode #root#root main.photographerMain .productFooter{display:none!important}
 }
+
+/* R2266: same upper-left composer control as the photo editor. */
+@media(max-width:820px){
+ html body>.pb2266AlbumDiscard{
+  position:fixed!important;inset:auto!important;top:96px!important;left:9px!important;right:auto!important;
+  width:auto!important;min-width:80px!important;height:31px!important;min-height:31px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;margin:0!important;padding:3px 8px!important;border-radius:8px!important;
+  color:#b42318!important;border:1px solid #f2c4c0!important;background:#fff5f4!important;
+  font:800 11px/1.2 Vazirmatn,Tahoma,sans-serif!important;z-index:2147481493!important;
+ }
+ html body>.pb2266AlbumDiscard:disabled{opacity:.55!important}
+ html body:has(.albumCoverZoomOverlay,.uploadChoiceOverlay,.modalOverlay,.globalModalLayer)>.pb2266AlbumDiscard{visibility:hidden!important;pointer-events:none!important}
+}

@@ -1,1 +1,1 @@
-2026-12-10-r2265-album-tab-stability
+2026-12-10-r2266-mobile-album-discard

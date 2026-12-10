@@ -26,9 +26,9 @@ function reconcile(){
  const active=!!document.querySelector('main.photographerMain.photographerPrintWorkspace,.pb2044NativePhotoActions');
  if(!active)return;
  let brand=document.getElementById('pb2255Brand');
- if(!brand){brand=document.createElement('span');brand.id='pb2255Brand';brand.textContent='Powered by PhotoBridge';document.body.append(brand)}
+ if(!brand){brand=document.createElement('span');brand.id='pb2255Brand';brand.append(document.createTextNode('Powered by '));const name=document.createElement('strong');name.textContent='PhotoBridge';brand.append(name);document.body.append(brand)}
  let back=document.getElementById('pb2255Back');
- if(!back){back=document.createElement('button');back.id='pb2255Back';back.type='button';back.textContent='← بازگشت';back.setAttribute('aria-label','بازگشت به فهرست سفارش‌ها');back.addEventListener('click',()=>{const native=source();if(native&&!native.disabled)native.click()});document.body.append(back)}
+ if(!back){back=document.createElement('button');back.id='pb2255Back';back.type='button';back.textContent='بازگشت →';back.setAttribute('aria-label','بازگشت به فهرست سفارش‌ها');back.addEventListener('click',()=>{const native=source();if(native&&!native.disabled)native.click()});document.body.append(back)}
  const native=source();const hidden=!native;
  if(back.hidden!==hidden)back.hidden=hidden;
  const disabled=!!native?.disabled;if(back.disabled!==disabled)back.disabled=disabled;

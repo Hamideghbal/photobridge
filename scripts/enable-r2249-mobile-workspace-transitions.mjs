@@ -72,6 +72,7 @@ function waitStoreFirstPaint(frame,loading,panel){
  try{doc=frame.contentDocument;if(!doc||frame.contentWindow.location.href==='about:blank')return}catch{return}
  if(frame.__pb2252ReadyDoc===doc){loading.hidden=true;return}
  if(frame.__pb2252WaitingDoc===doc)return;
+ frame.__pb2252Watchdog?.finish();
  frame.__pb2252WaitingDoc=doc;
  loading.hidden=false;
  loading.textContent='در حال دریافت فروشگاه…';
@@ -79,7 +80,7 @@ function waitStoreFirstPaint(frame,loading,panel){
  let stable=0;
  const stop=()=>{if(frame.__pb2252WaitingDoc===doc)delete frame.__pb2252WaitingDoc};
  const check=()=>{
-  if(!panel.isConnected||panel.hidden||frame.contentDocument!==doc){stop();return}
+  if(!panel.isConnected||panel.hidden||frame.contentDocument!==doc||frame.__pb2252WaitingDoc!==doc){stop();return}
   if(storeFirstPaintReady(doc)){
    if(++stable>=2){stop();frame.__pb2252ReadyDoc=doc;loading.hidden=true;return}
   }else stable=0;
@@ -87,7 +88,7 @@ function waitStoreFirstPaint(frame,loading,panel){
    stop();
    loading.textContent='دریافت فروشگاه طول کشید.';
    const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش دوباره';
-   retry.onclick=()=>{loading.textContent='در حال دریافت فروشگاه…';delete frame.__pb2252ReadyDoc;frame.src=frame.dataset.pb2099Entry};
+   retry.onclick=()=>{loading.textContent='در حال دریافت فروشگاه…';delete frame.__pb2252ReadyDoc;frame.__pb2252Watchdog.start(frame.dataset.pb2099Entry)};
    loading.append(retry);return;
   }
   setTimeout(check,40);
@@ -112,9 +113,11 @@ html[data-pb2252-store-embedded] body:not(.pbR96ChoosingStore) #authNeeded{margi
 }
 
 function patchPanel(source) {
-    source=once(source,'function open(kind,push=true,choose=false){',storeFirstPaintReady.toString()+'\\n'+waitStoreFirstPaint.toString()+'\\nfunction open(kind,push=true,choose=false){');
-    source=once(source,"if(kind==='gallery'){waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected);return}loading.hidden=true;return",
-      "if(kind==='gallery'){waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected);return}if(kind==='store'){waitStoreFirstPaint(frame,loading,panel);return}loading.hidden=true;return");
+    source=once(source,'function open(kind,push=true,choose=false){',storeFirstPaintReady.toString()+'\n'+waitStoreFirstPaint.toString()+'\nfunction open(kind,push=true,choose=false){');
+    source=once(source,"cancelGallery=waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected,watchdog.finish);return}watchdog.finish();loading.hidden=true;return}",
+      "cancelGallery=waitGallery(frame,loading,()=>epoch===frameEpoch&&panel.isConnected,watchdog.finish);return}watchdog.finish();if(kind==='store'){waitStoreFirstPaint(frame,loading,panel);return}loading.hidden=true;return}");
+    source=once(source,"const watchdog=panelLoadWatch(frame,loading,()=>{frameEpoch++;cancelGallery?.()});",
+      "const watchdog=panelLoadWatch(frame,loading,()=>{frameEpoch++;cancelGallery?.();delete frame.__pb2252ReadyDoc;delete frame.__pb2252WaitingDoc});frame.__pb2252Watchdog=watchdog;");
     source=once(source,"const loading=panel.querySelector('.pb1106ContentLoading');if(loading)loading.hidden=true;",
       "const loading=panel.querySelector('.pb1106ContentLoading');if(kind==='store'){waitStoreFirstPaint(frame,loading,panel);return}if(loading)loading.hidden=true;");
     source=once(source,"document.body.classList.add('pb1106PanelOpen');mark();",

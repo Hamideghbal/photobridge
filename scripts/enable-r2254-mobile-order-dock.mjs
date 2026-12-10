@@ -5,8 +5,8 @@ if(!html.includes('</head>')) throw Error('[R2254] head missing');
 fs.copyFileSync('scripts/r2254-mobile-order-dock.css','dist/web/'+name);
 const script='photobridge-r2255-mobile-order-dock.js';
 fs.copyFileSync('scripts/r2255-mobile-order-dock.js','dist/web/'+script);
-if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2260"><script defer src="/'+script+'?v=r2260"></script></head>'));
-else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2260').replace('</head>','<script defer src="/'+script+'?v=r2260"></script></head>'));
+if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2261"><script defer src="/'+script+'?v=r2261"></script></head>'));
+else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2261').replace('</head>','<script defer src="/'+script+'?v=r2261"></script></head>'));
 // The circle is a short Send label, while its real handler and accessible name are unchanged.
 const legacy='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
 let js=fs.readFileSync(legacy,'utf8');
@@ -26,8 +26,8 @@ if(!ui.includes(nativeInset))throw Error('[R2258] native mobile inset anchor mis
 ui=ui.replace(nativeInset,'inset:"185px 0px "+bottom+" 0px",top:"185px",bottom');
 fs.writeFileSync(bundle,ui);
 let layout=fs.readFileSync(legacy,'utf8');
-if(!layout.includes("top:'241px'")||!layout.includes('top=comp?241:'))throw Error('[R2258] legacy mobile inset anchor missing');
-layout=layout.replace("top:'241px'","top:'185px'").replace('top=comp?241:','top=comp?185:');
+if(!layout.includes("top:'185px'")||!layout.includes('top=comp?241:'))throw Error('[R2258] legacy mobile inset anchor missing');
+layout=layout.replace('top=comp?241:','top=comp?185:');
 fs.writeFileSync(legacy,layout);
 let finalHtml=fs.readFileSync(file,'utf8');
 finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2258')?u:u+'&compactComposer=r2258');

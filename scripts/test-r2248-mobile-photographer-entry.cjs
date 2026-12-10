@@ -104,6 +104,30 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await logo.waitFor({state:'hidden',timeout:5000});
         assert.equal(await labPicker.count(),0);
         assert.equal(await page.locator('.aiAssistantLauncher,.aiAssistantDock').count(),0);
+        // R2254: open the real photographer chat and verify the complete title/close
+        // row is below every visible fixed Print header, even on narrow phones.
+        await page.waitForFunction(()=>document.body.classList.contains('pbF37PrintMode'));
+        const chat=page.locator('#root .roleWorkspace:not(.labRoleWorkspace) > .chatDock');
+        await chat.locator('.chatExpand').click({timeout:5000});
+        await chat.locator('.chatHeader').waitFor({state:'visible'});
+        for(const width of [390,320,360]){
+            await page.setViewportSize({width,height:844});
+            await page.waitForFunction(()=>{
+                const dock=document.querySelector('#root .roleWorkspace:not(.labRoleWorkspace) > .chatDock:not(.collapsed)');
+                const close=dock?.querySelector('.chatCloseButton');
+                if(!dock||!close)return false;
+                const edges=[...document.querySelectorAll('#pbF37PhotographerHeader,#pbF37ContextTitle,#pbF37Tabs')].filter(node=>{
+                    const css=getComputedStyle(node),rect=node.getBoundingClientRect();
+                    return css.display!=='none'&&css.visibility!=='hidden'&&rect.height>0;
+                }).map(node=>node.getBoundingClientRect().bottom);
+                const r=close.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                return edges.length>=2&&dock.getBoundingClientRect().top>=Math.max(...edges)-1&&r.height>=24&&close.contains(hit);
+            },{},{timeout:5000});
+        }
+        await page.setViewportSize({width:390,height:844});
+        await chat.locator('.chatCloseButton').click();
+        await chat.locator('.chatExpand').waitFor({state:'visible'});
+
 
         // The real print hook must still warn on general exits with unsaved access.
         await page.waitForFunction(() => window.__PB1854Managers?.get('photo:lab-two')?.contextLab === 'lab-two');

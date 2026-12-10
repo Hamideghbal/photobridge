@@ -40,7 +40,7 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.route('**/api/customer/home**', async route => {
             const confirmed = selected;
             await (confirmed ? nextHome.pending : firstHome.pending);
-            await route.fulfill({json:{lab:confirmed, status:{open:true}, prices:[], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
+            await route.fulfill({json:{lab:confirmed, status:{open:true}, prices:[{id:'size-r2254',label:'۱۰×۱۵',width_cm:10,height_cm:15,luster:123456,chassis:234567,frame:345678}], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
         });
         await page.route('**/api/customer/orders**', route => route.fulfill({json:{labId:membership.id, orders:[]}}));
         await page.route('**/api/customer/labs/lab-two/select', async route => {
@@ -127,6 +127,18 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.setViewportSize({width:390,height:844});
         await chat.locator('.chatCloseButton').click();
         await chat.locator('.chatExpand').waitFor({state:'visible'});
+        const beforePrices=page.url();
+        await page.locator('#pb2254Prices').click({timeout:5000});
+        const tariffs=page.locator('dialog.pb2254TariffDialog[open]');
+        await tariffs.waitFor({timeout:5000});
+        assert.match(await tariffs.innerText(),/لابراتوار دوم/);
+        await tariffs.locator('.photographerPricingSettings').waitFor({state:'visible'});
+        const values=(await tariffs.innerText()).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).replace(/[٬,]/g,'');
+        assert.match(values,/123456/);
+        await tariffs.getByRole('button',{name:'بستن لیست قیمت'}).click();
+        await tariffs.waitFor({state:'detached'});
+        assert.equal(page.url(),beforePrices,'tariff modal must not navigate away');
+
 
 
         // The real print hook must still warn on general exits with unsaved access.

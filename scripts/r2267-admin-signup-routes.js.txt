@@ -20,6 +20,7 @@
             try{const settings=await serviceWalletSettings();welcomeCredit=Math.max(0,Math.round(Number(settings.standalonePhotographerInitialCredit||0)))}catch{}
             const out=await completePublicPhotographerSignupVerification(id,'',welcomeCredit,manual);
             if(out.invite.issuer_type==='lab'&&out.invite.issuer_lab_id)publishLabEvent(String(out.invite.issuer_lab_id),'photographer_invite_accepted',{userId:out.userId,photographerName:out.name,mobile:out.mobile,reusedExisting:Boolean(out.reusedExisting),source:'manual_admin_signup'});
-            return sendJson(res,201,{ok:true,verified:true,userId:out.userId});
+            const notice=await pb2268SendApprovalSms({userId:out.userId,mobile:out.mobile,challengeId:id,actorId:a.userId});
+            return sendJson(res,201,{ok:true,verified:true,userId:out.userId,...notice});
         }catch(error){return sendJson(res,Number(error?.status)||400,{error:String(error?.message||'signup_failed')})}
     }

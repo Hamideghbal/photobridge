@@ -15,3 +15,15 @@ async function pb2267LockManualApproval(c,kind,id,manual){
 async function pb2267RecordApproval(c,manual,challengeId,userId,mobile,kind){
     await c.query("INSERT INTO audit_log(actor_id,lab_id,action,entity_type,entity_id,data) VALUES($1,NULL,'platform_admin.photographer_manual_signup','user',$2,$3)",[manual.actorId,userId,JSON.stringify({challengeId,mobile,kind,reason:manual.reason,method:'manual_identity_check'})]);
 }
+
+/* R2268: notification is attempted only after the membership commits.
+   No password, OTP, session or bearer token is sent. */
+async function pb2268SendApprovalSms({userId,mobile,challengeId,actorId}){
+    try{
+        await sendSms({mobile,userId,purpose:'photographer_manual_signup_approved',eventKey:'manual_signup_approved',message:'فوتوبریج: حساب کاربری شما تأیید و فعال شد. با شماره موبایل و رمز عبور خود وارد شوید.\nhttps://photobridge.ir/photographer/login',metadata:{challengeId,actorId}});
+        return {smsSent:true};
+    }catch(error){
+        console.warn('[manual-signup:approval-sms-failed]',{challengeId,code:String(error?.message||'sms_failed')});
+        return {smsSent:false,smsError:String(error?.message||'sms_failed')};
+    }
+}

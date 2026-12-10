@@ -20,3 +20,18 @@ test('manual approval is internal, role-scoped, current and transaction audited'
  assert(!routes.includes('createSession('));
  assert(!routes.includes('password_hash'));
 });
+
+test('R2268 sends a login notification after approval and does not undo approval on SMS failure',async()=>{
+ const guard=fs.readFileSync('scripts/r2267-manual-signup-approval.js.txt','utf8');
+ let calls=[];let fail=false;
+ const send=async args=>{calls.push(args);if(fail)throw Error('sms_not_configured')};
+ const notify=new Function('sendSms',guard+'\nreturn pb2268SendApprovalSms')(send);
+ const input={userId:'user',mobile:'09120000000',challengeId:'id',actorId:'admin'};
+ assert.deepEqual(await notify(input),{smsSent:true});
+ assert.equal(calls[0].mobile,input.mobile);
+ assert.match(calls[0].message,/https:\/\/photobridge\.ir\/photographer\/login/);
+ fail=true;assert.deepEqual(await notify(input),{smsSent:false,smsError:'sms_not_configured'});
+ assert(code.includes('if(manual){const notice=await pb2268SendApprovalSms'));
+ assert(code.includes('const notice=await pb2268SendApprovalSms({userId:out.userId'));
+ assert(!calls[0].chargePhotographerId);
+});

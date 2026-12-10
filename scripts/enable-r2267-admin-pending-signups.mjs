@@ -35,7 +35,7 @@ let legacyBody=legacy.slice(tx,legacy.lastIndexOf('    }'));
 legacyBody=one(legacyBody,"lockAndVerifySignupChallenge(c, 'invite', challengeId, code)","lockAndVerifySignupChallenge(c, 'invite', challengeId, code, manual)");
 legacyBody=one(legacyBody,"            await c.query('COMMIT');","            if(manual)await pb2267RecordApproval(c,manual,challengeId,userId,mobile,'invite');\n            await c.query('COMMIT');");
 legacyBody=one(legacyBody,"            if (existingAccount) {\n                try { await createSession(userId,res,'photographer'); }","            if (existingAccount && !manual) {\n                try { await createSession(userId,res,'photographer'); }");
-legacyBody=one(legacyBody,"            return sendJson(res, 201, { ok: true, verified: true, accounting,","            if(manual)return sendJson(res,201,{ok:true,verified:true,userId});\n            return sendJson(res, 201, { ok: true, verified: true, accounting,");
+legacyBody=one(legacyBody,"            return sendJson(res, 201, { ok: true, verified: true, accounting,","            if(manual){const notice=await pb2268SendApprovalSms({userId,mobile,challengeId,actorId:manual.actorId});return sendJson(res,201,{ok:true,verified:true,userId,...notice});}\n            return sendJson(res, 201, { ok: true, verified: true, accounting,");
 const legacyFn='async function pb2267CompleteLegacyInvite(token,challengeId,code,res,manual=null){\n'+legacyBody+'\n}\n';
 s=s.slice(0,ia)+legacy.slice(0,tx)+"        return pb2267CompleteLegacyInvite(token,challengeId,code,res);\n    }"+s.slice(ie);
 s=one(s,'async function completePublicPhotographerSignupVerification(',legacyFn+'async function completePublicPhotographerSignupVerification(');
@@ -45,7 +45,7 @@ fs.writeFileSync(api,s);execFileSync(process.execPath,['--check',api]);
 const asset='photobridge-r2267-admin-signup.js';
 fs.copyFileSync('scripts/r2267-admin-signup.js','dist/web/'+asset);
 let entry=fs.readFileSync(html,'utf8');
-entry=one(entry,'</head>','<script defer src="/'+asset+'?v=r2267"></script></head>');
+entry=one(entry,'</head>','<script defer src="/'+asset+'?v=r2268"></script></head>');
 fs.writeFileSync(html,entry);
 for(const file of [html,'dist/web/'+asset]){const data=fs.readFileSync(file);fs.writeFileSync(file+'.gz',gzipSync(data));fs.writeFileSync(file+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}))}
 execFileSync(process.execPath,['--check','dist/web/'+asset]);

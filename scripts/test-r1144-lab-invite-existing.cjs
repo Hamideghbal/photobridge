@@ -25,11 +25,13 @@ test('existing registered members see SMS verification instead of signup fields'
  assert.doesNotMatch(invite,/businessLicense|nationalId|locationLat|confirmPassword/);
 });
 test('verified invite logs the existing account into photographer portal only after SMS check',()=>{
- const verify=api.slice(api.indexOf('const verifyInvite = url.pathname.match'),api.indexOf('// v904R7 —'));
- assert.match(verify,/lockAndVerifySignupChallenge\(c, 'invite', challengeId, code\)/);
+ const publicRoute=api.slice(api.indexOf('const verifyInvite = url.pathname.match'),api.indexOf('// v904R7 —'));
+ assert.match(publicRoute,/return pb2267CompleteLegacyInvite\(token,challengeId,code,res\)/);
+ const verify=api.slice(api.indexOf('async function pb2267CompleteLegacyInvite('),api.indexOf('async function completePublicPhotographerSignupVerification('));
+ assert.match(verify,/lockAndVerifySignupChallenge\(c, 'invite', challengeId, code, manual\)/);
  assert.match(verify,/p\.existingUserId/);
  assert.match(verify,/invite_identity_changed/);
- assert.match(verify,/await c\.query\('COMMIT'\);[\s\S]*?if \(existingAccount\) \{[\s\S]*?await createSession\(userId,res,'photographer'\)/);
+ assert.match(verify,/await c\.query\('COMMIT'\);[\s\S]*?if \(existingAccount && !manual\) \{[\s\S]*?await createSession\(userId,res,'photographer'\)/);
  assert.match(verify,/loggedIn: Boolean\(existingAccount\)/);
  // R134x preserve the verified account's official name; only fill a blank name.
  assert.match(verify,/name=COALESCE\(NULLIF\(name,''\),\$5\),mobile_verified_at=COALESCE/);

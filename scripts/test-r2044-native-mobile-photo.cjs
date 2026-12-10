@@ -64,16 +64,16 @@ test('R2045 uses the same responsive rule after tab re-entry even if touch or us
 test('R2044 actual portal expression survives tab unmount and remount with fresh React handlers',()=>{
  const ui=read(bundle),a=ui.indexOf('pb2044Phone?ra.createPortal('),tail=':De&&ra.createPortal(dt,De)',b=ui.indexOf(tail,a);
  assert(a>=0&&b>a);const expression=ui.slice(a,b+tail.length);
- const render=new Function('e','ra','document','pb2044Phone','De','dt','W','c','ie','ot','M','pb1793SetStandalone','qe','PB1858cancel','PB1854snapshot','PB1855action','PB1854initError','PB1858retry','return ('+expression+')');
+ const render=new Function('e','ra','document','pb2044Phone','De','dt','W','c','ie','ot','M','pb1793SetStandalone','qe','PB1858cancel','PB1854snapshot','PB1855action','PB1854initError','PB1858retry','Dn','location','return ('+expression+')');
  const node=(type,props)=>({type,props}),body={},slot={},desktopHeader={};
  const e={jsx:node,jsxs:node},ra={createPortal:(tree,target)=>({tree,target})};
  const calls=[];
- const mount=(lab,phone=true,sending=false,count=1,snapshot=null,error=false)=>render(e,ra,{body},phone,slot,desktopHeader,sending,false,false,count,()=>calls.push(lab+':choose'),()=>calls.push(lab+':product'),()=>calls.push(lab+':send'),()=>calls.push(lab+':cancel'),snapshot,false,error,error);
+ const mount=(lab,phone=true,sending=false,count=1,snapshot=null,error=false)=>render(e,ra,{body},phone,slot,desktopHeader,sending,false,false,count,()=>calls.push(lab+':choose'),()=>calls.push(lab+':product'),()=>calls.push(lab+':send'),()=>calls.push(lab+':cancel'),snapshot,false,error,error,url=>calls.push(lab+':back:'+url),{search:'?workspace=print'});
  function buttons(portal){const [header,send]=portal.tree.props.children;const [choose,product,cancel]=header.props.children;assert.equal(header.props.className,"pb2044NativePhotoHeader");assert.equal(portal.tree.props.children.length,2,"no floating discard control");return [choose,product,send,cancel].filter(Boolean)}
- const first=mount('first');assert.equal(first.target,body);assert.equal(buttons(first).length,4);assert.equal(buttons(first)[3].props.children,'حذف ارسال');buttons(first).forEach(b=>b.props.onClick());
- const second=mount('second');assert.equal(second.target,body);assert.equal(buttons(second).length,4);assert.equal(buttons(second)[3].props.children,'حذف ارسال');buttons(second).forEach(b=>b.props.onClick());
+ const first=mount('first');assert.equal(first.target,body);assert.equal(buttons(first).length,4);assert.equal(buttons(first)[3].props.children,'حذف سفارش');buttons(first).forEach(b=>b.props.onClick());
+ const second=mount('second');assert.equal(second.target,body);assert.equal(buttons(second).length,4);assert.equal(buttons(second)[3].props.children,'حذف سفارش');buttons(second).forEach(b=>b.props.onClick());
  assert.equal(calls.join('|'),'first:choose|first:product|first:send|first:cancel|second:choose|second:product|second:send|second:cancel');
- const empty=buttons(mount('empty',true,false,0));assert.equal(empty.length,3);assert.equal(empty[2].props.disabled,true);
+ const empty=buttons(mount('empty',true,false,0));assert.equal(empty.length,4);assert.equal(empty[2].props.disabled,true);assert.equal(empty[3].props.children,'بازگشت');assert.equal(empty[3].props.className,'pb2044NativeBack');empty[3].props.onClick();assert.equal(calls.at(-1),'empty:back:/photographer/orders/flow?workspace=print');assert.equal(buttons(mount('bound',true,false,0,{orderId:1}))[3].props.children,'حذف سفارش');
  assert.equal(buttons(mount('retry',true,false,0,null,true))[2].props.disabled,false);
  assert.equal(buttons(mount('locked',true,false,1,{orderId:1}))[0].props.disabled,true);
  const busy=buttons(mount('busy',true,true));assert.equal(busy.length,4);assert.equal(busy[3].props.children,'لغو ارسال');assert(busy[2].props.disabled);busy[3].props.onClick();assert.equal(calls.at(-1),'busy:cancel');

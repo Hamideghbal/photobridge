@@ -1,11 +1,11 @@
 /* R2254: Mobile print/album dock. All existing order handlers stay mounted. */
 @media(max-width:820px){
- html{--pb2254-dock-base:calc(78px + env(safe-area-inset-bottom,0px));--pb2254-circle:56px;--pb2254-lift:10px;--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)}
- html[data-pb1106-embedded]{--pb2254-dock-base:0px}
+ html{--pb2254-dock-base:calc(64px + env(safe-area-inset-bottom,0px));--pb2254-circle:56px;--pb2254-lift:10px;--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)}
+ html[data-pb1106-embedded],html[data-pb2255-frame]{--pb2254-dock-base:0px}
  /* The band stops at the exact vertical center of the circle in both states. */
  html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))::before{
-  content:""!important;position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--pb2254-dock-base)!important;
-  height:var(--pb2254-band)!important;background:#e8edf3!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  content:""!important;position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
+  height:calc(var(--pb2254-dock-base) + var(--pb2254-band))!important;background:#b9c9df!important;border:0!important;border-radius:0!important;box-shadow:none!important;
   z-index:2147481483!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;transform:none!important;
  }
  /* Same circle location on overview (+) and active composer (Send). */
@@ -14,7 +14,7 @@
   position:fixed!important;left:14px!important;right:auto!important;top:auto!important;bottom:calc(var(--pb2254-dock-base) + var(--pb2254-lift))!important;
   width:var(--pb2254-circle)!important;min-width:var(--pb2254-circle)!important;max-width:var(--pb2254-circle)!important;
   height:var(--pb2254-circle)!important;min-height:var(--pb2254-circle)!important;max-height:var(--pb2254-circle)!important;
-  box-sizing:border-box!important;border-radius:50%!important;background:#315efb!important;color:#fff!important;border:1px solid #fff!important;
+  box-sizing:border-box!important;border-radius:50%!important;background:#254dcc!important;color:#fff!important;border:1px solid #fff!important;
   margin:0!important;padding:0!important;transform:none!important;box-shadow:0 5px 16px rgba(26,59,142,.25)!important;z-index:2147481486!important;
  }
  html body:is(:has(main.photographerMain.photographerPrintWorkspace),:has(>.pb2044NativePhotoActions)) :is(#pb765-add,#pb762-add,#pb2043PhotoSend,.pb2044NativePhotoActions .pb2044NativeSend):disabled,
@@ -49,4 +49,28 @@
  html body:has(>.pb2044NativePhotoActions) #root#root main.photographerMain:has(.simplePrintPilot)>.photographerRolePageScrollArea,
  html body.pbF37PrintComposer #root#root main.photographerMain.photographerPrintWorkspace>.photographerRolePageScrollArea{padding-bottom:82px!important;scroll-padding-bottom:82px!important}
  html body:has(main.photographerMain.photographerPrintWorkspace) .ordersWorkspace.liveCustomerOrders>.customerOrderGrid.liveOrderGrid{padding-bottom:82px!important}
+}
+
+/* R2255: first paint and every subsequent dock measurement use one geometry. */
+@media(max-width:820px){
+ html:not([data-pb1106-embedded]):not([data-pb2255-frame]) body:has(main.photographerMain.photographerPrintWorkspace) :is(nav.photographerBottomAppNav,#photographerStoreBottomNav){z-index:2147481484!important}
+ html body>#pb2255Brand{display:none}
+ html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))>#pb2255Brand{
+  display:block!important;position:fixed!important;left:82px!important;right:9px!important;bottom:calc(var(--pb2254-dock-base) + 2px)!important;z-index:2147481485!important;
+  text-align:center!important;color:#3e5479!important;font:600 9px/12px system-ui,sans-serif!important;direction:ltr!important;pointer-events:none!important;white-space:nowrap!important;
+ }
+ /* Leave an unobstructed 12px footer line below the two composer buttons. */
+ html body>.pb2044NativePhotoActions[data-pb-photo-revision="R2044"] .pb2044NativePhotoHeader,
+ html.pb2036PhotoComposer body #pbF37PrintComposerActions.pb2036PhotoActions,
+ html body.pbF37PrintComposer:has(main.photographerMain.photographerAlbumCreateWorkspaceMode) #pbF37PrintComposerActions:not([hidden]){bottom:calc(var(--pb2254-dock-base) + var(--pb2254-band) - 18px)!important;height:36px!important;grid-template-rows:36px!important}
+ html body>.pb2044NativePhotoActions .pb2044NativePhotoHeader>button:not(.pb2044NativeCancel),
+ html.pb2036PhotoComposer body #pbF37PrintComposerActions.pb2036PhotoActions>button:not(.pbF37Send),
+ html body.pbF37PrintComposer:has(main.photographerMain.photographerAlbumCreateWorkspaceMode) #pbF37PrintComposerActions>.pbF37Choose{height:36px!important;min-height:36px!important;border-color:#8098c1!important;color:#243e70!important}
+ html body>#pb2255Back{display:none}
+ html body:is(:has(>.pb2044NativePhotoActions),.pbF37PrintComposer):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))>#pb2255Back:not([hidden]){
+  display:flex!important;position:fixed!important;top:96px!important;left:9px!important;right:auto!important;height:31px!important;min-width:70px!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  border:1px solid #a4b6d2!important;border-radius:8px!important;background:#e9eff8!important;color:#233f73!important;font:800 11px/1.2 Vazirmatn,Tahoma,sans-serif!important;z-index:2147481492!important;
+ }
+ html body>#pb2255Back:disabled{opacity:.55!important}
+ html body:is(:has(>.pb2044NativePhotoActions),.pbF37PrintComposer) #pbF37ContextTitle{padding-left:88px!important;padding-right:88px!important}
 }

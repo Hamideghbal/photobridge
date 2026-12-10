@@ -25,15 +25,16 @@ function important(node,values){
  for(const [key,value] of Object.entries(values))
   if(node.style.getPropertyValue(key)!==value||node.style.getPropertyPriority(key)!=='important')node.style.setProperty(key,value,'important');
 }
+const albumStyled=new WeakSet();
 function albumLayout(main,area,album){
  const top=185;
  const base=frame||root.hasAttribute('data-pb1106-embedded')?'0px':(root.style.getPropertyValue('--pb2254-dock-base')||'78px');
  important(area,{position:'fixed',top:top+'px',bottom:base,left:'0px',right:'0px',width:'100%','height':'auto','max-height':'none','min-height':'0px','overflow-y':'auto','overflow-x':'hidden',display:'block',visibility:'visible',opacity:'1',transform:'none','clip-path':'none','padding-bottom':'84px','box-sizing':'border-box'});
  const flow={position:'relative',inset:'auto',height:'auto','max-height':'none','min-height':'0px',overflow:'visible',visibility:'visible',opacity:'1',transform:'none','content-visibility':'visible'};
- for(const node of [album,...album.querySelectorAll('.albumOrderWorkspace,.albumMultiOrderWorkspace,.albumMultiProjectShell,.albumOrderGrid')])important(node,{...flow,display:'block'});
- for(const node of album.querySelectorAll('.albumConfigurator'))important(node,{...flow,display:'flex','flex-direction':'column','align-items':'stretch','justify-content':'flex-start'});
- for(const node of album.querySelectorAll('.albumConfigurator>.albumConfigBlock'))important(node,{height:'auto','max-height':'none','min-height':'1px',flex:'0 0 auto',visibility:'visible',opacity:'1','content-visibility':'visible'});
- for(const node of album.querySelectorAll('.albumQuoteCard'))important(node,{...flow,position:'static',width:'100%','max-width':'none'});
+ for(const node of [album,...album.querySelectorAll('.albumOrderWorkspace,.albumMultiOrderWorkspace,.albumMultiProjectShell,.albumOrderGrid')])if(!albumStyled.has(node)){important(node,{...flow,display:'block'});albumStyled.add(node)}
+ for(const node of album.querySelectorAll('.albumConfigurator'))if(!albumStyled.has(node)){important(node,{...flow,display:'flex','flex-direction':'column','align-items':'stretch','justify-content':'flex-start'});albumStyled.add(node)}
+ for(const node of album.querySelectorAll('.albumConfigurator>.albumConfigBlock'))if(!albumStyled.has(node)){important(node,{height:'auto','max-height':'none','min-height':'1px',flex:'0 0 auto',visibility:'visible',opacity:'1','content-visibility':'visible'});albumStyled.add(node)}
+ for(const node of album.querySelectorAll('.albumQuoteCard'))if(!albumStyled.has(node)){important(node,{...flow,position:'static',width:'100%','max-width':'none'});albumStyled.add(node)}
 }
 function centerChat(){
  const chat=document.querySelector('#root .roleWorkspace:not(.labRoleWorkspace):has(main.photographerMain)>.chatDock.collapsed');

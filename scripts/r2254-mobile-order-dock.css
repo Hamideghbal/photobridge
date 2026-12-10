@@ -233,3 +233,11 @@
   animation:none!important;transition:none!important;opacity:1!important;visibility:visible!important;
  }
 }
+
+/* R2265: hide the native footer from frame zero of every mobile print tab,
+   even when the previous workspace has not yet been replaced by React. */
+@media(max-width:820px){
+ html body #root#root main.photographerMain.photographerPrintWorkspace .productFooter,
+ html body #root#root main.photographerMain.photographerAlbumWorkspaceMode .productFooter,
+ html body.pbF37PrintMode #root#root main.photographerMain .productFooter{display:none!important}
+}

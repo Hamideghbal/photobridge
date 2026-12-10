@@ -6,8 +6,8 @@ if(!html.includes('</head>')) throw Error('[R2254] head missing');
 fs.copyFileSync('scripts/r2254-mobile-order-dock.css','dist/web/'+name);
 const script='photobridge-r2255-mobile-order-dock.js';
 fs.copyFileSync('scripts/r2255-mobile-order-dock.js','dist/web/'+script);
-if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2264"><script defer src="/'+script+'?v=r2264"></script></head>'));
-else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2264').replace('</head>','<script defer src="/'+script+'?v=r2264"></script></head>'));
+if(!html.includes(name))fs.writeFileSync(file,html.replace('</head>','<link rel="stylesheet" href="/'+name+'?v=r2265"><script defer src="/'+script+'?v=r2265"></script></head>'));
+else if(!html.includes(script))fs.writeFileSync(file,html.replace(name+'?v=r2254',name+'?v=r2265').replace('</head>','<script defer src="/'+script+'?v=r2265"></script></head>'));
 // The circle is a short Send label, while its real handler and accessible name are unchanged.
 const legacy='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
 let js=fs.readFileSync(legacy,'utf8');
@@ -31,7 +31,7 @@ if(!layout.includes("top:'185px'")||!layout.includes('top=comp?241:'))throw Erro
 layout=layout.replace('top=comp?241:','top=comp?185:');
 fs.writeFileSync(legacy,layout);
 let finalHtml=fs.readFileSync(file,'utf8');
-finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2264')?u:u+'&compactComposer=r2264');
+finalHtml=finalHtml.replace(/(?:index-UIRefine-v655-r84|photobridge-v904r100f41-header-date-name-fit)\.js\?[^"'<>\s]+/g,u=>u.includes('compactComposer=r2265')?u:u+'&compactComposer=r2265');
 fs.writeFileSync(file,finalHtml);
 // R2260: album viewport is not the photo-only inner scroll column.
 const legacyLayout='dist/web/photobridge-v904r100f41-header-date-name-fit.js';
@@ -77,9 +77,31 @@ fs.writeFileSync(legacy,stableLegacy);
 let stableEntry=fs.readFileSync(file,'utf8');
 for(const writer of changedAlbumWriters){
  const asset=writer.split('/').pop();
- stableEntry=stableEntry.replace(new RegExp(asset.replaceAll('.','\\.')+'\\?[^"\x27<>\\s]+','g'),url=>url.includes('albumStable=r2264')?url:url+'&albumStable=r2264');
+ stableEntry=stableEntry.replace(new RegExp(asset.replaceAll('.','\\.')+'\\?[^"\x27<>\\s]+','g'),url=>url.includes('albumStable=r2265')?url:url+'&albumStable=r2265');
 }
 fs.writeFileSync(file,stableEntry);
+
+// R2265: repair a self-triggering childList observer and an empty-result
+// request loop. Preserve real status filtering and refresh after the TTL.
+const listWriter='dist/web/photobridge-ui-fixes-v765.js';
+let list=fs.readFileSync(listWriter,'utf8');
+function replaceRequired(s,a,b){
+ if(!s.includes(a))throw Error('[R2265] missing anchor '+a);
+ return s.replace(a,b);
+}
+list=replaceRequired(list,'if(!force&&albumRows.length&&now-albumFetchAt<12000)','if(!force&&albumFetchAt&&now-albumFetchAt<12000)');
+list=replaceRequired(list,'.catch(()=>albumRows)\n      .finally(()=>{albumFetchPromise=null;schedule()})','.catch(()=>{albumFetchAt=Date.now();return albumRows})\n      .finally(()=>{albumFetchPromise=null;schedule()})');
+list=replaceRequired(list,'if(c)c.textContent=String(counts[k]??0)','if(c&&c.textContent!==String(counts[k]??0))c.textContent=String(counts[k]??0)');
+list=replaceRequired(list,'b.innerHTML=s.innerHTML;b.classList.toggle','if(b.innerHTML!==s.innerHTML)b.innerHTML=s.innerHTML;b.classList.toggle');
+list=replaceRequired(list,"if(key!==albumStage)card.style.setProperty('display','none','important');\n      else card.style.removeProperty('display');","if(key!==albumStage){if(card.style.getPropertyValue('display')!=='none'||card.style.getPropertyPriority('display')!=='important')card.style.setProperty('display','none','important')}\n      else if(card.style.getPropertyValue('display')==='none')card.style.removeProperty('display');");
+fs.writeFileSync(listWriter,list);
+// Omit the native footer in the actual photographer React shell, so no
+// transition frame or selector race can create a second mobile dock brand.
+let photographerUI=fs.readFileSync(bundle,'utf8');
+const footer='e.jsxs("footer",{className:"productFooter",children:["Powered by ",e.jsx("b",{children:"PhotoBridge"})]})';
+const tail='`simple-upload:${_e}`),'+footer;
+photographerUI=replaceRequired(photographerUI,tail,'`simple-upload:${_e}`),!(window.matchMedia("(max-width:820px)").matches&&!window.pbNativeStorage&&(D||Se==="album"))&&'+footer);
+fs.writeFileSync(bundle,photographerUI);
 
 // R2262: this is the last web writer. Never deliver a previous revision from
 // the precompressed .br/.gz file after the plain asset has been changed.

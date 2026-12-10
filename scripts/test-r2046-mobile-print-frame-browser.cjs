@@ -14,7 +14,17 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   for(const lab of labs){
    await dock.locator('button[aria-label="چاپ"]').click();const frame=page.frameLocator('#pb1106PrintPanel iframe');
    await frame.locator('[data-select="'+lab.id+'"]').click();
-   const prompt=frame.locator('#pbPushEnableV728 .pbPushClose');if(await prompt.isVisible())await prompt.click();await frame.locator('#pb765-add').click();
+   const prompt=frame.locator('#pbPushEnableV728 .pbPushClose');if(await prompt.isVisible())await prompt.click();if(lab===labs[0]){
+    const tabs=frame.locator('#pbF37Tabs');
+    for(let i=0;i<2;i++){
+      await tabs.locator('[data-f37-source="print:album"]').click();
+      await frame.locator('.photographerAlbumListFlush').waitFor({state:'visible'});
+      assert.equal(await frame.locator('main.photographerMain .productFooter').count(),0,'no native album footer');
+      await tabs.locator('[data-f37-source="print:print"]').click();
+      await frame.locator('.photographerPrintPhotoTab.active').waitFor({state:'attached'});
+    }
+   }
+   await frame.locator('#pb765-add').click();
    const send=frame.locator('.pb2044NativeSend'),product=frame.locator('.pb2044NativeProduct');await send.waitFor();await product.waitFor();
    assert.equal(selected,lab.id);assert.equal(await frame.locator('#pb2255Brand').isVisible(),false,'brand hidden only in composer');assert.equal(await send.count(),1);assert.equal(await product.count(),1);assert.equal(await frame.locator('#pbF37PrintComposerActions .pbF37Send').isVisible(),false);
    const sample=await send.evaluate(async b=>{const a=document.querySelector('.photographerRolePageScrollArea'),p=document.querySelector('.pb2044NativeProduct');const measure=()=>{const r=b.getBoundingClientRect(),s=a.getBoundingClientRect(),t=p.getBoundingClientRect();return {send:[r.x,r.y,r.width,r.height],area:[s.x,s.y,s.width,s.height],product:[t.x,t.y,t.width,t.height],radius:getComputedStyle(b).borderRadius,bottom:innerHeight-r.bottom,embedded:document.documentElement.dataset.pb1106Embedded}};const values=[];for(let i=0;i<10;i++){await new Promise(r=>setTimeout(r,100));values.push(measure())}return values;});

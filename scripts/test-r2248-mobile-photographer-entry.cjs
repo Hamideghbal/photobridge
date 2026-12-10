@@ -138,6 +138,18 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await tariffs.getByRole('button',{name:'بستن لیست قیمت'}).click();
         await tariffs.waitFor({state:'detached'});
         assert.equal(page.url(),beforePrices,'tariff modal must not navigate away');
+        // R2254: returning from an empty photo composer uses the Print order
+        // route without a browser-back dependency or a destructive dialog.
+        await page.evaluate(()=>{history.pushState(history.state,'','/photographer/upload?workspace=print');window.dispatchEvent(new PopStateEvent('popstate'))});
+        const back=page.locator('.pb2044NativePhotoHeader .pb2044NativeBack');
+        await back.waitFor({timeout:5000});
+        assert.equal(await back.innerText(),'بازگشت');
+        assert.equal(await page.locator('.pb2044NativePhotoHeader .pb2044NativeCancel').count(),0);
+        await back.click();
+        await page.waitForURL(url=>url.pathname==='/photographer/orders/flow');
+        await back.waitFor({state:'detached'});
+        assert.equal(printDocuments,1,'returning from the empty composer is same-document navigation');
+
 
 
 

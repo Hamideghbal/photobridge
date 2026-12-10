@@ -82,8 +82,11 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         // A lab selection should remain a same-role handoff even after the
         // earlier navigation lease has expired.
         await page.evaluate(() => sessionStorage.removeItem('pb2118-selected-role'));
-        await labButton.click();
+        await labButton.locator('..').locator('..').locator('.pbR99LabInfo h3').click();
         await logo.waitFor({timeout:3000});
+        assert.equal(await labButton.getAttribute('aria-busy'),'true');
+        assert.equal(await labButton.innerText(),'در حال ورود…');
+        assert.equal(await labButton.isDisabled(),true);
         select.release();
         await page.waitForURL(url => url.searchParams.get('pbEntryDone') === 'lab',{timeout:8000});
         await logo.waitFor({timeout:5000});
@@ -99,6 +102,7 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.locator('#root main.photographerPrintWorkspace').waitFor({timeout:10000});
         await logo.waitFor({state:'hidden',timeout:5000});
         assert.equal(await labPicker.count(),0);
+        assert.equal(await page.locator('.aiAssistantLauncher,.aiAssistantDock').count(),0);
 
         // The real print hook must still warn on general exits with unsaved access.
         await page.waitForFunction(() => window.__PB1854Managers?.get('photo:lab-two')?.contextLab === 'lab-two');

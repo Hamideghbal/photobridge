@@ -227,7 +227,7 @@ function patchHtml(html) {
         new Function(script);
         return open + script + close;
     });
-    return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style></head>')
+    return once(html, '</head>', '<style id="pb2249MobileMotion">' + motionStyle + '</style><link rel="stylesheet" href="/photobridge-r2254-mobile-print-layout.css?v=r2254"></head>')
         .replace(/(?:index-UIRefine-v655-r84|photobridge-v904r99-lab-chooser|photobridge-r1106-mobile-store-panel)\.js\?[^"'<>\s]+/g,
             url => url + '&mobileTransitions=r2253');
 }
@@ -240,6 +240,9 @@ function write(file, patch) {
 }
 
 const root = 'dist/web/';
+const printLayout=root+'photobridge-r2254-mobile-print-layout.css';
+fs.copyFileSync('scripts/r2254-mobile-print-layout.css',printLayout);
+write(printLayout,source=>source);
 write(root + 'assets/index-UIRefine-v655-r84.js', patchBundle);
 write(root + 'photobridge-v904r99-lab-chooser.js', patchChooser);
 write(root + 'photobridge-r1106-mobile-store-panel.js', patchPanel);

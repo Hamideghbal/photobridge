@@ -139,3 +139,39 @@ test('R2143: opening the visual editor from an admin-selected lab never falls ba
   assert.equal((await getLabSiteState(db,other)).revision,0);
  }finally{await browser.close();await site.close();await db.close();}
 });
+
+
+test('shared local SEO uses each lab city, public contact facts and scoped Search Console verification',async()=>{
+ const {renderLabPage,labSitemap,cityPagePath}=await import('../dist/api/lab-site-content.js');
+ const {normalizeLabSite}=await import('../dist/api/lab-site-management.js');
+ const configured={...lab,location_address:'نشانی عمومی',location_lat:35.8,location_lng:50.9,public_landlines:['02634567890']};
+ const config={googleSiteVerification:'Test_token-123',aboutText:'معرفی اختصاصی همین لابراتوار'};
+ const opts={hostname:'first.example.com',prices:[{label:'۱۳×۱۸',luster:12000}]};
+ const html=(p,l=configured,c=config,o=opts)=>renderLabPage(l,c,'https://photobridge.ir',{...o,pathname:p}).html;
+ const home=html('/');
+ assert(home.includes('name="google-site-verification" content="Test_token-123"'));
+ assert(!html('/prices').includes('name="google-site-verification"'));
+ assert(!html('/',configured,config,{...opts,preview:true}).includes('name="google-site-verification"'));
+ assert(!html('/',configured,{googleSiteVerification:'"><script>bad</script>'}).includes('name="google-site-verification"'));
+ const normalized=await normalizeLabSite(config,sharp);
+ assert.equal(normalized.googleSiteVerification,'Test_token-123');
+ await assert.rejects(normalizeLabSite({googleSiteVerification:'<script>'},sharp),/invalid_site_text/);
+ const schema=JSON.parse(home.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1]);
+ const business=schema.find(x=>x['@type']==='LocalBusiness');
+ assert.equal(business.address.streetAddress,'نشانی عمومی');
+ assert.equal(business.telephone,'+982634567890');
+ assert.equal(business.geo.latitude,35.8);
+ assert.equal(business.geo.longitude,50.9);
+ const local=html(cityPagePath(configured));
+ assert(local.includes('معرفی اختصاصی همین لابراتوار'));assert(local.includes('۱۲٬۰۰۰'));
+ assert(!html(cityPagePath(configured),{...configured,walkin_show_prices:false}).includes('۱۲٬۰۰۰'));
+ assert(html('/online-photo-printing').includes('<title>چاپ آنلاین عکس در کرج'));
+ assert(html('/prices').includes('<title>قیمت چاپ عکس در کرج'));
+ const second={...lab,city:'شیراز',province:'فارس',name:'لابراتوار دوم'};
+ const secondHtml=html('/online-photo-printing',second,{}, {...opts,hostname:'second.example.com'});
+ assert(secondHtml.includes('<title>چاپ آنلاین عکس در شیراز'));
+ assert(!secondHtml.includes('Test_token-123'));
+ assert(!labSitemap(second,'second.example.com').includes('/karaj'));
+ assert.equal(renderLabPage(second,{},'',{pathname:'/photo-printing/karaj'}).status,404);
+ assert(!html('/online-photo-printing',{...configured,walkin_enabled:false}).includes('<title>چاپ آنلاین عکس در کرج'));
+});

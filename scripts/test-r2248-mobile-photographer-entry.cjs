@@ -85,7 +85,8 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await labButton.locator('..').locator('..').locator('.pbR99LabInfo h3').click();
         await logo.waitFor({timeout:3000});
         assert.equal(await labButton.getAttribute('aria-busy'),'true');
-        assert.equal(await labButton.innerText(),'در حال ورود…');
+        // The full-page splash intentionally hides the chooser text from layout.
+        assert.equal((await labButton.textContent()).trim(),'در حال ورود…');
         assert.equal(await labButton.isDisabled(),true);
         select.release();
         await page.waitForURL(url => url.searchParams.get('pbEntryDone') === 'lab',{timeout:8000});

@@ -108,3 +108,48 @@
  .pb2254TariffScroll .settingsBody,.pb2254TariffScroll .photographerPricingSettings{display:block!important;min-width:0!important;max-width:100%!important;width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;box-sizing:border-box!important}
  .pb2254TariffScroll .priceScroller{max-width:100%!important;overflow-x:auto!important}
 }
+
+/* R2254 album intake: the existing fixed page viewport is the sole vertical
+   scroll owner on phones. The desktop two-column nested scroll stays intact. */
+@media(max-width:820px){
+ html body #root#root main.photographerMain>.photographerRolePageScrollArea:has(.photographerAlbumCreateFlush){
+  overflow-y:auto!important;overflow-x:hidden!important;
+  min-height:0!important;max-height:none!important;
+  touch-action:pan-y!important;overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch;scrollbar-gutter:auto!important;
+  scroll-behavior:auto!important;pointer-events:auto!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush>.albumOrderWorkspace,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumConfigurator.albumConfigurator,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumQuoteCard{
+  position:relative!important;inset:auto!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:visible!important;overscroll-behavior:auto!important;
+  touch-action:pan-y!important;scrollbar-gutter:auto!important;
+  box-sizing:border-box!important;pointer-events:auto!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumConfigurator.albumConfigurator{
+  flex:0 0 auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumConfigurator>.albumConfigBlock{
+  flex:0 0 auto!important;height:auto!important;max-height:none!important;
+  overflow:visible!important;touch-action:pan-y!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumConfigurator :is(.albumCoreFields,.albumCoverOrderSteps,.albumCoverOrderModelGrid,.albumFileGrid,.albumFilesQcBlock,.albumFileToolbar){
+  min-width:0!important;max-height:none!important;overflow:visible!important;touch-action:pan-y!important;
+ }
+ /* Permit vertical gestures beginning on the actual fields, photo previews,
+    and controls; do not replace their native click or selection handlers. */
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush :is(button,label,input,textarea,select,img,.pbSelect,.pbSelectTrigger){
+  touch-action:pan-y!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumQuoteCard{
+  flex:0 0 auto!important;margin-bottom:14px!important;
+ }
+}

@@ -3,13 +3,13 @@ import {requireLabSiteAccess} from './lab-optional-features.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {renderLabPage,labSitePages,labSitemap} from './lab-site-content.js';
+import {renderLabPage,labSitePages,labSitemap,cityPagePath} from './lab-site-content.js';
 import {labSiteContactColumns,labSiteContactJoin} from './business-site-contact.js';
 export function labHomepage(lab,origin,saved={},options={}){return renderLabPage(lab,saved,origin,options).html;}
 export async function handleLabDomain(req,res,url,domain,d){
  const reply=(status,body)=>{d.sendJson(res,status,body);return true;};
  try{await requireLabSiteAccess(d.pool,domain.lab_id)}catch(e){if(e.status)return reply(e.status,{error:e.message});throw e;}
- const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
+ const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
   FROM labs ${labSiteContactJoin} WHERE id=$1 AND active=true AND COALESCE(suspended,false)=false AND COALESCE(service_only,false)=false AND (active_from IS NULL OR active_from<=now())`,[domain.lab_id])).rows[0];
  if(!lab)return reply(404,{error:'lab_unavailable'});
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -21,7 +21,7 @@ export async function handleLabDomain(req,res,url,domain,d){
  if(req.method==='GET'&&url.pathname.length>1&&url.pathname.endsWith('/')&&labSitePages(lab).some(([p])=>p===url.pathname.slice(0,-1))){res.writeHead(308,{location:url.pathname.slice(0,-1)});res.end();return true;}
  if(req.method==='GET'&&labSitePages(lab).some(([p])=>p===url.pathname)){
   const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};
-  const prices=url.pathname==='/prices'&&lab.walkin_enabled&&lab.walkin_show_prices!==false?(await d.pool.query(`SELECT s.label,w.luster,w.silk,w.metallic FROM print_sizes s JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS(SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id) AND (w.luster IS NOT NULL OR w.silk IS NOT NULL OR w.metallic IS NOT NULL) ORDER BY s.width_cm,s.height_cm,s.label`,[lab.id])).rows:[];
+  const prices=(url.pathname==='/prices'||url.pathname===cityPagePath(lab))&&lab.walkin_enabled&&lab.walkin_show_prices!==false?(await d.pool.query(`SELECT s.label,w.luster,w.silk,w.metallic FROM print_sizes s JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS(SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id) AND (w.luster IS NOT NULL OR w.silk IS NOT NULL OR w.metallic IS NOT NULL) ORDER BY s.width_cm,s.height_cm,s.label`,[lab.id])).rows:[];
   const nonce=crypto.randomBytes(16).toString('base64'),page=renderLabPage(lab,saved,d.publicOrigin,{pathname:url.pathname,hostname:domain.hostname,prices,nonce});
   res.writeHead(page.status,{'content-type':'text/html; charset=utf-8','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data:"+(isMosbatOneLab(lab)?" https://thumb.wikimedia.org":"")+"; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(page.html);return true;
  }

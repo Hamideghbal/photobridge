@@ -9,6 +9,7 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
  if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid_site_config');
  const out={};if(input.layout!==undefined)out.layout=normalizeSiteLayout(input.layout);if(input.textStyles!==undefined)out.textStyles=normalizeTextStyles(input.textStyles);
  for(const [key,max]of Object.entries(SITE_FIELDS)){if(input[key]===undefined)continue;if(typeof input[key]!=='string'||input[key].length>max)fail('invalid_site_text');out[key]=input[key].trim();}
+ if(out.googleSiteVerification&&!/^[A-Za-z0-9_-]{1,160}$/.test(out.googleSiteVerification))fail('invalid_site_text');
  for(const k of ['displayName','heroTitle'])if(out[k]!==undefined&&!out[k])fail('site_title_required');
  if(out.phone&&!/^[+0-9۰-۹٠-٩()\s-]{5,40}$/.test(out.phone))fail('invalid_site_phone');
  for(const key of ['primary','background','ink'])if(input[key]!==undefined){if(!/^#[0-9a-f]{6}$/i.test(input[key]))fail('invalid_site_color');out[key]=input[key];}
@@ -25,7 +26,7 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
 }
 export async function getLabSiteState(pool,labId){
  await requireLabSiteAccess(pool,labId);
- const lab=(await pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
+ const lab=(await pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
   FROM labs ${labSiteContactJoin} WHERE id=$1`,[labId])).rows[0];
  if(!lab)fail('lab_not_found',404);
  const row=(await pool.query('SELECT config,revision FROM lab_public_site_content WHERE lab_id=$1',[labId])).rows[0];
@@ -51,7 +52,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
    WHERE lab_public_site_content.revision=$4 RETURNING revision,config`,[actor.labId,JSON.stringify(normalized),actor.userId,body.revision])).rows[0];
   if(!row)fail('site_revision_conflict',409);
   await d.audit(actor.userId,actor.labId,'lab_site.update','lab',actor.labId,{revision:row.revision,fields:Object.keys(normalized)});
-  const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,${MOSBAT_DOMAIN_SQL} FROM labs WHERE id=$1`,[actor.labId])).rows[0];
+  const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL} FROM labs WHERE id=$1`,[actor.labId])).rows[0];
   return reply(200,{revision:row.revision,config:mergeLabSite(lab,row.config)});
  }
  return reply(405,{error:'method_not_allowed'});

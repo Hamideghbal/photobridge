@@ -3,13 +3,13 @@
  html{--pb2254-dock-base:calc(78px + env(safe-area-inset-bottom,0px));--pb2254-circle:56px;--pb2254-lift:10px;--pb2254-band:calc(var(--pb2254-lift) + var(--pb2254-circle)/2)}
  html[data-pb1106-embedded]{--pb2254-dock-base:0px}
  /* The band stops at the exact vertical center of the circle in both states. */
- html body:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,.pb2044NativePhotoActions,#pbF37PrintComposerActions:not([hidden])):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))::before{
+ html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))::before{
   content:""!important;position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--pb2254-dock-base)!important;
   height:var(--pb2254-band)!important;background:#e8edf3!important;border:0!important;border-radius:0!important;box-shadow:none!important;
   z-index:2147481483!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;transform:none!important;
  }
  /* Same circle location on overview (+) and active composer (Send). */
- html body:has(main.photographerMain.photographerPrintWorkspace) :is(#pb765-add,#pb762-add,#pb2043PhotoSend,.pb2044NativePhotoActions .pb2044NativeSend),
+ html body:is(:has(main.photographerMain.photographerPrintWorkspace),:has(>.pb2044NativePhotoActions)) :is(#pb765-add,#pb762-add,#pb2043PhotoSend,.pb2044NativePhotoActions .pb2044NativeSend),
  html body.pbF37PrintComposer:has(main.photographerMain.photographerAlbumCreateWorkspaceMode) #pbF37PrintComposerActions:not([hidden])>.pbF37Send{
   position:fixed!important;left:14px!important;right:auto!important;top:auto!important;bottom:calc(var(--pb2254-dock-base) + var(--pb2254-lift))!important;
   width:var(--pb2254-circle)!important;min-width:var(--pb2254-circle)!important;max-width:var(--pb2254-circle)!important;
@@ -17,7 +17,7 @@
   box-sizing:border-box!important;border-radius:50%!important;background:#315efb!important;color:#fff!important;border:1px solid #fff!important;
   margin:0!important;padding:0!important;transform:none!important;box-shadow:0 5px 16px rgba(26,59,142,.25)!important;z-index:2147481486!important;
  }
- html body:has(main.photographerMain.photographerPrintWorkspace) :is(#pb765-add,#pb762-add,#pb2043PhotoSend,.pb2044NativePhotoActions .pb2044NativeSend):disabled,
+ html body:is(:has(main.photographerMain.photographerPrintWorkspace),:has(>.pb2044NativePhotoActions)) :is(#pb765-add,#pb762-add,#pb2043PhotoSend,.pb2044NativePhotoActions .pb2044NativeSend):disabled,
  html body.pbF37PrintComposer #pbF37PrintComposerActions>.pbF37Send:disabled{background:#8e9bb2!important;opacity:.75!important}
  /* Overview never displays composer options. Keep native back/discard actions. */
  html body:not(.pbF37PrintComposer):not(:has(>.pb2044NativePhotoActions)) #pbF37PrintComposerActions{display:none!important}

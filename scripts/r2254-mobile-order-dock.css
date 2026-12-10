@@ -5,7 +5,7 @@
  /* The band stops at the exact vertical center of the circle in both states. */
  html body:is(:has(main.photographerMain.photographerPrintWorkspace):has(#pb765-add,#pb762-add,#pbF37PrintComposerActions:not([hidden])),:has(>.pb2044NativePhotoActions)):not(.pbF37ChooserMode):not(.pbR100F14ChoosingLab):not(:has(.pb1793AddonDialog,.simplePrintPreviewOverlay,.modalOverlay,.globalModalLayer,.uploadChoiceOverlay))::before{
   content:""!important;position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
-  height:calc(var(--pb2254-dock-base) + var(--pb2254-band))!important;background:#b9c9df!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  height:calc(var(--pb2254-dock-base) + var(--pb2254-band))!important;background:#d0dced!important;border:0!important;border-radius:0!important;box-shadow:none!important;
   z-index:2147481483!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;transform:none!important;
  }
  /* Same circle location on overview (+) and active composer (Send). */

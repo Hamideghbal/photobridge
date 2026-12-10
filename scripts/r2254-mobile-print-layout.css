@@ -1,0 +1,155 @@
+/* R2254: mobile photographer Print only; no changes to price, upload or chat handlers. */
+@media(max-width:820px){
+ /* F37's fixed account/context rails are outside the React workspace. The
+    original chat top measurement alone misses them. Keep the full header,
+    including the close button, below the actual Print content boundary. */
+ html body.pbF37PrintMode #root#root#root .roleWorkspace:not(.labRoleWorkspace)>.chatDock:not(.collapsed){
+  position:fixed!important;
+  top:max(185px,var(--pb-chat-mobile-top,0px),var(--pb-chat-live-top,0px))!important;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;
+  left:8px!important;right:8px!important;
+  width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+  box-sizing:border-box!important;
+ }
+ html body.pbF37PrintMode.pbF37PrintComposer #root#root#root .roleWorkspace:not(.labRoleWorkspace)>.chatDock:not(.collapsed){
+  top:max(245px,var(--pb-chat-mobile-top,0px),var(--pb-chat-live-top,0px))!important;
+ }
+ html[data-pb1106-embedded] body.pbF37PrintMode #root#root#root .roleWorkspace:not(.labRoleWorkspace)>.chatDock:not(.collapsed){
+  bottom:8px!important;
+ }
+ html body.pbF37PrintMode #root#root#root .roleWorkspace:not(.labRoleWorkspace)>.chatDock:not(.collapsed)>.chatHeader{flex-shrink:0!important}
+ html body.pbF37PrintMode #root#root#root .roleWorkspace:not(.labRoleWorkspace)>.chatDock:not(.collapsed)>.chatMessages{min-height:0!important;overflow-y:auto!important}
+ /* Each control is an indivisible flow item. Add-ons wrap together when
+    the size, paper and action controls occupy the available width. */
+ html body #root#root .simplePrintPilot .simplePrintSizeCard>.simplePrintSizeCardHead{
+  display:flex!important;flex-flow:row wrap!important;align-items:center!important;
+  justify-content:space-between!important;gap:7px!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  box-sizing:border-box!important;overflow:visible!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeCard>.simplePrintSizeCardHead>:is(.simplePrintSizeToggle,.simplePrintCardPaper,.simplePrintCardAddons,.simplePrintSizeHeadActions,.simplePrintGroupTransfer){
+  position:static!important;inset:auto!important;grid-area:auto!important;
+  transform:none!important;margin:0!important;box-sizing:border-box!important;
+  max-width:100%!important;height:auto!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeCardHead>.simplePrintSizeToggle{
+  order:0!important;flex:0 1 78px!important;min-width:70px!important;width:auto!important;
+  display:flex!important;gap:4px!important;white-space:normal!important;align-items:center!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeToggle>div{min-width:0!important;overflow-wrap:anywhere!important}
+ html body #root#root .simplePrintPilot .simplePrintSizeCardHead>.simplePrintCardPaper{
+  order:1!important;flex:1 0 104px!important;min-width:104px!important;width:auto!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:3px!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintCardPaper>.pbSelect{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintCardPaper .pbSelectTrigger{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  box-sizing:border-box!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeCardHead>.simplePrintSizeHeadActions{
+  order:2!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;
+  display:flex!important;align-items:center!important;gap:5px!important;white-space:nowrap!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeHeadActions>button{
+  position:static!important;inset:auto!important;flex:0 0 32px!important;
+  min-width:32px!important;width:32px!important;height:32px!important;
+  margin:0!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeCardHead>.simplePrintCardAddons{
+  order:3!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;
+  display:flex!important;flex-wrap:wrap!important;align-items:center!important;
+  gap:6px!important;justify-content:flex-start!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintCardAddons>.simplePrintCardAddonCheck{
+  position:static!important;inset:auto!important;display:inline-flex!important;
+  flex:0 0 auto!important;align-items:center!important;justify-content:center!important;
+  gap:5px!important;min-width:max-content!important;width:auto!important;
+  height:auto!important;min-height:32px!important;box-sizing:border-box!important;
+  margin:0!important;padding:5px 8px!important;white-space:nowrap!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintCardAddonCheck>input[type=checkbox]{
+  flex:0 0 16px!important;min-width:16px!important;width:16px!important;
+  min-height:16px!important;height:16px!important;margin:0!important;
+ }
+ html body #root#root .simplePrintPilot .simplePrintSizeCardHead>.simplePrintGroupTransfer{
+  order:4!important;flex:1 0 100%!important;min-width:0!important;
+ }
+}
+
+@media(max-width:820px){
+ #pb2254Prices[hidden]{display:none!important}
+ html body.pbF37PrintMode #pbF37ContextTitle:has(>#pb2254Prices:not([hidden])){
+  justify-content:space-between!important;gap:6px!important;padding-inline:10px!important
+ }
+ html body.pbF37PrintMode #pbF37ContextTitle #pbF37ContextText{flex:1 1 auto!important;min-width:0!important;text-align:right!important}
+ html body.pbF37PrintMode #pb2254Prices:not([hidden]){
+  flex:0 0 auto!important;min-height:31px!important;padding:4px 10px!important;
+  border:1px solid #b6c9eb!important;border-radius:8px!important;background:#f1f6ff!important;color:#214782!important;
+  font:800 11.5px/1.3 Vazirmatn,Tahoma,sans-serif!important;white-space:nowrap!important
+ }
+ dialog.pb2254TariffDialog[open]{
+  position:fixed!important;inset:96px 8px 12px!important;margin:0!important;
+  width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;
+  box-sizing:border-box!important;padding:0!important;overflow:hidden!important;
+  display:flex!important;flex-direction:column!important;border:1px solid #dce5f3!important;border-radius:14px!important;
+  background:#fff!important;color:#25364e!important
+ }
+ dialog.pb2254TariffDialog::backdrop{background:rgba(18,35,63,.32)}
+ .pb2254TariffHeader{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex:0 0 auto!important;padding:10px 14px!important;border-bottom:1px solid #dce5f3!important;background:#f1f6ff!important}
+ .pb2254TariffHeader>div{display:flex!important;flex-direction:column!important;min-width:0!important;gap:3px!important}
+ .pb2254TariffHeader small{font-size:11px!important;overflow-wrap:anywhere!important}
+ .pb2254TariffHeader>button{flex:0 0 34px!important;width:34px!important;height:34px!important;min-height:34px!important;border:1px solid #c7d7ec!important;border-radius:8px!important;background:#fff!important;color:#24416b!important;font-size:24px!important;line-height:1!important}
+ .pb2254TariffScroll{flex:1 1 auto!important;min-height:0!important;min-width:0!important;overflow:auto!important;padding:8px!important;overscroll-behavior:contain!important}
+ .pb2254TariffScroll .photographerSettings{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important}
+ .pb2254TariffScroll .photographerSettingsTabs{display:none!important}
+ .pb2254TariffScroll .settingsBody,.pb2254TariffScroll .photographerPricingSettings{display:block!important;min-width:0!important;max-width:100%!important;width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;box-sizing:border-box!important}
+ .pb2254TariffScroll .priceScroller{max-width:100%!important;overflow-x:auto!important}
+}
+
+/* R2254 album intake: the existing fixed page viewport is the sole vertical
+   scroll owner on phones. The desktop two-column nested scroll stays intact. */
+@media(max-width:820px){
+ html body #root#root main.photographerMain>.photographerRolePageScrollArea:has(.photographerAlbumCreateFlush){
+  overflow-y:auto!important;overflow-x:hidden!important;
+  min-height:0!important;max-height:none!important;
+  touch-action:pan-y!important;overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch;scrollbar-gutter:auto!important;
+  scroll-behavior:auto!important;pointer-events:auto!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush>.albumOrderWorkspace,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumConfigurator.albumConfigurator,
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumQuoteCard{
+  position:relative!important;inset:auto!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:visible!important;overscroll-behavior:auto!important;
+  touch-action:pan-y!important;scrollbar-gutter:auto!important;
+  box-sizing:border-box!important;pointer-events:auto!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumOrderGrid>.albumConfigurator.albumConfigurator{
+  flex:0 0 auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumConfigurator>.albumConfigBlock{
+  flex:0 0 auto!important;height:auto!important;max-height:none!important;
+  overflow:visible!important;touch-action:pan-y!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumConfigurator :is(.albumCoreFields,.albumCoverOrderSteps,.albumCoverOrderModelGrid,.albumFileGrid,.albumFilesQcBlock,.albumFileToolbar){
+  min-width:0!important;max-height:none!important;overflow:visible!important;touch-action:pan-y!important;
+ }
+ /* Permit vertical gestures beginning on the actual fields, photo previews,
+    and controls; do not replace their native click or selection handlers. */
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush :is(button,label,input,textarea,select,img,.pbSelect,.pbSelectTrigger){
+  touch-action:pan-y!important;
+ }
+ html body #root#root main.photographerMain .photographerAlbumCreateFlush .albumQuoteCard{
+  flex:0 0 auto!important;margin-bottom:14px!important;
+ }
+}

@@ -125,7 +125,7 @@
  html body>.pb2044NativePhotoActions button:disabled{opacity:.65!important}
  html body>.pb2044NativePhotoActions .pb2044NativeSend:disabled{background:#8e9bb2!important}
  /* R2253: a compact third control only when there is a selected order. */
- html body>.pb2044NativePhotoActions .pb2044NativePhotoHeader:has(.pb2044NativeCancel){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,.72fr)!important}
+ html body>.pb2044NativePhotoActions .pb2044NativePhotoHeader:has(:is(.pb2044NativeCancel,.pb2044NativeBack)){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,.72fr)!important}
  html body>.pb2044NativePhotoActions .pb2044NativePhotoHeader .pb2044NativeCancel{position:static!important;inset:auto!important;min-width:0!important;color:#b42318!important;border-color:#f2c4c0!important;background:#fff5f4!important;font-size:11px!important}
  html body:has(>.pb2044NativePhotoActions) :is(#pbF37PrintComposerActions,#pb2043PhotoSend,#pb765-add,#pb762-add,#pb761-mode-actions,#pb737-mobile-print-dock,#pb783FinanceShortcut,#simple-print-pilot-mobile-header-slot){display:none!important;visibility:hidden!important;pointer-events:none!important}
  html body:has(>.pb2044NativePhotoActions) #root#root main.photographerMain:has(.simplePrintPilot)>.photographerRolePageScrollArea{

@@ -40,7 +40,7 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await page.route('**/api/customer/home**', async route => {
             const confirmed = selected;
             await (confirmed ? nextHome.pending : firstHome.pending);
-            await route.fulfill({json:{lab:confirmed, status:{open:true}, prices:[], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
+            await route.fulfill({json:{lab:confirmed, status:{open:true}, prices:[{id:'size-r2254',label:'۱۰×۱۵',width_cm:10,height_cm:15,luster:123456,chassis:234567,frame:345678}], album:{enabled:true,sizes:[],covers:[],packages:[],extras:[]}}}).catch(()=>{});
         });
         await page.route('**/api/customer/orders**', route => route.fulfill({json:{labId:membership.id, orders:[]}}));
         await page.route('**/api/customer/labs/lab-two/select', async route => {
@@ -104,6 +104,54 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         await logo.waitFor({state:'hidden',timeout:5000});
         assert.equal(await labPicker.count(),0);
         assert.equal(await page.locator('.aiAssistantLauncher,.aiAssistantDock').count(),0);
+        // R2254: open the real photographer chat and verify the complete title/close
+        // row is below every visible fixed Print header, even on narrow phones.
+        await page.waitForFunction(()=>document.body.classList.contains('pbF37PrintMode'));
+        const chat=page.locator('#root .roleWorkspace:not(.labRoleWorkspace) > .chatDock');
+        await chat.locator('.chatExpand').click({timeout:5000});
+        await chat.locator('.chatHeader').waitFor({state:'visible'});
+        for(const width of [390,320,360]){
+            await page.setViewportSize({width,height:844});
+            await page.waitForFunction(()=>{
+                const dock=document.querySelector('#root .roleWorkspace:not(.labRoleWorkspace) > .chatDock:not(.collapsed)');
+                const close=dock?.querySelector('.chatCloseButton');
+                if(!dock||!close)return false;
+                const edges=[...document.querySelectorAll('#pbF37PhotographerHeader,#pbF37ContextTitle,#pbF37Tabs')].filter(node=>{
+                    const css=getComputedStyle(node),rect=node.getBoundingClientRect();
+                    return css.display!=='none'&&css.visibility!=='hidden'&&rect.height>0;
+                }).map(node=>node.getBoundingClientRect().bottom);
+                const r=close.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                return edges.length>=2&&dock.getBoundingClientRect().top>=Math.max(...edges)-1&&r.height>=24&&close.contains(hit);
+            },{},{timeout:5000});
+        }
+        await page.setViewportSize({width:390,height:844});
+        await chat.locator('.chatCloseButton').click();
+        await chat.locator('.chatExpand').waitFor({state:'visible'});
+        const beforePrices=page.url();
+        await page.locator('#pb2254Prices').click({timeout:5000});
+        const tariffs=page.locator('dialog.pb2254TariffDialog[open]');
+        await tariffs.waitFor({timeout:5000});
+        assert.match(await tariffs.innerText(),/لابراتوار دوم/);
+        await tariffs.locator('.photographerPricingSettings').waitFor({state:'visible'});
+        const values=(await tariffs.innerText()).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).replace(/[٬,]/g,'');
+        assert.match(values,/123456/);
+        await tariffs.getByRole('button',{name:'بستن لیست قیمت'}).click();
+        await tariffs.waitFor({state:'detached'});
+        assert.equal(page.url(),beforePrices,'tariff modal must not navigate away');
+        // R2254: returning from an empty photo composer uses the Print order
+        // route without a browser-back dependency or a destructive dialog.
+        await page.evaluate(()=>{history.pushState(history.state,'','/photographer/upload?workspace=print');window.dispatchEvent(new PopStateEvent('popstate'))});
+        const back=page.locator('.pb2044NativePhotoHeader .pb2044NativeBack');
+        await back.waitFor({timeout:5000});
+        assert.equal(await back.innerText(),'بازگشت');
+        assert.equal(await page.locator('.pb2044NativePhotoHeader .pb2044NativeCancel').count(),0);
+        await back.click();
+        await page.waitForURL(url=>url.pathname==='/photographer/orders/flow');
+        await back.waitFor({state:'detached'});
+        assert.equal(printDocuments,1,'returning from the empty composer is same-document navigation');
+
+
+
 
         // The real print hook must still warn on general exits with unsaved access.
         await page.waitForFunction(() => window.__PB1854Managers?.get('photo:lab-two')?.contextLab === 'lab-two');
@@ -131,6 +179,37 @@ test('mobile photographer entry and lab handoff share the PhotoBridge splash', a
         assert.deepEqual(dialogs,[]);
         assert.equal(printDocuments,2);
         assert.equal(writes,2);
+        // R2254: album intake uses the main viewport, including the center
+        // of form cards. Send an actual mobile touch gesture, not scrollTop.
+        await page.route('**/api/customer/album-config**',route=>route.fulfill({json:{settings:{enabled:true,coverCatalogEnabled:false,sizes:[{id:'album-size',label:'۲۰×۲۰',widthCm:20,heightCm:20,luster:1000}],covers:[],packages:[],extras:[],bindingModels:[]}}}));
+        await page.goto('https://panel.test/photographer/album/new?workspace=print',{waitUntil:'domcontentloaded'});
+        const area=page.locator('main.photographerMain > .photographerRolePageScrollArea');
+        await area.locator('.photographerAlbumCreateFlush .albumConfigurator').waitFor({timeout:10000});
+        await logo.waitFor({state:'hidden',timeout:10000});
+        const session=await page.context().newCDPSession(page);
+        for(const width of [390,320]){
+            await page.setViewportSize({width,height:700});
+            await area.evaluate(el=>el.scrollTop=0);
+            await page.waitForFunction(()=>{
+                const area=document.querySelector('main.photographerMain > .photographerRolePageScrollArea');
+                const form=area?.querySelector('.photographerAlbumCreateFlush .albumConfigurator');
+                return area&&form&&area.scrollHeight>area.clientHeight+80&&getComputedStyle(form).overflowY==='visible';
+            },{},{timeout:5000});
+            const geometry=await area.evaluate(el=>{const r=el.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(Math.min(r.bottom-40,r.top+r.height*.72)),distance:Math.round(Math.min(180,r.height*.45))}});
+            const before=await area.evaluate(el=>el.scrollTop);
+            const {x,y,distance}=geometry;
+            await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+            for(let i=1;i<=8;i++){
+                await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-Math.round(distance*i/8)}]});
+                await page.waitForTimeout(20);
+            }
+            await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await page.waitForFunction(before=>document.querySelector('main.photographerMain > .photographerRolePageScrollArea').scrollTop>before+30,before,{timeout:5000});
+            await area.locator('.albumQuoteCard').scrollIntoViewIfNeeded();
+            assert.equal(await area.locator('.albumQuoteCard').isVisible(),true);
+        }
+        await session.detach();
+
     } finally {
         for (const blocker of [auth,directory,select,firstHome,nextHome]) blocker.release();
         await browser.close();

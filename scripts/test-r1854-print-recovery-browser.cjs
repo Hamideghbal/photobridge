@@ -48,6 +48,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.evaluate(async()=>{const canvas=document.createElement('canvas');canvas.width=100;canvas.height=150;const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));window.__original=await blob.arrayBuffer();const files=Array.from({length:5},(_,i)=>new File([blob],'photo-'+i+'.png',{type:'image/png',lastModified:1}));const group=__print.choose('22222222-2222-4222-8222-222222222222');await __print.add(group,files)});
   const original=Buffer.from(await page.evaluate(()=>Array.from(new Uint8Array(__original))));
   await page.waitForFunction(()=>__print.snapshot?.groups?.[0]?.files?.length===5&&__print.snapshot.groups[0].files.every(file=>file.checksum));
+  // R2253: close the entire page before Send; reopen in the same persistent browser profile.
+  const unsentId=await page.evaluate(()=>__print.snapshot.id);
+  await page.close();page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('https://panel.test/photographer/upload');
+  await page.waitForFunction(()=>__print?.ready&&__print.rows[0]?.files?.length===5);
+  await page.waitForFunction(()=>{const photos=[...document.querySelectorAll('.simplePrintThumb img')];return photos.length===5&&photos.every(img=>img.complete&&img.naturalWidth>0)});
+  assert.equal(await page.evaluate(()=>__print.snapshot.id),unsentId);
+  assert.equal(orders.size,0);assert.equal(submits,0);
+  if(width===390){assert.equal(await page.locator('.pb2044NativePhotoHeader .pb2044NativeCancel').count(),1);assert.equal(await page.locator('.pb2044NativePhotoActions > .pb2044NativeCancel').count(),0)}
   await page.evaluate(()=>__changeLab('77777777-7777-4777-8777-777777777777'));await page.waitForFunction(()=>__print.ready&&__print.rows.length===0);
   await page.evaluate(()=>__changeLab('11111111-1111-4111-8111-111111111111'));await page.waitForFunction(()=>__print.ready&&__print.rows[0]?.files?.length===5);
   signedUser='88888888-8888-4888-8888-888888888888';await page.evaluate(()=>dispatchEvent(new Event('photobridge-auth-session-changed')));await page.waitForFunction(()=>__print.ready&&__print.rows.length===0);

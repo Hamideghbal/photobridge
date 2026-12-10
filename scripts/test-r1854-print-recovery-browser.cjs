@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
  const file='assets/index-UIRefine-v655-r84.js',root=path.resolve(process.env.PB1854_NATIVE?'dist/web/lab-desktop-ui':'dist/web');let source=fs.readFileSync(path.join(root,file),'utf8');
- const entry='Tx.createRoot(document.getElementById("root")).render(e.jsx(PB605RenderBoundary,{children:e.jsx(ow,{})}));';assert(source.includes(entry));const a=source.indexOf('function ej('),b=source.indexOf('function vh(',a);let component=source.slice(a,b);assert(component.includes('return s?Le?'));component=component.replace('return s?Le?','window.__print={choose:_e,add:_,send:he,rows:T,ready:PB1854ready,snapshot:PB1854snapshot,openQuote:()=>ft(true)};return s?Le?');source=source.slice(0,a)+component+source.slice(b);source=source.replace(entry,`function PB1854Fixture(){const[lab,setLab]=x.useState('11111111-1111-4111-8111-111111111111'),[visible,setVisible]=x.useState(!location.search.includes('history=1'));window.__changeLab=setLab;window.__setVisible=setVisible;return e.jsx('main',{className:'photographerMain photographerPrintWorkspace',children:[!visible&&e.jsx(Zg,{labId:lab,filter:'flow',onFilterChange:()=>{},onNewOrder:()=>setVisible(true)}),e.jsx(ej,{d:{lab:{id:lab,name:'لابراتوار آزمایشی'},prices:[{id:'22222222-2222-4222-8222-222222222222',label:'۱۰×۱۵',width_cm:10,height_cm:15,luster:1000}],papers:[],status:{open:true}},onDone:()=>{},onOpen:()=>setVisible(true),visible})]})}Tx.createRoot(document.getElementById('root')).render(e.jsx(PB1854Fixture,{}));`);
+ const entry='Tx.createRoot(document.getElementById("root")).render(e.jsx(PB605RenderBoundary,{children:e.jsx(ow,{})}));';assert(source.includes(entry));const a=source.indexOf('function ej('),b=source.indexOf('function vh(',a);let component=source.slice(a,b);assert(component.includes('return s?Le?'));component=component.replace('return s?Le?','window.__print={choose:_e,add:_,send:he,rows:T,ready:PB1854ready,snapshot:PB1854snapshot,openQuote:()=>ft(true)};return s?Le?');source=source.slice(0,a)+component+source.slice(b);source=source.replace(entry,`function PB1854Fixture(){const[lab,setLab]=x.useState('11111111-1111-4111-8111-111111111111'),[visible,setVisible]=x.useState(!location.search.includes('history=1'));window.__changeLab=setLab;window.__setVisible=setVisible;return e.jsx('main',{className:'photographerMain photographerPrintWorkspace',children:[!visible&&e.jsx(Zg,{labId:lab,filter:'flow',onFilterChange:()=>{},onNewOrder:()=>setVisible(true)}),e.jsx(ej,{d:{lab:{id:lab,name:'لابراتوار آزمایشی'},prices:[{id:'22222222-2222-4222-8222-222222222222',label:'۱۰×۱۵',width_cm:10,height_cm:15,luster:1000,chassis:2000,frame:3000,chassis_stock:20,frame_stock:20}],papers:[],status:{open:true}},onDone:()=>{},onOpen:()=>setVisible(true),visible})]})}Tx.createRoot(document.getElementById('root')).render(e.jsx(PB1854Fixture,{}));`);
  const links=(fs.readFileSync(root+'/index.html','utf8').match(/<link\b[^>]*rel="stylesheet"[^>]*>/g)||[]).join('').replaceAll('href="./','href="/');const html='<!doctype html><html dir="rtl" class="pb1126Desktop"><head><meta charset="utf-8">'+links+'</head><body><div id="simple-print-pilot-mobile-header-slot"></div><div id="root"></div><script type="module" src="/'+file+'"></script></body></html>';
  const controls=process.env.PB1855_CONTROLS==='1',refresh=process.env.PB1856_REFRESH==='1';
  const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
@@ -56,6 +56,24 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.waitForFunction(()=>{const photos=[...document.querySelectorAll('.simplePrintThumb img')];return photos.length===5&&photos.every(img=>img.complete&&img.naturalWidth>0)});
   assert.equal(await page.evaluate(()=>__print.snapshot.id),unsentId);
   assert.equal(orders.size,0);assert.equal(submits,0);
+  // R2254: the real selected-size group must wrap instead of squeezing its
+  // paper selector, add-on checkboxes and delete/collapse actions together.
+  if(width===390){
+   for(const w of [320,360,390,480]){
+    await page.setViewportSize({width:w,height:960});
+    await page.waitForFunction(()=>{
+     const head=document.querySelector('.simplePrintSizeCardHead'),addons=head?.querySelector('.simplePrintCardAddons');
+     if(!head||!addons)return false;
+     const r=head.getBoundingClientRect(),items=[...head.children].filter(n=>n.getBoundingClientRect().height>0);
+     const fits=items.every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1});
+     const disjoint=items.every((n,i)=>items.slice(i+1).every(m=>{const a=n.getBoundingClientRect(),b=m.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}));
+     const checks=[...addons.querySelectorAll('input[type=checkbox]')];
+     return fits&&disjoint&&checks.length>=2&&checks.every(n=>{const r=n.getBoundingClientRect();return r.width>=15&&r.height>=15})&&(innerWidth>360||addons.getBoundingClientRect().top>=head.querySelector('.simplePrintCardPaper').getBoundingClientRect().bottom-1);
+    },{},{timeout:5000});
+   }
+   await page.setViewportSize({width,height:960});
+  }
+
   if(width===390){assert.equal(await page.locator('.pb2044NativePhotoHeader .pb2044NativeCancel').count(),1);assert.equal(await page.locator('.pb2044NativePhotoActions > .pb2044NativeCancel').count(),0)}
   await page.evaluate(()=>__changeLab('77777777-7777-4777-8777-777777777777'));await page.waitForFunction(()=>__print.ready&&__print.rows.length===0);
   await page.evaluate(()=>__changeLab('11111111-1111-4111-8111-111111111111'));await page.waitForFunction(()=>__print.ready&&__print.rows[0]?.files?.length===5);

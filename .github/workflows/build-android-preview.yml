@@ -1,0 +1,67 @@
+name: Build PhotoBridge Android Preview
+on:
+  push:
+    branches: [android-preview-v1]
+    paths: ['apps/android-preview/**', '.github/workflows/build-android-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/android-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e52b15d584f4efb02cb7ac361767204a8c40e7a
+          path: web-release
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compose current production web UI
+        working-directory: web-release
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          npm run build
+      - name: Bundle public UI files and official launcher icon
+        run: node scripts/package-web-ui.mjs ../../web-release
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK 35
+        run: |
+          test -n "$ANDROID_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validate bridge JavaScript and offline snapshot policy
+        run: |
+          node --check app/src/main/assets/native-transfer.js
+          node --check app/src/main/assets/offline-orders.js
+          node --check app/src/main/assets/offline-shell.js
+          node --check app/src/main/assets/local-launch.js
+          node --test scripts/test-offline-orders.cjs scripts/test-offline-shell.cjs
+      - name: Unit tests and build APK
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK signature and name
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/offline-home.html" in names; assert "assets/offline-shell.js" in names; assert "assets/local-launch.js" in names; assert "assets/bundled-ui/pages/index.html" in names; assert "assets/bundled-ui/pages/rental.html" in names; assert "assets/bundled-ui/pages/book.html" in names; assert "assets/offline-orders.js" in names; assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names); assert any("photobridge_notice" in n for n in names); assert any("notification_rtl" in n for n in names)'
+          mkdir -p output
+          cp "$APK" output/PhotoBridge-Android-0.5.2.apk
+          cd output
+          sha256sum PhotoBridge-Android-0.5.2.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-Android-0.5.2
+          path: apps/android-preview/output/
+          if-no-files-found: error
+          retention-days: 30

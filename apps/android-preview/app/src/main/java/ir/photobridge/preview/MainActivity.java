@@ -36,7 +36,6 @@ public final class MainActivity extends Activity {
     private static final String OFFLINE=ORIGIN+"/_pb_android_offline";
     private static final String LOGIN=ORIGIN+"/photographer/login?pb2092Launch=1";
     private final Handler uiHandler=new Handler(Looper.getMainLooper());
-    private FrameLayout loading;
     private android.net.ConnectivityManager.NetworkCallback networkCallback;
     private boolean switching=false;
     private final Runnable reconnectPoll=new Runnable(){public void run(){
@@ -59,11 +58,6 @@ public final class MainActivity extends Activity {
         String url=web.getUrl();
         web.loadUrl(url!=null&&UploadPolicy.trustedPage(url)&&!OFFLINE.equals(url)?url:LOGIN);
     }
-    private void showLoader(){
-        if(loading==null)return;loading.setVisibility(View.VISIBLE);
-        uiHandler.removeCallbacks(hideLoader);uiHandler.postDelayed(hideLoader,6000);
-    }
-    private final Runnable hideLoader=()->{if(loading!=null)loading.setVisibility(View.GONE);};
     private String assetScript(String name)throws IOException{
         try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);return out.toString("UTF-8");
@@ -73,19 +67,12 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         work=WorkManager.getInstance(this);orders=new OrderQueue(this);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(Color.WHITE);
+        layout.setBackgroundColor(Color.rgb(247,241,231));
         if(Build.VERSION.SDK_INT>=35)layout.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(a.left,a.top,a.right,a.bottom);return insets;});
-        FrameLayout surface=new FrameLayout(this);layout.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
-        web=new WebView(this);surface.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        loading=new FrameLayout(this);loading.setClickable(true);loading.setBackgroundColor(Color.rgb(241,246,252));
-        LinearLayout indicator=new LinearLayout(this);indicator.setGravity(Gravity.CENTER);indicator.setOrientation(LinearLayout.VERTICAL);
-        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.photobridge_launcher);
-        int iconSize=(int)(72*getResources().getDisplayMetrics().density);indicator.addView(logo,new LinearLayout.LayoutParams(iconSize,iconSize));
-        ProgressBar spinner=new ProgressBar(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=20;indicator.addView(spinner,sp);
-        TextView label=new TextView(this);label.setText("فوتوبریج");label.setTextSize(17);label.setTextColor(Color.rgb(23,50,83));indicator.addView(label);
-        loading.addView(indicator,new FrameLayout.LayoutParams(-1,-1));surface.addView(loading,new FrameLayout.LayoutParams(-1,-1));setContentView(layout);showLoader();
+        web=new WebView(this);web.setBackgroundColor(Color.rgb(247,241,231));
+        layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
@@ -96,9 +83,8 @@ public final class MainActivity extends Activity {
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                super.onPageStarted(v,url,icon);showLoader();if(!bundledUi.isOffline())bundledUi.refreshIfDue();
+                super.onPageStarted(v,url,icon);if(!bundledUi.isOffline())bundledUi.refreshIfDue();
             }
-            @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);uiHandler.removeCallbacks(hideLoader);hideLoader.run();}
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
                 if(req.isForMainFrame()&&UploadPolicy.trustedPage(req.getUrl().toString())&&!OFFLINE.equals(req.getUrl().toString())&&
                     (error.getErrorCode()==ERROR_HOST_LOOKUP||error.getErrorCode()==ERROR_CONNECT||error.getErrorCode()==ERROR_TIMEOUT||error.getErrorCode()==ERROR_IO))

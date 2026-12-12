@@ -40,3 +40,23 @@ test("live verified order data survives restart and becomes local read-only data
  assert.equal((await (await local.fetch("/api/customer/orders?_lab=l1")).json()).orders[0].status,"ready");
  assert.ok(live>=3);
 });
+
+test("only previously loaded lab is eligible for offline selection",()=>{
+ const {cachedLab}=m.exports;
+ assert.equal(cachedLab({me:{user:{labId:"l1"}},cache:{"/api/customer/home":{data:{contextLabId:"l1",lab:{id:"l1"}}}}}),"l1");
+ assert.equal(cachedLab({me:{user:{labId:"l2"}},cache:{"/api/customer/home":{data:{contextLabId:"l1"}}}}),"");
+ assert.equal(cachedLab({me:{user:{labId:"l1"}},cache:{}}),"");
+});
+test("local lab selection never sends a POST to the server",async()=>{
+ const code=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/offline-shell.js"),"utf8");
+ const stored=new Map(),storage={getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+ const account={user:{userId:"u1",labRole:"customer",labId:"l1"},lab:{id:"l1",name:"Lab"}};
+ stored.set("pbAndroidShellV2",JSON.stringify({photographer:{key:"photographer|u1|l1||",verified:Date.now(),me:account,cache:{"/api/customer/home":{data:{contextLabId:"l1",lab:account.lab}}}}}));
+ let live=0;const win={pbAndroidOfflineShell:true,fetch:async()=>{live++;throw Error("unexpected network")}};win.top=win;
+ const loc={origin:"https://photobridge.ir",pathname:"/photographer/orders",href:"https://photobridge.ir/photographer/orders"};
+ vm.runInNewContext(code,{window:win,location:loc,document:{addEventListener(){}},localStorage:storage,sessionStorage:storage,URL,Headers,Response,Date,setTimeout,console});
+ const opts={method:"POST",headers:{"x-photobridge-portal":"photographer"}};
+ assert.equal((await(await win.fetch("/api/customer/labs/l1/select",opts)).json()).localOnly,true);
+ assert.equal((await win.fetch("/api/customer/labs/l2/select",opts)).status,503);
+ assert.equal(live,0);
+});

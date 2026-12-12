@@ -30,6 +30,7 @@ await fs.mkdir(path.join(output,'pages'),{recursive:true});
 for(const [name,source] of [['index.html','dist/web/index.html'],['rental.html','dist/api/equipment-rental-portal.html'],['book.html','dist/api/equipment-rental-book.html']]){
  const html=await fs.readFile(path.join(project,source),'utf8');
  assert(/<head\b[^>]*>/i.test(html),'missing application head: '+source);
+ if(name==='index.html'){assert((html.match(/id="pbR1361MobileSplash"/g)||[]).length===1,'one approved logo animation required');assert(html.includes('data-launch="r1838-user"'),'approved animated logo required');}
  const local=html.replace(/<head\b[^>]*>/i,m=>m+'<script>Object.defineProperty(window,"pbAndroidOfflineShell",{value:true});</script>');
  await fs.writeFile(path.join(output,'pages',name),local);
 }

@@ -30,6 +30,7 @@ function scrub(v,depth=0){
  if(typeof v==="string"){if(/^data:|^blob:|^https?:/i.test(v))return "";return v.slice(0,4000)}return v;
 }
 function session(portal){const d=read()[portal];return d&&d.key&&d.me&&now()>=d.verified&&now()-d.verified<=MAX_AGE?d:null}
+function cachedLab(s){const id=String(s?.me?.user?.labId||s?.me?.lab?.id||"");const home=s?.cache?.["/api/customer/home"]?.data;return id&&home&&String(home.contextLabId||home.lab?.id||"")===id?id:"";}
 function recordSession(portal,raw){
  const key=valid(portal,raw);if(!key){clear(portal);return null}const d=read();
  const item=d[portal]?.key===key?d[portal]:{key,cache:{}};
@@ -48,7 +49,7 @@ function record(portal,key,path,value,lab){
  s.cache[path]={at:now(),data:safe};d[portal]=s;put(d);
 }
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","X-PhotoBridge-Offline":"1","Cache-Control":"no-store"}});
-if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scrub,portalForPath};return}
+if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scrub,portalForPath,cachedLab};return}
 const fetchLive=window.fetch.bind(window);
 const offline=()=>window.pbAndroidOfflineShell===true;
 let generation=0;
@@ -89,6 +90,15 @@ window.fetch=async function(input,init){
  if(offline()){
   if(u.origin!==location.origin)return response({error:"offline_read_only"},503);
   if(m!=="GET"){
+   const select=u.pathname.match(/^\/api\/customer\/labs\/([^/]+)\/select$/);
+   if(m==="POST"&&select&&portal==="photographer"&&!privateAuth){
+    const s=session(portal),id=cachedLab(s);
+    if(id&&select[1]===id){
+     try{sessionStorage.setItem("photobridge:r99:selected-lab",id);sessionStorage.setItem("pb1976PrintLanding","1")}catch{}
+     return response({ok:true,localOnly:true,lab:s.cache["/api/customer/home"].data.lab});
+    }
+    return response({error:"offline_lab_not_saved",message:"اطلاعات این لابراتوار قبلاً ذخیره نشده است."},503);
+   }
    if(u.pathname==="/api/auth/logout"){generation++;clear(portal);try{localStorage.removeItem(OLD)}catch{};setTimeout(()=>location.replace("/photographer/login?pb2092Launch=1&logged_out=1"),0)}
    return response({error:"offline_read_only",message:"برای انجام این عملیات اتصال اینترنت لازم است."},503);
   }
@@ -103,9 +113,12 @@ window.fetch=async function(input,init){
   return response({error:"offline_not_saved",message:"این اطلاعات قبلاً دریافت نشده است."},503);
  }
  if(u.origin!==location.origin)return fetchLive(input,init);
- if(m!=="GET"&&(/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(u.pathname)||/^\/api\/customer\/labs\/[^/]+\/select$/.test(u.pathname))){generation++;clear();} 
+ if(m!=="GET"&&/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(u.pathname)){generation++;clear();}
+ // A failed lab selection must not erase the last successfully cached workspace.
+ if(m==="POST"&&/^\/api\/customer\/labs\/[^/]+\/select$/.test(u.pathname)){generation++;lastRefresh.delete("photographer");} 
  const seq=generation,eligible=m==="GET"&&known&&known!=="*"&&known===portal&&!privateAuth;
- const before=eligible?await check(portal,h):null;
+ // Start verification and the real data read together; cache checks never gate the live UI.
+ const before=eligible?check(portal,h):null;
  const r=await fetchLive(input,init);
  if(m==="GET"&&u.pathname==="/api/auth/me"&&["photographer","lab","rental"].includes(portal)&&!privateAuth&&!u.searchParams.has("pb2108Probe")&&!u.searchParams.has("pb2113Probe")){
   if(r.ok)r.clone().json().then(raw=>{if(seq===generation){recordSession(portal,raw);void refreshSaved(portal,raw,h,seq).catch(()=>{})}}).catch(()=>{});
@@ -113,8 +126,9 @@ window.fetch=async function(input,init){
  }
  if(eligible){
   if(r.status===401||r.status===403){generation++;clear(portal)}
-  else if(r.ok&&before?.known&&valid(portal,before.raw)){
-   const copy=r.clone();(async()=>{const after=await check(portal,h),first=valid(portal,before.raw),last=valid(portal,after.raw);
+  else if(r.ok){
+   const copy=r.clone();(async()=>{const firstResult=await before;if(!firstResult?.known)return;const first=valid(portal,firstResult.raw);if(!first)return;
+    const after=await check(portal,h),last=valid(portal,after.raw);
     if(seq!==generation||!after.known)return;
     if(!last||first!==last){clear(portal);return}
     const key=recordSession(portal,after.raw);record(portal,key,u.pathname,await copy.json(),u.searchParams.get("_lab"));
@@ -125,7 +139,25 @@ window.fetch=async function(input,init){
  return r;
 };
 function boot(){
+ // One immediate, inline feedback on the actual lab card, before any async work.
+ const css=document.createElement("style");css.textContent=".pbR99LabCard.pbAndroidEntering [data-select]{opacity:1!important;pointer-events:none;position:relative;font-size:0!important}.pbR99LabCard.pbAndroidEntering [data-select]::after{content:'در حال ورود…';font:700 13px Tahoma,sans-serif}.pbR99LabCard.pbAndroidEntering{outline:2px solid #315efb}";
+ document.head.append(css);
+ document.addEventListener("click",e=>{
+  const card=e.target.closest?.(".pbR99LabCard");const button=card?.querySelector("[data-select]");
+  if(!button||button.disabled)return;
+  card.classList.add("pbAndroidEntering");setTimeout(()=>card.classList.remove("pbAndroidEntering"),12000);
+  if(offline()){
+   e.preventDefault();e.stopImmediatePropagation();
+   const s=session("photographer"),id=cachedLab(s);
+   if(!id||button.dataset.select!==id){card.classList.remove("pbAndroidEntering");alert("اطلاعات این لابراتوار هنوز ذخیره نشده است؛ یک بار آنلاین وارد شوید.");return}
+   try{sessionStorage.setItem("photobridge:r99:selected-lab",id);sessionStorage.setItem("pb1976PrintLanding","1")}catch{}
+   location.assign("/photographer/orders/flow?workspace=print&pbEntryDone=lab");
+  }
+ },true);
  if(!offline())return;
+ // Restore the verified local lab selection before the chooser initializes.
+ const saved=session("photographer"),lab=cachedLab(saved);
+ if(lab)try{sessionStorage.setItem("photobridge:r99:selected-lab",lab);sessionStorage.setItem("pb1976PrintLanding","1")}catch{}
  // This remains the production login/workspace UI. Offer local re-entry
  // inside its login form if the normal account chooser needs manual selection.
  const offer=()=>{
@@ -139,7 +171,8 @@ function boot(){
   form.append(b);
  };
  offer();new MutationObserver(offer).observe(document.body,{childList:true,subtree:true});
- const mark=document.createElement("div");mark.id="pbAndroidLocalMode";mark.setAttribute("role","status");mark.textContent="آفلاین — اطلاعات آخرین اتصال | فقط مشاهده";mark.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:2147483647;pointer-events:none;text-align:center;padding:3px 4px;background:#fff2c5;color:#694300;font:700 11px Tahoma,sans-serif";document.body.append(mark);
+ // The original application already renders its connection indicator; do not add another banner.
+
  // Prevent form submissions in a local read-only document.
  document.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();alert("برای ورود به حساب جدید یا انجام تغییرات، اینترنت لازم است.")},true);
 }

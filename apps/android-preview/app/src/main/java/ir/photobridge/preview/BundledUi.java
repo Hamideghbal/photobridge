@@ -63,6 +63,14 @@ final class BundledUi {
         });
     }
     WebResourceResponse intercept(WebResourceRequest request){
+        if(!closed&&request.isForMainFrame()&&"GET".equals(request.getMethod())&&UploadPolicy.trustedPage(request.getUrl().toString())&&"/_pb_android_offline".equals(request.getUrl().getPath())){
+            try{
+                Map<String,String> headers=new HashMap<>();
+                headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
+                headers.put("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+                return new WebResourceResponse("text/html","UTF-8",200,"OK",headers,assets.open("offline-home.html"));
+            }catch(IOException ignored){}
+        }
         if(closed||request.isForMainFrame()||!"GET".equals(request.getMethod())||SystemClock.elapsedRealtime()>=approvedUntil)return null;
         if(!UploadPolicy.trustedPage(request.getUrl().toString()))return null;
         String p=request.getUrl().getPath();if(!BundlePolicy.allowedPath(p))return null;

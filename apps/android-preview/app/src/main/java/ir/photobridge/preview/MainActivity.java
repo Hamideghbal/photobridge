@@ -33,6 +33,18 @@ public final class MainActivity extends Activity {
     private OrderQueue orders;
     private final Set<String> staging=new HashSet<>();
     private boolean nativeEnabled=true;
+    private static final String OFFLINE=ORIGIN+"/_pb_android_offline";
+    private boolean connected(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        android.net.NetworkCapabilities cap=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return cap!=null&&cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)&&cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+    private void showOffline(){if(!isFinishing()&&!isDestroyed()&&!OFFLINE.equals(web.getUrl()))web.loadUrl(OFFLINE);}
+    private String assetScript(String name)throws IOException{
+        try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);return out.toString("UTF-8");
+        }
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         work=WorkManager.getInstance(this);orders=new OrderQueue(this);
@@ -52,7 +64,12 @@ public final class MainActivity extends Activity {
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                super.onPageStarted(v,url,icon);bundledUi.refreshIfDue();
+                super.onPageStarted(v,url,icon);if(!OFFLINE.equals(url))bundledUi.refreshIfDue();
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
+                if(req.isForMainFrame()&&UploadPolicy.trustedPage(req.getUrl().toString())&&!OFFLINE.equals(req.getUrl().toString())&&
+                    (error.getErrorCode()==ERROR_HOST_LOOKUP||error.getErrorCode()==ERROR_CONNECT||error.getErrorCode()==ERROR_TIMEOUT||error.getErrorCode()==ERROR_IO))
+                    showOffline();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 if(!req.isForMainFrame())return false;
@@ -83,12 +100,13 @@ public final class MainActivity extends Activity {
             String js;
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
             String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
-            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+js,Collections.singleton(ORIGIN));
+            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("offline-orders.js")+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
         io.execute(()->cleanup());
-        if(b==null||web.restoreState(b)==null)bundledUi.start(()->{if(!isFinishing()&&!isDestroyed())web.loadUrl(ORIGIN+"/photographer/login?pb2092Launch=1");});
+        if(!connected())showOffline();
+        else if(b==null||web.restoreState(b)==null)bundledUi.start(()->{if(!isFinishing()&&!isDestroyed())web.loadUrl(ORIGIN+"/photographer/login?pb2092Launch=1");});
         else bundledUi.refreshIfDue();
     }
     private void cleanup(){

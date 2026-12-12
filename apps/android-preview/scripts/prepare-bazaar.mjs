@@ -12,3 +12,9 @@ await fs.mkdir('bazaar-output',{recursive:true});await fs.writeFile('bazaar-outp
 await fs.writeFile('bazaar-output/SHA256SUMS.txt',sha+'  '+name+'\n');
 await fs.writeFile('bazaar-output/build-info.json',JSON.stringify({channel:'bazaar',status:'review-candidate-not-approved',packageName:'ir.photobridge.preview',versionName,versionCode,sha256:sha,certificateSha256:cert},null,2));
 await fs.copyFile('BAZAAR-REVIEW.md','bazaar-output/BAZAAR-REVIEW.md');
+
+await fs.copyFile('BAZAAR-REVIEWER.md','bazaar-output/BAZAAR-REVIEWER.md');
+const manifest=JSON.parse(await fs.readFile('app/src/main/assets/bundled-ui/manifest.json','utf8'));
+const fonts=Object.keys(manifest.files).filter(p=>/\.(?:woff2?|ttf|otf)$/i.test(p)).sort();
+const deps=Array.from(gradle.matchAll(/^\s*implementation\s+'([^']+)'/gm),m=>m[1]);
+await fs.writeFile('bazaar-output/ASSET-INVENTORY.json',JSON.stringify({status:'inventory-only-license-review-required',webRevision:manifest.revision,bundledFonts:fonts,directAndroidDependencies:deps,notes:'Transitive dependencies, embedded fonts and non-font media rights require separate verification.'},null,2));

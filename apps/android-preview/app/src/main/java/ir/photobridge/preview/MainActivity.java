@@ -93,7 +93,12 @@ public final class MainActivity extends Activity {
         layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         if(BuildConfig.BAZAAR){
             TextView privacy=new TextView(this);privacy.setText("حریم خصوصی و اطلاعات کاربران");privacy.setTextSize(13);privacy.setGravity(Gravity.CENTER);privacy.setTextColor(Color.rgb(26,51,87));
-            privacy.setMinHeight((int)(48*getResources().getDisplayMetrics().density));privacy.setOnClickListener(v->PrivacyNotice.show(this));layout.addView(privacy,new LinearLayout.LayoutParams(-1,-2));
+            privacy.setMinHeight((int)(48*getResources().getDisplayMetrics().density));privacy.setOnClickListener(v->PrivacyNotice.show(this));
+            LinearLayout footer=new LinearLayout(this);footer.setOrientation(LinearLayout.HORIZONTAL);footer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            footer.addView(privacy,new LinearLayout.LayoutParams(0,-2,1));
+            TextView report=new TextView(this);report.setText("گزارش محتوای نامناسب");report.setTextSize(13);report.setGravity(Gravity.CENTER);report.setTextColor(Color.rgb(26,51,87));
+            report.setMinHeight((int)(48*getResources().getDisplayMetrics().density));report.setOnClickListener(v->ContentReport.show(this));footer.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+            layout.addView(footer,new LinearLayout.LayoutParams(-1,-2));
         }
         setContentView(layout);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);

@@ -68,7 +68,10 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
   const matches = [...html.matchAll(rx)];
   if (matches.length !== 1) throw Error('R1897 unexpected Lab module references ' + matches.length);
   const oldUrl = matches[0][0];
-  const newUrl = oldUrl.replace(/&labStage=r\d+/g, '').replace(/&downloadRoot=r\d+/g, '') + '&downloadRoot=r2270&labStage=' + rev;
+  // Keep the existing finance/album cache-key tail contiguous for release contracts.
+  const cleanUrl = oldUrl.replace(/&labStage=r\d+/g, '').replace(/&downloadRoot=r\d+/g, '');
+  if (!cleanUrl.includes('&orderStorage=r1550')) throw Error('R2270 order storage cache key missing');
+  const newUrl = cleanUrl.replace('&orderStorage=r1550', '&orderStorage=r1550&downloadRoot=r2270') + '&labStage=' + rev;
   if (!newUrl.endsWith('labStage=' + rev)) throw Error('R1897 module URL');
   html = html.replace(oldUrl, newUrl);
   fs.writeFileSync(htmlFile, html);

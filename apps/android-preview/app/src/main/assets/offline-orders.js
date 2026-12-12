@@ -6,7 +6,7 @@ const rules={
  "/api/customer/archive":{portal:"photographer",field:"orders",kind:"archive"},
  "/api/lab/orders":{portal:"lab",field:"orders",kind:"print"},
  "/api/lab/archive":{portal:"lab",field:"orders",kind:"archive"},
- "/api/rental/bookings":{portal:"rental",field:"bookings",kind:"rental"},
+ "/api/rental/overview":{portal:"rental",field:"bookings",kind:"rental",extra:{portal:"rental",field:"saleOrders",kind:"sale"}},
  "/api/customer/equipment-rental/bookings":{portal:"photographer",field:"bookings",kind:"rental"},
  "/api/customer/equipment-rental/sale-orders":{portal:"photographer",field:"orders",kind:"sale"}
 };
@@ -20,13 +20,14 @@ function identity(d,portal){
 }
 function rows(data,rule,id){
  if(!Array.isArray(data?.[rule.field]))return null;
+ if(rule.portal==="rental"&&data.shop?.id&&String(data.shop.id)!==id.shop)return null;
  const result=[];
  for(const o of data[rule.field].slice(0,300)){
   if(!o||!o.id)continue;
   if(rule.portal==="lab"&&o.lab_id&&String(o.lab_id)!==id.lab)return null;
   if(rule.portal==="rental"&&o.shop_id&&String(o.shop_id)!==id.shop)return null;
-  if(rule.portal==="photographer"&&((o.customer_id&&String(o.customer_id)!==id.user)||(o.photographer_id&&String(o.photographer_id)!==id.user)||(o.lab_id&&id.lab&&String(o.lab_id)!==id.lab)))return null;
-  result.push({id:clean(o.id),number:clean(o.order_number||o.number||o.code||o.booking_number||o.id),title:clean(o.title||o.order_name||o.customer_name||o.shop_name||o.mode||""),status:clean(o.status),date:clean(o.created_at||o.rental_start||o.date),count:clean(o.file_count??o.item_count??""),total:clean(o.invoice_total??o.total_amount??o.total_price??"")});
+  if(rule.portal==="photographer"&&((o.customer_id&&String(o.customer_id)!==id.user)||(o.photographer_id&&String(o.photographer_id)!==id.user)||(o.buyer_user_id&&String(o.buyer_user_id)!==id.user)||(o.lab_id&&id.lab&&String(o.lab_id)!==id.lab)))return null;
+  result.push({id:clean(o.id),number:clean(o.order_number||o.number||o.code||o.booking_number||o.id),title:clean(o.title||o.order_name||o.item_title||o.photographer_name||o.customer_name||o.shop_name||o.mode||""),status:clean(o.status),date:clean(o.created_at||o.rental_start||o.date),count:clean(o.file_count??o.item_count??""),total:clean(o.invoice_total??o.total_amount??o.total_price??"")});
  }return result;
 }
 if(typeof module!=="undefined"&&module.exports){module.exports={rules,identity,rows};return}
@@ -38,7 +39,9 @@ function clear(){try{localStorage.setItem(EPOCH,Date.now()+":"+Math.random());lo
 function save(portal,rule,id,data,at){
  if(at!==epoch())return;const items=rows(data,rule,id);if(!items)return;
  try{const all=read(),old=all[portal];const record=old&&old.key===id.key?old:{key:id.key,label:id.label,lists:{}};record.label=id.label;
- record.lists[rule.kind]={updated:Date.now(),items};all[portal]=record;localStorage.setItem(KEY,JSON.stringify(all));}catch{}
+ record.lists[rule.kind]={updated:Date.now(),items};
+ if(rule.extra){const extra=rows(data,rule.extra,id);if(extra)record.lists[rule.extra.kind]={updated:Date.now(),items:extra};}
+ all[portal]=record;localStorage.setItem(KEY,JSON.stringify(all));}catch{}
 }
 function scope(portal,id,at){if(at!==epoch())return;try{const all=read();if(all[portal]&&(!id||all[portal].key!==id.key)){delete all[portal];localStorage.setItem(KEY,JSON.stringify(all))}}catch{}}
 let refreshBusy=false,refreshAt=0,lastSession=null;
@@ -60,7 +63,7 @@ async function refreshSaved(portal,id,headers,at,force=false){
 async function verified(portal,headers){try{const r=await original("/api/auth/me",{credentials:"include",cache:"no-store",headers});if(!r.ok)return {known:r.status===401||r.status===403,id:null};return {known:true,id:identity(await r.json(),portal)}}catch{return {known:false,id:null}}}
 window.fetch=async function(input,init){
  let req,url,method,headers,portal,rule;
- try{url=new URL(typeof input==="string"||input instanceof URL?String(input):input.url,location.href);method=String(init?.method||input?.method||"GET").toUpperCase();headers=new Headers(init?.headers||input?.headers||{});portal=headers.get("x-photobridge-portal")||"";rule=rules[url.pathname];}catch{return original(input,init)}
+ try{url=new URL(typeof input==="string"||input instanceof URL?String(input):input.url,location.href);method=String(init?.method||input?.method||"GET").toUpperCase();headers=new Headers(init?.headers||input?.headers||{});rule=rules[url.pathname];portal=headers.get("x-photobridge-portal")||rule?.portal||"";if(rule&&portal===rule.portal&&!headers.has("x-photobridge-portal"))headers.set("x-photobridge-portal",portal);}catch{return original(input,init)}
  if(url.origin!==location.origin)return original(input,init);
  if(method!=="GET"&&/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(url.pathname))clear();
  const at=epoch(),eligible=method==="GET"&&rule&&portal===rule.portal&&!headers.has("authorization")&&!headers.has("x-photobridge-impersonation");

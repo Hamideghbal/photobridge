@@ -1,0 +1,7 @@
+# Public Android distribution
+- Keep the existing package ID and a single permanent release signing key. Never commit or share the private key.
+- Configure repository Actions secrets PB_ANDROID_KEYSTORE_B64, PB_ANDROID_STORE_PASSWORD, PB_ANDROID_KEY_ALIAS, PB_ANDROID_KEY_PASSWORD from a securely backed-up release keystore.
+- Preview artifacts remain test-only. Debug certificate and public release certificate are normally incompatible; do not advise deleting the old app without completing pending uploads and saving needed data.
+- The release build verifies the APK signature and generates distribution/index.html, latest.json, SHA256SUMS.txt and a versioned APK. Publish these to the official HTTPS photobridge.ir/android/ directory, with APK served as application/vnd.android.package-archive and Content-Disposition: attachment. Upload APK first, then index and latest.json last. Verify a clean Android installation and same-signature update before promoting. Do not expose GitHub credentials or private repo access to customers.
+- The public release app checks the official version manifest at startup, compares signing-certificate hash and versionCode, and offers the official download page. Android itself confirms installation and checks signing continuity.
+- Play Protect scan cannot be suppressed by app code. Follow its result; for official marketplace distribution enroll in Google Play with the same app signing identity.

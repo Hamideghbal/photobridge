@@ -30,7 +30,6 @@ public final class NativeUploadWorker extends Worker {
             .setContentTitle("\u200Fفوتوبریج · ارسال بومی عکس")
             .setContentText("\u200F"+percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .setProgress(100,percent,total<=0)
             .addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId()));
         Notification n=NoticeUi.apply(c,builder,"فوتوبریج · ارسال بومی عکس",percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه",true,percent,total<=0).build();
         int id=(getId().hashCode()&0x3fffffff)+100;

@@ -142,6 +142,7 @@ public final class MainActivity extends Activity {
             @Override public void onLost(android.net.Network n){runOnUiThread(()->{if(!connected())showOffline();});}
         };try{cm.registerDefaultNetworkCallback(networkCallback);}catch(Exception ignored){}}
         uiHandler.postDelayed(reconnectPoll,4000);
+        UpdateCheck.start(this);
     }
     private void showPersianDialog(String title,String message,JsResult result,boolean confirm){
         if(isFinishing()||isDestroyed()){result.cancel();return;}

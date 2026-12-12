@@ -32,7 +32,7 @@ public final class OrderUploadWorker extends Worker {
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),R.drawable.photobridge_launcher))
             .setContentTitle("\u200F"+title).setContentText("\u200F"+message).setContentIntent(open)
             .setOnlyAlertOnce(true).setOngoing(ongoing).setAutoCancel(!ongoing).setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
-        if(ongoing)builder.setProgress(100,percent,false).addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId()));
+        if(ongoing)builder.addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId()));
         return NoticeUi.apply(c,builder,title,message,ongoing,percent,false).build();
     }
     private ForegroundInfo foreground(){

@@ -52,7 +52,10 @@ assert(icon&&/^\/[A-Za-z0-9_.-]+\.png$/.test(icon.src));
 const src=path.join(web,icon.src.slice(1));await fs.access(src);
 const sharp=createRequire(path.join(project,'package.json'))('sharp');
 const draw=path.resolve('app/src/main/res/drawable-nodpi');await fs.mkdir(draw,{recursive:true});
-await sharp(src).resize(192,192).png().toFile(path.join(draw,'photobridge_launcher.png'));
+const originalSymbol=await fs.readFile(path.join(project,'scripts/r1838-user-symbol.svg'));
+const largeSymbol=await sharp(originalSymbol).resize({width:164}).png().toBuffer();
+const largeMeta=await sharp(largeSymbol).metadata();
+await sharp({create:{width:192,height:192,channels:4,background:'#F7F1E7'}}).composite([{input:largeSymbol,left:14,top:Math.round((192-largeMeta.height)/2)}]).png().toFile(path.join(draw,'photobridge_launcher.png'));
 const symbol=(await fs.readFile(path.join(project,'scripts/r1838-user-symbol.svg'),'utf8')).replaceAll('#3B2E24','#FFFFFF').replaceAll('#F7F1E7','#000000');
 const rendered=await sharp(Buffer.from(symbol)).resize(88,88,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
 for(let i=0;i<rendered.data.length;i+=4){rendered.data[i+3]=Math.round(rendered.data[i+3]*rendered.data[i]/255);rendered.data[i]=rendered.data[i+1]=rendered.data[i+2]=255;}

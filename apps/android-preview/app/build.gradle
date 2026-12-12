@@ -6,8 +6,24 @@ android {
         applicationId 'ir.photobridge.preview'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '0.5.2'
+        versionCode 9
+        versionName '0.5.3'
+    }
+    signingConfigs {
+        if (System.getenv('PB_ANDROID_KEYSTORE')) {
+            release {
+                storeFile file(System.getenv('PB_ANDROID_KEYSTORE'))
+                storePassword System.getenv('PB_ANDROID_STORE_PASSWORD')
+                keyAlias System.getenv('PB_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('PB_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('PB_ANDROID_KEYSTORE')) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

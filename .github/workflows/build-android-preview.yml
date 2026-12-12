@@ -20,6 +20,7 @@ jobs:
         working-directory: apps/android-preview
     steps:
       - name: Check release signing configuration
+        working-directory: .
         id: signing
         env:
           PB_RELEASE_REQUIRED: ${{ inputs.release_required }}

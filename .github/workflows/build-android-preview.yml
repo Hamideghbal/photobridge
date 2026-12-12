@@ -11,10 +11,13 @@ on:
         default: true
 permissions:
   contents: read
+concurrency:
+  group: photobridge-android-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     defaults:
       run:
         working-directory: apps/android-preview
@@ -61,6 +64,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: ${{ github.ref != 'refs/heads/android-preview-v1' }}
       - name: Install Android SDK 35
         run: |
           test -n "$ANDROID_HOME"
@@ -74,12 +78,8 @@ jobs:
           node --test scripts/test-offline-orders.cjs scripts/test-offline-shell.cjs
       - name: Unit tests and build APK
         run: |
-          for attempt in 1 2 3; do
-            if gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug > build-android.log 2>&1; then cat build-android.log; break; fi
-            cat build-android.log
-            if [ "$attempt" = 3 ] || ! grep -Eq '429|Too Many Requests|Read timed out|Connection reset' build-android.log; then exit 1; fi
-            sleep $((30 * attempt))
-          done
+          bash -n scripts/gradle-retry.sh
+          bash scripts/gradle-retry.sh :app:testDebugUnitTest :app:assembleDebug
       - name: Verify APK signature and name
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
@@ -108,7 +108,7 @@ jobs:
           export PB_ANDROID_KEYSTORE="$RUNNER_TEMP/photobridge-release.jks"
           trap 'rm -f "$PB_ANDROID_KEYSTORE"' EXIT
           printf '%s' "$PB_KEYSTORE_B64" | base64 -d > "$PB_ANDROID_KEYSTORE"
-          gradle --no-daemon -PpbBazaar=true :app:assembleRelease
+          bash scripts/gradle-retry.sh -PpbBazaar=true :app:assembleRelease
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > release-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > release-badging.txt

@@ -9,7 +9,7 @@ function pb2272Target(event,data){
  const q=new URLSearchParams({workspace:'print'});
  if(lab)q.set('pbLab',lab);
  if((event==='invoice_ready'||event==='invoice_pricing_ready')&&invoice){
-  q.set('invoice',invoice);return '/photographer/finance/invoices?'+q;
+  q.set('pbInvoice2272',invoice);return '/photographer/finance/invoices?'+q;
  }
  if(order)q.set('pbOrder',order);
  if(event==='lab_tariff_updated')return '/photographer/orders/flow?'+q;
@@ -35,4 +35,17 @@ async function pb2272Metadata(customerId,event,data,labId){
  }
  metadata.targetUrl=pb2272Target(event,metadata);
  return metadata;
+}
+
+async function pb2272DecorateRows(rows){
+ const ids=[...new Set(rows.filter(n=>pb2272LabEvents.has(n.event_key)).map(n=>pb2272Id(n.metadata?.labId)).filter(Boolean))];
+ const result=ids.length?await pool.query('SELECT id,name FROM labs WHERE id=ANY($1::uuid[])',[ids]).catch(()=>({rows:[]})):{rows:[]};
+ const names=new Map(result.rows.map(l=>[String(l.id),l.name]));
+ return rows.map(n=>{
+  if(!pb2272LabEvents.has(n.event_key))return n;
+  const metadata={...(n.metadata||{}),labName:n.metadata?.labName||names.get(pb2272Id(n.metadata?.labId))||''};
+  metadata.targetUrl=pb2272Target(n.event_key,metadata);
+  const prefix=metadata.labName?metadata.labName+' | ':'';
+  return {...n,metadata,title:prefix&&!String(n.title).startsWith(prefix)?prefix+n.title:n.title};
+ });
 }

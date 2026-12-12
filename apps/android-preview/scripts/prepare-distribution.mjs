@@ -8,6 +8,8 @@ const versionName=gradle.match(/versionName '([^']+)'/)[1];
 const versionCode=Number(gradle.match(/versionCode (\d+)/)[1]);
 const cert=(await fs.readFile(certFile,'utf8')).match(/Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})/i)?.[1]?.toLowerCase();
 assert(cert,'Missing verified signing certificate');
+assert(/^[a-f0-9]{64}$/i.test(process.env.PB_ANDROID_CERT_SHA256||''),'Missing pinned release certificate');
+assert.equal(cert,process.env.PB_ANDROID_CERT_SHA256.toLowerCase(),'Release signing certificate changed; stop distribution');
 const data=await fs.readFile(apk),sha256=crypto.createHash('sha256').update(data).digest('hex');
 const name='PhotoBridge-'+versionName+'.apk';
 await fs.mkdir('distribution',{recursive:true});

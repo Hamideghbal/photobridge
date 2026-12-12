@@ -41,6 +41,22 @@ function save(portal,rule,id,data,at){
  record.lists[rule.kind]={updated:Date.now(),items};all[portal]=record;localStorage.setItem(KEY,JSON.stringify(all));}catch{}
 }
 function scope(portal,id,at){if(at!==epoch())return;try{const all=read();if(all[portal]&&(!id||all[portal].key!==id.key)){delete all[portal];localStorage.setItem(KEY,JSON.stringify(all))}}catch{}}
+let refreshBusy=false,refreshAt=0,lastSession=null;
+async function refreshSaved(portal,id,headers,at,force=false){
+ if(refreshBusy||(!force&&Date.now()-refreshAt<60000)||at!==epoch()||!id)return;
+ const existing=read()[portal];if(!existing||existing.key!==id.key)return;
+ refreshBusy=true;refreshAt=Date.now();
+ try{
+  const first=await verified(portal,headers);if(!first.known)return;scope(portal,first.id,at);if(!first.id||first.id.key!==id.key)return;
+  const entries=Object.entries(rules).filter(([url,r])=>r.portal===portal&&existing.lists[r.kind]);
+  const results=await Promise.allSettled(entries.map(async ([url,r])=>{
+   const res=await original(url,{credentials:"include",cache:"no-store",headers});if(res.status===401||res.status===403)throw new Error("account_revoked");return res.ok?{rule:r,data:await res.json()}:null;
+  }));
+  const last=await verified(portal,headers);if(!last.known)return;scope(portal,last.id,at);if(!last.id||last.id.key!==id.key||at!==epoch())return;
+  if(results.some(r=>r.status==="rejected"&&r.reason?.message==="account_revoked")){scope(portal,null,at);return}
+  for(const r of results)if(r.status==="fulfilled"&&r.value)save(portal,r.value.rule,id,r.value.data,at);
+ }finally{refreshBusy=false}
+}
 async function verified(portal,headers){try{const r=await original("/api/auth/me",{credentials:"include",cache:"no-store",headers});if(!r.ok)return {known:r.status===401||r.status===403,id:null};return {known:true,id:identity(await r.json(),portal)}}catch{return {known:false,id:null}}}
 window.fetch=async function(input,init){
  let req,url,method,headers,portal,rule;
@@ -49,15 +65,15 @@ window.fetch=async function(input,init){
  if(method!=="GET"&&/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(url.pathname))clear();
  const at=epoch(),eligible=method==="GET"&&rule&&portal===rule.portal&&!headers.has("authorization")&&!headers.has("x-photobridge-impersonation");
  // Preserve the original live fetch semantics; offline data is never returned as a successful API response.
- const before=eligible?verified(portal,headers):null;
+ const before=eligible?await verified(portal,headers):null;
  const response=await original(input,init);
  if(method==="GET"&&url.pathname==="/api/auth/me"&&["photographer","lab","rental"].includes(portal)&&!headers.has("authorization")&&!headers.has("x-photobridge-impersonation")){
-  if(response.ok)response.clone().json().then(d=>scope(portal,identity(d,portal),at)).catch(()=>{});
+  if(response.ok)response.clone().json().then(d=>{const id=identity(d,portal);scope(portal,id,at);if(id){lastSession={portal,id,headers,at};refreshSaved(portal,id,headers,at).catch(()=>{})}else lastSession=null}).catch(()=>{});
   else if(response.status===401||response.status===403)scope(portal,null,at);
  }
  if(eligible){
   if(response.status===401||response.status===403)scope(portal,null,at);
-  if(response.ok){const copy=response.clone();(async()=>{const first=await before;if(!first.known||!first.id)return;const last=await verified(portal,headers);if(!last.known)return;scope(portal,last.id,at);if(!last.id||first.id.key!==last.id.key)return;save(portal,rule,last.id,await copy.json(),at)})().catch(()=>{});}
+  if(response.ok){const copy=response.clone();(async()=>{const first=await before;if(!first.known||!first.id)return;const last=await verified(portal,headers);if(!last.known)return;scope(portal,last.id,at);if(!last.id||first.id.key!==last.id.key)return;save(portal,rule,last.id,await copy.json(),at);lastSession={portal,id:last.id,headers,at}})().catch(()=>{});}
  }
  return response;
 };
@@ -65,6 +81,6 @@ function offlineBanner(){
  if(!document.body||document.getElementById("pbAndroidOfflineOpen"))return;
  const b=document.createElement("button");b.id="pbAndroidOfflineOpen";b.textContent="اتصال قطع است — سفارش‌های ذخیره‌شده";b.style.cssText="position:fixed;top:0;left:0;right:0;width:100%;z-index:2147483647;border:0;padding:12px;background:#fff2c5;color:#694300;font:700 14px Tahoma,sans-serif;cursor:pointer";b.onclick=()=>location.assign("/_pb_android_offline");document.body.appendChild(b);
 }
-addEventListener("offline",offlineBanner);addEventListener("online",()=>document.getElementById("pbAndroidOfflineOpen")?.remove());
+addEventListener("offline",offlineBanner);addEventListener("online",()=>{document.getElementById("pbAndroidOfflineOpen")?.remove();const s=lastSession;if(s)refreshSaved(s.portal,s.id,s.headers,s.at,true).catch(()=>{})});
 document.addEventListener("DOMContentLoaded",()=>{if(!navigator.onLine)offlineBanner()},{once:true});
 })();

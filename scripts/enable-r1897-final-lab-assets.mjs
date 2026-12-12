@@ -42,6 +42,7 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
   // installed app can discover the restored UI through ordinary safe sync.
   for (const required of [
     '/* PB1936 explicit redownload recovery',
+    '// PB2270: only a real native download flight',
     'PB1943 legacy-folder retry',
     'async function pb1936RecreateNativeDir(',
     "?'Moshtari':'Hamkar'",
@@ -67,7 +68,7 @@ for (const root of ['dist/web', 'dist/web/lab-desktop-ui']) {
   const matches = [...html.matchAll(rx)];
   if (matches.length !== 1) throw Error('R1897 unexpected Lab module references ' + matches.length);
   const oldUrl = matches[0][0];
-  const newUrl = oldUrl.replace(/&labStage=r\d+/g, '') + '&labStage=' + rev;
+  const newUrl = oldUrl.replace(/&labStage=r\d+/g, '').replace(/&downloadRoot=r\d+/g, '') + '&downloadRoot=r2270&labStage=' + rev;
   if (!newUrl.endsWith('labStage=' + rev)) throw Error('R1897 module URL');
   html = html.replace(oldUrl, newUrl);
   fs.writeFileSync(htmlFile, html);

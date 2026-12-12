@@ -67,10 +67,35 @@ async function pb1550Root(detail,choose=false,candidate,allowPicker=choose){
  if(choose&&!allowPicker&&!device.registered)throw Error('download_device_not_registered');
  return pb1550Serial(detail,async()=>{
   const saved=await pb1550Db(detail);
-  if(saved){const root=pb1550Decode(saved.root);if(!await Vs(root))throw Error('پوشهٔ ثبت‌شدهٔ این سفارش در دسترس نیست؛ اتصال همان هارد و مجوز آن را بررسی کنید. مسیر پیش‌فرض جدید جایگزین آن نمی‌شود.');return root;}
   const state=yc(detail.order.id)||{},legacy=!!(detail.order.downloaded_at||state.startedAt||state.localComplete);
   let local=(detail.files||[]).map(file=>pb1550LocalFile(detail,file)).find(Boolean);
-  if(legacy&&!local&&window.pbNativeStorage){await pb1550NativeLegacy(detail);local=(detail.files||[]).map(file=>pb1550LocalFile(detail,file)).find(Boolean);}
+  // PB2270: only a real native download flight may switch an existing order
+  // to the current verified write root. Archive reads keep their pinned root.
+  // Never relocate a local-only or incomplete manifest; no old files are removed.
+  const files=detail.files||[],cloudManifest=files.length>0&&
+    (detail.order.file_count==null||Number(detail.order.file_count)===files.length)&&
+    files.every(file=>!file.local_only);
+  const relocate=choose&&!!window.pbNativeStorage&&pb1936ExplicitDownload(detail)&&cloudManifest;
+  if(!saved&&legacy&&!local&&window.pbNativeStorage){await pb1550NativeLegacy(detail);local=(detail.files||[]).map(file=>pb1550LocalFile(detail,file)).find(Boolean);}
+  const priorId=saved?.root?.native?saved.root.rootId:(!saved?local?.rootId:null);
+  if(relocate&&priorId){
+   const active=await pb1550DefaultRoot(allowPicker);
+   const encoded=active&&pb1550Encode(active);
+   if(!encoded?.native||!encoded.rootId||!await Vs(active))throw Error('folder_permission_denied');
+   if(encoded.rootId!==priorId){
+    const previous=saved?{root:saved.root,targets:saved.targets,pathDate:saved.pathDate,customer:saved.customer,createdAt:saved.createdAt}:
+      {root:{native:true,rootId:priorId,parts:[],kind:'directory'},localFiles:detail.order.localFiles||[]};
+    // Persist old capabilities for recovery; new target descriptors are built
+    // under the active root only. Native host still enforces root write access.
+    const history=[...(saved?.previousRoots||[]),previous];
+    const record={version:1,root:encoded,targets:{},previousRoots:history,
+      pathDate:saved?.pathDate||state.pathDate||detail.order.downloaded_at||state.startedAt||new Date().toISOString(),
+      customer:saved?.customer||Tg(detail.order),createdAt:new Date().toISOString()};
+    await pb1550Db(detail,record);
+    return active;
+   }
+  }
+  if(saved){const root=pb1550Decode(saved.root);if(!await Vs(root))throw Error('پوشهٔ ثبت‌شدهٔ این سفارش در دسترس نیست؛ اتصال همان هارد و مجوز آن را بررسی کنید. مسیر پیش‌فرض جدید جایگزین آن نمی‌شود.');return root;}
   let root;
   if(local?.rootId)root=pb1550Decode({native:true,rootId:local.rootId,parts:[],kind:'directory'});
   else root=candidate||await pb1550DefaultRoot(allowPicker,device);
@@ -171,7 +196,7 @@ async function pb1550Target(candidate,detail,file){
    }
    return{root,...restored};
   }
-  if(local?.rootId&&Array.isArray(local.parts)&&local.parts.length){
+  if(local?.rootId&&Array.isArray(local.parts)&&local.parts.length&&local.rootId===pb1550Encode(root).rootId){
    const oldDir={native:true,rootId:local.rootId,parts:local.parts.slice(0,-1),kind:'directory',name:local.parts.at(-2)};const dir=pb1936ExplicitDownload(detail)?await pb1936RecreateNativeDir(root,oldDir):pb1550Decode(oldDir);
    saved.targets[key]={dir:pb1550Encode(dir),day:local.parts[0]};await pb1550Db(detail,saved);
    return{root,dir,day:local.parts[0]};

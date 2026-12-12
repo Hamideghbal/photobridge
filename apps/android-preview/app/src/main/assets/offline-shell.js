@@ -52,6 +52,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scr
 const fetchLive=window.fetch.bind(window);
 const offline=()=>window.pbAndroidOfflineShell===true;
 let generation=0;
+const refreshing=new Set(),lastRefresh=new Map();
 function classify(input,init){
  const u=new URL(typeof input==="string"||input instanceof URL?String(input):input.url,location.href);
  const h=new Headers(init?.headers||input?.headers||{}),m=String(init?.method||input?.method||"GET").toUpperCase();
@@ -62,6 +63,26 @@ async function check(p,h){try{const headers=new Headers(h);headers.set("x-photob
  const r=await fetchLive("/api/auth/me",{headers,credentials:"include",cache:"no-store"});
  if(!r.ok)return {known:r.status===401||r.status===403,key:null};return {known:true,raw:await r.json()};
  }catch{return {known:false}}}
+async function refreshSaved(portal,raw,headers,seq){
+ const key=valid(portal,raw),saved=session(portal);
+ if(!key||!saved||saved.key!==key||refreshing.has(portal)||now()-(lastRefresh.get(portal)||0)<60000)return;
+ const urls=Object.keys(saved.cache).filter(p=>routes[p]===portal);
+ if(!urls.length)return;
+ refreshing.add(portal);lastRefresh.set(portal,now());
+ try{
+  const hdr=new Headers(headers);hdr.set("x-photobridge-portal",portal);
+  const items=await Promise.allSettled(urls.map(async path=>{
+   const r=await fetchLive(path,{headers:hdr,credentials:"include",cache:"no-store"});
+   if(r.status===401||r.status===403)throw Error("session_revoked");
+   return r.ok?{path,data:await r.json()}:null;
+  }));
+  const after=await check(portal,hdr);
+  if(seq!==generation||!after.known)return;
+  if(valid(portal,after.raw)!==key||items.some(x=>x.status==="rejected"&&x.reason?.message==="session_revoked")){clear(portal);return}
+  recordSession(portal,after.raw);
+  for(const x of items)if(x.status==="fulfilled"&&x.value)record(portal,key,x.value.path,x.value.data,null);
+ }finally{refreshing.delete(portal)}
+}
 window.fetch=async function(input,init){
  let c;try{c=classify(input,init)}catch{return offline()?response({error:"offline_read_only"},503):fetchLive(input,init)}
  const {u,h,m,known,portal}=c,privateAuth=h.has("authorization")||h.has("x-photobridge-impersonation");
@@ -87,7 +108,7 @@ window.fetch=async function(input,init){
  const before=eligible?await check(portal,h):null;
  const r=await fetchLive(input,init);
  if(m==="GET"&&u.pathname==="/api/auth/me"&&["photographer","lab","rental"].includes(portal)&&!privateAuth&&!u.searchParams.has("pb2108Probe")&&!u.searchParams.has("pb2113Probe")){
-  if(r.ok)r.clone().json().then(raw=>{if(seq===generation)recordSession(portal,raw)}).catch(()=>{});
+  if(r.ok)r.clone().json().then(raw=>{if(seq===generation){recordSession(portal,raw);void refreshSaved(portal,raw,h,seq).catch(()=>{})}}).catch(()=>{});
   else if(r.status===401||r.status===403){generation++;clear(portal)}
  }
  if(eligible){
@@ -97,6 +118,7 @@ window.fetch=async function(input,init){
     if(seq!==generation||!after.known)return;
     if(!last||first!==last){clear(portal);return}
     const key=recordSession(portal,after.raw);record(portal,key,u.pathname,await copy.json(),u.searchParams.get("_lab"));
+    void refreshSaved(portal,after.raw,h,seq).catch(()=>{});
    })().catch(()=>{});
   }
  }
@@ -120,6 +142,13 @@ function boot(){
  const mark=document.createElement("div");mark.id="pbAndroidLocalMode";mark.setAttribute("role","status");mark.textContent="آفلاین — اطلاعات آخرین اتصال | فقط مشاهده";mark.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:2147483647;pointer-events:none;text-align:center;padding:3px 4px;background:#fff2c5;color:#694300;font:700 11px Tahoma,sans-serif";document.body.append(mark);
  // Prevent form submissions in a local read-only document.
  document.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();alert("برای ورود به حساب جدید یا انجام تغییرات، اینترنت لازم است.")},true);
+}
+// XHR writes must never escape a local-only document, even if a network
+// interface returns before the native shell has finished revalidating it.
+if(typeof XMLHttpRequest!=="undefined"){
+ const originalOpen=XMLHttpRequest.prototype.open,originalSend=XMLHttpRequest.prototype.send,methods=new WeakMap();
+ XMLHttpRequest.prototype.open=function(method,...args){methods.set(this,String(method).toUpperCase());return originalOpen.call(this,method,...args)};
+ XMLHttpRequest.prototype.send=function(...args){if(offline()&&methods.get(this)!=="GET")throw new DOMException("Offline read only","NetworkError");return originalSend.apply(this,args)};
 }
 document.addEventListener("DOMContentLoaded",boot,{once:true});
 })();

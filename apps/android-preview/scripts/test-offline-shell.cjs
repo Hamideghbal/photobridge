@@ -23,3 +23,20 @@ test("reopen previously verified account while offline; reject changes and uncac
  stored.set("pbAndroidShellV2",JSON.stringify({photographer:{key:"x",verified:Date.now()-8*86400000,me:account,cache:{}}}));
  assert.equal(await (await win.fetch("/api/auth/me",opts)).json(),null);
 });
+
+test("live verified order data survives restart and becomes local read-only data",async()=>{
+ const code=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/offline-shell.js"),"utf8");
+ const stored=new Map(),storage={getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+ const account={user:{userId:"u1",labRole:"customer",labId:"l1"},lab:{id:"l1",name:"Lab"}};
+ let live=0;
+ const win={fetch:async input=>{live++;const url=new URL(input,"https://photobridge.ir");return new Response(JSON.stringify(url.pathname==="/api/auth/me"?account:{labId:"l1",orders:[{id:"old",status:"ready",token:"private"}]}),{status:200})}};win.top=win;
+ const loc={origin:"https://photobridge.ir",pathname:"/photographer/orders",href:"https://photobridge.ir/photographer/orders"};
+ const make=window=>vm.runInNewContext(code,{window,location:loc,document:{addEventListener(){}},localStorage:storage,URL,Headers,Response,Date,setTimeout,console});
+ make(win);await win.fetch("/api/customer/orders?_lab=l1",{headers:{"x-photobridge-portal":"photographer"}});
+ for(let i=0;i<30&&!JSON.parse(stored.get("pbAndroidShellV2")||"{}").photographer?.cache?.["/api/customer/orders"];i++)await new Promise(r=>setTimeout(r,10));
+ const d=JSON.parse(stored.get("pbAndroidShellV2"));assert.equal(d.photographer.cache["/api/customer/orders"].data.orders[0].token,undefined);
+ const local={pbAndroidOfflineShell:true,fetch:async()=>{throw Error("unexpected network")}};local.top=local;make(local);
+ assert.equal((await (await local.fetch("/api/auth/me")).json()).user.userId,"u1");
+ assert.equal((await (await local.fetch("/api/customer/orders?_lab=l1")).json()).orders[0].status,"ready");
+ assert.ok(live>=3);
+});

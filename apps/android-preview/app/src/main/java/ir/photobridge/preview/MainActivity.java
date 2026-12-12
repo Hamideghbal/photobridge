@@ -67,6 +67,13 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        if(BuildConfig.BAZAAR&&!PrivacyNotice.accepted(this)){
+            PrivacyNotice.request(this,()->initialize(b));return;
+        }
+        initialize(b);
+    }
+    private void initialize(Bundle b){
+        if(isFinishing()||isDestroyed()||web!=null)return;
         work=WorkManager.getInstance(this);orders=new OrderQueue(this);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.rgb(247,241,231));
@@ -74,14 +81,21 @@ public final class MainActivity extends Activity {
             android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(a.left,a.top,a.right,a.bottom);return insets;});
         web=new WebView(this);web.setBackgroundColor(Color.rgb(247,241,231));
-        layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
+        layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        if(BuildConfig.BAZAAR){
+            TextView privacy=new TextView(this);privacy.setText("حریم خصوصی و اطلاعات کاربران");privacy.setTextSize(13);privacy.setGravity(Gravity.CENTER);privacy.setTextColor(Color.rgb(26,51,87));
+            privacy.setMinHeight((int)(48*getResources().getDisplayMetrics().density));privacy.setOnClickListener(v->PrivacyNotice.show(this));layout.addView(privacy,new LinearLayout.LayoutParams(-1,-2));
+        }
+        setContentView(layout);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if(BuildConfig.BAZAAR){settings.setCacheMode(WebSettings.LOAD_NO_CACHE);web.clearCache(true);}
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         bundledUi=new BundledUi(this);
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(req.getUrl().toString()))return new WebResourceResponse("text/plain","UTF-8",403,"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -93,8 +107,10 @@ public final class MainActivity extends Activity {
                     {showOffline();web.loadUrl(req.getUrl().toString());}
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
-                if(!req.isForMainFrame())return false;
                 String url=req.getUrl().toString();
+                if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(url))return true;
+                if(!req.isForMainFrame())return false;
+                if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(url))return true;
                 if(UploadPolicy.trustedPage(url))return false;
                 if(req.hasGesture() && "https".equals(req.getUrl().getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,req.getUrl()));}catch(Exception ignored){}
                 return true;
@@ -129,10 +145,9 @@ public final class MainActivity extends Activity {
             String js;
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
             String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
-            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("local-launch.js")+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
+            WebViewCompat.addDocumentStartJavaScript(web,(BuildConfig.BAZAAR?"Object.defineProperty(window,'pbAndroidBazaar',{value:true});\n":"")+installed+"\n"+assetScript("local-launch.js")+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
-        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
+        if(!BuildConfig.BAZAAR)requestUploadNotifications();
         io.execute(()->cleanup());
         if(!connected()){bundledUi.setOffline(true);web.loadUrl(LOGIN);}
         else if(b==null||web.restoreState(b)==null){web.loadUrl(LOGIN);bundledUi.refreshIfDue();}
@@ -229,8 +244,15 @@ public final class MainActivity extends Activity {
             else if(data.getData()!=null)uris.add(data.getData());
         }
         chooser.onReceiveValue(uris.isEmpty()?null:uris.toArray(new Uri[0]));chooser=null;
+        if(BuildConfig.BAZAAR&&!uris.isEmpty())requestUploadNotifications();
     }
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);}
-    @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);uiHandler.removeCallbacksAndMessages(null);if(networkCallback!=null)try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}io.shutdown();if(bundledUi!=null)bundledUi.close();web.destroy();super.onDestroy();}
+    private void requestUploadNotifications(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getPreferences(MODE_PRIVATE).getBoolean("upload_notice_requested",false)){
+            getPreferences(MODE_PRIVATE).edit().putBoolean("upload_notice_requested",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
+        }
+    }
+    @Override protected void onStop(){if(BuildConfig.BAZAAR&&web!=null)web.clearCache(true);super.onStop();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(web!=null)web.saveState(b);}
+    @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);uiHandler.removeCallbacksAndMessages(null);if(networkCallback!=null)try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}io.shutdown();if(bundledUi!=null)bundledUi.close();if(web!=null)web.destroy();super.onDestroy();}
 }

@@ -10,8 +10,10 @@ const routes={
  "/api/customer/equipment-rental/sale-orders":"photographer", "/api/lab/dashboard":"lab", "/api/lab/orders":"lab",
  "/api/lab/archive":"lab", "/api/lab/invoices":"lab", "/api/rental/overview":"rental"
 };
-const now=()=>Date.now(),read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch{return {}}};
-const put=d=>{try{const s=JSON.stringify(d);if(s.length<=MAX_BYTES)localStorage.setItem(KEY,s)}catch{}};
+const noPrivateSnapshots=window.pbAndroidBazaar===true;
+if(noPrivateSnapshots){try{localStorage.removeItem(KEY);localStorage.removeItem(OLD)}catch{}}
+const now=()=>Date.now(),read=()=>{if(noPrivateSnapshots)return {};try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch{return {}}};
+const put=d=>{if(noPrivateSnapshots)return;try{const s=JSON.stringify(d);if(s.length<=MAX_BYTES)localStorage.setItem(KEY,s)}catch{}};
 const portalForPath=p=>/^\/lab(?:\/|$)/.test(p)?"lab":/^\/rental(?:\/|$)/.test(p)?"rental":/^\/photographer(?:\/|$)|^\/equipment-rental\/book/.test(p)?"photographer":"";
 function clear(portal){const d=read();if(portal)delete d[portal];else for(const k of Object.keys(d))delete d[k];put(d)}
 function valid(portal,d){const u=d?.user;if(!u?.userId||u.mustChangePassword)return null;
@@ -53,7 +55,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scr
 const fetchLive=window.fetch.bind(window);
 const offline=()=>{try{if(window!==window.top)return window.top.pbAndroidOfflineShell===true}catch{}return window.pbAndroidOfflineShell===true};
 const MODE="pbAndroidConnectionStateV3";
-function modeBadge(){if(window!==window.top||!document.body)return;let b=document.getElementById("pbAndroidConnectionBadge");if(!offline()){b?.remove();return}if(b)return;b=document.createElement("div");b.id="pbAndroidConnectionBadge";b.setAttribute("role","status");b.textContent="آفلاین · اطلاعات ذخیره‌شده";b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483645;background:#fff2c5;color:#694300;border:1px solid #efda99;border-radius:20px;padding:5px 12px;font:700 11px Tahoma,sans-serif;pointer-events:none;white-space:nowrap";document.body.append(b);}
+function modeBadge(){if(window!==window.top||!document.body)return;let b=document.getElementById("pbAndroidConnectionBadge");if(!offline()){b?.remove();return}if(b)return;b=document.createElement("div");b.id="pbAndroidConnectionBadge";b.setAttribute("role","status");b.textContent=noPrivateSnapshots?"آفلاین · برای اطلاعات حساب به اینترنت متصل شوید":"آفلاین · اطلاعات ذخیره‌شده";b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483645;background:#fff2c5;color:#694300;border:1px solid #efda99;border-radius:20px;padding:5px 12px;font:700 11px Tahoma,sans-serif;pointer-events:none;white-space:nowrap";document.body.append(b);}
 let generation=0;
 const refreshing=new Set(),lastRefresh=new Map();
 function classify(input,init){

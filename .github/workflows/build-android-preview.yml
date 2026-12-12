@@ -86,12 +86,12 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/offline-home.html" in names; assert "assets/offline-shell.js" in names; assert "assets/local-launch.js" in names; assert "assets/bundled-ui/pages/index.html" in names; assert "assets/bundled-ui/pages/rental.html" in names; assert "assets/bundled-ui/pages/book.html" in names; assert "assets/offline-orders.js" in names; assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names); assert any("photobridge_notice" in n for n in names); assert any("notification_rtl" in n for n in names)'
           mkdir -p output
-          cp "$APK" output/PhotoBridge-Android-0.6.0-PREVIEW.apk
+          cp "$APK" output/PhotoBridge-Android-0.6.1-PREVIEW.apk
           cd output
-          sha256sum PhotoBridge-Android-0.6.0-PREVIEW.apk > SHA256SUMS.txt
+          sha256sum PhotoBridge-Android-0.6.1-PREVIEW.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoBridge-Android-0.6.0-PREVIEW
+          name: PhotoBridge-Android-0.6.1-PREVIEW
           path: apps/android-preview/output/
           if-no-files-found: error
           retention-days: 30
@@ -108,17 +108,17 @@ jobs:
           export PB_ANDROID_KEYSTORE="$RUNNER_TEMP/photobridge-release.jks"
           trap 'rm -f "$PB_ANDROID_KEYSTORE"' EXIT
           printf '%s' "$PB_KEYSTORE_B64" | base64 -d > "$PB_ANDROID_KEYSTORE"
-          gradle --no-daemon :app:assembleRelease
+          gradle --no-daemon -PpbBazaar=true :app:assembleRelease
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > release-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > release-badging.txt
           if grep -q '^application-debuggable' release-badging.txt; then echo "::error::Debuggable APK cannot be released"; exit 1; fi
           grep -F "package: name='ir.photobridge.preview'" release-badging.txt
-          node scripts/prepare-distribution.mjs "$APK" release-signature.txt
+          PB_RELEASE_CHANNEL=bazaar node scripts/prepare-bazaar.mjs "$APK" release-signature.txt
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.ready == 'true'
         with:
-          name: PhotoBridge-Android-public-distribution
-          path: apps/android-preview/distribution/
+          name: PhotoBridge-Bazaar-0.6.1-REVIEW-CANDIDATE
+          path: apps/android-preview/bazaar-output/
           if-no-files-found: error
           retention-days: 30

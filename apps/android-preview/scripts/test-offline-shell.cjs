@@ -62,3 +62,14 @@ test("local lab selection never sends a POST to the server",async()=>{
 });
 
 test("gallery list is locally cacheable without public access tokens",()=>{assert.equal(routes["/api/customer/client-galleries"],"photographer");const x=scrub({galleries:[{id:"g1",public_token:"secret",title:"A"}]});assert.equal(x.galleries[0].public_token,undefined);assert.equal(x.galleries[0].title,"A")});
+
+
+test("Bazaar channel removes previous personal snapshots and does not restore offline identity",async()=>{
+ const code=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/offline-shell.js"),"utf8");
+ const stored=new Map([["pbAndroidShellV2",JSON.stringify({photographer:{key:"photographer|u1|l1||",verified:Date.now(),me:{user:{userId:"u1",labRole:"customer",labId:"l1"}},cache:{}}})],["pbAndroidOfflineOrdersV1","{}"]]);
+ const storage={getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+ const win={pbAndroidBazaar:true,pbAndroidOfflineShell:true,fetch:async()=>{throw Error("unexpected network")}};win.top=win;
+ vm.runInNewContext(code,{window:win,location:{origin:"https://photobridge.ir",pathname:"/photographer/orders",href:"https://photobridge.ir/photographer/orders"},document:{addEventListener(){}},localStorage:storage,URL,Headers,Response,Date,setTimeout,console});
+ assert.equal(stored.has("pbAndroidShellV2"),false);assert.equal(stored.has("pbAndroidOfflineOrdersV1"),false);
+ assert.equal(await (await win.fetch("/api/auth/me",{headers:{"x-photobridge-portal":"photographer"}})).json(),null);
+});

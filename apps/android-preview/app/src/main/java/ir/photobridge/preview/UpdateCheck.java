@@ -14,7 +14,7 @@ final class UpdateCheck {
     private UpdateCheck(){}
     static void start(Activity a){
         // Preview builds have a different certificate; never offer a public update to them.
-        if((a.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0)return;
+        if(BuildConfig.BAZAAR||(a.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0)return;
         new Thread(()->{
             HttpsURLConnection c=null;
             try{

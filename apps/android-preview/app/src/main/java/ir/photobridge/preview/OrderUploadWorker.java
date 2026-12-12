@@ -28,13 +28,12 @@ public final class OrderUploadWorker extends Worker {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,"ارسال سفارش فوتوبریج",NotificationManager.IMPORTANCE_LOW));
         Intent intent=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,notificationId(),intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder builder=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_photobridge)
+        NotificationCompat.Builder builder=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.photobridge_notice)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),R.drawable.photobridge_launcher))
-            .setStyle(new NotificationCompat.BigTextStyle().bigText("\u200F"+message))
             .setContentTitle("\u200F"+title).setContentText("\u200F"+message).setContentIntent(open)
             .setOnlyAlertOnce(true).setOngoing(ongoing).setAutoCancel(!ongoing).setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
         if(ongoing)builder.setProgress(100,percent,false).addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId()));
-        return builder.build();
+        return NoticeUi.apply(c,builder,title,message,ongoing,percent,false).build();
     }
     private ForegroundInfo foreground(){
         Notification n=notification("فوتوبریج · ارسال کل سفارش",percent+"٪ از مجموع ارسال",true);

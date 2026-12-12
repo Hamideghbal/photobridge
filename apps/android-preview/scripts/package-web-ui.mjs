@@ -28,9 +28,9 @@ async function walk(dir,relative=''){
 await walk(web);
 const launchHtml=(await fs.readFile(path.join(project,'scripts/r1838-unified-launch.html'),'utf8')).replace('<!-- PB1838_USER_VECTOR -->',await fs.readFile(path.join(project,'scripts/r1838-user-logo.svg'),'utf8'));
 const launchCss=await fs.readFile(path.join(project,'scripts/r1838-unified-launch.css'),'utf8');
-const launchCode=`(()=>{const html=${JSON.stringify(launchHtml)},css=${JSON.stringify(launchCss)};let overlay=null,timer;
-window.pbAndroidLabLoader=function(show){if(!show){clearTimeout(timer);overlay?.remove();overlay=null;return}if(overlay?.isConnected)return;const d=document;const original=d.getElementById("pbR1361MobileSplash");if(original&&getComputedStyle(original).display!=="none")return;
-const host=d.createElement("div");host.id="pbAndroidLabLaunch";host.style.cssText="position:fixed;inset:0;z-index:2147483647;pointer-events:none";const shadow=host.attachShadow({mode:"open"});shadow.innerHTML="<style>"+css+" #pbR1361MobileSplash{display:flex!important;visibility:visible!important;opacity:1!important;}</style>"+html;shadow.querySelector("small").textContent="در حال ورود به لابراتوار…";d.body.append(host);overlay=host;clearTimeout(timer);timer=setTimeout(()=>window.pbAndroidLabLoader(false),12000);};
+const launchCode=`(()=>{const html=${JSON.stringify(launchHtml)},css=${JSON.stringify(launchCss)};let overlay=null,timer,watch;
+window.pbAndroidLabLoader=function(show){if(!show){clearTimeout(timer);watch?.disconnect();overlay?.remove();overlay=null;return}if(overlay?.isConnected)return;const d=document;const original=d.getElementById("pbR1361MobileSplash");if(original&&getComputedStyle(original).display!=="none")return;
+const style=d.getElementById("pbAndroidLaunchStyle")||d.createElement("style");style.id="pbAndroidLaunchStyle";style.textContent="html body:has(>#pbAndroidLabLaunch)>#pbAndroidLabLaunch{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}html body:has(>#pbAndroidLabLaunch)>#pbR1361MobileSplash,html body:has(>#pbAndroidLabLaunch)>#pb2253LabFeedback{display:none!important}";if(!style.isConnected)d.head.append(style);const host=d.createElement("div");host.id="pbAndroidLabLaunch";host.style.cssText="position:fixed;inset:0;z-index:2147483647;pointer-events:auto";const shadow=host.attachShadow({mode:"open"});shadow.innerHTML="<style>"+css+" #pbR1361MobileSplash{display:flex!important;visibility:visible!important;opacity:1!important;}</style>"+html;shadow.querySelector("small").textContent="در حال ورود به لابراتوار…";d.body.append(host);overlay=host;const card=d.querySelector(".pbR99LabCard.pbAndroidEntering");if(card){watch=new MutationObserver(()=>{if(!card.isConnected)window.pbAndroidLabLoader(false)});watch.observe(d.body,{childList:true,subtree:true});}clearTimeout(timer);timer=setTimeout(()=>window.pbAndroidLabLoader(false),12000);};
 })();`;
 await fs.writeFile(path.resolve('app/src/main/assets/local-launch.js'),launchCode);
 await fs.mkdir(path.join(output,'pages'),{recursive:true});
@@ -53,4 +53,8 @@ const src=path.join(web,icon.src.slice(1));await fs.access(src);
 const sharp=createRequire(path.join(project,'package.json'))('sharp');
 const draw=path.resolve('app/src/main/res/drawable-nodpi');await fs.mkdir(draw,{recursive:true});
 await sharp(src).resize(192,192).png().toFile(path.join(draw,'photobridge_launcher.png'));
+const symbol=(await fs.readFile(path.join(project,'scripts/r1838-user-symbol.svg'),'utf8')).replaceAll('#3B2E24','#FFFFFF').replaceAll('#F7F1E7','#000000');
+const rendered=await sharp(Buffer.from(symbol)).resize(88,88,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+for(let i=0;i<rendered.data.length;i+=4){rendered.data[i+3]=Math.round(rendered.data[i+3]*rendered.data[i]/255);rendered.data[i]=rendered.data[i+1]=rendered.data[i+2]=255;}
+await sharp(rendered.data,{raw:{width:rendered.info.width,height:rendered.info.height,channels:4}}).png().toFile(path.join(draw,'photobridge_notice.png'));
 console.log('Packaged '+Object.keys(files).length+' public resources, '+total+' bytes; official icon '+icon.src+'; '+revision);

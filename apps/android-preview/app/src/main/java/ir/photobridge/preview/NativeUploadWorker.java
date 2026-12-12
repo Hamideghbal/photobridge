@@ -25,14 +25,14 @@ public final class NativeUploadWorker extends Worker {
         nm.createNotificationChannel(channel);
         PendingIntent open=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         int percent=total>0?(int)Math.min(100,done*100L/total):0;
-        Notification n=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_photobridge)
+        NotificationCompat.Builder builder=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.photobridge_notice)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),R.drawable.photobridge_launcher))
-            .setStyle(new NotificationCompat.BigTextStyle().bigText("\u200F"+percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه"))
             .setContentTitle("\u200Fفوتوبریج · ارسال بومی عکس")
             .setContentText("\u200F"+percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setProgress(100,percent,total<=0)
-            .addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId())).build();
+            .addAction(0,"توقف",WorkManager.getInstance(c).createCancelPendingIntent(getId()));
+        Notification n=NoticeUi.apply(c,builder,"فوتوبریج · ارسال بومی عکس",percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه",true,percent,total<=0).build();
         int id=(getId().hashCode()&0x3fffffff)+100;
         return Build.VERSION.SDK_INT>=29?new ForegroundInfo(id,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC):new ForegroundInfo(id,n);
     }

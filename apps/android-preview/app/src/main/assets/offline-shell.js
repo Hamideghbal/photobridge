@@ -51,7 +51,7 @@ function record(portal,key,path,value,lab){
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","X-PhotoBridge-Offline":"1","Cache-Control":"no-store"}});
 if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scrub,portalForPath,cachedLab};return}
 const fetchLive=window.fetch.bind(window);
-const offline=()=>window.pbAndroidOfflineShell===true;
+const offline=()=>{try{if(window!==window.top)return window.top.pbAndroidOfflineShell===true}catch{}return window.pbAndroidOfflineShell===true};
 const MODE="pbAndroidConnectionStateV3";
 function modeBadge(){if(window!==window.top||!document.body)return;let b=document.getElementById("pbAndroidConnectionBadge");if(!offline()){b?.remove();return}if(b)return;b=document.createElement("div");b.id="pbAndroidConnectionBadge";b.setAttribute("role","status");b.textContent="آفلاین · اطلاعات ذخیره‌شده";b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483645;background:#fff2c5;color:#694300;border:1px solid #efda99;border-radius:20px;padding:5px 12px;font:700 11px Tahoma,sans-serif;pointer-events:none;white-space:nowrap";document.body.append(b);}
 let generation=0;
@@ -69,7 +69,8 @@ async function check(p,h){try{const headers=new Headers(h);headers.set("x-photob
 async function refreshSaved(portal,raw,headers,seq){
  const key=valid(portal,raw),saved=session(portal);
  if(!key||!saved||saved.key!==key||refreshing.has(portal)||now()-(lastRefresh.get(portal)||0)<60000)return;
- const urls=Object.keys(saved.cache).filter(p=>routes[p]===portal);
+ const essential=portal==="photographer"?["/api/customer/home","/api/customer/labs","/api/customer/orders","/api/customer/archive","/api/customer/client-galleries"]:portal==="lab"?["/api/lab/dashboard","/api/lab/orders","/api/lab/archive"]:portal==="rental"?["/api/rental/overview"]:[];
+ const urls=[...new Set([...Object.keys(saved.cache).filter(p=>routes[p]===portal),...essential])];
  if(!urls.length)return;
  refreshing.add(portal);lastRefresh.set(portal,now());
  try{
@@ -81,7 +82,8 @@ async function refreshSaved(portal,raw,headers,seq){
   }));
   const after=await check(portal,hdr);
   if(seq!==generation||!after.known)return;
-  if(valid(portal,after.raw)!==key||items.some(x=>x.status==="rejected"&&x.reason?.message==="session_revoked")){clear(portal);return}
+  const latest=valid(portal,after.raw);if(!latest){clear(portal);return}if(latest!==key)return;
+  if(items.some(x=>x.status==="rejected"&&x.reason?.message==="session_revoked"))return;
   recordSession(portal,after.raw);
   for(const x of items)if(x.status==="fulfilled"&&x.value)record(portal,key,x.value.path,x.value.data,null);
  }finally{refreshing.delete(portal)}
@@ -122,18 +124,18 @@ window.fetch=async function(input,init){
  // Start verification and the real data read together; cache checks never gate the live UI.
  const before=eligible?check(portal,h):null;
  let r;try{r=await fetchLive(input,init)}catch(err){if(offline()&&m==="GET"&&!privateAuth&&(known===portal||u.pathname==="/api/auth/me")){const local=session(portal);if(u.pathname==="/api/auth/me"&&local)return response(local.me);const item=local?.cache?.[u.pathname];if(item&&(!u.searchParams.get("_lab")||u.searchParams.get("_lab")===String(local.me?.user?.labId||"")))return response(item.data)}throw err;}
- if(m!=="GET"&&r.ok&&/^\/api\/auth\/[^/]*login$/.test(u.pathname)){generation++;clear(portal);const q=generation;void check(portal,h).then(x=>{if(q===generation&&x.known)recordSession(portal,x.raw)}).catch(()=>{})}
+ if(m!=="GET"&&r.ok&&/^\/api\/auth\/[^/]*login$/.test(u.pathname)){generation++;clear(portal);const q=generation;void check(portal,h).then(x=>{if(q===generation&&x.known){recordSession(portal,x.raw);void refreshSaved(portal,x.raw,h,q).catch(()=>{})}}).catch(()=>{})}
  if(m==="GET"&&u.pathname==="/api/auth/me"&&["photographer","lab","rental"].includes(portal)&&!privateAuth&&!u.searchParams.has("pb2108Probe")&&!u.searchParams.has("pb2113Probe")){
   if(r.ok)r.clone().json().then(raw=>{if(seq===generation){recordSession(portal,raw);void refreshSaved(portal,raw,h,seq).catch(()=>{})}}).catch(()=>{});
   else if(r.status===401||r.status===403){generation++;clear(portal)}
  }
  if(eligible){
-  if(r.status===401||r.status===403){generation++;clear(portal)}
+  if(r.status===401){generation++;clear(portal)}
   else if(r.ok){
    const copy=r.clone();(async()=>{const firstResult=await before;if(!firstResult?.known)return;const first=valid(portal,firstResult.raw);if(!first)return;
     const after=await check(portal,h),last=valid(portal,after.raw);
     if(seq!==generation||!after.known)return;
-    if(!last||first!==last){clear(portal);return}
+    if(!last){clear(portal);return}if(first!==last)return;
     const key=recordSession(portal,after.raw);record(portal,key,u.pathname,await copy.json(),u.searchParams.get("_lab"));
     void refreshSaved(portal,after.raw,h,seq).catch(()=>{});
    })().catch(()=>{});
@@ -163,6 +165,12 @@ function boot(){
  // Restore the verified local lab selection before the chooser initializes.
  const saved=session("photographer"),lab=cachedLab(saved);
  if(lab)try{sessionStorage.setItem("photobridge:r99:selected-lab",lab);sessionStorage.setItem("pb1976PrintLanding","1")}catch{}
+ // A previously verified photographer session can open its existing workspace directly.
+ if(window===window.top&&saved&&location.pathname==="/photographer/login"&&!new URLSearchParams(location.search).has("logged_out")){
+  const dest="/photographer/orders?workspace=print&pbEntryDone=1&pb2087AccountEntry=1";
+  try{sessionStorage.setItem("pb2092-account-handoff",JSON.stringify({path:"/photographer/orders",until:Date.now()+14000,login:false}))}catch{};
+  location.replace(dest);return;
+ }
  // This remains the production login/workspace UI. Offer local re-entry
  // inside its login form if the normal account chooser needs manual selection.
  const offer=()=>{

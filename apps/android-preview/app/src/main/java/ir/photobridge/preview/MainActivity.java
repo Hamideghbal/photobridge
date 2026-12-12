@@ -72,6 +72,15 @@ public final class MainActivity extends Activity {
         }
         initialize(b);
     }
+    private static WebResourceResponse bazaarBlockedRequest(WebResourceRequest req){
+        String url=req.getUrl().toString();
+        if(BazaarPolicy.blockedDownload(url))return new WebResourceResponse("text/plain","UTF-8",403,"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
+        if(BazaarPolicy.blockedDigitalPurchase(url,req.getMethod())){
+            String body="{\"error\":\"bazaar_billing_not_available\",\"message\":\"پرداخت اشتراک و اعتبار دیجیتال در نسخه بازار هنوز فعال نشده است.\"}";
+            return new WebResourceResponse("application/json","UTF-8",403,"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+        }
+        return null;
+    }
     private void initialize(Bundle b){
         if(isFinishing()||isDestroyed()||web!=null)return;
         work=WorkManager.getInstance(this);orders=new OrderQueue(this);
@@ -89,13 +98,21 @@ public final class MainActivity extends Activity {
         setContentView(layout);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        if(BuildConfig.BAZAAR){settings.setCacheMode(WebSettings.LOAD_NO_CACHE);web.clearCache(true);}
+        if(BuildConfig.BAZAAR){
+            settings.setCacheMode(WebSettings.LOAD_NO_CACHE);web.clearCache(true);
+            // Also cover network requests initiated by a web service worker.
+            ServiceWorkerController sw=ServiceWorkerController.getInstance();
+            sw.getServiceWorkerWebSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+            sw.setServiceWorkerClient(new ServiceWorkerClient(){
+                @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest req){return bazaarBlockedRequest(req);}
+            });
+        }
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         bundledUi=new BundledUi(this);
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
-                if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(req.getUrl().toString()))return new WebResourceResponse("text/plain","UTF-8",403,"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
+                if(BuildConfig.BAZAAR){WebResourceResponse denied=bazaarBlockedRequest(req);if(denied!=null)return denied;}
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -110,7 +127,6 @@ public final class MainActivity extends Activity {
                 String url=req.getUrl().toString();
                 if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(url))return true;
                 if(!req.isForMainFrame())return false;
-                if(BuildConfig.BAZAAR&&BazaarPolicy.blockedDownload(url))return true;
                 if(UploadPolicy.trustedPage(url))return false;
                 if(req.hasGesture() && "https".equals(req.getUrl().getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,req.getUrl()));}catch(Exception ignored){}
                 return true;

@@ -1,0 +1,41 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const project=path.resolve(process.argv[2]||'../../web-release');
+const web=path.join(project,'dist/web');
+const output=path.resolve('app/src/main/assets/bundled-ui');
+const revision=(await fs.readFile(path.join(project,'DEPLOY_REVISION.txt'),'utf8')).trim();
+assert(revision&&revision!=='unknown');
+const ext={'.js':'application/javascript','.css':'text/css','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
+const files={};let total=0;
+await fs.rm(output,{recursive:true,force:true});
+await fs.mkdir(path.join(output,'web'),{recursive:true});
+async function walk(dir,relative=''){
+ for(const item of await fs.readdir(dir,{withFileTypes:true})){
+  const rel=relative?relative+'/'+item.name:item.name;
+  if(!/^[A-Za-z0-9_./-]+$/.test(rel)||rel.includes('..')||/^(desktop-ui|lab-desktop-ui|uploads|api)(\/|$)/i.test(rel))continue;
+  const src=path.join(dir,item.name);
+  if(item.isDirectory()){await walk(src,rel);continue;}
+  if(!item.isFile())continue;
+  const mime=ext[path.extname(rel).toLowerCase()];
+  if(!mime)continue;
+  const bytes=(await fs.stat(src)).size;if(bytes>8*1024*1024)continue;
+  const dest=path.join(output,'web',rel);await fs.mkdir(path.dirname(dest),{recursive:true});await fs.copyFile(src,dest);
+  files['/'+rel]=mime;total+=bytes;
+ }
+}
+await walk(web);
+assert(files['/assets/index-UIRefine-v655-r84.js']);assert(files['/assets/index-UIRefine-v586.css']);
+const main=await fs.readFile(path.join(web,'assets/index-UIRefine-v655-r84.js'),'utf8');
+assert(main.includes('PB2273 public owner recovery'),'final server UI required');
+assert(total<100*1024*1024,'public UI unexpectedly large');
+await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify({revision,files}));
+const pwa=JSON.parse(await fs.readFile(path.join(web,'photobridge.webmanifest'),'utf8'));
+const icon=pwa.icons.find(i=>i.sizes==='512x512'&&i.type==='image/png');
+assert(icon&&/^\/[A-Za-z0-9_.-]+\.png$/.test(icon.src));
+const src=path.join(web,icon.src.slice(1));await fs.access(src);
+const sharp=createRequire(path.join(project,'package.json'))('sharp');
+const draw=path.resolve('app/src/main/res/drawable-nodpi');await fs.mkdir(draw,{recursive:true});
+await sharp(src).resize(192,192).png().toFile(path.join(draw,'photobridge_launcher.png'));
+console.log('Packaged '+Object.keys(files).length+' public resources, '+total+' bytes; official icon '+icon.src+'; '+revision);

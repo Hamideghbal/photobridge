@@ -9,12 +9,27 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/android-preview
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e52b15d584f4efb02cb7ac361767204a8c40e7a
+          path: web-release
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compose current production web UI
+        working-directory: web-release
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          npm run build
+      - name: Bundle public UI files and official launcher icon
+        run: node scripts/package-web-ui.mjs ../../web-release
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,13 +49,14 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names)'
           mkdir -p output
-          cp "$APK" output/PhotoBridge-Android-0.2.0-preview.apk
+          cp "$APK" output/PhotoBridge-Android-0.3.0.apk
           cd output
-          sha256sum PhotoBridge-Android-0.2.0-preview.apk > SHA256SUMS.txt
+          sha256sum PhotoBridge-Android-0.3.0.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoBridge-Android-0.2.0-preview
+          name: PhotoBridge-Android-0.3.0
           path: apps/android-preview/output/
           if-no-files-found: error
           retention-days: 30

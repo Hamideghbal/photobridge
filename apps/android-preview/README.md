@@ -10,3 +10,6 @@ Device acceptance (not yet run): install beside PWA, login to test user; choose 
 
 ## 0.2.0 preview
 Whole print-order native WorkManager queue after staging all original bytes. One aggregate foreground notification per order; final completion only after server confirms submission. Android force-stop is not supported. Album uploads remain web-only; not certified. Staging requires the screen to remain open. No token stored; native requests use current WebView cookie and verify owner. Debug signing may differ; use a test account. Physical-device testing required.
+
+## 0.3.0
+Use the official 512px PWA manifest icon, app label PhotoBridge and no extra preview banner. Entry uses the existing verified role chooser at /photographer/login?pb2092Launch=1, with Android standalone detection and suppression of the PWA installation invitation. Package production-generated public JS/CSS/fonts/images from a pinned main release, served under the original HTTPS origin only when the remote deployment revision matches. HTML and account/API/private resources stay online; no offline claim. Fall back to live web assets on mismatch or verification failure. No PWA or server changes. Android debug-signature/device acceptance still required.

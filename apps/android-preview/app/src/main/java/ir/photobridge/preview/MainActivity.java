@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private WebView web;
     private ValueCallback<Uri[]> chooser;
-    private TextView banner;
+    private BundledUi bundledUi;
     private boolean bridgeEnabled;
     private WorkManager work;
     private OrderQueue orders;
@@ -41,15 +41,19 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=35)layout.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(a.left,a.top,a.right,a.bottom);return insets;});
-        banner=new TextView(this);banner.setTextSize(13);banner.setTextColor(Color.WHITE);banner.setBackgroundColor(Color.rgb(49,94,251));
-        banner.setPadding(16,12,16,12);banner.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);banner.setTextDirection(View.TEXT_DIRECTION_RTL);
-        layout.addView(banner,new LinearLayout.LayoutParams(-1,-2));
         web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        bundledUi=new BundledUi(this);
         web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                return bundledUi.intercept(req);
+            }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
+                super.onPageStarted(v,url,icon);bundledUi.refreshIfDue();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 if(!req.isForMainFrame())return false;
                 String url=req.getUrl().toString();
@@ -78,15 +82,14 @@ public final class MainActivity extends Activity {
             });
             String js;
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
-            WebViewCompat.addDocumentStartJavaScript(web,js,Collections.singleton(ORIGIN));
+            String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
+            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
-        banner.setText(bridgeEnabled?"PhotoBridge Android 0.2 آزمایشی | صف بومی سفارش چاپ فعال":"PhotoBridge Android 0.2 آزمایشی | ارسال وب (WebView قدیمی)");
-        banner.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("نسخه آزمایشی اندروید")
-            .setMessage("رابط فعلی فوتوبریج حفظ شده است. در سفارش چاپ، ابتدا کل عکس‌ها برای صف بومی آماده می‌شوند؛ پس از شروع انتقال می‌توانید صفحه را ببندید. قبل از نهایی‌شدن سفارش، تأیید سرور لازم است.").setPositiveButton("باشه",null).show());
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
         io.execute(()->cleanup());
-        if(b==null||web.restoreState(b)==null)web.loadUrl(ORIGIN+"/");
+        if(b==null||web.restoreState(b)==null)bundledUi.start(()->{if(!isFinishing()&&!isDestroyed())web.loadUrl(ORIGIN+"/photographer/login?pb2092Launch=1");});
+        else bundledUi.refreshIfDue();
     }
     private void cleanup(){
         File[] dirs=NativeUploadWorker.root(this).listFiles();if(dirs==null)return;
@@ -163,5 +166,5 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);io.shutdown();web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);io.shutdown();if(bundledUi!=null)bundledUi.close();web.destroy();super.onDestroy();}
 }

@@ -14,56 +14,90 @@
     });
   }
   call('hello').then(r=>{ready=r.available===true;document.documentElement?.setAttribute('data-pb-native-upload',ready?'1':'0')}).catch(()=>{});
-  function allowed(url){
-    try{const u=new URL(url,location.href);return u.protocol==='https:'&&u.hostname==='files.photobridge.ir'&&!u.username&&!u.password&&!u.hash&&(!u.port||u.port==='443')&&u.searchParams.get('X-Amz-Algorithm')==='AWS4-HMAC-SHA256'&&!!u.searchParams.get('X-Amz-Signature');}catch{return false;}
-  }
   function base64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
-  function wrapped(){
-    const xhr=new NativeXHR(),open=xhr.open.bind(xhr),send=xhr.send.bind(xhr),abort=xhr.abort.bind(xhr),header=xhr.setRequestHeader.bind(xhr);
-    let method='',url='',async=true,headers=[],job=null,finished=false,cancelled=false;
-    const event=(type,loaded=0,total=0,target=xhr)=>{try{target.dispatchEvent(new ProgressEvent(type,{lengthComputable:total>0,loaded,total}));}catch{}};
-    function finish(type,status=0){
-      if(finished)return;finished=true;
-      for(const [k,v] of [['status',status],['responseText',''],['readyState',4]])try{Object.defineProperty(xhr,k,{configurable:true,value:v});}catch{}
-      event(type);event('loadend');
-    }
-    xhr.open=function(m,u,a=true,...rest){method=String(m).toUpperCase();url=String(u);async=a!==false;headers=[];return open(m,u,a,...rest);};
-    xhr.setRequestHeader=function(k,v){headers.push([String(k).toLowerCase(),String(v)]);return header(k,v);};
-    xhr.abort=function(){if(!job)return abort();cancelled=true;void call('cancel',{id:job}).catch(()=>{});finish('abort');};
-    xhr.send=function(body){
-      // Restrict to asynchronous signed storage PUT with a Blob and no custom
-      // authentication headers. Everything else uses the original browser API.
-      if(!ready||method!=='PUT'||!async||!(body instanceof Blob)||body.size<=0||body.size>512*1024*1024||!allowed(url)||headers.some(([k])=>k!=='content-type'))return send(body);
-      job=crypto.randomUUID();
-      void(async()=>{
-        try{
-          await call('begin',{id:job,url:new URL(url,location.href).href,type:headers.find(([k])=>k==='content-type')?.[1]||'',size:body.size});
-          for(let offset=0;offset<body.size;offset+=256*1024){
-            if(cancelled)return;
-            const bytes=new Uint8Array(await body.slice(offset,offset+256*1024).arrayBuffer());
-            if(cancelled)return;
-            await call('chunk',{id:job,offset,bytes:base64(bytes)});
-          }
-          if(cancelled)return;
-          await call('commit',{id:job});
-          while(!cancelled&&!finished){
-            const r=await call('status',{id:job});
-            if(r.state==='SUCCEEDED'){event('progress',body.size,body.size,xhr.upload);finish('load',r.http||200);return;}
-            if(r.state==='FAILED'){finish(r.http?'load':'error',r.http||0);return;}
-            if(r.state==='CANCELLED'){finish('abort');return;}
-            event('progress',Math.min(Number(r.done)||0,body.size),body.size,xhr.upload);
-            await delay(800);
-          }
-        }catch{
-          void call('cancel',{id:job}).catch(()=>{});
-          if(!cancelled)finish('error');
+  const uuid=()=>crypto.randomUUID();
+  let exported;
+  function patch(lib){
+    if(!lib||typeof lib.createManager!=='function'||lib.__pbAndroidOrderQueue)return lib;
+    lib.__pbAndroidOrderQueue=true;
+    const create=lib.createManager;
+    lib.createManager=function(options){
+      const manager=create(options),originalRun=manager.run.bind(manager),originalBusy=manager.isBusy.bind(manager),originalIdle=manager.whenIdle.bind(manager),originalPause=manager.pause.bind(manager);
+      let flight=null,controller=null,activeOrder=null;
+      manager.isBusy=()=>!!flight||originalBusy();
+      manager.whenIdle=()=>flight?.catch(()=>{})||originalIdle();
+      manager.pause=async()=>{if(controller)controller.abort();if(activeOrder)await call('order-cancel',{id:activeOrder}).catch(()=>{});if(flight)await flight.catch(()=>{});return originalPause()};
+      async function waitForOrder(id,signal,onProgress,files){
+        for(;;){
+          if(signal?.aborted)throw Object.assign(Error('upload_paused'),{name:'AbortError'});
+          const status=await call('order-status',{id});
+          if(status.state==='SUCCEEDED')return true;
+          if(['FAILED','CANCELLED','MISSING'].includes(status.state))throw Error(status.error||'native_order_incomplete');
+          // Keep the existing web indicator synchronized with total native progress.
+          for(const f of files)onProgress?.(f.id,Math.min(94,Number(status.percent)||0));
+          await delay(1000);
         }
-      })();
+      }
+      manager.run=function(makePayload,args={}){
+        if(flight)return flight;
+        if(!ready||args.fileIds||!manager.snapshot()&&!args.prepare)return originalRun(makePayload,args);
+        controller=new AbortController();const signal=controller.signal;
+        const forward=()=>controller?.abort();
+        if(args.signal?.aborted)forward();else args.signal?.addEventListener('abort',forward,{once:true});
+        const run=async()=>{
+          if(args.prepare)await args.prepare();
+          if(signal.aborted)throw Error('upload_paused');
+          let snap=manager.snapshot();
+          if(!snap?.groups?.length)return originalRun(makePayload,{...args,prepare:undefined});
+          if(snap.state==='submitted')return snap.result;
+          const authResponse=await fetch('/api/auth/me',{credentials:'include',cache:'no-store',headers:{'x-photobridge-portal':'photographer'}});
+          const auth=await authResponse.json(),owner=auth?.user?.userId||auth?.user?.id,lab=manager.contextLab;
+          if(!owner||!lab||sessionStorage.getItem('photobridge_admin_impersonation'))return originalRun(makePayload,{...args,prepare:undefined});
+          if(snap.orderId){
+            activeOrder=snap.orderId;const status=await call('order-status',{id:activeOrder});
+            if(['ENQUEUED','RUNNING','BLOCKED','SUCCEEDED'].includes(status.state)){
+              if(status.state!=='SUCCEEDED')await waitForOrder(activeOrder,signal,args.onProgress,snap.groups.flatMap(g=>g.files));
+              return originalRun(makePayload,{...args,prepare:undefined,fileIds:undefined,signal});
+            }
+          }
+          // Allocate and persist the same server ID before handing control to Android.
+          // The existing server recovery endpoints and final submit are idempotent.
+          snap.orderId=snap.orderId||uuid();activeOrder=snap.orderId;
+          snap.autoResume=true;snap.state='uploading';snap.version=(snap.version||0)+1;snap.updatedAt=Math.max(Date.now(),(snap.updatedAt||0)+1);
+          const specs=[];
+          for(const g of snap.groups)for(const f of g.files){
+            if(!f.checksum)throw Error('file_read_failed');
+            f.payload=f.payload||makePayload(g,f);
+            specs.push({id:f.serverId,local:f.id,size:f.size,type:f.type||'',checksum:f.checksum,payload:f.payload,done:f.state==='done'});
+          }
+          await options.store.save(snap);await manager.restore();
+          const stage=await call('order-begin',{id:activeOrder,manifest:{id:activeOrder,owner,lab,settings:snap.settings,files:specs}});
+          if(stage.state==='STAGING'){
+            for(const f of specs){
+              if(f.done)continue;
+              const blob=await manager.getOriginal(f.local);
+              for(let offset=0;offset<blob.size;offset+=256*1024){
+                if(signal.aborted)throw Error('upload_paused');
+                const bytes=new Uint8Array(await blob.slice(offset,offset+256*1024).arrayBuffer());
+                await call('order-chunk',{id:activeOrder,file:f.id,offset,bytes:base64(bytes)});
+              }
+            }
+            if(signal.aborted)throw Error('upload_paused');
+            await call('order-commit',{id:activeOrder});
+          }
+          if(stage.state!=='SUCCEEDED')await waitForOrder(activeOrder,signal,args.onProgress,snap.groups.flatMap(g=>g.files));
+          return originalRun(makePayload,{...args,prepare:undefined,fileIds:undefined,signal});
+        };
+        flight=Promise.resolve().then(run).catch(async error=>{
+          if(signal.aborted&&activeOrder)await call('order-cancel',{id:activeOrder}).catch(()=>{});
+          throw error;
+        }).finally(()=>{args.signal?.removeEventListener('abort',forward);flight=null;controller=null;activeOrder=null});
+        return flight;
+      };
+      return manager;
     };
-    return xhr;
+    return lib;
   }
-  wrapped.prototype=NativeXHR.prototype;
-  for(const k of ['UNSENT','OPENED','HEADERS_RECEIVED','LOADING','DONE'])Object.defineProperty(wrapped,k,{value:NativeXHR[k]});
-  window.XMLHttpRequest=wrapped;
+  Object.defineProperty(window,'PB1854PrintRecovery',{configurable:true,get:()=>exported,set:value=>{exported=patch(value)}});
 })();

@@ -30,11 +30,12 @@ public final class MainActivity extends Activity {
     private TextView banner;
     private boolean bridgeEnabled;
     private WorkManager work;
+    private OrderQueue orders;
     private final Set<String> staging=new HashSet<>();
     private boolean nativeEnabled=true;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        work=WorkManager.getInstance(this);
+        work=WorkManager.getInstance(this);orders=new OrderQueue(this);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.WHITE);
         if(Build.VERSION.SDK_INT>=35)layout.setOnApplyWindowInsetsListener((v,insets)->{
@@ -79,9 +80,9 @@ public final class MainActivity extends Activity {
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
             WebViewCompat.addDocumentStartJavaScript(web,js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
-        banner.setText(bridgeEnabled?"PhotoBridge Android 0.1 آزمایشی | ارسال بومی فعال":"PhotoBridge Android 0.1 آزمایشی | ارسال وب (WebView قدیمی)");
+        banner.setText(bridgeEnabled?"PhotoBridge Android 0.2 آزمایشی | صف بومی سفارش چاپ فعال":"PhotoBridge Android 0.2 آزمایشی | ارسال وب (WebView قدیمی)");
         banner.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("نسخه آزمایشی اندروید")
-            .setMessage("رابط فعلی فوتوبریج حفظ شده است. در صورت پشتیبانی WebView، انتقال مستقیم فایل به فضای ذخیره‌سازی توسط اندروید انجام می‌شود. قبل از نهایی‌شدن سفارش، تأیید سرور لازم است.").setPositiveButton("باشه",null).show());
+            .setMessage("رابط فعلی فوتوبریج حفظ شده است. در سفارش چاپ، ابتدا کل عکس‌ها برای صف بومی آماده می‌شوند؛ پس از شروع انتقال می‌توانید صفحه را ببندید. قبل از نهایی‌شدن سفارش، تأیید سرور لازم است.").setPositiveButton("باشه",null).show());
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
         io.execute(()->cleanup());
@@ -100,7 +101,8 @@ public final class MainActivity extends Activity {
         JSONObject result=new JSONObject();String req="";
         try{
             JSONObject m=new JSONObject(data);req=m.getString("request");String op=m.getString("op");
-            if(op.equals("hello")){result.put("available",bridgeEnabled&&nativeEnabled);}
+            if(op.equals("hello")){result.put("available",bridgeEnabled&&nativeEnabled);result.put("orderQueue",true);}
+            else if(op.startsWith("order-")){result=orders.handle(op,m);}
             else{
                 UUID id=UploadPolicy.id(m.getString("id"));String key=id.toString();
                 File dir=new File(NativeUploadWorker.root(this),key),photo=new File(dir,"photo.bin"),meta=new File(dir,"request.json");

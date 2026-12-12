@@ -35,12 +35,12 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           mkdir -p output
-          cp "$APK" output/PhotoBridge-Android-0.1.0-preview.apk
+          cp "$APK" output/PhotoBridge-Android-0.2.0-preview.apk
           cd output
-          sha256sum PhotoBridge-Android-0.1.0-preview.apk > SHA256SUMS.txt
+          sha256sum PhotoBridge-Android-0.2.0-preview.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoBridge-Android-0.1.0-preview
+          name: PhotoBridge-Android-0.2.0-preview
           path: apps/android-preview/output/
           if-no-files-found: error
           retention-days: 30

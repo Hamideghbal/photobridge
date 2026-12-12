@@ -17,7 +17,7 @@ function clear(portal){const d=read();if(portal)delete d[portal];else for(const 
 function valid(portal,d){const u=d?.user;if(!u?.userId||u.mustChangePassword)return null;
  if(portal==="photographer"&&u.labRole!=="customer")return null;
  if(portal==="lab"&&(u.labRole!=="lab_admin"||!u.labId||!d.lab||d.lab.suspended||d.lab.active===false))return null;
- if(portal==="rental"&&(!u.rentalShopId||!d.rentalShop||d.rentalShop.suspended||d.rentalShop.active===false))return null;
+ if(portal==="rental"&&(!u.rentalShopId||!d.rentalShop||d.rentalShop.suspended||d.rentalShop.active===false||!["shop_admin","shop_operator","shop_staff","handover_staff"].includes(u.rentalRole)))return null;
  return [portal,u.userId,u.labId||"",u.rentalShopId||"",u.rentalRole||""].join("|");
 }
 function scrub(v,depth=0){
@@ -29,7 +29,7 @@ function scrub(v,depth=0){
  }return out}
  if(typeof v==="string"){if(/^data:|^blob:|^https?:/i.test(v))return "";return v.slice(0,4000)}return v;
 }
-function session(portal){const d=read()[portal];return d&&d.key&&d.me&&now()-d.verified<=MAX_AGE?d:null}
+function session(portal){const d=read()[portal];return d&&d.key&&d.me&&now()>=d.verified&&now()-d.verified<=MAX_AGE?d:null}
 function recordSession(portal,raw){
  const key=valid(portal,raw);if(!key){clear(portal);return null}const d=read();
  const item=d[portal]?.key===key?d[portal]:{key,cache:{}};
@@ -104,8 +104,21 @@ window.fetch=async function(input,init){
 };
 function boot(){
  if(!offline())return;
+ // This remains the production login/workspace UI. Offer local re-entry
+ // inside its login form if the normal account chooser needs manual selection.
+ const offer=()=>{
+  const portal=portalForPath(location.pathname),saved=session(portal);
+  if(!saved||document.getElementById("pbAndroidLocalEntry"))return;
+  const form=document.querySelector(".unifiedLoginPage form, #loginView #loginForm, .unifiedLoginPage");
+  if(!form||!form.getClientRects().length)return;
+  const b=document.createElement("button");b.type="button";b.id="pbAndroidLocalEntry";b.className="primary";
+  b.textContent="ورود آفلاین به حساب قبلی";
+  b.onclick=()=>{const dest=portal==="photographer"?"/photographer/orders?workspace=print&pbEntryDone=1":portal==="lab"?"/lab/orders":"/rental/bookings";location.assign(dest)};
+  form.append(b);
+ };
+ offer();new MutationObserver(offer).observe(document.body,{childList:true,subtree:true});
  const mark=document.createElement("div");mark.id="pbAndroidLocalMode";mark.setAttribute("role","status");mark.textContent="آفلاین — اطلاعات آخرین اتصال | فقط مشاهده";mark.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:2147483647;pointer-events:none;text-align:center;padding:3px 4px;background:#fff2c5;color:#694300;font:700 11px Tahoma,sans-serif";document.body.append(mark);
- // Prevent service-worker registration and all form submissions in a local read-only document.
+ // Prevent form submissions in a local read-only document.
  document.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();alert("برای ورود به حساب جدید یا انجام تغییرات، اینترنت لازم است.")},true);
 }
 document.addEventListener("DOMContentLoaded",boot,{once:true});

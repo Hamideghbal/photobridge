@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
             v.setPadding(a.left,a.top,a.right,a.bottom);return insets;});
         FrameLayout surface=new FrameLayout(this);layout.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
         web=new WebView(this);surface.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        loading=new FrameLayout(this);loading.setBackgroundColor(Color.rgb(241,246,252));
+        loading=new FrameLayout(this);loading.setClickable(true);loading.setBackgroundColor(Color.rgb(241,246,252));
         LinearLayout indicator=new LinearLayout(this);indicator.setGravity(Gravity.CENTER);indicator.setOrientation(LinearLayout.VERTICAL);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.photobridge_launcher);
         int iconSize=(int)(72*getResources().getDisplayMetrics().density);indicator.addView(logo,new LinearLayout.LayoutParams(iconSize,iconSize));
@@ -133,7 +133,7 @@ public final class MainActivity extends Activity {
             String js;
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
             String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
-            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("offline-orders.js")+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
+            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);

@@ -79,7 +79,8 @@ final class BundledUi {
         });
     }
     WebResourceResponse intercept(WebResourceRequest request){
-        if(offline&&!closed&&UploadPolicy.trustedPage(request.getUrl().toString())){
+        if(offline&&!closed){
+            if(!UploadPolicy.trustedPage(request.getUrl().toString()))return unavailable();
             String p=request.getUrl().getPath();
             if(!"GET".equals(request.getMethod())||p==null||p.startsWith("/api/"))return unavailable();
             if(p.equals("/_pb_android_offline"))return local("offline-home.html","text/html");

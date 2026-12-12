@@ -1,0 +1,45 @@
+name: Build PhotoBridge Android Preview
+on:
+  push:
+    branches: [android-preview-v1]
+    paths: ['apps/android-preview/**', '.github/workflows/build-android-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/android-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Validate bridge JavaScript
+        run: node --check app/src/main/assets/native-transfer.js
+      - name: Unit tests and build APK
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK signature and name
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p output
+          cp "$APK" output/PhotoBridge-Android-0.1.0-preview.apk
+          cd output
+          sha256sum PhotoBridge-Android-0.1.0-preview.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-Android-0.1.0-preview
+          path: apps/android-preview/output/
+          if-no-files-found: error
+          retention-days: 30

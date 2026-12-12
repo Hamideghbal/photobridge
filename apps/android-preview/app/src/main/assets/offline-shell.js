@@ -5,7 +5,7 @@ if(location.origin!=="https://photobridge.ir"||window!==window.top&&location.pat
 const KEY="pbAndroidShellV2",OLD="pbAndroidOfflineOrdersV1",MAX_AGE=7*86400000,MAX_BYTES=3200000;
 const routes={
  "/api/auth/me":"*", "/api/customer/home":"photographer", "/api/customer/entry-context":"photographer",
- "/api/customer/labs":"photographer", "/api/customer/orders":"photographer", "/api/customer/archive":"photographer",
+ "/api/customer/labs":"photographer", "/api/customer/client-galleries":"photographer", "/api/customer/orders":"photographer", "/api/customer/archive":"photographer",
  "/api/customer/invoices":"photographer", "/api/customer/equipment-rental/bookings":"photographer",
  "/api/customer/equipment-rental/sale-orders":"photographer", "/api/lab/dashboard":"lab", "/api/lab/orders":"lab",
  "/api/lab/archive":"lab", "/api/lab/invoices":"lab", "/api/rental/overview":"rental"
@@ -52,6 +52,8 @@ const response=(data,status=200)=>new Response(JSON.stringify(data),{status,head
 if(typeof module!=="undefined"&&module.exports){module.exports={routes,valid,scrub,portalForPath,cachedLab};return}
 const fetchLive=window.fetch.bind(window);
 const offline=()=>window.pbAndroidOfflineShell===true;
+const MODE="pbAndroidConnectionStateV3";
+function modeBadge(){if(window!==window.top||!document.body)return;let b=document.getElementById("pbAndroidConnectionBadge");if(!offline()){b?.remove();return}if(b)return;b=document.createElement("div");b.id="pbAndroidConnectionBadge";b.setAttribute("role","status");b.textContent="آفلاین · اطلاعات ذخیره‌شده";b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483645;background:#fff2c5;color:#694300;border:1px solid #efda99;border-radius:20px;padding:5px 12px;font:700 11px Tahoma,sans-serif;pointer-events:none;white-space:nowrap";document.body.append(b);}
 let generation=0;
 const refreshing=new Set(),lastRefresh=new Map();
 function classify(input,init){
@@ -113,13 +115,14 @@ window.fetch=async function(input,init){
   return response({error:"offline_not_saved",message:"این اطلاعات قبلاً دریافت نشده است."},503);
  }
  if(u.origin!==location.origin)return fetchLive(input,init);
- if(m!=="GET"&&/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(u.pathname)){generation++;clear();}
+ if(m!=="GET"&&/^\/api\/auth\/(?:[^/]*login|logout|complete-password-change|password-reset\/complete)$/.test(u.pathname)){generation++;if(u.pathname==="/api/auth/logout")clear(portal);}
  // A failed lab selection must not erase the last successfully cached workspace.
  if(m==="POST"&&/^\/api\/customer\/labs\/[^/]+\/select$/.test(u.pathname)){generation++;lastRefresh.delete("photographer");} 
  const seq=generation,eligible=m==="GET"&&known&&known!=="*"&&known===portal&&!privateAuth;
  // Start verification and the real data read together; cache checks never gate the live UI.
  const before=eligible?check(portal,h):null;
- const r=await fetchLive(input,init);
+ let r;try{r=await fetchLive(input,init)}catch(err){if(offline()&&m==="GET"&&!privateAuth&&(known===portal||u.pathname==="/api/auth/me")){const local=session(portal);if(u.pathname==="/api/auth/me"&&local)return response(local.me);const item=local?.cache?.[u.pathname];if(item&&(!u.searchParams.get("_lab")||u.searchParams.get("_lab")===String(local.me?.user?.labId||"")))return response(item.data)}throw err;}
+ if(m!=="GET"&&r.ok&&/^\/api\/auth\/[^/]*login$/.test(u.pathname)){generation++;clear(portal);const q=generation;void check(portal,h).then(x=>{if(q===generation&&x.known)recordSession(portal,x.raw)}).catch(()=>{})}
  if(m==="GET"&&u.pathname==="/api/auth/me"&&["photographer","lab","rental"].includes(portal)&&!privateAuth&&!u.searchParams.has("pb2108Probe")&&!u.searchParams.has("pb2113Probe")){
   if(r.ok)r.clone().json().then(raw=>{if(seq===generation){recordSession(portal,raw);void refreshSaved(portal,raw,h,seq).catch(()=>{})}}).catch(()=>{});
   else if(r.status===401||r.status===403){generation++;clear(portal)}
@@ -139,17 +142,19 @@ window.fetch=async function(input,init){
  return r;
 };
 function boot(){
+ if(window===window.top){try{localStorage.setItem(MODE,offline()?"offline":"online")}catch{}}else{try{window.pbAndroidOfflineShell=window.top.pbAndroidOfflineShell===true}catch{}}
+ modeBadge();
  // One immediate, inline feedback on the actual lab card, before any async work.
  const css=document.createElement("style");css.textContent=".pbR99LabCard.pbAndroidEntering [data-select]{opacity:1!important;pointer-events:none;position:relative;font-size:0!important}.pbR99LabCard.pbAndroidEntering [data-select]::after{content:'در حال ورود…';font:700 13px Tahoma,sans-serif}.pbR99LabCard.pbAndroidEntering{outline:2px solid #315efb}";
  document.head.append(css);
  document.addEventListener("click",e=>{
   const card=e.target.closest?.(".pbR99LabCard");const button=card?.querySelector("[data-select]");
   if(!button||button.disabled)return;
-  card.classList.add("pbAndroidEntering");setTimeout(()=>card.classList.remove("pbAndroidEntering"),12000);
+  card.classList.add("pbAndroidEntering");button.setAttribute("aria-busy","true");window.pbAndroidLabLoader?.(true);setTimeout(()=>{card.classList.remove("pbAndroidEntering");button.removeAttribute("aria-busy");window.pbAndroidLabLoader?.(false)},12000);
   if(offline()){
    e.preventDefault();e.stopImmediatePropagation();
    const s=session("photographer"),id=cachedLab(s);
-   if(!id||button.dataset.select!==id){card.classList.remove("pbAndroidEntering");alert("اطلاعات این لابراتوار هنوز ذخیره نشده است؛ یک بار آنلاین وارد شوید.");return}
+   if(!id||button.dataset.select!==id){card.classList.remove("pbAndroidEntering");window.pbAndroidLabLoader?.(false);alert("این لابراتوار هنوز برای مشاهده بدون اینترنت آماده نشده است. پس از برقراری اتصال، یک بار وارد آن شوید.");return}
    try{sessionStorage.setItem("photobridge:r99:selected-lab",id);sessionStorage.setItem("pb1976PrintLanding","1")}catch{}
    location.assign("/photographer/orders/flow?workspace=print&pbEntryDone=lab");
   }
@@ -174,7 +179,7 @@ function boot(){
  // The original application already renders its connection indicator; do not add another banner.
 
  // Prevent form submissions in a local read-only document.
- document.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();alert("برای ورود به حساب جدید یا انجام تغییرات، اینترنت لازم است.")},true);
+ document.addEventListener("submit",e=>{if(!offline())return;e.preventDefault();e.stopImmediatePropagation();alert("برای ورود اولیه به حساب جدید یا ثبت تغییرات، اتصال اینترنت لازم است. اطلاعات حساب قبلی در صورت ذخیره بودن قابل مشاهده است.")},true);
 }
 // XHR writes must never escape a local-only document, even if a network
 // interface returns before the native shell has finished revalidating it.
@@ -183,5 +188,29 @@ if(typeof XMLHttpRequest!=="undefined"){
  XMLHttpRequest.prototype.open=function(method,...args){methods.set(this,String(method).toUpperCase());return originalOpen.call(this,method,...args)};
  XMLHttpRequest.prototype.send=function(...args){if(offline()&&methods.get(this)!=="GET")throw new DOMException("Offline read only","NetworkError");return originalSend.apply(this,args)};
 }
+window.pbAndroidNetworkChanged=function(value){
+ window.pbAndroidOfflineShell=Boolean(value);
+ try{if(window===window.top)localStorage.setItem(MODE,value?"offline":"online")}catch{}
+ modeBadge();
+ if(!value){
+  const portal=portalForPath(location.pathname),saved=session(portal);
+  if(saved){
+   const headers=new Headers({"x-photobridge-portal":portal}),seq=generation;
+   void check(portal,headers).then(async x=>{
+    if(offline()||seq!==generation||!x.known)return;
+    const key=valid(portal,x.raw);if(!key||key!==saved.key){clear(portal);location.reload();return}
+    recordSession(portal,x.raw);lastRefresh.delete(portal);
+    await refreshSaved(portal,x.raw,headers,seq);
+    if(!offline()&&seq===generation&&window===window.top){
+     const u=new URL(location.href);u.searchParams.delete("pb2092Launch");u.searchParams.set("pb2087AccountEntry","1");
+     const pathname=location.pathname.endsWith("/")?location.pathname.slice(0,-1)||"/":location.pathname;
+     try{sessionStorage.setItem("pb2092-account-handoff",JSON.stringify({path:pathname,until:Date.now()+14000,login:false}))}catch{}
+     location.replace(u.pathname+u.search+u.hash);
+    }
+   }).catch(()=>{});
+  }else if(window===window.top)location.reload();
+ }
+};
+if(typeof addEventListener==="function")addEventListener("storage",e=>{if(e.key===MODE&&window!==window.top){window.pbAndroidOfflineShell=e.newValue==="offline";modeBadge()}});
 document.addEventListener("DOMContentLoaded",boot,{once:true});
 })();

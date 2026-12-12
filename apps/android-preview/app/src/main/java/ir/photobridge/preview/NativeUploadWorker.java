@@ -26,6 +26,8 @@ public final class NativeUploadWorker extends Worker {
         PendingIntent open=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         int percent=total>0?(int)Math.min(100,done*100L/total):0;
         Notification n=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_photobridge)
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),R.drawable.photobridge_launcher))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText("\u200F"+percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه"))
             .setContentTitle("\u200Fفوتوبریج · ارسال بومی عکس")
             .setContentText("\u200F"+percent+"٪ انتقال فایل؛ تأیید سفارش در برنامه")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)

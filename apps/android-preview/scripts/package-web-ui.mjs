@@ -26,12 +26,19 @@ async function walk(dir,relative=''){
  }
 }
 await walk(web);
+const launchHtml=(await fs.readFile(path.join(project,'scripts/r1838-unified-launch.html'),'utf8')).replace('<!-- PB1838_USER_VECTOR -->',await fs.readFile(path.join(project,'scripts/r1838-user-logo.svg'),'utf8'));
+const launchCss=await fs.readFile(path.join(project,'scripts/r1838-unified-launch.css'),'utf8');
+const launchCode=`(()=>{const html=${JSON.stringify(launchHtml)},css=${JSON.stringify(launchCss)};let overlay=null,timer;
+window.pbAndroidLabLoader=function(show){if(!show){clearTimeout(timer);overlay?.remove();overlay=null;return}if(overlay?.isConnected)return;const d=document;const original=d.getElementById("pbR1361MobileSplash");if(original&&getComputedStyle(original).display!=="none")return;
+const host=d.createElement("div");host.id="pbAndroidLabLaunch";host.style.cssText="position:fixed;inset:0;z-index:2147483647;pointer-events:none";const shadow=host.attachShadow({mode:"open"});shadow.innerHTML="<style>"+css+" #pbR1361MobileSplash{display:flex!important;visibility:visible!important;opacity:1!important;}</style>"+html;shadow.querySelector("small").textContent="در حال ورود به لابراتوار…";d.body.append(host);overlay=host;clearTimeout(timer);timer=setTimeout(()=>window.pbAndroidLabLoader(false),12000);};
+})();`;
+await fs.writeFile(path.resolve('app/src/main/assets/local-launch.js'),launchCode);
 await fs.mkdir(path.join(output,'pages'),{recursive:true});
 for(const [name,source] of [['index.html','dist/web/index.html'],['rental.html','dist/api/equipment-rental-portal.html'],['book.html','dist/api/equipment-rental-book.html']]){
  const html=await fs.readFile(path.join(project,source),'utf8');
  assert(/<head\b[^>]*>/i.test(html),'missing application head: '+source);
  if(name==='index.html'){assert((html.match(/id="pbR1361MobileSplash"/g)||[]).length===1,'one approved logo animation required');assert(html.includes('data-launch="r1838-user"'),'approved animated logo required');}
- const local=html.replace(/<head\b[^>]*>/i,m=>m+'<script>Object.defineProperty(window,"pbAndroidOfflineShell",{value:true});</script>');
+ const local=html.replace(/<head\b[^>]*>/i,m=>m+'<script>window.pbAndroidOfflineShell=true;</script>');
  await fs.writeFile(path.join(output,'pages',name),local);
 }
 assert(files['/assets/index-UIRefine-v655-r84.js']);assert(files['/assets/index-UIRefine-v586.css']);

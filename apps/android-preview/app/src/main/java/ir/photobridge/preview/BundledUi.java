@@ -79,6 +79,10 @@ final class BundledUi {
         });
     }
     WebResourceResponse intercept(WebResourceRequest request){
+        if(!closed&&"GET".equals(request.getMethod())&&UploadPolicy.trustedPage(request.getUrl().toString())){
+            String path=request.getUrl().getPath();
+            if(path!=null&&(path.equals("/assets/playfair-display-latin-700-r1838.woff2")||path.equals("/assets/montserrat-latin-300-r1838.woff2"))&&mime.containsKey(path))return local(PREFIX+"web"+path,mime.get(path));
+        }
         if(offline&&!closed){
             if(!UploadPolicy.trustedPage(request.getUrl().toString()))return unavailable();
             String p=request.getUrl().getPath();

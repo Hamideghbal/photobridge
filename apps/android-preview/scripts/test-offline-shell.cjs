@@ -60,3 +60,5 @@ test("local lab selection never sends a POST to the server",async()=>{
  assert.equal((await win.fetch("/api/customer/labs/l2/select",opts)).status,503);
  assert.equal(live,0);
 });
+
+test("gallery list is locally cacheable without public access tokens",()=>{assert.equal(routes["/api/customer/client-galleries"],"photographer");const x=scrub({galleries:[{id:"g1",public_token:"secret",title:"A"}]});assert.equal(x.galleries[0].public_token,undefined);assert.equal(x.galleries[0].title,"A")});

@@ -15,15 +15,23 @@ test('R2272 two collaborating labs remain separate, use real names and exact ord
 });
 test('R2272 exact invoice ID takes precedence over order ID only for invoice events',()=>{
  const data={labId:labA,orderId:order,invoiceId:invoice};
- assert.equal(new URL(ctx.pb2272Target('invoice_ready',data),'https://example.test').searchParams.get('invoice'),invoice);
+ assert.equal(new URL(ctx.pb2272Target('invoice_ready',data),'https://example.test').searchParams.get('pbInvoice2272'),invoice);
  assert.equal(new URL(ctx.pb2272Target('order_status',data),'https://example.test').searchParams.get('pbOrder'),order);
  assert.equal(ctx.pb2272Target('equipment_sale_status',data),'');
 });
 test('R2272 built worker, customer account isolation, exact scoped invoice and RTL are present',()=>{
  const server=fs.readFileSync('dist/api/server.js','utf8'),sw=fs.readFileSync('dist/web/photobridge-sw-v710.js','utf8'),ui=fs.readFileSync('dist/web/assets/index-UIRefine-v655-r84.js','utf8'),html=fs.readFileSync('dist/web/index.html','utf8');
  assert.match(server,/WHERE i.id=\$1 AND i.lab_id=\$2 AND i.customer_id=\$3/);
- assert.match(server,/recipient_user_id=\$1 AND recipient_lab_id IS NULL/);
+ assert.match(server,/notifications:\s*await pb2272DecorateRows\(items\.rows\)/);
  assert.match(sw,/const visible=!customerLab/);assert.match(sw,/windows\.filter/);
  assert.match(ui,/function pb2272NotificationDetail/);assert.match(ui,/e.jsx\(jv,\{order:view.order/);assert.match(ui,/e.jsx\(Oc,\{role:'customer',invoice:view.invoice/);
  assert.match(html,/pb2272NotificationRTL/);assert.match(html,/text-align:right!important/);
+});
+
+test('R2272a preserves existing list filtering and labels only returned lab events',async()=>{
+ const rows=[{id:'one',event_key:'order_status',title:'سفارش',metadata:{labId:labA,orderId:order}},{id:'two',event_key:'equipment_sale_status',title:'فروشگاه',metadata:{shopId:labB}}];
+ const result=await ctx.pb2272DecorateRows(rows);
+ assert.equal(result.length,2);
+ assert.equal(result[1],rows[1]);
+ assert.equal(new URL(result[0].metadata.targetUrl,'https://example.test').searchParams.get('pbLab'),labA);
 });

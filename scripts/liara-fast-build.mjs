@@ -1865,3 +1865,7 @@ runR1314(process.execPath,['--test','scripts/test-r2267-admin-pending-signups.mj
 // R2272 final photographer notification routing, RTL and worker update.
 await deployStep('./enable-r2272-photographer-notifications.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2272-photographer-notifications.cjs'],{stdio:'inherit'});
+
+// R2273 final web password recovery uses the existing common OTP flow.
+await deployStep('./enable-r2273-password-recovery.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2273-password-recovery.cjs'],{stdio:'inherit'});

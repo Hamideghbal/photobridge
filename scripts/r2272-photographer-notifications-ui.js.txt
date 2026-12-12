@@ -1,0 +1,60 @@
+/* PB2272 photographer notification exact record */
+function pb2272ValidId(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));}
+function pb2272OpenNotification(row){
+ const raw=String(row?.metadata?.targetUrl||'');
+ if(!raw.startsWith('/photographer/'))return;
+ const u=new URL(raw,location.origin);
+ if(u.origin!==location.origin)return;
+ if(row.id)u.searchParams.set('pbNotification',row.id);
+ location.assign(u.pathname+u.search);
+}
+function pb2272NotificationDetail(){
+ const [view,setView]=x.useState(null),[error,setError]=x.useState(''),[retry,setRetry]=x.useState(0);
+ const target=x.useMemo(()=>{
+  const q=new URLSearchParams(location.search);
+  const lab=q.get('pbLab'),order=q.get('pbOrder'),invoice=q.get('invoice'),notice=q.get('pbNotification');
+  return location.pathname.startsWith('/photographer/')&&pb2272ValidId(lab)?{lab,order:pb2272ValidId(order)?order:'',invoice:pb2272ValidId(invoice)?invoice:'',notice:pb2272ValidId(notice)?notice:''}:null;
+ },[]);
+ const closed=x.useRef(false);
+ const close=()=>{closed.current=true;setView(null);setError('');const u=new URL(location.href);for(const key of ['pbLab','pbOrder','invoice','pbNotification'])u.searchParams.delete(key);history.replaceState(history.state,'',u.pathname+u.search+u.hash)};
+ x.useEffect(()=>{
+  if(!target||closed.current)return;
+  let live=true,running=false;
+  async function load(){
+   if(!live||running||closed.current)return;running=true;
+   try{
+    const home=await Me('/api/customer/labs');
+    if(!live||closed.current)return;
+    if(String(home.activeLabId||'')!==target.lab){
+     await Me('/api/customer/labs/'+encodeURIComponent(target.lab)+'/select',{method:'POST',body:'{}'});
+     if(!live||closed.current)return;
+     // Reload once so every existing order and finance request uses the selected lab.
+     const checked=await Me('/api/customer/labs');
+     if(String(checked.activeLabId||'')!==target.lab)throw Error('lab_switch_context_mismatch');
+     location.replace(location.href);return;
+    }
+    const query='?_lab='+encodeURIComponent(target.lab);
+    let value=null;
+    if(target.invoice){const d=await Me('/api/customer/invoices/'+encodeURIComponent(target.invoice)+'/notification-detail'+query);if(!d.invoice)throw Error('invoice_not_found');value={invoice:d.invoice};}
+    else if(target.order){const d=await Me('/api/customer/orders/'+encodeURIComponent(target.order)+query);if(!d.order)throw Error('order_not_found');value={order:d.order};}
+    if(!live||closed.current)return;
+    setError('');setView(value);
+    if(target.notice)await Me('/api/customer/notifications/read',{method:'POST',body:JSON.stringify({ids:[target.notice]})}).catch(()=>{});
+    if(!value)close();
+   }catch(err){
+    if(live&&!closed.current){
+     if(err?.status===401||err?.data?.error==='login_required')return;
+     setError('جزئیات اعلان در دسترس نیست. از فعال بودن همکاری با لابراتوار و ورود به حساب عکاس مطمئن شوید.');
+    }
+   }finally{running=false}
+  }
+  void load();
+  const wake=()=>{if(!closed.current)void load()};
+  window.addEventListener('photobridge-auth-session-changed',wake);
+  return()=>{live=false;window.removeEventListener('photobridge-auth-session-changed',wake)};
+ },[target,retry]);
+ if(view?.invoice)return e.jsx(Oc,{role:'customer',invoice:view.invoice,onClose:close});
+ if(view?.order)return e.jsx(jv,{order:view.order,onClose:close});
+ if(error)return e.jsx(On,{title:'اعلان لابراتوار',onClose:close,children:e.jsxs('div',{dir:'rtl',style:{textAlign:'right'},children:[e.jsx('p',{children:error}),e.jsx('button',{onClick:()=>{setError('');setRetry(n=>n+1)},children:'تلاش مجدد'})]})});
+ return null;
+}

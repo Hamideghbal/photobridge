@@ -1861,3 +1861,7 @@ runR1314(process.execPath,['--test','scripts/test-r2254-mobile-order-dock.mjs'],
 // R2267 admin-only approval of pending photographer signups.
 await deployStep('./enable-r2267-admin-pending-signups.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2267-admin-pending-signups.mjs'],{stdio:'inherit'});
+
+// R2272 final photographer notification routing, RTL and worker update.
+await deployStep('./enable-r2272-photographer-notifications.mjs');
+runR1314(process.execPath,['--test','scripts/test-r2272-photographer-notifications.cjs'],{stdio:'inherit'});

@@ -1,0 +1,11 @@
+        const pb2272InvoiceRoute=url.pathname.match(/^\/api\/customer\/invoices\/([0-9a-f-]{36})\/notification-detail$/i);
+        if(pb2272InvoiceRoute&&req.method==='GET'){
+          const q=await pool.query(`SELECT i.*,COALESCE(o.walkin_customer_name,u.name) customer_name,o.number order_number,o.status order_status,l.name lab_name,
+          COALESCE((SELECT sum(p.amount) FROM finance_payments p WHERE p.invoice_id=i.id),0)::bigint paid_total,
+          GREATEST(0,i.total-COALESCE((SELECT sum(p.amount) FROM finance_payments p WHERE p.invoice_id=i.id),0))::bigint balance
+          FROM invoices i JOIN users u ON u.id=i.customer_id JOIN orders o ON o.id=i.order_id JOIN labs l ON l.id=i.lab_id
+          WHERE i.id=$1 AND i.lab_id=$2 AND i.customer_id=$3`,[pb2272InvoiceRoute[1],labId,a.userId]);
+          if(!q.rowCount)return sendJson(res,404,{error:'invoice_not_found'});
+          const row=q.rows[0];
+          return sendJson(res,200,{invoice:{...row,document_type:'invoice',customer_total_debt:Math.max(0,Number(row.account_balance_at_issue??row.balance??0))}});
+        }

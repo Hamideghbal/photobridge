@@ -1,0 +1,38 @@
+// R2272 — photographer notifications identify the originating lab and exact document.
+const pb2272LabEvents=new Set(['collaboration_review','lab_membership_removed','order_status','payment_receipt_review','invoice_ready','invoice_pricing_ready','album_stage_updated','lab_tariff_updated','archive_order_recovered','recovered_order_file_removed','order_file_print_settings_updated','courier_update']);
+function pb2272Id(value){const s=String(value||'');return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)?s:'';}
+function pb2272Target(event,data){
+ if(!pb2272LabEvents.has(event))return '';
+ const lab=pb2272Id(data?.labId);
+ const order=pb2272Id(data?.orderId),invoice=pb2272Id(data?.invoiceId||data?.invoice?.id);
+ if(event==='collaboration_review'||event==='lab_membership_removed')return '/photographer/labs';
+ const q=new URLSearchParams({workspace:'print'});
+ if(lab)q.set('pbLab',lab);
+ if((event==='invoice_ready'||event==='invoice_pricing_ready')&&invoice){
+  q.set('invoice',invoice);return '/photographer/finance/invoices?'+q;
+ }
+ if(order)q.set('pbOrder',order);
+ if(event==='lab_tariff_updated')return '/photographer/orders/flow?'+q;
+ return '/photographer/'+(data?.mode==='album'||event==='album_stage_updated'?'album':'orders')+'/flow?'+q;
+}
+function pb2272Copy(copy,labName){
+ const name=String(labName||'').trim();
+ if(!name)return copy;
+ return {title:name+' | '+copy.title,message:copy.message};
+}
+async function pb2272Metadata(customerId,event,data,labId){
+ const metadata={...(data&&typeof data==='object'?data:{}),labId:labId||data?.labId||undefined};
+ if(!pb2272LabEvents.has(event))return metadata;
+ const lab=pb2272Id(metadata.labId);
+ if(lab){
+  const q=await pool.query('SELECT name FROM labs WHERE id=$1',[lab]).catch(()=>({rows:[]}));
+  metadata.labName=q.rows[0]?.name||metadata.labName||'';
+  const order=pb2272Id(metadata.orderId);
+  if(order&&!metadata.mode){
+   const o=await pool.query('SELECT mode FROM orders WHERE id=$1 AND lab_id=$2 AND customer_id=$3',[order,lab,customerId]).catch(()=>({rows:[]}));
+   metadata.mode=o.rows[0]?.mode||undefined;
+  }
+ }
+ metadata.targetUrl=pb2272Target(event,metadata);
+ return metadata;
+}

@@ -65,7 +65,9 @@ if(!s.includes('pb2272NotificationRTL')){
  for(const file of ['index-UIRefine-v655-r84.js','photobridge-push-v728.js']){
   const re=new RegExp(file.replace(/\./g,'\\.')+'\\?[^"\\s<>]+','g');
   const hits=[...s.matchAll(re)];if(hits.length!==1)throw Error('R2272 URL '+file+' '+hits.length);
-  s=s.replace(hits[0][0],hits[0][0].replace('?', '?notificationLab=r2272&'));
+  const url=hits[0][0];
+  const revised=url.includes('&downloadRoot=r2270')?url.replace('&downloadRoot=r2270','&downloadRoot=r2270&notificationLab=r2272'):url+'&notificationLab=r2272';
+  s=s.replace(url,revised);
  }
  write(index,s);
 }

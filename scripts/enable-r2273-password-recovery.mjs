@@ -22,7 +22,9 @@ if(!s.includes('/* PB2273 public owner recovery */')){
 const html='dist/web/index.html';let h=read(html);
 if(!h.includes('passwordRecovery=r2273')){
  const re=/index-UIRefine-v655-r84\.js\?[^"'\s>]+/g, hits=[...h.matchAll(re)];if(hits.length!==1)throw Error('R2273 web bundle URL count '+hits.length);
- h=h.replace(hits[0][0],hits[0][0].replace('?','?passwordRecovery=r2273&'));write(html,h);
+ const url=hits[0][0];
+ const revised=url.includes('&notificationLab=r2272')?url.replace('&notificationLab=r2272','&notificationLab=r2272&passwordRecovery=r2273'):url+'&passwordRecovery=r2273';
+ h=h.replace(url,revised);write(html,h);
 }
 execFileSync(process.execPath,['--check',path],{stdio:'inherit'});
 console.log('[R2273] shared owner OTP path; no authentication policy changes');

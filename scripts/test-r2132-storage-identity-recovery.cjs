@@ -253,3 +253,33 @@ test('missing unrelated path or denied native stat is never treated as deleted m
 });
 
 test('private identity backup does not change shared marker attributes',()=>{const native=fs.readFileSync('apps/lab-desktop/configured-storage.cjs','utf8');assert(!native.includes('attrib.exe'));assert(native.includes('R2133B'));});
+
+test('R2271 rejects UNC and mapped network drives but permits local and USB drives',async()=>{
+ const {assertLocalStoragePath,configuredPath}=require('../apps/lab-desktop/configured-storage.cjs');
+ const queried=[];
+ const options={platform:'win32',driveType:async drive=>{queried.push(drive);return {'C:':3,'D:':2,'Z:':4}[drive]}};
+ for(const value of ['\\\\server\\share\\photos','//server/share/photos','\\\\?\\UNC\\server\\share\\photos']){
+  await assert.rejects(assertLocalStoragePath(value,options),e=>e.code==='network_storage_not_allowed');
+  assert.throws(()=>configuredPath(value),e=>e.code==='network_storage_not_allowed');
+ }
+ assert.deepEqual(queried,[]);
+ await assert.rejects(assertLocalStoragePath('Z:\\Photos',options),e=>e.code==='network_storage_not_allowed');
+ await assertLocalStoragePath('C:\\Photos',options);
+ await assertLocalStoragePath('D:\\Photos',options);
+ assert.deepEqual(queried,['Z:','C:','D:']);
+});
+test('R2271 an unknown or disconnected drive never passes the selection guard',async()=>{
+ const {assertLocalStoragePath}=require('../apps/lab-desktop/configured-storage.cjs');
+ for(const driveType of [async()=>0,async()=>1,async()=>{throw Error('timeout')}])
+  await assert.rejects(assertLocalStoragePath('Z:\\Photos',{platform:'win32',driveType}),e=>e.code==='storage_drive_unverified');
+});
+test('R2271 picker rejection warns before returning a selected path; cancellation and local selection are unchanged',async()=>{
+ const {guardStoragePicker,assertLocalStoragePath}=require('../apps/lab-desktop/configured-storage.cjs');
+ let selected={canceled:false,filePaths:['Z:\\Photos']},warnings=[],saved='C:\\Old';
+ const storage={selectDirectory:async()=>selected};
+ guardStoragePicker(storage,{check:value=>assertLocalStoragePath(value,{platform:'win32',driveType:async d=>d==='Z:'?4:3}),warn:async error=>warnings.push(error.message)});
+ const choose=async()=>{const result=await storage.selectDirectory();if(!result.canceled)saved=result.filePaths[0]};
+ await assert.rejects(choose,e=>e.code==='network_storage_not_allowed');assert.equal(saved,'C:\\Old');assert.equal(warnings.length,1);
+ selected={canceled:true,filePaths:[]};await choose();assert.equal(saved,'C:\\Old');assert.equal(warnings.length,1);
+ selected={canceled:false,filePaths:['D:\\Photos']};await choose();assert.equal(saved,'D:\\Photos');
+});

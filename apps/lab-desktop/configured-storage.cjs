@@ -1,7 +1,50 @@
 'use strict';
 const path=require('node:path'),crypto=require('node:crypto');
 const fail=(code,message,status=400)=>Object.assign(Error(message),{code,status});
-function configuredPath(value){const raw=String(value||'').trim().replace(/\//g,'\\'),parts=raw.slice(3).split('\\').filter(Boolean);if(raw.length>240||!/^[A-Za-z]:\\/.test(raw)||!parts.length||parts.some(p=>p==='.'||p==='..'||/[<>:"|?*\x00-\x1f]/.test(p)||/[ .]$/.test(p)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)))throw fail('storage_path_invalid','مسیر سایت معتبر نیست؛ یک پوشهٔ کامل روی هارد ویندوز تعیین کنید.');return raw[0].toUpperCase()+path.win32.normalize(raw).slice(1).replace(/\\$/,'');}
+// R2271: reject new network storage selections before touching or registering a folder.
+const networkStorageMessage='مسیر شبکه برای ذخیره‌سازی سفارش‌ها مجاز نیست. لطفاً پوشه‌ای روی هارد همین کامپیوتر انتخاب کنید. مسیر قبلی تغییر نکرد.';
+const unknownDriveMessage='نوع درایو در ویندوز قابل تأیید نیست. برای ذخیره‌سازی، یک پوشه روی هارد محلی همین کامپیوتر انتخاب کنید. مسیر قبلی تغییر نکرد.';
+function networkPath(value){
+ const raw=String(value||'').trim().replace(/\//g,'\\');
+ if(/^\\\\\?\\UNC\\/i.test(raw))return true;
+ if(/^\\\\\?\\[A-Za-z]:\\/.test(raw))return false;
+ return raw.startsWith('\\\\');
+}
+function windowsDriveType(drive){
+ // DriveInfo uses the Windows drive-type API and recognizes mapped drives
+ // independently of the letter. Keep compatibility with Windows 7 PowerShell.
+ const {execFile}=require('node:child_process');
+ const executable=path.win32.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+ if(!/^[A-Z]:$/.test(drive))return Promise.reject(Error('invalid_drive'));
+ const command="$d=New-Object System.IO.DriveInfo -ArgumentList '"+drive+"'; [int]$d.DriveType";
+ return new Promise((resolve,reject)=>execFile(executable,['-NoLogo','-NoProfile','-NonInteractive','-Command',command],{windowsHide:true,timeout:6000,maxBuffer:16384},(err,out)=>{if(err)return reject(err);const result=String(out).trim();if(!/^[0-6]$/.test(result))return reject(Error('drive_type_unknown'));resolve(Number(result))}));
+}
+async function assertLocalStoragePath(value,{platform=process.platform,driveType=windowsDriveType}={}){
+ if(networkPath(value))throw fail('network_storage_not_allowed',networkStorageMessage);
+ if(platform!=='win32')return;
+ const raw=String(value||'').trim().replace(/\//g,'\\').replace(/^\\\\\?\\/,'');
+ const match=/^([A-Za-z]):\\/.exec(raw);
+ if(!match)throw fail('storage_drive_unverified',unknownDriveMessage);
+ let type;try{type=await driveType(match[1].toUpperCase()+':')}catch{throw fail('storage_drive_unverified',unknownDriveMessage)}
+ if(type===4)throw fail('network_storage_not_allowed',networkStorageMessage);
+ if(![2,3,5,6].includes(type))throw fail('storage_drive_unverified',unknownDriveMessage);
+}
+async function showStoragePathWarning(error){
+ // Also visible when the picker was triggered remotely by the website.
+ try{const {dialog}=require('electron');await dialog.showMessageBox({type:'warning',title:'مسیر ذخیره‌سازی لابراتوار',message:error.message,buttons:['باشه'],noLink:true})}catch{}
+}
+function guardStoragePicker(storage,{check=assertLocalStoragePath,warn=showStoragePathWarning}={}){
+ if(typeof storage.selectDirectory!=='function')return;
+ const select=storage.selectDirectory.bind(storage);
+ storage.selectDirectory=async function(...args){
+  const chosen=await select(...args);
+  if(!chosen?.canceled&&chosen?.filePaths?.[0]){
+   try{await check(chosen.filePaths[0]);}catch(error){await warn(error);throw error}
+  }
+  return chosen;
+ };
+}
+function configuredPath(value){if(networkPath(value))throw fail('network_storage_not_allowed',networkStorageMessage);const raw=String(value||'').trim().replace(/\//g,'\\'),parts=raw.slice(3).split('\\').filter(Boolean);if(raw.length>240||!/^[A-Za-z]:\\/.test(raw)||!parts.length||parts.some(p=>p==='.'||p==='..'||/[<>:"|?*\x00-\x1f]/.test(p)||/[ .]$/.test(p)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)))throw fail('storage_path_invalid','مسیر سایت معتبر نیست؛ یک پوشهٔ کامل روی هارد ویندوز تعیین کنید.');return raw[0].toUpperCase()+path.win32.normalize(raw).slice(1).replace(/\\$/,'');}
 const markerName='.photobridge-folder-id.json',backupName='.photobridge-folder-id.backup.json';
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 async function readIdentity(io,file){
@@ -137,6 +180,7 @@ async function recoverPairedMarker(storage,saved,target,stillCurrent,account,off
  return true;
 }
 function installConfiguredStorage(storage){
+ guardStoragePicker(storage);
  const record=storage.record.bind(storage),status=storage.status.bind(storage);
  storage.record=async function(id){const result=await record(id);if(result.configurationBlocked)throw fail('storage_activation_required','مسیر سایت یا سیستم فعال تغییر کرده است؛ ذخیره‌سازی را دوباره فعال کنید.',409);return result};
  storage.announce=async function(){const account=this.account();const r=await this.request('/api/lab/storage-target/hello',{method:'POST',body:JSON.stringify({label:require('node:os').hostname().slice(0,100),folderPicker:typeof this.pollSitePicker==='function'})});const value=await r.json();this.checkAccount(account);if(!r.ok)throw fail(value.error||'storage_hello_failed',value.display||'سایت هنوز از اتصال مشترک ذخیره‌سازی پشتیبانی نمی‌کند.',r.status);return {...value,pairSupport:true}};
@@ -179,11 +223,11 @@ function installConfiguredStorage(storage){
   return status();
  };
  storage.activateConfigured=async function(force=false,revision){if(this.selection)throw fail('storage_busy','عملیات تعیین مسیر در حال انجام است.');this.selection=this.activateConfiguredOnce(force,revision).finally(()=>{this.selection=null});return this.selection};
- storage.activateConfiguredOnce=async function(force=false,revision){const account=this.account();if(this.writers.size)throw fail('download_busy','ابتدا منتظر پایان ذخیرهٔ سفارش جاری بمانید.');const target=await this.target();if(!target.configured)throw fail('storage_not_configured','ابتدا مسیر ذخیره‌سازی را در سایت مشخص کنید.');if(!target.isSelectedDevice)throw fail('not_selected_storage_device','این کامپیوتر سیستم اصلی انتخاب‌شده در سایت نیست؛ فعال‌سازی مجاز نیست.',403);if(!revision||revision!==target.revision)throw fail('storage_target_changed','مسیر سایت تغییر کرده است؛ آن را بازخوانی و دوباره فعال کنید.',409);const folder=configuredPath(target.path);let canonical;
- try{let current=folder.slice(0,3);for(const part of folder.slice(3).split('\\')){current=path.win32.join(current,part);if((await this.fs.lstat(current)).isSymbolicLink())throw fail('unsafe_link','پوشهٔ سایت شامل میان‌بر یا پیوند است؛ یک پوشهٔ واقعی مشخص کنید.')}canonical=await this.fs.realpath(folder);if(path.win32.normalize(canonical).toLowerCase()!==folder.toLowerCase()||!(await this.fs.stat(canonical)).isDirectory())throw fail('storage_folder_changed','پوشهٔ سایت معتبر نیست.');const probe=path.join(canonical,'.photobridge-check-'+crypto.randomUUID());let handle;try{handle=await this.fs.open(probe,'wx');await handle.writeFile('PhotoBridge');await handle.sync()}finally{await handle?.close();await this.fs.unlink(probe).catch(()=>{})}}catch(e){if(e.code==='unsafe_link')throw e;throw fail('folder_not_writable','پوشهٔ تعیین‌شده در سایت موجود نیست، هارد متصل نیست یا دسترسی نوشتن ندارد. آدرس سایت و دسترسی ویندوز را بررسی کنید.')}
+ storage.activateConfiguredOnce=async function(force=false,revision){const account=this.account();if(this.writers.size)throw fail('download_busy','ابتدا منتظر پایان ذخیرهٔ سفارش جاری بمانید.');const target=await this.target();if(!target.configured)throw fail('storage_not_configured','ابتدا مسیر ذخیره‌سازی را در سایت مشخص کنید.');if(!target.isSelectedDevice)throw fail('not_selected_storage_device','این کامپیوتر سیستم اصلی انتخاب‌شده در سایت نیست؛ فعال‌سازی مجاز نیست.',403);if(!revision||revision!==target.revision)throw fail('storage_target_changed','مسیر سایت تغییر کرده است؛ آن را بازخوانی و دوباره فعال کنید.',409);const folder=configuredPath(target.path);await assertLocalStoragePath(folder);this.checkAccount(account);let canonical;
+ try{let current=folder.slice(0,3);for(const part of folder.slice(3).split('\\')){current=path.win32.join(current,part);if((await this.fs.lstat(current)).isSymbolicLink())throw fail('unsafe_link','پوشهٔ سایت شامل میان‌بر یا پیوند است؛ یک پوشهٔ واقعی مشخص کنید.')}canonical=await this.fs.realpath(folder);await assertLocalStoragePath(canonical);if(path.win32.normalize(canonical).toLowerCase()!==folder.toLowerCase()||!(await this.fs.stat(canonical)).isDirectory())throw fail('storage_folder_changed','پوشهٔ سایت معتبر نیست.');const probe=path.join(canonical,'.photobridge-check-'+crypto.randomUUID());let handle;try{handle=await this.fs.open(probe,'wx');await handle.writeFile('PhotoBridge');await handle.sync()}finally{await handle?.close();await this.fs.unlink(probe).catch(()=>{})}}catch(e){if(['unsafe_link','network_storage_not_allowed','storage_drive_unverified'].includes(e.code))throw e;throw fail('folder_not_writable','پوشهٔ تعیین‌شده در سایت موجود نیست، هارد متصل نیست یا دسترسی نوشتن ندارد. آدرس سایت و دسترسی ویندوز را بررسی کنید.')}
  this.checkAccount(account);if(this.writers.size)throw fail('download_busy','ذخیرهٔ سفارش شروع شده است؛ پس از پایان دوباره فعال کنید.');let response;try{response=await this.request('/api/lab/storage-target/activate',{method:'POST',body:JSON.stringify({revision:target.revision,label:'PhotoBridge Lab · '+require('node:os').hostname().slice(0,70)})})}catch{throw fail('storage_offline','فعال‌سازی توسط سرور تأیید نشد؛ مسیر قبلی تغییر نکرد.',503)}const value=await response.json();this.checkAccount(account);if(!response.ok||response.status===202||!value.active||!value.isThisDevice||value.revision!==target.revision)throw Object.assign(fail(value.error||'activation_unconfirmed',value.display||'فعال‌سازی توسط سرور تأیید نشد.',response.status),{data:value});const confirmed=await this.target();this.checkAccount(account);if(!confirmed.active||!confirmed.isThisDevice||confirmed.revision!==target.revision||confirmed.path!==target.path)throw fail('activation_unconfirmed','سرور مسیر و سیستم را تأیید نکرد؛ دوباره فعال کنید.',409);this.store.set(this.key(account),{id:crypto.randomUUID(),path:canonical,configuredPath:target.path,configurationRevision:target.revision,selectedAt:new Date().toISOString(),configurationBlocked:false});return confirmed;
  };
  return storage;
 }
-module.exports={configuredPath,installConfiguredStorage};
+module.exports={configuredPath,installConfiguredStorage,assertLocalStoragePath,guardStoragePicker};
 

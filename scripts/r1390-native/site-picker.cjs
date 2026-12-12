@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),path=require('node:path');
-const {configuredPath}=require('./configured-storage.cjs');
-async function probe(storage,value){const folder=configuredPath(value);let current=folder.slice(0,3);for(const part of folder.slice(3).split('\\')){current=path.win32.join(current,part);if((await storage.fs.lstat(current)).isSymbolicLink())throw Error('unsafe_link')}const canonical=await storage.fs.realpath(folder);if(path.win32.normalize(canonical).toLowerCase()!==folder.toLowerCase()||!(await storage.fs.stat(canonical)).isDirectory())throw Error('folder_changed');const file=path.join(canonical,'.photobridge-check-'+crypto.randomUUID());let handle;try{handle=await storage.fs.open(file,'wx');await handle.writeFile('PhotoBridge');await handle.sync()}finally{await handle?.close();await storage.fs.unlink(file).catch(()=>{})}return canonical;}
+const {configuredPath,assertLocalStoragePath}=require('./configured-storage.cjs');
+async function probe(storage,value){const folder=configuredPath(value);await assertLocalStoragePath(folder);let current=folder.slice(0,3);for(const part of folder.slice(3).split('\\')){current=path.win32.join(current,part);if((await storage.fs.lstat(current)).isSymbolicLink())throw Error('unsafe_link')}const canonical=await storage.fs.realpath(folder);await assertLocalStoragePath(canonical);if(path.win32.normalize(canonical).toLowerCase()!==folder.toLowerCase()||!(await storage.fs.stat(canonical)).isDirectory())throw Error('folder_changed');const file=path.join(canonical,'.photobridge-check-'+crypto.randomUUID());let handle;try{handle=await storage.fs.open(file,'wx');await handle.writeFile('PhotoBridge');await handle.sync()}finally{await handle?.close();await storage.fs.unlink(file).catch(()=>{})}return canonical;}
 function installSitePicker(storage){
  let running=false;
  storage.pollSitePicker=async function(){

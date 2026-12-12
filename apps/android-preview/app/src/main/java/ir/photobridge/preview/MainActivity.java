@@ -34,12 +34,36 @@ public final class MainActivity extends Activity {
     private final Set<String> staging=new HashSet<>();
     private boolean nativeEnabled=true;
     private static final String OFFLINE=ORIGIN+"/_pb_android_offline";
+    private static final String LOGIN=ORIGIN+"/photographer/login?pb2092Launch=1";
+    private final Handler uiHandler=new Handler(Looper.getMainLooper());
+    private FrameLayout loading;
+    private android.net.ConnectivityManager.NetworkCallback networkCallback;
+    private boolean switching=false;
+    private final Runnable reconnectPoll=new Runnable(){public void run(){
+        if(isFinishing()||isDestroyed())return;
+        if(bundledUi!=null&&bundledUi.isOffline()&&connected()&&!switching){
+            switching=true;bundledUi.probeOnline(ok->{switching=false;if(ok&&bundledUi.isOffline()&&!isFinishing()&&!isDestroyed()){
+                bundledUi.setOffline(false);web.reload();
+            }});
+        }
+        uiHandler.postDelayed(this,12000);
+    }};
     private boolean connected(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         android.net.NetworkCapabilities cap=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());
         return cap!=null&&cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)&&cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
-    private void showOffline(){if(!isFinishing()&&!isDestroyed()&&!OFFLINE.equals(web.getUrl()))web.loadUrl(OFFLINE);}
+    private void showOffline(){
+        if(isFinishing()||isDestroyed()||bundledUi.isOffline())return;
+        bundledUi.setOffline(true);
+        String url=web.getUrl();
+        web.loadUrl(url!=null&&UploadPolicy.trustedPage(url)&&!OFFLINE.equals(url)?url:LOGIN);
+    }
+    private void showLoader(){
+        if(loading==null)return;loading.setVisibility(View.VISIBLE);
+        uiHandler.removeCallbacks(hideLoader);uiHandler.postDelayed(hideLoader,6000);
+    }
+    private final Runnable hideLoader=()->{if(loading!=null)loading.setVisibility(View.GONE);};
     private String assetScript(String name)throws IOException{
         try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);return out.toString("UTF-8");
@@ -53,7 +77,15 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=35)layout.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(a.left,a.top,a.right,a.bottom);return insets;});
-        web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
+        FrameLayout surface=new FrameLayout(this);layout.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
+        web=new WebView(this);surface.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        loading=new FrameLayout(this);loading.setBackgroundColor(Color.rgb(241,246,252));
+        LinearLayout indicator=new LinearLayout(this);indicator.setGravity(Gravity.CENTER);indicator.setOrientation(LinearLayout.VERTICAL);
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.photobridge_launcher);
+        int iconSize=(int)(72*getResources().getDisplayMetrics().density);indicator.addView(logo,new LinearLayout.LayoutParams(iconSize,iconSize));
+        ProgressBar spinner=new ProgressBar(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=20;indicator.addView(spinner,sp);
+        TextView label=new TextView(this);label.setText("فوتوبریج");label.setTextSize(17);label.setTextColor(Color.rgb(23,50,83));indicator.addView(label);
+        loading.addView(indicator,new FrameLayout.LayoutParams(-1,-1));surface.addView(loading,new FrameLayout.LayoutParams(-1,-1));setContentView(layout);showLoader();
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
@@ -64,8 +96,9 @@ public final class MainActivity extends Activity {
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                super.onPageStarted(v,url,icon);if(!OFFLINE.equals(url))bundledUi.refreshIfDue();
+                super.onPageStarted(v,url,icon);showLoader();if(!bundledUi.isOffline())bundledUi.refreshIfDue();
             }
+            @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);uiHandler.removeCallbacks(hideLoader);hideLoader.run();}
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
                 if(req.isForMainFrame()&&UploadPolicy.trustedPage(req.getUrl().toString())&&!OFFLINE.equals(req.getUrl().toString())&&
                     (error.getErrorCode()==ERROR_HOST_LOOKUP||error.getErrorCode()==ERROR_CONNECT||error.getErrorCode()==ERROR_TIMEOUT||error.getErrorCode()==ERROR_IO))
@@ -93,21 +126,26 @@ public final class MainActivity extends Activity {
         bridgeEnabled=WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)&&WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         if(bridgeEnabled)try{
             WebViewCompat.addWebMessageListener(web,"PBAndroidTransfer",Collections.singleton(ORIGIN),(view,message,origin,main,reply)->{
-                if(!main||!UploadPolicy.trustedPage(origin.toString()))return;
+                if(!main||!UploadPolicy.trustedPage(origin.toString())||bundledUi.isOffline())return;
                 String data=message.getData();if(data==null||data.length()>400000)return;
                 io.execute(()->handle(data,reply));
             });
             String js;
             try(InputStream in=getAssets().open("native-transfer.js")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);js=out.toString("UTF-8");}
             String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
-            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("offline-orders.js")+"\n"+js,Collections.singleton(ORIGIN));
+            WebViewCompat.addDocumentStartJavaScript(web,installed+"\n"+assetScript("offline-orders.js")+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},101);
         io.execute(()->cleanup());
-        if(!connected())showOffline();
-        else if(b==null||web.restoreState(b)==null)bundledUi.start(()->{if(!isFinishing()&&!isDestroyed())web.loadUrl(ORIGIN+"/photographer/login?pb2092Launch=1");});
+        if(!connected()){bundledUi.setOffline(true);web.loadUrl(LOGIN);}
+        else if(b==null||web.restoreState(b)==null){web.loadUrl(LOGIN);bundledUi.refreshIfDue();}
         else bundledUi.refreshIfDue();
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        if(cm!=null){networkCallback=new android.net.ConnectivityManager.NetworkCallback(){
+            @Override public void onLost(android.net.Network n){runOnUiThread(()->{if(!connected())showOffline();});}
+        };try{cm.registerDefaultNetworkCallback(networkCallback);}catch(Exception ignored){}}
+        uiHandler.postDelayed(reconnectPoll,4000);
     }
     private void cleanup(){
         File[] dirs=NativeUploadWorker.root(this).listFiles();if(dirs==null)return;
@@ -184,5 +222,5 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);io.shutdown();if(bundledUi!=null)bundledUi.close();web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);uiHandler.removeCallbacksAndMessages(null);if(networkCallback!=null)try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}io.shutdown();if(bundledUi!=null)bundledUi.close();web.destroy();super.onDestroy();}
 }

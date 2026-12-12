@@ -7,7 +7,7 @@ const web=path.join(project,'dist/web');
 const output=path.resolve('app/src/main/assets/bundled-ui');
 const revision=(await fs.readFile(path.join(project,'DEPLOY_REVISION.txt'),'utf8')).trim();
 assert(revision&&revision!=='unknown');
-const ext={'.js':'application/javascript','.css':'text/css','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
+const ext={'.js':'application/javascript','.css':'text/css','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
 const files={};let total=0;
 await fs.rm(output,{recursive:true,force:true});
 await fs.mkdir(path.join(output,'web'),{recursive:true});
@@ -26,6 +26,13 @@ async function walk(dir,relative=''){
  }
 }
 await walk(web);
+await fs.mkdir(path.join(output,'pages'),{recursive:true});
+for(const [name,source] of [['index.html','dist/web/index.html'],['rental.html','dist/api/equipment-rental-portal.html'],['book.html','dist/api/equipment-rental-book.html']]){
+ const html=await fs.readFile(path.join(project,source),'utf8');
+ assert(/<head\b[^>]*>/i.test(html),'missing application head: '+source);
+ const local=html.replace(/<head\b[^>]*>/i,m=>m+'<script>Object.defineProperty(window,"pbAndroidOfflineShell",{value:true});</script>');
+ await fs.writeFile(path.join(output,'pages',name),local);
+}
 assert(files['/assets/index-UIRefine-v655-r84.js']);assert(files['/assets/index-UIRefine-v586.css']);
 const main=await fs.readFile(path.join(web,'assets/index-UIRefine-v655-r84.js'),'utf8');
 assert(main.includes('PB2273 public owner recovery'),'final server UI required');

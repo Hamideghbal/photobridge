@@ -70,7 +70,7 @@ function revealWorkspace(panel, frame, loading, watch) {
         fadeWorkspace(panel);
         if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
           const guide=doc.querySelector({print:'.pbR99LabIntro',gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead'}[key]);
-          guide?.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});
+          guide?.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}).finished.then(()=>window.pb2290SaveShell?.(true),()=>{});
         }
       }
     }
@@ -168,19 +168,19 @@ function installGuideRestore() {
     print: '.pbR99LabIntro',
     store: '.pbR96StoreChooserHead'
   };
-  let lastSave=0;
+  let lastSave=0, cacheAllowed=true;
   function saveShell(force=false) {
     try {
-      if(!force && performance.now()-lastSave<250)return;
+      if(!cacheAllowed||(!force && performance.now()-lastSave<1000))return;
       if (document.getElementById('pb2285Paint')) return;
       const panel = panels.get(selected);
       if (!panel || panel.hidden || !Object.hasOwn(selectors, selected) || !chrome?.isConnected) return;
-      if(chrome.querySelector('.pb1126MainNav [aria-current="page"]')?.dataset.pb1126Kind!==selected)return;
+      if(chrome.querySelector('.pb1126MainNav [aria-current="page"]')?.dataset.pb1126Kind!==selected||Number(getComputedStyle(chrome).opacity)<.99)return;
       const loading=panel.querySelector('.pb1126Loading');
       const frame = panel.querySelector('iframe');
       const guide = frame.contentDocument?.querySelector(selectors[selected]);
       const rect = guide?.getBoundingClientRect();
-      const guideVisible=loading.hidden && !!rect?.width && !!rect.height && rect.top>=0 && rect.height<=Math.min(600,innerHeight*.8);
+      let guideVisible=loading.hidden && !!rect?.width && !!rect.height && rect.top>=0 && rect.height<=Math.min(600,innerHeight*.8);
       const bounds = frame.getBoundingClientRect();
       const boxes = [];
       function capture(el, offsetX, offsetY) {
@@ -210,6 +210,7 @@ function installGuideRestore() {
       }
       if(guideVisible)for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
         capture(el,bounds.left,bounds.top);
+      guideVisible=guideVisible&&boxes.length>split;
       if(split<2)return;
       const cacheKey=shellCacheKey(selected);
       const prior=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
@@ -228,10 +229,10 @@ function installGuideRestore() {
   window.pb2290SaveShell=saveShell;
   addEventListener('beforeunload',()=>saveShell(true));
   addEventListener('pagehide',()=>saveShell(true));
-  document.addEventListener('click',e=>{if(e.target?.closest?.('.pb1124Exit,.headerLogoutBtn,.mobileHeaderPower'))clearShellCache();},true);
+  document.addEventListener('click',e=>{if(e.target?.closest?.('.pb1124Exit,.headerLogoutBtn,.mobileHeaderPower')){cacheAllowed=false;clearShellCache();}},true);
   addEventListener('photobridge-auth-session-changed',e=>{
     const role=e.detail?.labRole;
-    if(role&&role!=='undefined'&&role!=='customer')clearShellCache();
+    if(role&&role!=='undefined'&&role!=='customer'){cacheAllowed=false;clearShellCache();}else if(role==='customer')cacheAllowed=true;
   });
   return () => {
     const cover = document.getElementById('pb2285Paint');
@@ -489,7 +490,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,' function render(){',' function render(){requestAnimationFrame(()=>window.pb2290SaveShell?.());');
   source = once(source,'if(loader)loader.hidden=!transitioning;',
     "if(loader && !panel.pb2289Phase && !panel.pb2280Loaded)loader.hidden=false;");
-  source = once(source,"host.append(chrome);document.body.append(host);","host.append(chrome);document.body.append(host);if(!document.getElementById('pb2285Paint')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)chrome.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});");
+  source = once(source,"host.append(chrome);document.body.append(host);","host.append(chrome);document.body.append(host);if(!document.getElementById('pb2285Paint')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)chrome.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}).finished.then(()=>window.pb2290SaveShell?.(true),()=>{});");
   source = once(source,'panel.append(frame,loading);','panel.append(frame,loading);panelBrand(panel,key);');
   source = once(source,'panel.hidden=false;selected=key;',
     'panel.hidden=false;selected=key;restoreGuide?.();restoreGuide=null;requestAnimationFrame(()=>window.pb2290SaveShell?.(true));');

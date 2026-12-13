@@ -50,7 +50,7 @@ function revealWorkspace(panel, frame, loading, watch) {
   const doc = frame.contentDocument;
   const key = panel.dataset.panel;
   if (!doc?.body) return;
-  if (panel.pb2289Document===doc && panel.pb2289Phase==='ready') return;
+  if (panel.pb2289Document===doc && ['ready','waiting'].includes(panel.pb2289Phase)) return;
   panel.pb2289Document=doc;
   panel.pb2289Phase='waiting';
   const expectChooser=key==='print' && new URLSearchParams(doc.defaultView.location.search).get('pbLabChooser')==='1';
@@ -158,7 +158,7 @@ function installGuideRestore() {
       const frame = panel.querySelector('iframe');
       const guide = frame.contentDocument?.querySelector(selectors[selected]);
       const rect = guide?.getBoundingClientRect();
-      if (!rect?.width || rect.top < 0 || rect.height > 180) return;
+      const guideVisible=!!rect?.width && rect.top>=0 && rect.height<=360;
       const bounds = frame.getBoundingClientRect();
       const boxes = [];
       function capture(el, offsetX, offsetY) {
@@ -182,11 +182,11 @@ function installGuideRestore() {
         if (!el.parentElement.closest('svg')) capture(el,0,0);
       }
       const split = boxes.length;
-      for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
+      if(guideVisible)for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
         capture(el,bounds.left,bounds.top);
-      if (split > 1 && boxes.length > split+1) sessionStorage.setItem('pb2285-paint',JSON.stringify({
+      if (split > 1) sessionStorage.setItem('pb2285-paint',JSON.stringify({
         panel:selected, width:innerWidth, boxes, split, time:Date.now(),
-        path:location.pathname, bottom:bounds.top+rect.bottom, viewportHeight:innerHeight, viewportWidth:document.documentElement.clientWidth
+        path:location.pathname, bottom:guideVisible?bounds.top+rect.bottom:chrome.getBoundingClientRect().bottom, viewportHeight:innerHeight, viewportWidth:document.documentElement.clientWidth
       }));
     } catch { /* The browser may already have detached the frame. */ }
   });

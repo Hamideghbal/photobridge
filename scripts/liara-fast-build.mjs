@@ -1873,3 +1873,7 @@ runR1314(process.execPath,['--test','scripts/test-r2273-password-recovery.cjs'],
 // R2274: final rental inventory identity and filter visibility on web and Windows.
 runR1314(process.execPath,['scripts/enable-r2274-rental-inventory-visibility.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2274-rental-inventory-visibility.mjs'],{stdio:'inherit'});
+
+// R2275: final read-only equipment custody history and shared Windows UI.
+runR1314(process.execPath,['scripts/enable-r2275-equipment-history.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2275-equipment-history.mjs'],{stdio:'inherit'});

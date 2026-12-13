@@ -1,0 +1,34 @@
+    // R2275: actual physical custody history, restricted to the owning shop.
+    const rentalHistoryRoute=url.pathname.match(/^\/api\/rental\/items\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/history$/i);
+    if(req.method==='GET'&&rentalHistoryRoute){
+        const shop=await equipmentRentalCurrentShop(a);
+        if(!shop)return sendJson(res,401,{error:'rental_auth_required'});
+        await ensureEquipmentRentalAssetTrackingSchema();
+        const itemId=rentalHistoryRoute[1],assetId=String(url.searchParams.get('assetId')||'');
+        const page=Number(url.searchParams.get('page')||'1'),size=30;
+        if(!Number.isSafeInteger(page)||page<1||page>100000||assetId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assetId))
+            return sendJson(res,400,{error:'invalid_equipment_history_filter'});
+        const iq=await pool.query("SELECT id,title,brand,model FROM equipment_rental_items WHERE id=$1 AND shop_id=$2 AND (sku IS NULL OR sku NOT ILIKE 'SOFIA-DEMO-%')",[itemId,shop.id]);
+        if(!iq.rowCount)return sendJson(res,404,{error:'rental_item_not_found'});
+        const units=await pool.query("SELECT id,system_code,serial_number,active,deleted_at FROM equipment_rental_assets WHERE shop_id=$1 AND item_id=$2 ORDER BY system_code,id",[shop.id,itemId]);
+        if(assetId&&!units.rows.some(x=>String(x.id).toLowerCase()===assetId.toLowerCase()))return sendJson(res,404,{error:'asset_not_found'});
+        const history=await pool.query(
+          "SELECT ba.id,ba.asset_id,ba.booking_id,ba.handed_out_at,ba.returned_at,au.system_code,au.serial_number,"+
+          "to_char(b.rental_start,'YYYY-MM-DD') rental_start,to_char(b.rental_end,'YYYY-MM-DD') rental_end,b.status booking_status,"+
+          "COALESCE(NULLIF(btrim(b.customer_name),''),NULLIF(btrim(m.office_preregistration_name),''),NULLIF(btrim(pp.studio_name),''),NULLIF(btrim(u.name),''),'نام ثبت نشده') photographer_name,"+
+          "EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(b.handover_serials)='array' THEN b.handover_serials ELSE '[]'::jsonb END) j WHERE j->>'itemId'=ba.item_id::text AND NULLIF(j->>'extendedToBookingId','') IS NOT NULL) transferred,"+
+          "EXISTS(SELECT 1 FROM equipment_rental_booking_assets previous JOIN equipment_rental_bookings old ON old.id=previous.booking_id AND old.shop_id=previous.shop_id WHERE previous.shop_id=ba.shop_id AND previous.asset_id=ba.asset_id AND previous.id<>ba.id AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(old.handover_serials)='array' THEN old.handover_serials ELSE '[]'::jsonb END) j WHERE j->>'itemId'=previous.item_id::text AND j->>'extendedToBookingId'=ba.booking_id::text)) continuation "+
+          "FROM equipment_rental_booking_assets ba JOIN equipment_rental_assets au ON au.id=ba.asset_id AND au.shop_id=ba.shop_id AND au.item_id=ba.item_id "+
+          "JOIN equipment_rental_bookings b ON b.id=ba.booking_id AND b.shop_id=ba.shop_id "+
+          "LEFT JOIN users u ON u.id=b.photographer_id LEFT JOIN photographer_profiles pp ON pp.user_id=u.id "+
+          "LEFT JOIN LATERAL (SELECT office_preregistration_name FROM equipment_rental_shop_memberships WHERE shop_id=b.shop_id AND user_id=b.photographer_id AND role='photographer' ORDER BY created_at DESC LIMIT 1) m ON true "+
+          "WHERE ba.shop_id=$1 AND ba.item_id=$2 AND ($3::uuid IS NULL OR ba.asset_id=$3::uuid) "+
+          "ORDER BY ba.handed_out_at ASC,b.rental_start ASC,ba.created_at ASC,ba.id ASC LIMIT $4 OFFSET $5",
+          [shop.id,itemId,assetId||null,size+1,(page-1)*size]);
+        const rows=history.rows.slice(0,size).map(x=>{
+          const {returned_at,transferred,continuation,...rest}=x;
+          return {...rest,returned_at:transferred?null:returned_at,extension_transfer_at:transferred?returned_at:null,continuation:Boolean(continuation),custody_status:transferred?'extended':returned_at?'received':x.booking_status==='returned'?'missing_return':x.booking_status==='picked_up'?'out':'unconfirmed_return'};
+        });
+        res.setHeader('Cache-Control','private, no-store');
+        return sendJson(res,200,{item:iq.rows[0],units:units.rows,rows,page,hasMore:history.rows.length>size,coverage:'recorded_physical_handovers_only'});
+    }

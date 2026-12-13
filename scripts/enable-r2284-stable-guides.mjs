@@ -44,8 +44,45 @@ function revealWorkspace(panel, frame, loading, watch) {
   inspect();
 }
 
-// Capture only the visible primary row and guide. Never replay markup, links,
-// form fields, handlers or credentials from the outgoing document.
+// Capture only the visible primary row and guide. Never replay executable markup,
+// links, form fields, handlers or credentials from the outgoing document.
+function captureGraphic(el) {
+  try {
+    if (el.localName === 'img' && el.complete && el.naturalWidth) {
+      // Snapshot decoded pixels, not an URL that may load late or contain a token.
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 320 / Math.max(el.naturalWidth, el.naturalHeight));
+      canvas.width = Math.max(1, Math.round(el.naturalWidth*scale));
+      canvas.height = Math.max(1, Math.round(el.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(el,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL('image/png');
+    }
+    if (el.localName !== 'svg') return '';
+    // A non-interactive SVG image with only geometry and computed paint.
+    const tags = new Set(['svg','g','path','circle','ellipse','rect','line','polyline','polygon','defs','linearGradient','radialGradient','stop','clipPath','mask','use','title']);
+    const attrs = new Set('viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry d points transform id gradientUnits gradientTransform offset clipPathUnits maskUnits maskContentUnits pathLength fx fy fr'.split(' '));
+    const paint = ['fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-opacity','stroke-dasharray','stroke-dashoffset','opacity','clip-path','mask','stop-color','stop-opacity'];
+    const copy = node => {
+      if (!tags.has(node.localName)) return null;
+      const out = document.createElementNS('http://www.w3.org/2000/svg',node.localName);
+      for (const attr of node.attributes) {
+        if (attrs.has(attr.name)) out.setAttribute(attr.name,attr.value);
+        else if (node.localName==='use' && /^(href|xlink:href)$/.test(attr.name) && /^#[\w-]+$/.test(attr.value)) out.setAttribute('href',attr.value);
+      }
+      const css = node.ownerDocument.defaultView.getComputedStyle(node);
+      for (const name of paint) {
+        const value = css.getPropertyValue(name);
+        if (value && (!value.includes('url(') || /^url\(["']?#[\w-]+["']?\)$/.test(value))) out.setAttribute(name,value);
+      }
+      for (const child of node.children) { const item=copy(child); if(item)out.append(item); }
+      return out;
+    };
+    const graphic=copy(el);
+    if (!graphic) return '';
+    graphic.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(graphic));
+  } catch { return ''; }
+}
 function installGuideRestore() {
   const selectors = {
     gallery: '.clientGalleryIntro:not([open])',
@@ -72,20 +109,25 @@ function installGuideRestore() {
         if (css.visibility !== 'visible' || css.opacity === '0') return;
         const style = {};
         for (const name of paintProperties()) style[name] = css[name];
+        const image = el.matches('img,svg') ? captureGraphic(el) : '';
+        if (el.matches('img,svg') && !image) return;
         const text = el.matches('.pb1124Exit') ? '⏻' :
           el === chrome || el === guide || el.matches('.pb1131MovingIndicator') ? '' : el.innerText;
         boxes.push({text, left:r.left+offsetX, top:r.top+offsetY, width:r.width, height:r.height,
-          center:el.matches('button'), tab:el.dataset.pb1126Kind, style});
+          center:el.matches('button'), tab:el.dataset.pb1126Kind, image, indicator:el.matches('.pb1131MovingIndicator'), style});
       }
       capture(chrome,0,0);
-      for (const el of chrome.querySelectorAll('.photographerHeaderIdentity :is(button,h1,small,p),.pb1126MainNav > *,.pb1124PrimaryActions > button'))
+      for (const el of chrome.querySelectorAll('.photographerHeaderIdentity :is(button,h1,small,p),.pb1126MainNav > *,.pb1124PrimaryActions > button,.pb1131MovingIndicator'))
         capture(el,0,0);
+      for (const el of chrome.querySelectorAll('img,svg')) {
+        if (!el.parentElement.closest('svg')) capture(el,0,0);
+      }
       const split = boxes.length;
       for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
         capture(el,bounds.left,bounds.top);
       if (split > 1 && boxes.length > split+1) sessionStorage.setItem('pb2285-paint',JSON.stringify({
         panel:selected, width:innerWidth, boxes, split, time:Date.now(),
-        path:location.pathname, bottom:bounds.top+rect.bottom
+        path:location.pathname, bottom:bounds.top+rect.bottom, viewportHeight:innerHeight, viewportWidth:document.documentElement.clientWidth
       }));
     } catch { /* The browser may already have detached the frame. */ }
   });
@@ -113,22 +155,25 @@ function installGuideRestore() {
         const doc = frame.contentDocument;
         const contentReady = selected==='print' ? doc?.querySelector('#pbR99LabChooser[data-pb2248-ready]') :
           selected==='store' ? doc?.querySelector('#storeChooserListR96')?.childElementCount : true;
-        const ready = contentReady && rect && Math.abs(bounds.top+rect.top-expected.top)<1 &&
+        const frameStyle = getComputedStyle(frame);
+        const indicator = nav.querySelector('.pb1131MovingIndicator');
+        const savedIndicator = cover.shadowRoot.querySelector('[data-indicator]');
+        const indicatorReady = !savedIndicator || (indicator && indicator.offsetWidth && Math.abs(indicator.getBoundingClientRect().left-savedIndicator.getBoundingClientRect().left)<1 && Math.abs(indicator.getBoundingClientRect().width-savedIndicator.getBoundingClientRect().width)<1);
+        const ready = contentReady && Number(frameStyle.opacity)>=.99 && frameStyle.visibility==='visible' && indicatorReady && rect && Math.abs(bounds.top+rect.top-expected.top)<1 &&
           Math.abs(bounds.left+rect.left-expected.left)<1 && Math.abs(rect.height-expected.height)<1;
         // A changed layout or a different destination must not stall a ready panel.
         if (!readySince) readySince = performance.now();
         aligned = ready ? aligned+1 : 0;
         const alternate = frame.contentDocument?.querySelector('.clientGalleryManager,.card.panel[role=status] button,.photographerPrintModeNav,#frameCustomerNav');
-        if (aligned >= 3 || (!rect && alternate?.offsetHeight && selected!=='print') ||
-            performance.now()-readySince > 2700) {
+        if (aligned >= 3 || (!rect && alternate?.offsetHeight && selected!=='print' && Number(frameStyle.opacity)>=.99) ||
+            (contentReady && rect?.width && Number(frameStyle.opacity)>=.99 && performance.now()-readySince > 5000)) {
           // Fade the already running logo without restarting SVG animations or
           // blending two headers. The live controls are usable in this frame.
           if (matchMedia('(prefers-reduced-motion:reduce)').matches) cover.remove();
           else {
-            cover.removeAttribute('id');
             cover.style.background = 'transparent';
-            cover.shadowRoot.querySelectorAll('div:not(.stage,.brand)').forEach(el=>el.remove());
-            cover.animate([{opacity:1},{opacity:0}],{duration:130,fill:'forwards'})
+            cover.shadowRoot.querySelectorAll('[data-snapshot]').forEach(el=>el.remove());
+            cover.shadowRoot.querySelector('.stage').animate([{opacity:1},{opacity:0}],{duration:130,fill:'forwards'})
               .finished.then(()=>cover.remove(),()=>cover.remove());
           }
           return;
@@ -142,7 +187,7 @@ function installGuideRestore() {
 
 function paintProperties() {
   return ['color','fontFamily','fontSize','fontWeight','lineHeight','textAlign',
-    'borderRadius','border','borderBottom','backgroundColor','boxShadow','backgroundImage','whiteSpace'];
+    'borderRadius','border','borderBottom','backgroundColor','boxShadow','backgroundImage','whiteSpace','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','objectFit','objectPosition'];
 }
 
 // Reuse the production mobile vector and its animation rules, isolated from
@@ -159,19 +204,26 @@ function logoSource(html) {
     ', brandRules='+JSON.stringify(rules)+';';
 }
 
-function addBrand(shadow,bottom) {
+function addBrand(shadow,bottom,viewport) {
   const style = document.createElement('style');
   style.textContent = brandRules + `
     .stage{position:absolute;inset:var(--guide-end) 0 0;display:grid;place-items:center;direction:ltr}
-    .brand{width:min(164px,35vw,32vh);--s-ink:#3b2e24;--s-gap:#eff4ff;--s-accent:#b97f35}
+    .brand{width:min(164px,35vw,32vh);flex:none;line-height:0;--s-ink:#3b2e24;--s-gap:#eff4ff;--s-accent:#b97f35}
     @media(prefers-reduced-motion:no-preference){
       #pb1838Usershine{animation-iteration-count:infinite}
     }`;
   const stage = document.createElement('div');
   stage.className = 'stage';
   stage.style.setProperty('--guide-end',bottom+'px');
+  if (viewport) {
+    stage.style.inset='auto';
+    stage.style.left='0px';stage.style.top=bottom+'px';
+    stage.style.width=viewport.width+'px';
+    stage.style.height=Math.max(0,viewport.height-bottom)+'px';
+  }
   const brand = document.createElement('div');
   brand.className = 'brand';
+  if (viewport) brand.style.width=Math.min(164,viewport.width*.35,viewport.height*.32)+'px';
   brand.innerHTML = brandMarkup;
   stage.append(brand);
   shadow.append(style,stage);
@@ -219,7 +271,9 @@ function firstPaint() {
     for (const [i,box] of saved.boxes.entries()) {
       const el = document.createElement('div');
       el.style.cssText='all:initial;position:absolute;box-sizing:border-box;overflow:hidden;direction:rtl';
+      el.dataset.snapshot='true';
       if (box.tab) el.dataset.tab=box.tab;
+      if (box.indicator) el.dataset.indicator='true';
       if (i===0) el.dataset.header='true';
       if (i===saved.split) el.dataset.guide='true';
       el.textContent = box.text || '';
@@ -233,9 +287,14 @@ function firstPaint() {
         el.style.display='grid';
         el.style.placeItems='center';
       }
+      if (box.image && /^data:image\/(png;base64,|svg\+xml;charset=utf-8,)/.test(box.image)) {
+        const img=document.createElement('img');
+        img.alt='';img.src=box.image;img.style.cssText='display:block;width:100%;height:100%;object-fit:contain';
+        el.replaceChildren(img);
+      }
       shadow.append(el);
     }
-    addBrand(shadow,saved.bottom);
+    addBrand(shadow,saved.bottom,{width:saved.viewportWidth||saved.width,height:saved.viewportHeight||innerHeight});
     // Reloading before the parser reaches body can skip beforeunload.
     // Keep this same short-lived snapshot until the live surface takes over.
     const expiry = new MutationObserver(()=>{
@@ -247,7 +306,7 @@ function firstPaint() {
     expiry.observe(document.documentElement,{childList:true});
     document.documentElement.append(cover);
     const clear = () => cover.remove();
-    setTimeout(clear,10000);
+    setTimeout(clear,20000);
     addEventListener('resize',()=>{if(innerWidth!==saved.width)clear()},{once:true});
     addEventListener('popstate',clear,{once:true});
     // The initial event can carry the literal string "undefined" before /me returns.
@@ -256,12 +315,14 @@ function firstPaint() {
       if (location.pathname !== saved.path || (role && role !== 'undefined' && role !== 'customer')) clear();
     };
     addEventListener('photobridge-auth-session-changed',sessionChanged);
-    setTimeout(()=>removeEventListener('photobridge-auth-session-changed',sessionChanged),10000);
+    setTimeout(()=>removeEventListener('photobridge-auth-session-changed',sessionChanged),20000);
   } catch { /* Normal startup remains available without session storage. */ }
 }
 const css = `@media(min-width:821px){
  html:has(> #pb2285Paint) .pb1126ContentPanel > iframe{pointer-events:none!important}
- html:has(> #pb2285Paint){overflow:hidden!important;background:#eff4ff!important}
+ html:has(> #pb2285Paint){background:#eff4ff!important}
+ html:has(> #pb2285Paint) .pb1131MovingIndicator{transition:none!important;animation:none!important}
+ html:has(> #pb2285Paint) .pb2287Loading{display:none!important}
  html.pb1126Desktop body section.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store])>.pb1126Loading:not([hidden]),
  html:is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{background:#eff4ff!important}
  html:has(> #pb2285Paint):is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{display:none!important}
@@ -287,7 +348,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   // Resolve primary identity from the authenticated outer app while the selected frame starts.
   source = once(source,'?(current&&nativeHeader(current)):nativeHeader(document);',
     '?((current&&nativeHeader(current))||nativeHeader(document)):nativeHeader(document);');
-  const helpers = [panelBrand, paintProperties, installGuideRestore, panelLoadWatch, revealWorkspace].join('\n');
+  const helpers = [panelBrand, paintProperties, captureGraphic, installGuideRestore, panelLoadWatch, revealWorkspace].join('\n');
   source = once(source,'function fadeWorkspace(panel)',helpers+
     '\n let restoreGuide=installGuideRestore();\n function fadeWorkspace(panel)');
   // The legacy print observer also runs before iframe load; do not let an
@@ -306,5 +367,5 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,'frame.src=restorePrintView(', 'watch.start(restorePrintView(');
   return once(source,"'/photographer/orders/flow')+'?'+q;}","'/photographer/orders/flow')+'?'+q);}");
 });
-update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2287&secondaryOwner=r2283'),
+update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2288&secondaryOwner=r2283'),
   '</head>', '<style id="pb2284Guides">'+css+'</style></head>'));

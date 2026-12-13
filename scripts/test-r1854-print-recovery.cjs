@@ -192,3 +192,17 @@ test('lost fresh PUT acknowledgement probes the same file before sending bytes a
  assert.equal(f.puts.get('photo-0.jpg'),1);assert.equal(f.submits,1);
  assert.equal(f.requests.filter(path=>path.endsWith('/retry')).length,1);
 });
+test('desktop retry stays in the live manager and respects pause',async()=>{
+ const f=fixture(),m=f.manager();
+ await m.selection(f.groups(4),{});
+ assert.equal(m.canResumeAutomatically(),false);
+ f.fail('photo-1.jpg');
+ await m.run(f.payload,{autoResume:'live'});
+ assert.equal(m.canResumeAutomatically(),true);
+ const reopened=f.manager();
+ await reopened.restore();
+ assert.equal(reopened.canResumeAutomatically(),false);
+ await m.pause();
+ assert.equal(m.canResumeAutomatically(),false);
+ assert.equal(f.submits,0);
+});

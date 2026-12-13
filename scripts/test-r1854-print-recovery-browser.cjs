@@ -9,12 +9,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const a=source.indexOf('function ej('),b=source.indexOf('function vh(',a);let component=source.slice(a,b);assert(component.includes('return s?Le?'));component=component.replace('return s?Le?','window.__print={choose:_e,add:_,send:he,rows:T,ready:PB1854ready,snapshot:PB1854snapshot,openQuote:()=>ft(true)};return s?Le?');source=source.slice(0,a)+component+source.slice(b);source=source.replace(entry,`function PB1854Fixture(){const[lab,setLab]=x.useState('11111111-1111-4111-8111-111111111111'),[visible,setVisible]=x.useState(!location.search.includes('history=1'));window.__changeLab=setLab;window.__setVisible=setVisible;return e.jsx('main',{className:'photographerMain photographerPrintWorkspace',children:[!visible&&e.jsx(Zg,{labId:lab,filter:'flow',onFilterChange:()=>{},onNewOrder:()=>setVisible(true)}),e.jsx(ej,{d:{lab:{id:lab,name:'لابراتوار آزمایشی'},prices:[{id:'22222222-2222-4222-8222-222222222222',label:'۱۰×۱۵',width_cm:10,height_cm:15,luster:1000}],papers:[],status:{open:true}},onDone:()=>{},onOpen:()=>setVisible(true),visible})]})}Tx.createRoot(document.getElementById('root')).render(e.jsx(PB1854Fixture,{}));`);
  const links=(fs.readFileSync(root+'/index.html','utf8').match(/<link\b[^>]*rel="stylesheet"[^>]*>/g)||[]).join('').replaceAll('href="./','href="/');const html='<!doctype html><html dir="rtl" class="pb1126Desktop"><head><meta charset="utf-8">'+links+'</head><body><div id="simple-print-pilot-mobile-header-slot"></div><div id="root"></div><script type="module" src="/'+file+'"></script></body></html>';
  const controls=process.env.PB1855_CONTROLS==='1',refresh=process.env.PB1856_REFRESH==='1';
- const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
- try{for(const width of (process.env.PB1854_NATIVE?[1440]:[1440,390])){
+ // Headed visibility tests require Chromium with Playwright's forced focus emulation off.
+ const background=process.env.PB_PRINT_BACKGROUND;
+ let interrupt=background==='reopen';
+ const browser=await chromium.launch({headless:!background,ignoreDefaultArgs:['--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding'],executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{for(const width of (background||process.env.PB1854_NATIVE?[1440]:[1440,390])){
   const context=await browser.newContext({viewport:{width,height:960},serviceWorkers:'block'}),orders=new Map(),files=new Map(),puts=new Map(),writes=[],errors=[];let historyFailure=true,failName='photo-2.png',submits=0,signedUser='33333333-3333-4333-8333-333333333333';
   await context.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url()),body=request.postData()&&request.method()!=='PUT'?JSON.parse(request.postData()):{};
-   if(url.pathname.startsWith('/objects/')){const row=files.get(url.pathname.split('/')[2]);puts.set(row.name,(puts.get(row.name)||0)+1);if(controls&&row.name==='photo-4.png')return;if(failName===row.name)return route.fulfill({status:503,body:'temporary'});row.bytes=Buffer.from(request.postDataBuffer());return route.fulfill({status:200,body:''})}
+   if(url.pathname.startsWith('/objects/')){const row=files.get(url.pathname.split('/')[2]);puts.set(row.name,(puts.get(row.name)||0)+1);if((controls||interrupt)&&row.name==='photo-4.png')return;if(failName===row.name)return route.fulfill({status:503,body:'temporary'});row.bytes=Buffer.from(request.postDataBuffer());return route.fulfill({status:200,body:''})}
    if(url.pathname.startsWith('/api/')){
     if(request.method()!=='GET')writes.push({method:request.method(),path:url.pathname});
     if(url.pathname==='/api/auth/me')return route.fulfill({json:{user:{userId:signedUser,labRole:'customer'}}});
@@ -77,7 +80,45 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     await store.save({...draft,version:draft.version+10,updatedAt:draft.updatedAt+1});
    });
   });
+  if(background&&background!=='reconnect')failName=null;
   await page.evaluate(()=>{window.__send=__print.send()});
+  if(interrupt){
+   await page.waitForFunction(()=>__print.snapshot.groups[0].files.filter(f=>f.state==='done').length===4);
+   assert.equal(submits,0);
+   await page.close();
+   interrupt=false;
+   page=await context.newPage();
+   await page.goto('https://panel.test/photographer/upload');
+   await page.waitForFunction(()=>window.__print?.snapshot?.state==='submitted');
+   assert.equal(orders.size,1);assert.equal(submits,1);assert.equal(puts.size,5);
+   for(const [name,count] of puts)assert.equal(count,name==='photo-4.png'?2:1);
+   console.log('PASS reopen interrupted upload');
+   await context.close();continue;
+  }
+  if(background){
+   // Use real browser visibility changes. RAF polling would itself hang while hidden.
+   if(background==='minimize'){
+    const cdp=await context.newCDPSession(page);
+    const {windowId}=await cdp.send('Browser.getWindowForTarget');
+    await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}});
+   }else await (await context.newPage()).bringToFront();
+   await page.waitForFunction(()=>document.hidden,null,{polling:100,timeout:5000});
+   if(background==='reconnect'){
+    await page.evaluate(()=>window.__send);
+    assert.equal(submits,0);
+    failName=null;
+    await context.setOffline(true);
+    await page.waitForFunction(()=>!navigator.onLine,null,{polling:100});
+    await context.setOffline(false);
+   }
+   await page.waitForFunction(()=>__print.snapshot?.state==='submitted',null,{polling:200,timeout:20000});
+   assert.equal(await page.evaluate(()=>document.hidden),true);
+   assert.equal(orders.size,1);assert.equal(submits,1);assert.equal(puts.size,5);
+   for(const [name,count] of puts)assert.equal(count,background==='reconnect'&&name==='photo-2.png'?4:1);
+   assert.deepEqual(errors,[]);
+   console.log('PASS hidden upload',background);
+   await context.close();continue;
+  }
   await page.waitForFunction(()=>[...document.querySelectorAll('[role=progressbar]')].some(bar=>Number(bar.getAttribute('aria-valuenow'))>0&&Number(bar.getAttribute('aria-valuenow'))<100));
   const during=await page.locator('.simplePrintPilotOverall[role=progressbar]').first().getAttribute('aria-valuenow');assert(Number(during)>0&&Number(during)<100,'overall bar must advance before send resolves');
   await page.waitForFunction(controls=>controls?(__print.snapshot?.groups?.[0]?.files?.some(file=>file.name==='photo-2.png'&&file.state==='needs_attention'&&file.attempts>=3)&&__print.snapshot.groups[0].files.some(file=>file.name==='photo-4.png'&&file.state==='uploading'&&file.registered)):__print.snapshot?.state==='needs_attention',controls,{timeout:30000});if(!controls)await page.evaluate(()=>__send);

@@ -1,1 +1,1 @@
-2026-12-10-r2269-shared-lab-local-seo-r2270-native-redownload-active-root-r2271-local-storage-picker-guard-r2272-photographer-notifications-r2273-recovery-notification-build-r2274-rental-inventory-visibility-r2275-equipment-history-r2276-rental-equipment-search
+2026-12-10-r2269-shared-lab-local-seo-r2270-native-redownload-active-root-r2271-local-storage-picker-guard-r2272-photographer-notifications-r2273-recovery-notification-build-r2274-rental-inventory-visibility-r2275-equipment-history-r2276-rental-equipment-search-r2276a-stable-card-search-build-fix

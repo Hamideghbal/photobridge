@@ -22,7 +22,7 @@ export const runtime = [
  "function pb2274SavedItem(saved){const id=String(saved?.itemId||saved?.id||'');return id?(data?.items||[]).find(row=>String(row.id)===id)||null:null}",
  "function pb2274SelectSavedRental(saved){const row=pb2274SavedItem(saved);if(!row)return false;",
  " if(pb837ActiveDesktopTab()!=='items')return true;",
- " itemsCategory=String(row.category||'other');itemsBrand=pb2274BrandKey(pb918EquipmentBrand(row))||'all';",
+ " const search=typeof document!=='undefined'?document.getElementById('pb2276RentalSearch'):null;if(search)search.value='';itemsCategory=String(row.category||'other');itemsBrand=pb2274BrandKey(pb918EquipmentBrand(row))||'all';",
  " applyCategoryFilter('items',itemsCategory);return true}",
  "async function pb2274RefreshSavedRental(saved){",
  " try{await pb854RefreshOverview('items');const row=pb2274SavedItem(saved);",
@@ -31,8 +31,45 @@ export const runtime = [
  " }catch(e){console.warn('[PB2274] saved item overview not verified',e);return false}",
  "}"
 ].join('\n');
+
+export function pb2276SearchKey(value){
+ return String(value??'').normalize('NFKC').toLowerCase()
+ .replace(/[۰-۹]/g,x=>String(x.charCodeAt(0)-1776)).replace(/[٠-٩]/g,x=>String(x.charCodeAt(0)-1632))
+ .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200d]/g,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+export function pb2276SearchMatch(query,values){
+ const q=pb2276SearchKey(query);if(!q)return true;
+ const words=values.map(pb2276SearchKey),text=words.join(' '),compact=words.map(x=>x.replace(/\s+/g,'')).join(' ');
+ return compact.includes(q.replace(/\s+/g,''))||q.split(' ').every(t=>text.includes(t)||compact.includes(t));
+}
+export function patchRentalSearch(s){
+ if(s.includes('id="pb2276RentalSearch"'))return s;
+ const runtime=pb2276SearchKey.toString()+'\n'+pb2276SearchMatch.toString()+'\n'+
+ "function pb2276RentalSearchMatch(el,query,rows,assets){const row=rows.get(el.dataset.pb2276ItemId);if(!row)return false;return pb2276SearchMatch(query,[row.title,row.model,row.brand,pb918EquipmentBrand(row),row.sku,categoryLabel(row.category),...(assets.get(String(row.id))||[])])}\n";
+ s=once(s,'function applyEquipmentFilters(scope){',runtime+'function applyEquipmentFilters(scope){');
+ const a=s.indexOf('function applyEquipmentFilters(scope){'),b=s.indexOf('function applyCategoryFilter(',a);
+ if(a<0||b<=a)throw Error('R2276 filter boundary');
+ let p=s.slice(a,b);
+ p=once(p,"if(!container)return;container.querySelectorAll('[data-category]').forEach", "if(!container)return;const q=scope==='items'?String($('#pb2276RentalSearch')?.value||''):'';const rows=new Map(),assets=new Map();if(q.trim()){for(const r of data?.items||[])rows.set(String(r.id),r);for(const u of data?.assets||[]){const id=String(u.item_id||u.itemId||'');if(!assets.has(id))assets.set(id,[]);assets.get(id).push(u.system_code,u.serial_number)}}let visible=0;container.querySelectorAll('[data-category]').forEach");
+ const stable="if(el.hidden===(categoryOk&&brandOk))el.hidden=!(categoryOk&&brandOk)";
+ const simple="el.hidden=!(categoryOk&&brandOk)";
+ p=once(p,p.includes(stable)?stable:simple,"const show=categoryOk&&brandOk&&(!q.trim()||pb2276RentalSearchMatch(el,q,rows,assets));if(show)visible++;if(el.hidden===show)el.hidden=!show");
+ p=once(p,"const categoryFilters=scope==='items'?", "if(scope==='items'){const note=$('#pb2276RentalSearchStatus');if(note){const msg=q.trim()?(visible?fa(visible)+' تجهیز یافت شد':'در این دسته تجهیزی یافت نشد؛ برای بررسی دسته‌های دیگر، جست‌وجو در همه دسته‌ها را بزنید.') :'';if(note.textContent!==msg)note.textContent=msg;note.hidden=!q.trim()}}const categoryFilters=scope==='items'?");
+ s=s.slice(0,a)+p+s.slice(b);
+ const start=s.indexOf('function renderItems(){'),end=s.indexOf('function saleStatusLabel(',start);
+ if(start<0||end<=start)throw Error('R2276 renderItems boundary');
+ let cards=s.slice(start,end);
+ cards=once(cards,'rentalItemCard categoryFiltered" data-category=', 'rentalItemCard categoryFiltered" data-pb2276-item-id="${esc(x.id)}" data-category=');
+ s=s.slice(0,start)+cards+s.slice(end);
+ const field='<div class="pb2276RentalSearchBar" dir="rtl"><input id="pb2276RentalSearch" type="search" autocomplete="off" aria-label="جست‌وجوی تجهیزات اجاره" placeholder="جست‌وجوی مدل، برند یا کد تجهیز…" oninput="applyEquipmentFilters(\'items\')"><button type="button" class="mini" onclick="itemsBrand=\'all\';applyCategoryFilter(\'items\',\'all\');document.getElementById(\'pb2276RentalSearch\').focus()">جست‌وجو در همه دسته‌ها</button><button type="button" class="mini" onclick="document.getElementById(\'pb2276RentalSearch\').value=\'\';applyEquipmentFilters(\'items\')">پاک کردن</button><span id="pb2276RentalSearchStatus" role="status" hidden></span></div>';
+ s=once(s,'<div id="itemsList"></div>',field+'<div id="itemsList"></div>');
+ const css='<style id="pb2276RentalSearchStyle">.pb2276RentalSearchBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}.pb2276RentalSearchBar input{min-width:120px;flex:1;padding:8px 12px;border:1px solid #c9d5e5;border-radius:8px;font:inherit;background:#fff;color:#23344b}.pb2276RentalSearchBar button{white-space:normal}.pb2276RentalSearchBar [role=status]{flex-basis:100%;font-size:12px;color:#52637b}.pb2276RentalSearchBar [hidden]{display:none!important}</style>';
+ const body=s.lastIndexOf('</body>');if(body<0)throw Error('R2276 body missing');s=s.slice(0,body)+css+s.slice(body);
+ return s;
+}
+
 export function patchPortal(s){
- if(s.includes('/* PB2274 normalized brand and saved item visibility */'))return s;
+ if(s.includes('/* PB2274 normalized brand and saved item visibility */'))return patchRentalSearch(s);
  s=once(s,'function pb918EquipmentBrand(row){',runtime+'\nfunction pb918EquipmentBrand(row){');
  s=once(s,"const counts={};source.forEach(x=>{const b=pb918EquipmentBrand(x);if(b)counts[b]=(counts[b]||0)+1});const brands=Object.keys(counts).sort((a,b)=>a.localeCompare(b,'fa',{sensitivity:'base'}));",
  "const counts=Object.create(null),labels=Object.create(null);source.forEach(x=>{const label=pb918EquipmentBrand(x),b=pb2274BrandKey(label);if(b){counts[b]=(counts[b]||0)+1;if(!labels[b])labels[b]=label}});const brands=Object.keys(counts).sort((a,b)=>labels[a].localeCompare(labels[b],'fa',{sensitivity:'base'}));active=active==='all'?'all':pb2274BrandKey(active);");
@@ -55,7 +92,7 @@ export function patchPortal(s){
  let modal=s.slice(modalStart,modalEnd);
  modal=once(modal,"document.body.appendChild(back);const close=()=>back.remove();","const info=document.createElement('p');info.style.cssText='padding:0 12px;color:#344054;text-align:right';info.textContent=[out.category?'دسته: '+categoryLabel(out.category):'',out.brand?'برند: '+out.brand:'',Number.isFinite(Number(out.newStockTotal))?'موجودی کل این مدل: '+Number(out.newStockTotal).toLocaleString('fa-IR')+' واحد':''].filter(Boolean).join(' · ');if(info.textContent)back.querySelector('.pbR99CodeList')?.before(info);if(out.inventoryListWarning){const warning=document.createElement('p');warning.style.cssText='padding:0 12px;color:#92400e';warning.textContent='ثبت انجام شد؛ فهرست هنوز تأیید نشده است. دوباره ثبت نکنید و فهرست را تازه‌سازی کنید.';back.querySelector('.pbR99CodeList')?.before(warning)}document.body.appendChild(back);const close=()=>back.remove();");
  s=s.slice(0,modalStart)+modal+s.slice(modalEnd);
- return s;
+ return patchRentalSearch(s);
 }
 function write(file,s){const bytes=Buffer.from(s);fs.writeFileSync(file,bytes);if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',gzipSync(bytes));if(fs.existsSync(file+'.br'))fs.writeFileSync(file+'.br',brotliCompressSync(bytes))}
 export function run(){

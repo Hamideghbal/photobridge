@@ -43,6 +43,8 @@ export function patchFinance(s){
  "const availableInvoices=()=>(accountingData?.invoices||[]).filter(invoice=>!frameCategory(data?.shop)&&String(invoice.photographer_id)===f.person.value);");
  s=once(s,"!r.booking_id&&!r.manual_invoice_id?","!r.booking_id&&!r.manual_invoice_id&&!r.sale_order_id?");
  s=once(s,"!row.booking_id&&!row.manual_invoice_id)openCorrection(row)","!row.booking_id&&!row.manual_invoice_id&&!row.sale_order_id)openCorrection(row)");
+ const anchor=" if(!p||!l)return;";
+ s=once(s,anchor,anchor+"\n if(frameCategory(data?.shop)&&i){const picker=q('[data-pb2180-invoice-picker]'),select=q('#pb855FinanceInvoicePhotographer'),range=q('#pb890InvoiceRange');if(picker&&picker.parentElement!==i)i.prepend(picker);else if(!picker&&select&&select.parentElement!==i)i.prepend(select);if(range&&range.parentElement!==i)i.append(range);}");
  return s;
 }
 export function patchPortal(s){
@@ -53,7 +55,7 @@ export function patchPortal(s){
  s=s.replace(/photobridge-r2186-equipment-finance\.js\?[^"'<> \t\r\n]+/g,url=>url+'&r2293');
  // Reuse the exact shared toolbar styles and table renderer; do not activate
  // the equipment-only rental invoice writer for production orders.
- const css='/* R2293 frame financial presentation */\nhtml body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]{display:flex!important;align-items:center!important;gap:6px!important;direction:rtl!important;flex-wrap:nowrap!important}html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"][hidden]{display:none!important}\n';
+ const css='/* R2293 frame financial presentation */\nhtml body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]{display:flex!important;align-items:center!important;gap:6px!important;direction:rtl!important;flex-wrap:nowrap!important}html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"][hidden]{display:none!important}\nhtml body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb890InvoiceRange{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:6px!important;padding:0!important;margin:0!important;width:auto!important;min-width:0!important;background:transparent!important;border:0!important;box-shadow:none!important}html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb890InvoiceRange label{display:block!important;font-size:0!important;min-width:0!important;margin:0!important}\n';
  return once(s,'</body>','<style id="pb2293FrameFinance">'+css+'</style></body>');
 }
 function write(file,s){

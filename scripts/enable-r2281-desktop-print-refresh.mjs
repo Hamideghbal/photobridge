@@ -10,7 +10,8 @@ function once(s,a,b){
 }
 // The outer desktop URL records the view, not the selected lab account.
 export function restorePrintView(url,key,search){
- if(key!=='print'||new URLSearchParams(search).get('pbDesktopPrintView')!=='chooser')return url;
+ const q=new URLSearchParams(search);
+ if(key!=='print'||(q.get('pbDesktopPrintView')!=='chooser'&&!(q.get('pbDesktopPrintView')!=='lab'&&q.get('pbLabChooser')==='1')))return url;
  return '/photographer/orders/flow?workspace=print&pbLabChooser=1&pbDesktopContent=1';
 }
 function rememberPrintView(view){
@@ -54,7 +55,7 @@ export function patchNavigation(source){
 }
 export function patchPage(html){
  // Place the shield in the head, before any application markup can paint.
- const boot='<style id="pb2281RefreshShield">@media(min-width:821px){html.pb2281RestoringPrint::after{content:"در حال دریافت…";position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#f5f7fb;color:#52617a;font:inherit;pointer-events:auto}html.pb2281RestoringPrint body{visibility:hidden!important}}</style>'+
+ const boot='<style id="pb2281RefreshShield">@media(min-width:821px){html.pb2281RestoringPrint::after{content:"در حال دریافت…";position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#f5f7fb;color:#52617a;font:inherit;pointer-events:auto}}</style>'+
  '<script id="pb2281RefreshBoot">(()=>{const q=new URLSearchParams(location.search);if(!matchMedia("(min-width:821px)").matches||q.get("pbDesktopContent")==="1"||q.get("pbDesktopPanel")!=="print"||!location.pathname.startsWith("/photographer/"))return;const root=document.documentElement;root.classList.add("pb2281RestoringPrint");const release=()=>root.classList.remove("pb2281RestoringPrint");addEventListener("popstate",()=>{if(new URLSearchParams(location.search).get("pbDesktopPanel")!=="print")release()});setTimeout(release,12000)})();</script>';
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html))throw Error('R2281 head missing');

@@ -61,9 +61,28 @@ export function patchRentalSearch(s){
  p=once(p,p.includes(stable)?stable:simple,"const show=categoryOk&&brandOk&&(!q.trim()||pb2276RentalSearchMatch(el,q,rows,assets));if(show)visible++;if(el.hidden===show)el.hidden=!show");
  p=once(p,"const categoryFilters=scope==='items'?", "if(scope==='items'){const note=$('#pb2276RentalSearchStatus');if(note){const msg=q.trim()?(visible?fa(visible)+' تجهیز یافت شد':'در این دسته تجهیزی یافت نشد؛ برای بررسی دسته‌های دیگر، جست‌وجو در همه دسته‌ها را بزنید.') :'';if(note.textContent!==msg)note.textContent=msg;note.hidden=!q.trim()}}const categoryFilters=scope==='items'?");
  s=s.slice(0,a)+p+s.slice(b);
- const field='<div class="pb2276RentalSearchBar" dir="rtl"><input id="pb2276RentalSearch" type="search" autocomplete="off" aria-label="جست‌وجوی تجهیزات اجاره" placeholder="جست‌وجوی مدل، برند یا کد تجهیز…" oninput="applyEquipmentFilters(\'items\')"><button type="button" class="mini" onclick="itemsBrand=\'all\';applyCategoryFilter(\'items\',\'all\');document.getElementById(\'pb2276RentalSearch\').focus()">جست‌وجو در همه دسته‌ها</button><button type="button" class="mini" onclick="document.getElementById(\'pb2276RentalSearch\').value=\'\';applyEquipmentFilters(\'items\')">پاک کردن</button><span id="pb2276RentalSearchStatus" role="status" hidden></span></div>';
- s=once(s,'<div id="itemsList"></div>',field+'<div id="itemsList"></div>');
- const css='<style id="pb2276RentalSearchStyle">.pb2276RentalSearchBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}.pb2276RentalSearchBar input{min-width:120px;flex:1;padding:8px 12px;border:1px solid #c9d5e5;border-radius:8px;font:inherit;background:#fff;color:#23344b}.pb2276RentalSearchBar button{white-space:normal}.pb2276RentalSearchBar [role=status]{flex-basis:100%;font-size:12px;color:#52637b}.pb2276RentalSearchBar [hidden]{display:none!important}</style>';
+ const field='<div class="pb2276RentalSearchBar" dir="rtl"><input id="pb2276RentalSearch" type="search" autocomplete="off" aria-label="جست‌وجوی تجهیزات اجاره" placeholder="جست‌وجوی مدل، برند یا کد تجهیز…" oninput="applyEquipmentFilters(\'items\')"><span class="pb2278SearchActions"><button type="button" class="mini" onclick="itemsBrand=\'all\';applyCategoryFilter(\'items\',\'all\');document.getElementById(\'pb2276RentalSearch\').focus()">جست‌وجو در همه دسته‌ها</button><button type="button" class="mini" onclick="document.getElementById(\'pb2276RentalSearch\').value=\'\';applyEquipmentFilters(\'items\')">پاک کردن</button></span><span id="pb2276RentalSearchStatus" role="status" hidden></span></div>';
+ // Use the existing print toolbar so the search never needs a second permanent row.
+ const toolbar='<div id="pb2194AssetToolbar">';
+ s=once(s,toolbar,toolbar+field);
+ const css=`<style id="pb2276RentalSearchStyle">
+ #pb2194AssetToolbar{gap:8px;flex-wrap:wrap;direction:rtl;justify-content:flex-start}
+ .pb2276RentalSearchBar{display:contents}
+ .pb2278SearchActions{order:1;display:flex;gap:6px;align-items:center}
+ #pb2276RentalSearch{order:0;direction:rtl;text-align:right;flex:1 1 0;max-width:320px;min-width:0;height:36px;padding:6px 12px;border:1px solid #c9d5e5;border-radius:8px;font:inherit;background:#fff;color:#23344b}
+ #pb2194AllAssetLabels{order:2;margin-inline-start:auto;white-space:nowrap}
+ .pb2276RentalSearchBar [role=status]{order:3;flex-basis:100%;font-size:12px;color:#52637b}
+ .pb2276RentalSearchBar [hidden]{display:none!important}
+ @media(max-width:900px){
+  #pb2194AssetToolbar{gap:6px;padding:4px 0}
+  #pb2276RentalSearch{max-width:none;font-size:12px;padding-inline:8px}
+  #pb2194AssetToolbar #pb2194AllAssetLabels{font-size:11px;padding-inline:8px}
+  .pb2278SearchActions{order:3;flex-basis:100%}
+  .pb2278SearchActions button.mini{flex:auto;white-space:normal;padding-inline:5px!important;font-size:11px!important}
+  .pb2276RentalSearchBar:has(input:placeholder-shown):not(:focus-within) .pb2278SearchActions{display:none!important}
+  .pb2276RentalSearchBar [role=status]{order:4}
+ }
+ </style>`;
  const body=s.lastIndexOf('</body>');if(body<0)throw Error('R2276 body missing');s=s.slice(0,body)+css+s.slice(body);
  return s;
 }

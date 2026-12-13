@@ -22,7 +22,7 @@ export function patchPortal(s){
  if(s.includes('id="pb2277RegistrationTrace"'))return s;
  // Verify the visible card, not just its existence in the overview response.
  s=once(s,"applyCategoryFilter('items',itemsCategory);return true}", "applyCategoryFilter('items',itemsCategory);if(typeof document==='undefined')return true;renderItems();const card=[...document.querySelectorAll('#itemsList [data-pb2205-card]')].find(el=>el.dataset.pb2205Card===String(row.id));return !!card&&!card.hidden}");
- const anchor='<span id="pb2276RentalSearchStatus"';
+ const anchor='</span><span id="pb2276RentalSearchStatus"';
  s=once(s,anchor,'<button type="button" class="mini" onclick="window.pb2277RegistrationTrace()">پیگیری ثبت‌های قبلی</button>'+anchor);
  const list='<div id="itemsList"></div>';
  s=once(s,list,'<div id="pb2278RegistrationResult" role="status" hidden></div>'+list);

@@ -1,7 +1,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
  const root=path.resolve(process.env.PB1854_NATIVE?'dist/web/lab-desktop-ui':'dist/web'),file='assets/index-UIRefine-v655-r84.js',lab='11111111-1111-4111-8111-111111111111';
- let source=fs.readFileSync(path.join(root,file),'utf8');const entry='Tx.createRoot(document.getElementById("root")).render(e.jsx(PB605RenderBoundary,{children:e.jsx(ow,{})}));';assert(source.includes(entry));source=source.replace(entry,`Tx.createRoot(document.getElementById('root')).render(e.jsx(Hf,{me:{user:{id:'33333333-3333-4333-8333-333333333333',name:'عکاس آزمایشی'},lab:{id:'${lab}'}},onLogout:()=>{}}));`);
+ let source=fs.readFileSync(path.join(root,file),'utf8');
+ // R2272 mounts the notification detail alongside the web app. The desktop bundle retains the original root.
+ const app=process.env.PB1854_NATIVE?'e.jsx(ow,{})':'e.jsxs(e.Fragment,{children:[e.jsx(ow,{}),e.jsx(pb2272NotificationDetail,{})]})';
+ const entry=`Tx.createRoot(document.getElementById("root")).render(e.jsx(PB605RenderBoundary,{children:${app}}));`;
+ assert(source.includes(entry));
+ source=source.replace(entry,`Tx.createRoot(document.getElementById('root')).render(e.jsx(Hf,{me:{user:{id:'33333333-3333-4333-8333-333333333333',name:'عکاس آزمایشی'},lab:{id:'${lab}'}},onLogout:()=>{}}));`);
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
  try{for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:960},serviceWorkers:'block'});let ordersRequests=0,homeStarted=false,release;const blocked=new Promise(r=>release=r),errors=[];

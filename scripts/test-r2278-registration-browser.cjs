@@ -32,6 +32,24 @@ test('An earlier registration is discoverable under its original model and its c
   });
   await page.goto('https://rental.test/rental/equipment');
   const input=page.locator('#pb2276RentalSearch'),result=page.locator('#pb2278RegistrationResult');
+  const print=page.locator('#pb2194AllAssetLabels');
+  await input.waitFor();
+  for(const width of [320,390,820,920,1366]){
+   await page.setViewportSize({width,height:768});
+   for(const value of ['','۳۵']){
+    await input.fill(value);
+    if(!value)await input.blur();
+    const [a,b]=await Promise.all([input.boundingBox(),print.boundingBox()]);
+    assert.ok(a.width>80&&a.x+a.width<=width&&b.x>=0);
+    const bar=await page.locator('#pb2194AssetToolbar').boundingBox();
+    assert.ok(Math.abs(a.y-b.y)<3&&a.x>=b.x+b.width,'search and print stay on one row at '+width);
+    assert.ok(bar.x+bar.width-a.x-a.width<=10&&b.x-bar.x<=10,'search stays right and print stays left at '+width);
+    if(width>900){
+     const actions=await page.locator('.pb2278SearchActions').boundingBox();
+     assert.ok(Math.abs(actions.y-a.y)<3&&Math.abs(actions.x+actions.width-a.x)<=10);
+    }
+   }
+  }
   await input.fill('۳۵ میلی‌متری');
   await result.waitFor();
   assert.match(await result.innerText(),/35mm.*50mm/);

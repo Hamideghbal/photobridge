@@ -1,1 +1,1 @@
-2026-12-13-r2281-desktop-print-refresh
+2026-12-13-r2282-desktop-panel-isolation

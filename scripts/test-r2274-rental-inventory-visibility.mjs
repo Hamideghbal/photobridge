@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {runtime,patchPortal,patchServer} from './enable-r2274-rental-inventory-visibility.mjs';
+import {runtime,patchPortal,patchServer,pb2276SearchMatch} from './enable-r2274-rental-inventory-visibility.mjs';
 const server=fs.readFileSync('dist/api/server.js','utf8'),portal=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8');
 test('real inventory only, category conflict before stock or QR mutation, patch idempotent',()=>{
  assert.equal(patchServer(server),server);assert.equal(patchPortal(portal),portal);
@@ -29,4 +29,15 @@ test('save refresh is cache-bypassed and reports committed-but-unverified state'
  assert.match(portal,/inventoryListWarning:!verified/);
  assert.match(portal,/pb2274BrandKey\(el.dataset.brand\)===pb2274BrandKey\(brand\)/);
  assert.match(portal,/موجودی کل این مدل/);
+});
+
+test('R2276 rental search handles model variants, Persian digits, QR and wrong-category recovery',()=>{
+ assert.equal(pb2276SearchMatch('Sony F ۳۵',['Sony','FE F35']),true);
+ assert.equal(pb2276SearchMatch('FC5',['FC 5']),true);
+ assert.equal(pb2276SearchMatch('۱۰۰۰۰۵۰۱',['10000501']),true);
+ assert.equal(pb2276SearchMatch('Canon',['Sony','FE F35']),false);
+ assert.match(portal,/id="pb2276RentalSearch"/);
+ assert.match(portal,/data-pb2276-item-id=/);
+ assert.match(portal,/جست‌وجو در همه دسته‌ها/);
+ assert.match(portal,/categoryOk&&brandOk&&\(!q\.trim\(\)\|\|pb2276RentalSearchMatch/);
 });

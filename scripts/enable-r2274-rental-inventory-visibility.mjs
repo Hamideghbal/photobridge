@@ -45,7 +45,7 @@ export function pb2276SearchMatch(query,values){
 export function patchRentalSearch(s){
  if(s.includes('id="pb2276RentalSearch"'))return s;
  const runtime=pb2276SearchKey.toString()+'\n'+pb2276SearchMatch.toString()+'\n'+
- "function pb2276RentalSearchMatch(el,query,rows,assets){const row=rows.get(el.dataset.pb2276ItemId);if(!row)return false;return pb2276SearchMatch(query,[row.title,row.model,row.brand,pb918EquipmentBrand(row),row.sku,categoryLabel(row.category),...(assets.get(String(row.id))||[])])}\n";
+ "function pb2276RentalSearchMatch(el,query,rows,assets){const row=rows.get(String(el.dataset.pb2205Card||''));if(!row)return false;return pb2276SearchMatch(query,[row.title,row.model,row.brand,pb918EquipmentBrand(row),row.sku,categoryLabel(row.category),...(assets.get(String(row.id))||[])])}\n";
  s=once(s,'function applyEquipmentFilters(scope){',runtime+'function applyEquipmentFilters(scope){');
  const a=s.indexOf('function applyEquipmentFilters(scope){'),b=s.indexOf('function applyCategoryFilter(',a);
  if(a<0||b<=a)throw Error('R2276 filter boundary');
@@ -56,11 +56,6 @@ export function patchRentalSearch(s){
  p=once(p,p.includes(stable)?stable:simple,"const show=categoryOk&&brandOk&&(!q.trim()||pb2276RentalSearchMatch(el,q,rows,assets));if(show)visible++;if(el.hidden===show)el.hidden=!show");
  p=once(p,"const categoryFilters=scope==='items'?", "if(scope==='items'){const note=$('#pb2276RentalSearchStatus');if(note){const msg=q.trim()?(visible?fa(visible)+' تجهیز یافت شد':'در این دسته تجهیزی یافت نشد؛ برای بررسی دسته‌های دیگر، جست‌وجو در همه دسته‌ها را بزنید.') :'';if(note.textContent!==msg)note.textContent=msg;note.hidden=!q.trim()}}const categoryFilters=scope==='items'?");
  s=s.slice(0,a)+p+s.slice(b);
- const start=s.indexOf('function renderItems(){'),end=s.indexOf('function saleStatusLabel(',start);
- if(start<0||end<=start)throw Error('R2276 renderItems boundary');
- let cards=s.slice(start,end);
- cards=once(cards,'rentalItemCard categoryFiltered" data-category=', 'rentalItemCard categoryFiltered" data-pb2276-item-id="${esc(x.id)}" data-category=');
- s=s.slice(0,start)+cards+s.slice(end);
  const field='<div class="pb2276RentalSearchBar" dir="rtl"><input id="pb2276RentalSearch" type="search" autocomplete="off" aria-label="جست‌وجوی تجهیزات اجاره" placeholder="جست‌وجوی مدل، برند یا کد تجهیز…" oninput="applyEquipmentFilters(\'items\')"><button type="button" class="mini" onclick="itemsBrand=\'all\';applyCategoryFilter(\'items\',\'all\');document.getElementById(\'pb2276RentalSearch\').focus()">جست‌وجو در همه دسته‌ها</button><button type="button" class="mini" onclick="document.getElementById(\'pb2276RentalSearch\').value=\'\';applyEquipmentFilters(\'items\')">پاک کردن</button><span id="pb2276RentalSearchStatus" role="status" hidden></span></div>';
  s=once(s,'<div id="itemsList"></div>',field+'<div id="itemsList"></div>');
  const css='<style id="pb2276RentalSearchStyle">.pb2276RentalSearchBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}.pb2276RentalSearchBar input{min-width:120px;flex:1;padding:8px 12px;border:1px solid #c9d5e5;border-radius:8px;font:inherit;background:#fff;color:#23344b}.pb2276RentalSearchBar button{white-space:normal}.pb2276RentalSearchBar [role=status]{flex-basis:100%;font-size:12px;color:#52637b}.pb2276RentalSearchBar [hidden]{display:none!important}</style>';

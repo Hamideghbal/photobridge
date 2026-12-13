@@ -162,6 +162,7 @@ const { chromium } = require('playwright'),
         await p.unroute('**/*', intercept);
       }
       await p.locator('#pb2285Paint').waitFor({state:'detached'});
+      if(key!=='store')assert.ok(await p.evaluate(()=>performance.now())>=2300,'the branded loader must complete its first animation cycle');
       await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
       assert.equal(await frame(key).locator(selectors[key]+':visible').count(),1);
       await p.waitForTimeout(350);

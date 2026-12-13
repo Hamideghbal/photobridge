@@ -76,9 +76,13 @@ const { chromium } = require('playwright'),
     const frame = (k) => panel(k).frameLocator('iframe');
     async function reloadWithDelay(key) {
       await panel(key).locator('.pb1126Loading').waitFor({state:'hidden'});
-      let releaseFrame;
+      const before = await frame(key).locator(selectors[key]).first().boundingBox();
+      const header = await p.locator('#pb1126DesktopHeader').boundingBox();
+      let releaseFrame, releaseNavigation;
+      const navGate = new Promise(resolve => { releaseNavigation=resolve; });
       const gate = new Promise(resolve => { releaseFrame = resolve; });
       const intercept = async route => {
+        if (route.request().url().includes('photobridge-r1126-desktop-navigation.js')) await navGate;
         if (route.request().isNavigationRequest() && route.request().frame() !== p.mainFrame()) {
           const path = new URL(route.request().url()).pathname;
           if (path === { print:'/photographer/orders/flow', gallery:'/photographer/gallery', store:'/equipment-rental/book' }[key])
@@ -88,17 +92,21 @@ const { chromium } = require('playwright'),
       };
       await p.route('**/*', intercept);
       try {
-        await p.reload({waitUntil:'domcontentloaded'});
-        const preview = panel(key).locator('.pb2284Guide');
+        await p.reload({waitUntil:'commit'});
+        const preview = p.locator('#pb2285Paint');
         await preview.waitFor({state:'visible'});
+        assert.deepEqual(await preview.locator('[data-header]').boundingBox(),header);
+        assert.deepEqual(await preview.locator('[data-guide]').boundingBox(),before);
+        releaseNavigation();
         await p.waitForFunction(k => document.querySelector('[data-pb1126-kind='+k+']')?.getAttribute('aria-current') === 'page', key);
         assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement,'::after').display),'none');
-        assert.ok((await preview.innerText()).trim());
+        assert.ok(await preview.evaluate(el=>el.shadowRoot.textContent.trim().length>0));
       } finally {
+        releaseNavigation();
         releaseFrame();
         await p.unroute('**/*', intercept);
       }
-      await panel(key).locator('.pb2284Guide').waitFor({state:'detached'});
+      await p.locator('#pb2285Paint').waitFor({state:'detached'});
     }
     for (const k of ['print', 'store', 'gallery', 'print', 'gallery', 'store', 'print']) {
       await tab(k).click();

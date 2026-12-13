@@ -110,17 +110,21 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
   if(result.order.status!=='uploading')throw Object.assign(Error('order_no_longer_uploading'),{status:409});
   return result;
  }
+ // Retry transient failures in this tab. On restart only recover interrupted desktop sends.
+ let liveSend=null;
  const api={
   subscribe(fn){listeners.add(fn);fn(session?clone(session):null);return()=>listeners.delete(fn)},
+  progress:transmitted=>uploadProgress(session,transmitted),
   snapshot:()=>session?clone(session):null,
   isBusy:()=>!!busy,
   whenIdle:()=>busy?.catch(()=>{}),
-  canResumeAutomatically:()=>Boolean(!busy&&session?.autoResume&&session.orderId&&
+  canResumeAutomatically:()=>Boolean(!busy&&session?.orderId&&(session.autoResume===true||liveSend===session.id||
+    session.autoResume==='interrupted'&&['uploading','verifying'].includes(session.state))&&
    !['submitted','empty'].includes(session.state)&&session.error?.retryable!==false&&
    all().every(file=>file.state==='done'||!file.missing&&file.error?.retryable!==false)),
   hasUnsavedAccess:()=>savingSelection>0||!!busy||!!session&&all().some(f=>f.state!=='done'&&!f.persisted),
   reset(){if(session&&!['submitted','empty'].includes(session.state))throw Error('selection_locked');session=null;bytes.clear();emit()},
-  async pause(){activeController?.abort();if(busy)await busy.catch(()=>{})},
+  async pause(){liveSend=null;activeController?.abort();if(busy)await busy.catch(()=>{})},
   async getOriginal(id){const f=all().find(file=>file.id===id);if(!f)throw Error('photo_not_found');try{const blob=await original(f);if(f.checksum&&await checksum(blob)!==f.checksum)throw Error('needs_reselection');return blob}catch(error){f.missing=true;f.error=failure(error);if(f.state!=='done')f.state='needs_attention';await save();throw error}},
   async exclude(id){
    await api.pause();await selectionTail;
@@ -147,9 +151,10 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
    if(session?.orderId){if(JSON.stringify(groups.map(g=>[g.id,g.files.map(f=>f.id)]))!==JSON.stringify(session.groups.map(g=>[g.id,g.files.map(f=>f.id)])))throw Error('selection_locked');return}
    const previous=new Map(session?all().map(f=>[f.id,f]):[]);
    session=session||{id:uuid(),state:'queued',groups:[],version:0,finalizationAttempted:false};session.settings=clone(settings);session.groups=groups.map(g=>{const copy={...g,files:g.files.map(f=>{const {file,previewUrl,thumbUrl,...meta}=f;const cached=bytes.get(f.id),replaced=cached&&file instanceof root.Blob&&cached!==file,old=replaced?null:previous.get(f.id);return {...old,...meta,id:f.id,name:file.name,size:file.size,type:file.type,lastModified:file.lastModified,serverId:old?.serverId||uuid(),checksum:old?.checksum||null,persisted:old?.persisted||false,missing:old?.missing||false,state:old?.state||'queued',error:old?.error||null,progress:old?.state==='done'?100:0}})};return copy});for(const group of groups)for(const item of group.files)if(item.file instanceof root.Blob)bytes.set(item.id,item.file);await save(options);
-   for(const g of groups)for(const item of g.files){const f=all().find(f=>f.id===item.id);if(!(item.file instanceof root.Blob)){f.missing=true;f.persisted=false;f.state='needs_attention';f.error=failure(Error('needs_reselection'));continue}bytes.set(f.id,item.file);let changed=false;if(!f.persisted){try{await store.putFile(f.id,item.file);changed=true;f.persisted=true;f.missing=false}catch{f.persisted=false;session.warning='فضای مرورگر برای نگهداری همهٔ عکس‌ها کافی نیست. این صفحه را باز نگه دارید؛ پس از بازکردن دوباره ممکن است انتخاب همان عکس لازم باشد.'}}if(changed)await save();}
+   const selected=new Map(all().map(file=>[file.id,file]));
+   for(const g of groups)for(const item of g.files){const f=selected.get(item.id);if(!(item.file instanceof root.Blob)){f.missing=true;f.persisted=false;f.state='needs_attention';f.error=failure(Error('needs_reselection'));continue}bytes.set(f.id,item.file);let changed=false;if(!f.persisted){try{await store.putFile(f.id,item.file);changed=true;f.persisted=true;f.missing=false}catch{f.persisted=false;session.warning='فضای مرورگر برای نگهداری همهٔ عکس‌ها کافی نیست. این صفحه را باز نگه دارید؛ پس از بازکردن دوباره ممکن است انتخاب همان عکس لازم باشد.'}}if(changed)await save();}
    // R2253: persist every selected original before hashing any of them.
-   for(const g of groups)for(const item of g.files){const f=all().find(f=>f.id===item.id);if(!(item.file instanceof root.Blob)||f.checksum)continue;try{f.checksum=await checksum(item.file)}catch{f.state='needs_attention';f.missing=true;f.error=failure(Error('file_read_failed'))}await save();}
+   for(const g of groups)for(const item of g.files){const f=selected.get(item.id);if(!(item.file instanceof root.Blob)||f.checksum)continue;try{f.checksum=await checksum(item.file)}catch{f.state='needs_attention';f.missing=true;f.error=failure(Error('file_read_failed'))}await save();}
    await save();const current=new Set(all().map(f=>f.id));for(const id of previous.keys())if(!current.has(id)){bytes.delete(id);await store.deleteFile(id).catch(()=>{})}
   },
   async restoredGroups(){if(!session||session.state==='submitted')return [];const out=[];for(const g of session.groups){const files=[];for(const f of g.files){let file;try{const blob=await original(f);file=blob instanceof root.File&&blob.name===f.name?blob:new root.File([blob],f.name,{type:f.type,lastModified:f.lastModified});bytes.set(f.id,file)}catch{file={name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}}const previewUrl=file instanceof root.Blob?root.URL.createObjectURL(file):'';let thumbUrl=previewUrl;
@@ -163,13 +168,17 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
   run(makePayload,{signal,fileIds,prepare,autoResume=false,onProgress=()=>{}}={}){
    if(busy)return busy;
    const externalSignal=signal,controller=new root.AbortController(),forwardAbort=()=>controller.abort();
-   controller.signal.addEventListener('abort',()=>{if(session?.autoResume)session.autoResume=false},{once:true});
+   controller.signal.addEventListener('abort',()=>{liveSend=null;if(session?.autoResume)session.autoResume=false},{once:true});
    activeController=controller;if(externalSignal?.aborted)controller.abort();else externalSignal?.addEventListener('abort',forwardAbort,{once:true});signal=controller.signal;
    const execute=async()=>{
     if(prepare){assertActive(signal);await prepare()}
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
     session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
-    if(autoResume&&!fileIds&&!signal.aborted)session.autoResume=true;
+    assertActive(signal);
+    if(!fileIds){
+     if(autoResume===true)session.autoResume=true;
+     if(autoResume==='live'){liveSend=session.id;session.autoResume='interrupted'}
+    }
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
     let freshOrder=false;
     if(!session.orderCreated){

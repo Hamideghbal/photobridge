@@ -58,26 +58,27 @@ const PB1854retry=async(ids)=>{
   try{await PB1854persist.current}catch(error){if(!['session_changed_in_another_tab','upload_open_in_other_tab'].includes(error?.message))throw error}
   if(PB1854manager.current!==manager)return;
   if(controller.signal.aborted){Ze('ارسال متوقف شد؛ انتخاب عکس‌ها حفظ شده است.');return}
-  const result=await manager.run(PB1854payload,{signal:controller.signal,fileIds:ids,autoResume:PB2182mobile,prepare:async()=>{
+  const result=await manager.run(PB1854payload,{signal:controller.signal,fileIds:ids,autoResume:PB2182mobile?true:'live',prepare:async()=>{
    if(PB1854manager.current!==manager){controller.abort();throw Error('upload_paused')}
    if(!manager.snapshot()?.orderId)await manager.selection(E.current,{delivery:Z,priority:Se},{claim:true});
-  },onProgress:(id,progress)=>{if(PB1854manager.current!==manager)return;const snapshot=manager.snapshot();if(PB1863progress.current.sessionId!==snapshot?.id)PB1863progress.current={sessionId:snapshot?.id,files:{}};PB1863progress.current.files[id]=progress;be(window.PB1854PrintRecovery.uploadProgress(snapshot,PB1863progress.current.files));const group=E.current.find(g=>g.files.some(photo=>photo.id===id));if(group)ke(group.id,id,progress)}});
+  },onProgress:(id,progress)=>{if(PB1854manager.current!==manager)return;const files=PB1863progress.current.files;if(files[id]===progress)return;files[id]=progress;be(manager.progress(files));const group=E.current.find(g=>g.files.some(photo=>photo.id===id));if(group)ke(group.id,id,progress)}});
   const snap=manager.snapshot(),files=snap.groups.flatMap(g=>g.files),total=files.reduce((n,file)=>n+file.size,0),done=files.filter(file=>file.state==='done').reduce((n,file)=>n+file.size,0);
   if(PB1854manager.current!==manager)return;be(result?100:Math.min(99,Math.round(100*done/Math.max(1,total))));if(result)Ge(result);
  }catch(error){if(PB1854manager.current===manager)Ze(window.PB1854PrintRecovery.failure(error).reason)}finally{if(f.current===controller){f.current=null;h.current=false}if(PB1854manager.current===manager)O(false)}
 };
 PB2182retry.current=PB1854retry;
 x.useEffect(()=>{
- if(!PB2182mobile||!s||!PB1854ready)return;
+ if(!s||!PB1854ready)return;
  let stopped=false,checking=false;
- const foreground=()=>!stopped&&document.visibilityState==='visible'&&navigator.onLine!==false;
- const resume=async()=>{
+ const available=()=>!stopped&&navigator.onLine!==false&&(!PB2182mobile||document.visibilityState==='visible');
+ const resume=async event=>{
+  if(event?.type==='visibilitychange'&&document.visibilityState!=='visible')return;
   const manager=PB1854manager.current;
-  if(!manager||checking||!foreground())return;
+  if(!manager||checking||!available())return;
   checking=true;
   try{
    await manager.whenIdle();
-   if(foreground()&&PB1854manager.current===manager&&!PB1855actionRef.current&&manager.canResumeAutomatically()){
+   if(available()&&PB1854manager.current===manager&&!PB1855actionRef.current&&manager.canResumeAutomatically()){
     await PB2182retry.current();
    }
   }finally{checking=false;}

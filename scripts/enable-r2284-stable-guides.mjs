@@ -5,14 +5,16 @@ import zlib from 'node:zlib';
 // Keep the cover until the guide actually exists. A load event alone can
 // precede the application's first render. Bound the wait for alternate views.
 function revealWorkspace(panel, frame, loading, watch) {
-  watch.finish();
   const doc = frame.contentDocument;
-  const guide = {print:'.pbR99LabIntro',gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead'}[panel.dataset.panel];
-  let observer, timer;
+  const key = panel.dataset.panel;
+  const selector = {print:'.pbR99LabIntro,.photographerPrintModeNav',gallery:'.clientGalleryIntro,.clientGalleryManager,.card.panel[role=status] button',store:'.pbR96StoreChooserHead,#frameCustomerNav,#pbR1123StoreDesktopNav'}[key];
+  let observer, timer, tick;
   function show() {
     observer?.disconnect();
     clearTimeout(timer);
+    cancelAnimationFrame(tick);
     if (frame.contentDocument !== doc) return;
+    watch.finish();
     loading.hidden = true;
     if (!panel.hidden) {
       schedule();
@@ -20,12 +22,26 @@ function revealWorkspace(panel, frame, loading, watch) {
     }
     panel.pb2280Loaded = true;
   }
-  if (!document.getElementById('pb2285Paint') || doc.querySelector(guide)?.offsetHeight) return show();
-  observer = new MutationObserver(() => {
-    if (doc.querySelector(guide)?.offsetHeight) show();
-  });
-  observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
-  timer = setTimeout(show, 2500);
+  if (!selector || panel.pb2280Loaded) return show();
+  // iframe load can precede both React and the Gallery request.
+  const ready = () => {
+    if (key==='print' && doc.querySelector('#pbR99LabChooser'))
+      return !!doc.querySelector('#pbR99LabChooser[data-pb2248-ready] .pbR99LabIntro')?.offsetHeight;
+    if (key==='store' && doc.body.classList.contains('pbR96ChoosingStore'))
+      return !!doc.querySelector('#storeChooserListR96')?.childElementCount;
+    return [...doc.querySelectorAll(selector)].some(el=>el.offsetHeight);
+  };
+  function inspect() {
+    if (tick || !ready()) return;
+    tick = requestAnimationFrame(()=>{
+      tick = 0;
+      if (ready()) show();
+    });
+  }
+  observer = new MutationObserver(inspect);
+  observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style','data-pb2248-ready']});
+  timer = setTimeout(show,key==='gallery'?9500:3000);
+  inspect();
 }
 
 // Capture only the visible primary row and guide. Never replay markup, links,
@@ -38,6 +54,7 @@ function installGuideRestore() {
   };
   addEventListener('beforeunload', () => {
     try {
+      if (document.getElementById('pb2285Paint')) return;
       sessionStorage.removeItem('pb2285-paint');
       const panel = panels.get(selected);
       if (!panel || panel.hidden || !Object.hasOwn(selectors, selected) ||
@@ -55,15 +72,16 @@ function installGuideRestore() {
         if (css.visibility !== 'visible' || css.opacity === '0') return;
         const style = {};
         for (const name of paintProperties()) style[name] = css[name];
-        const text = el.matches('.pb1124Exit') ? '⏻' : el.childElementCount ? '' : el.innerText;
+        const text = el.matches('.pb1124Exit') ? '⏻' :
+          el === chrome || el === guide || el.matches('.pb1131MovingIndicator') ? '' : el.innerText;
         boxes.push({text, left:r.left+offsetX, top:r.top+offsetY, width:r.width, height:r.height,
-          center:el.matches('button'), style});
+          center:el.matches('button'), tab:el.dataset.pb1126Kind, style});
       }
       capture(chrome,0,0);
       for (const el of chrome.querySelectorAll('.photographerHeaderIdentity :is(button,h1,small,p),.pb1126MainNav > *,.pb1124PrimaryActions > button'))
         capture(el,0,0);
       const split = boxes.length;
-      for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview')])
+      for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
         capture(el,bounds.left,bounds.top);
       if (split > 1 && boxes.length > split+1) sessionStorage.setItem('pb2285-paint',JSON.stringify({
         panel:selected, width:innerWidth, boxes, split, time:Date.now(),
@@ -78,24 +96,44 @@ function installGuideRestore() {
     if (!panel || selected !== cover.dataset.panel) return cover.remove();
     const loading = panel.querySelector('.pb1126Loading');
     const expected = cover.shadowRoot.querySelector('[data-guide]').getBoundingClientRect();
-    let aligned = false, readySince = 0;
+    let aligned = 0, readySince = 0;
     function check() {
       if (!cover.isConnected || panel.hidden || selected !== cover.dataset.panel ||
           loading.querySelector('button')) {
         cover.remove();
         return;
       }
-      if (loading.hidden && chrome?.querySelector('.pb1126MainNav [aria-current="page"]')) {
+      const nav = chrome?.querySelector('.pb1126MainNav');
+      const complete = nav?.querySelector('[aria-current="page"]')?.dataset.pb1126Kind===selected &&
+        ['print','gallery','store'].every(k=>nav.querySelector('[data-pb1126-kind="'+k+'"]')?.offsetWidth);
+      if (loading.hidden && complete) {
         const frame = panel.querySelector('iframe');
         const rect = frame.contentDocument?.querySelector(selectors[selected])?.getBoundingClientRect();
         const bounds = frame.getBoundingClientRect();
-        const ready = rect && Math.abs(bounds.top+rect.top-expected.top)<1 &&
+        const doc = frame.contentDocument;
+        const contentReady = selected==='print' ? doc?.querySelector('#pbR99LabChooser[data-pb2248-ready]') :
+          selected==='store' ? doc?.querySelector('#storeChooserListR96')?.childElementCount : true;
+        const ready = contentReady && rect && Math.abs(bounds.top+rect.top-expected.top)<1 &&
           Math.abs(bounds.left+rect.left-expected.left)<1 && Math.abs(rect.height-expected.height)<1;
         // A changed layout or a different destination must not stall a ready panel.
         if (!readySince) readySince = performance.now();
-        if ((ready && aligned) || performance.now()-readySince > 450) return cover.remove();
-        aligned = ready;
-      } else readySince = 0;
+        aligned = ready ? aligned+1 : 0;
+        const alternate = frame.contentDocument?.querySelector('.clientGalleryManager,.card.panel[role=status] button,.photographerPrintModeNav,#frameCustomerNav');
+        if (aligned >= 3 || (!rect && alternate?.offsetHeight && selected!=='print') ||
+            performance.now()-readySince > 2700) {
+          // Fade the already running logo without restarting SVG animations or
+          // blending two headers. The live controls are usable in this frame.
+          if (matchMedia('(prefers-reduced-motion:reduce)').matches) cover.remove();
+          else {
+            cover.removeAttribute('id');
+            cover.style.background = 'transparent';
+            cover.shadowRoot.querySelectorAll('div:not(.stage,.brand)').forEach(el=>el.remove());
+            cover.animate([{opacity:1},{opacity:0}],{duration:130,fill:'forwards'})
+              .finished.then(()=>cover.remove(),()=>cover.remove());
+          }
+          return;
+        }
+      } else { readySince = 0; aligned = 0; }
       requestAnimationFrame(check);
     }
     check();
@@ -107,36 +145,54 @@ function paintProperties() {
     'borderRadius','border','borderBottom','backgroundColor','boxShadow','backgroundImage','whiteSpace'];
 }
 
-// One opaque canvas masks both the outer app and the embedded guide until
-// their final positions agree. Keep the saved header and guide motionless.
-function addLens(shadow, bottom) {
+// Reuse the production mobile vector and its animation rules, isolated from
+// the full-screen mobile splash and its launch/exit timers.
+function logoSource(html) {
+  const svg = html.match(/<svg class="pb1838UserVector"[\s\S]*?<\/svg>/)?.[0];
+  const mobile = fs.readFileSync('scripts/r1838-unified-launch.css','utf8');
+  if (!svg || !mobile.includes('@keyframes pb1838Iris')) throw Error('Mobile PhotoBridge logo missing');
+  const rules = mobile.split('\n').filter(line =>
+    /^(#pb1838User|@keyframes pb1838|@media\(prefers-reduced-motion)/.test(line) ||
+    /^#pbR1361MobileSplash (?:\.pb1838UserVector|\.ink|\[|path)/.test(line)
+  ).join('\n').replaceAll('#pbR1361MobileSplash','.brand');
+  return 'const brandMarkup='+JSON.stringify(svg).replaceAll('<','\\u003c')+
+    ', brandRules='+JSON.stringify(rules)+';';
+}
+
+function addBrand(shadow,bottom) {
   const style = document.createElement('style');
-  style.textContent = `
-    .focus{position:absolute;inset:var(--guide-end) 0 0;display:grid;place-items:center}
-    .lens{position:relative;width:58px;height:58px;border-radius:50%;background:white;
-      box-shadow:0 10px 28px #244dc324,0 0 0 1px #dce7ff;display:grid;place-items:center}
-    .lens::before,.lens::after{content:"";position:absolute;border-radius:50%}
-    .lens::before{inset:-7px;background:conic-gradient(transparent 8%,#8bcfff 42%,#305eff 58%,transparent 59%);
-      mask:radial-gradient(closest-side,transparent 90%,black 93%)}
-    .lens::after{inset:9px;background:repeating-conic-gradient(from 15deg,#2346c6,#518dff 57deg,white 58deg 60deg);
-      mask:radial-gradient(closest-side,transparent 34%,black 38%)}
-    .glint{width:9px;height:9px;border-radius:50%;background:#3267ef;box-shadow:0 0 9px #67baff}
+  style.textContent = brandRules + `
+    .stage{position:absolute;inset:var(--guide-end) 0 0;display:grid;place-items:center;direction:ltr}
+    .brand{width:min(164px,35vw,32vh);--s-ink:#3b2e24;--s-gap:#eff4ff;--s-accent:#b97f35}
     @media(prefers-reduced-motion:no-preference){
-      .lens::before{animation:orbit 1.15s linear infinite}
-      .lens::after{animation:focus 1.8s ease-in-out infinite}
-      .glint{animation:light 1.8s ease-in-out infinite}
-      @keyframes orbit{to{transform:rotate(360deg)}}
-      @keyframes focus{50%{transform:rotate(60deg) scale(.84)}}
-      @keyframes light{50%{opacity:.45;transform:scale(.55)}}
+      #pb1838Usershine{animation-iteration-count:infinite}
     }`;
-  const focus = document.createElement('div');
-  focus.className = 'focus';
-  focus.style.setProperty('--guide-end',bottom+'px');
-  const lens = document.createElement('div');
-  lens.className = 'lens';
-  lens.appendChild(document.createElement('span')).className = 'glint';
-  focus.append(lens);
-  shadow.append(style,focus);
+  const stage = document.createElement('div');
+  stage.className = 'stage';
+  stage.style.setProperty('--guide-end',bottom+'px');
+  const brand = document.createElement('div');
+  brand.className = 'brand';
+  brand.innerHTML = brandMarkup;
+  stage.append(brand);
+  shadow.append(style,stage);
+}
+
+function panelBrand(panel,key) {
+  if (!['gallery','store','print'].includes(key)) return;
+  const host = document.createElement('div');
+  host.className = 'pb2287Loading';
+  host.setAttribute('aria-hidden','true');
+  const shadow = host.attachShadow({mode:'open'});
+  if (key === 'gallery') {
+    const guide = document.createElement('section');
+    guide.className = 'galleryGuide';
+    guide.innerHTML = '<strong>راهنمای گالری مشتری</strong><span>برای هر مشتری گالری خصوصی بساز تا عکس‌ها را انتخاب کند و سفارش چاپ یا تأیید روتوش را آنلاین انجام دهد.</span>';
+    guide.style.cssText = 'box-sizing:border-box;width:min(760px,calc(100% - 32px));height:112px;margin:20px auto 0;padding:16px 22px;display:grid;align-content:center;gap:6px;border-radius:22px;background:linear-gradient(120deg,#3868ff,#2948bd);color:white;direction:rtl;text-align:right;font:600 12px/1.6 Vazirmatn,Tahoma,sans-serif';
+    guide.firstChild.style.fontSize = '20px';
+    shadow.append(guide);
+  }
+  window.pb2287Brand(shadow,key==='gallery'?132:0);
+  panel.append(host);
 }
 
 // Run synchronously before stylesheets, the application and the session request.
@@ -145,10 +201,13 @@ function firstPaint() {
   if (top !== window) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem('pb2285-paint'));
-    sessionStorage.removeItem('pb2285-paint');
     if (!saved || innerWidth < 821 || !location.pathname.startsWith('/photographer/') || saved.width !== innerWidth || saved.path !== location.pathname ||
         Date.now()-saved.time > 30000 || performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
-        saved.panel !== new URLSearchParams(location.search).get('pbDesktopPanel')) return;
+        saved.panel !== new URLSearchParams(location.search).get('pbDesktopPanel')) {
+      sessionStorage.removeItem('pb2285-paint');
+      return;
+    }
+
     const cover = document.createElement('div');
     cover.id = 'pb2285Paint';
     cover.dataset.panel = saved.panel;
@@ -160,6 +219,7 @@ function firstPaint() {
     for (const [i,box] of saved.boxes.entries()) {
       const el = document.createElement('div');
       el.style.cssText='all:initial;position:absolute;box-sizing:border-box;overflow:hidden;direction:rtl';
+      if (box.tab) el.dataset.tab=box.tab;
       if (i===0) el.dataset.header='true';
       if (i===saved.split) el.dataset.guide='true';
       el.textContent = box.text || '';
@@ -175,7 +235,16 @@ function firstPaint() {
       }
       shadow.append(el);
     }
-    addLens(shadow,saved.bottom);
+    addBrand(shadow,saved.bottom);
+    // Reloading before the parser reaches body can skip beforeunload.
+    // Keep this same short-lived snapshot until the live surface takes over.
+    const expiry = new MutationObserver(()=>{
+      if (cover.isConnected && cover.id) return;
+      expiry.disconnect();
+      try { sessionStorage.removeItem('pb2285-paint'); } catch {}
+    });
+    expiry.observe(cover,{attributes:true,attributeFilter:['id']});
+    expiry.observe(document.documentElement,{childList:true});
     document.documentElement.append(cover);
     const clear = () => cover.remove();
     setTimeout(clear,10000);
@@ -198,12 +267,9 @@ const css = `@media(min-width:821px){
  html:has(> #pb2285Paint):is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{display:none!important}
  html.pb1126Desktop.pb1126PanelOpen:is(.pb2282PanelBoot,.pb2281RestoringPrint):has(#pb1126DesktopHeader .pb1126MainNav [aria-current="page"]):has(.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store]):not([hidden]))::after{display:none!important}
 }
-@media(min-width:821px) and (prefers-reduced-motion:no-preference){
- .pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store])>.pb1126Loading:not([hidden]):not(:has(button))::before{
- content:"";position:absolute;top:calc(50% - 32px);width:80px;height:3px;border-radius:4px;
- background:linear-gradient(90deg,#dbeafe,#2563eb,#dbeafe);background-size:200% 100%;animation:pb2284Progress 1s linear infinite}
- @keyframes pb2284Progress{to{background-position:200% 0}}
-}`;
+ .pb2287Loading{display:none;position:absolute;inset:0;background:#eff4ff;z-index:6;pointer-events:none}
+ .pb1126ContentPanel>.pb1126Loading:not([hidden]):not(:has(button))+.pb2287Loading{display:block}
+`;
 
 function once(source, anchor, value) {
   if (source.split(anchor).length !== 2) throw Error('R2284 anchor '+anchor);
@@ -221,9 +287,14 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   // Resolve primary identity from the authenticated outer app while the selected frame starts.
   source = once(source,'?(current&&nativeHeader(current)):nativeHeader(document);',
     '?((current&&nativeHeader(current))||nativeHeader(document)):nativeHeader(document);');
-  const helpers = [paintProperties, installGuideRestore, panelLoadWatch, revealWorkspace].join('\n');
+  const helpers = [panelBrand, paintProperties, installGuideRestore, panelLoadWatch, revealWorkspace].join('\n');
   source = once(source,'function fadeWorkspace(panel)',helpers+
     '\n let restoreGuide=installGuideRestore();\n function fadeWorkspace(panel)');
+  // The legacy print observer also runs before iframe load; do not let an
+  // empty chooser dismiss the loading layer or re-cover an unchanged list.
+  source = once(source,'if(loader)loader.hidden=!transitioning;',
+    "if(loader && (!choosing || chooser?.hasAttribute('data-pb2248-ready') || panel.pb2280Loaded))loader.hidden=!transitioning;");
+  source = once(source,'panel.append(frame,loading);','panel.append(frame,loading);panelBrand(panel,key);');
   source = once(source,'panel.hidden=false;selected=key;',
     'panel.hidden=false;selected=key;restoreGuide?.();restoreGuide=null;');
   source = once(source,"frame.addEventListener('load',()=>{try{const u=new URL(frame.contentWindow.location.href);",
@@ -235,5 +306,5 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,'frame.src=restorePrintView(', 'watch.start(restorePrintView(');
   return once(source,"'/photographer/orders/flow')+'?'+q;}","'/photographer/orders/flow')+'?'+q);}");
 });
-update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+addLens.toString()+';'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2286&secondaryOwner=r2283'),
+update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2287&secondaryOwner=r2283'),
   '</head>', '<style id="pb2284Guides">'+css+'</style></head>'));

@@ -1,1 +1,1 @@
-2026-12-13-r2286-unified-desktop-loader
+2026-12-13-r2287-desktop-logo-readiness

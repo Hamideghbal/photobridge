@@ -98,27 +98,76 @@ const { chromium } = require('playwright'),
         await preview.waitFor({state:'visible'});
         assert.deepEqual(await preview.locator('[data-header]').boundingBox(),header);
         assert.deepEqual(await preview.locator('[data-guide]').boundingBox(),before);
+        for (const name of ['gallery','print','store']) {
+          const label=preview.locator('[data-tab='+name+']');
+          assert.ok((await label.textContent()).trim());
+          assert.ok(await label.isVisible());
+        }
+        if(key==='gallery'){
+          // Reload again before the application script or frame has even arrived.
+          await p.reload({waitUntil:'commit'});
+          await preview.waitFor({state:'visible'});
+          assert.deepEqual(await preview.locator('[data-guide]').boundingBox(),before);
+        }
         releaseNavigation();
         await p.waitForFunction(k => document.querySelector('[data-pb1126-kind='+k+']')?.getAttribute('aria-current') === 'page', key);
         assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement,'::after').display),'none');
         assert.equal(await preview.locator('[data-guide]').count(),1);
-        assert.ok(await preview.locator('.lens').isVisible());
-        const motion = await preview.locator('.lens').evaluate(el=>getComputedStyle(el,'::before').animationName);
-        assert.equal(motion,key==='store'?'none':'orbit');
+        assert.ok(await preview.locator('.pb1838UserVector').isVisible());
+        const motion = await preview.locator('#pb1838Userblade1').evaluate(el=>getComputedStyle(el).animationName);
+        assert.equal(motion,key==='store'?'none':'pb1838Iris');
         assert.deepEqual(await preview.boundingBox(),{x:0,y:0,...p.viewportSize()});
         assert.equal(await preview.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(239, 244, 255)');
         assert.ok(await preview.evaluate(el=>el.shadowRoot.querySelector('[data-guide]').nextElementSibling.textContent.trim().length>0));
       } finally {
         releaseNavigation();
+        await p.evaluate(k=>{
+          window.missingChrome=[];
+          const start=performance.now();
+          function sample(){
+            const cover=document.getElementById('pb2285Paint');
+            const panel=document.querySelector('.pb1126ContentPanel[data-panel='+k+']');
+            const doc=panel?.querySelector('iframe')?.contentDocument;
+            const visible=el=>el?.checkVisibility({opacityProperty:true,visibilityProperty:true}) && el.offsetWidth;
+            if(!cover && (!['print','gallery','store'].every(t=>visible(document.querySelector('[data-pb1126-kind='+t+']'))) ||
+              !visible(doc?.querySelector({gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead',print:'.pbR99LabIntro'}[k])) ||
+              !panel?.querySelector('.pb1126Loading')?.hidden)) window.missingChrome.push(k);
+            if(performance.now()-start<8000)requestAnimationFrame(sample);
+          }
+          sample();
+        },key);
         releaseFrame();
         await p.unroute('**/*', intercept);
       }
       await p.locator('#pb2285Paint').waitFor({state:'detached'});
       await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
       assert.equal(await frame(key).locator(selectors[key]+':visible').count(),1);
+      await p.waitForTimeout(350);
+      assert.deepEqual(await p.evaluate(()=>window.missingChrome),[]);
     }
+    let releaseGallery;
+    const galleryPending = new Promise(resolve=>{ releaseGallery=resolve; });
+    const slowGallery = async route=>{
+      if(route.request().frame()!==p.mainFrame()) await galleryPending;
+      await route.fallback();
+    };
+    await p.route('**/api/customer/client-galleries**',slowGallery);
     for (const k of ['print', 'store', 'gallery', 'print', 'gallery', 'store', 'print']) {
       await tab(k).click();
+      if(k==='gallery' && releaseGallery){
+        try {
+          const preview=panel(k).locator('.pb2287Loading');
+          await preview.locator('.galleryGuide').waitFor({state:'visible'});
+          await frame(k).locator('.card.panel[role=status]').filter({hasText:'در حال دریافت گالری'}).first().waitFor({state:'attached'});
+          assert.ok(await preview.locator('.pb1838UserVector').isVisible());
+          assert.equal(await panel(k).locator('iframe').evaluate(el=>getComputedStyle(el).opacity),'0');
+          assert.equal(await tab(k).getAttribute('aria-current'),'page');
+        } finally {
+          releaseGallery();
+          releaseGallery=null;
+          await p.unroute('**/api/customer/client-galleries**',slowGallery);
+        }
+      }
       const intro = frame(k).locator(selectors[k]).first();
       await intro.waitFor({ state: 'visible' });
       await p.waitForFunction(

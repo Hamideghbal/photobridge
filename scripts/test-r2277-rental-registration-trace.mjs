@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {patchServer,patchPortal,traceRoute} from './enable-r2277-rental-registration-trace.mjs';
+const server=fs.readFileSync('dist/api/server.js','utf8'),portal=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8');
+test('R2277 duplicate selection requires category, brand and model even if catalog pointers match',()=>{
+ assert.equal(patchServer(server),server);assert.equal(patchPortal(portal),portal);
+ const a=server.indexOf("const dup=await c.query(\x60SELECT * FROM equipment_rental_items"),b=server.indexOf('/* PB2277 exact rental identity */',a);
+ const sql=server.slice(a,b);
+ assert.ok(a>=0&&b>a);
+ const where=sql.slice(0,sql.indexOf('ORDER BY'));
+ assert.doesNotMatch(where,/catalog_product_id\s*=/);
+ assert.match(where,/lower\(btrim\(coalesce\(category,''\)\)\)=lower\(btrim\(\$3\)\)/);
+ assert.match(where,/lower\(btrim\(coalesce\(brand,''\)\)\)=lower\(btrim\(coalesce\(\$4,''\)\)\)/);
+ assert.match(where,/lower\(btrim\(coalesce\(model,title,''\)\)\)=lower\(btrim\(\$5\)\)/);
+ assert.match(where,/shop_id=\$1 AND deleted_at IS NULL/);
+ assert.match(portal,/return !!card&&!card.hidden/);
+});
+test('R2277 old registration lookup is read-only and restricted to authenticated owning shop',async()=>{
+ const run=new Function('req','url','res','a','equipmentRentalCurrentShop','pool','sendJson','return (async()=>{'+traceRoute+'})()');
+ const calls=[],headers={};
+ const rows=[{registered_title:'FE F35',model:'FE F50',item_id:'old-card',asset_codes:['10000001'],added_qty:'1'}];
+ const pool={query:async(sql,params)=>{calls.push({sql,params});return {rows}}};
+ const call=(shop,q)=>run({method:'GET'},{pathname:'/api/rental/inventory-registration-trace',searchParams:{get:()=>q}},{setHeader:(k,v)=>headers[k]=v},{},async()=>shop,pool,(_,status,data)=>({status,data}));
+ assert.equal((await call(null,'F35')).status,401);assert.equal(calls.length,0);
+ assert.equal((await call({id:'shop'},'F')).status,400);assert.equal(calls.length,0);
+ const result=await call({id:'shop'},'F ۳۵');
+ assert.equal(result.status,200);assert.deepEqual(result.data.rows,rows);
+ assert.deepEqual(calls[0].params,['shop','f35']);
+ assert.match(calls[0].sql,/i\.shop_id=\$1/);
+ assert.match(calls[0].sql,/l\.data->>'shopId'=\$1::text/);
+ assert.doesNotMatch(calls[0].sql,/\b(?:INSERT|UPDATE|DELETE)\b/i);
+ assert.equal(headers['Cache-Control'],'private, no-store');
+ assert.match(portal,/پیگیری ثبت‌های قبلی/);
+});

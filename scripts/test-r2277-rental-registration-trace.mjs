@@ -1,3 +1,5 @@
+import vm from 'node:vm';
+import {runtime,pb2276SearchMatch} from './enable-r2274-rental-inventory-visibility.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,4 +34,23 @@ test('R2277 old registration lookup is read-only and restricted to authenticated
  assert.doesNotMatch(calls[0].sql,/\b(?:INSERT|UPDATE|DELETE)\b/i);
  assert.equal(headers['Cache-Control'],'private, no-store');
  assert.match(portal,/پیگیری ثبت‌های قبلی/);
+});
+
+test('R2278 Persian focal lengths, wrong-model registration and mismatched QR ownership',async()=>{
+ const model='FE 35mm F1.4 GM';
+ for(const q of ['۳۵ میلی‌متری','٣٥ میلی متر','35mm','۳۵'])assert.ok(pb2276SearchMatch(q,[model]),q);
+ const saved={itemId:'one',submittedModel:model,newAssetCodes:['10000001'],newStockTotal:1};
+ const row={id:'one',title:'FE 50mm F1.4 GM',brand:'Sony',stock_total:1};
+ const asset={item_id:'one',system_code:'10000001'};
+ const env={data:{items:[row],assets:[asset]},pb854RefreshOverview:async()=>{},pb837ActiveDesktopTab:()=> 'items',pb918EquipmentBrand:r=>r.brand,applyCategoryFilter:()=>{},console};
+ vm.runInNewContext(runtime,env);
+ assert.equal(await env.pb2274RefreshSavedRental(saved),false);
+ row.title=model;
+ asset.item_id='two';
+ assert.equal(await env.pb2274RefreshSavedRental(saved),false);
+ asset.item_id='one';
+ assert.equal(await env.pb2274RefreshSavedRental(saved),true);
+ assert.match(portal,/submittedModel:body.model/);
+ assert.match(portal,/pb2278SearchHistory\?\.\(q,visible\)/);
+ assert.match(portal,/data-unit-trace/);
 });

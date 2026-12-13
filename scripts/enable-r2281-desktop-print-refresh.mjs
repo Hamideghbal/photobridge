@@ -22,7 +22,7 @@ function rememberPrintView(view){
  history.replaceState(history.state,'',url);
 }
 function syncPrintView(panel){
- if(panel.hidden||selected!=='print'||panel.dataset.panel!=='print')return;
+ if(!panel||panel.hidden||selected!=='print'||panel.dataset.panel!=='print')return;
  const doc=panel.querySelector('iframe')?.contentDocument;
  if(!doc?.body||!doc.defaultView)return;
  const q=new URLSearchParams(doc.defaultView.location.search);
@@ -48,8 +48,10 @@ export function patchNavigation(source){
  // The prewarmed frame must honor the outer view on reload, even when the
  // account still has a selected laboratory or an older saved workspace URL.
  source=once(source,'restoredPrint||','restorePrintView(restoredPrint,key,query.toString())||');
- source=once(source,'  const transitioning=boot||(!choosing&&!workspace);',
-  '  const transitioning=boot||(!choosing&&!workspace);\n  syncPrintView(panel);');
+ // The final renderer is stable across earlier readiness rewrites. Observe the
+ // actual selected frame on each scheduled render rather than a legacy guard.
+ source=once(source,' function render(){',
+  ' function render(){\n  syncPrintView(panels.get(\'print\'));');
  source=once(source,'render();fadeWorkspace(panel);','render();syncPrintView(panel);fadeWorkspace(panel);');
  return source;
 }

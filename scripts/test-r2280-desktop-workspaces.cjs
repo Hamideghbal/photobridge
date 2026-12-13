@@ -79,6 +79,9 @@ const { chromium } = require('playwright'),
       await p.emulateMedia({reducedMotion:key==='store'?'reduce':'no-preference'});
       const before = await frame(key).locator(selectors[key]).first().boundingBox();
       const header = await p.locator('#pb1126DesktopHeader').boundingBox();
+      const indicator = p.locator('#pb1126DesktopHeader .pb1131MovingIndicator').first();
+      const indicatorBefore = await indicator.isVisible() ? await indicator.boundingBox() : null;
+      const headerGraphics = await p.locator('#pb1126DesktopHeader img, #pb1126DesktopHeader svg').evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().width && el.getBoundingClientRect().height && getComputedStyle(el).visibility==='visible' && !el.parentElement.closest('svg') && (el.localName!=='img'||el.complete&&el.naturalWidth)).length);
       let releaseFrame, releaseNavigation;
       const navGate = new Promise(resolve => { releaseNavigation=resolve; });
       const gate = new Promise(resolve => { releaseFrame = resolve; });
@@ -98,6 +101,10 @@ const { chromium } = require('playwright'),
         await preview.waitFor({state:'visible'});
         assert.deepEqual(await preview.locator('[data-header]').boundingBox(),header);
         assert.deepEqual(await preview.locator('[data-guide]').boundingBox(),before);
+        if (indicatorBefore) assert.deepEqual(await preview.locator('[data-indicator]').boundingBox(),indicatorBefore);
+        if (headerGraphics) assert.ok(await preview.locator('[data-snapshot] img').count()>0,'header logo/icon must be present in first paint');
+        const loaderBefore = await preview.locator('.brand').boundingBox();
+        assert.ok(loaderBefore?.width && loaderBefore?.height);
         for (const name of ['gallery','print','store']) {
           const label=preview.locator('[data-tab='+name+']');
           assert.ok((await label.textContent()).trim());
@@ -113,6 +120,8 @@ const { chromium } = require('playwright'),
         await p.waitForFunction(k => document.querySelector('[data-pb1126-kind='+k+']')?.getAttribute('aria-current') === 'page', key);
         assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement,'::after').display),'none');
         assert.equal(await preview.locator('[data-guide]').count(),1);
+        assert.deepEqual(await preview.locator('.brand').boundingBox(),loaderBefore,'logo must not move when navigation initializes');
+        assert.equal(await panel(key).locator('.pb2287Loading').isVisible(),false,'no second loader during browser reload');
         assert.ok(await preview.locator('.pb1838UserVector').isVisible());
         const motion = await preview.locator('#pb1838Userblade1').evaluate(el=>getComputedStyle(el).animationName);
         assert.equal(motion,key==='store'?'none':'pb1838Iris');
@@ -123,10 +132,18 @@ const { chromium } = require('playwright'),
         releaseNavigation();
         await p.evaluate(k=>{
           window.missingChrome=[];
+          window.logoShifts=[];
           const start=performance.now();
           function sample(){
             const cover=document.getElementById('pb2285Paint');
             const panel=document.querySelector('.pb1126ContentPanel[data-panel='+k+']');
+            const logo=cover?.shadowRoot?.querySelector('.brand')?.getBoundingClientRect();
+            if(logo){
+              const prev=window.reloadLogoBounds;
+              const bounds=[logo.x,logo.y,logo.width,logo.height];
+              if(prev && bounds.some((v,i)=>Math.abs(v-prev[i])>.5))window.logoShifts.push(bounds);
+              window.reloadLogoBounds=bounds;
+            }
             const doc=panel?.querySelector('iframe')?.contentDocument;
             const visible=el=>el?.checkVisibility({opacityProperty:true,visibilityProperty:true}) && el.offsetWidth;
             if(!cover && (!['print','gallery','store'].every(t=>visible(document.querySelector('[data-pb1126-kind='+t+']'))) ||
@@ -144,6 +161,7 @@ const { chromium } = require('playwright'),
       assert.equal(await frame(key).locator(selectors[key]+':visible').count(),1);
       await p.waitForTimeout(350);
       assert.deepEqual(await p.evaluate(()=>window.missingChrome),[]);
+      assert.deepEqual(await p.evaluate(()=>window.logoShifts),[],'reload logo must not jump at handoff');
     }
     let releaseGallery;
     const galleryPending = new Promise(resolve=>{ releaseGallery=resolve; });

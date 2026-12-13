@@ -24,7 +24,7 @@ test('R1997: Gallery is a real, isolated, cached document and Print cannot redir
  assert.equal(nav.includes('pb1978Refresh'),false,'repeated Print click must not hard-reload its embedded document');
  assert.match(nav,/if\(\['store','print','crm','calendar','gallery'\]\.includes\(panel\)\)open\(panel,false\)/,'reload/back restores Gallery');
  assert.match(nav,/if\(\['print','store','gallery'\]\.includes\(requested\)\)open\(requested,false\)/,'auth restoration reopens the cached Gallery tab');
- assert.match(landing,/!.*\['pbDesktopPanel','pbCrmTab','pbStorePanel','pbDesktopContent','view'\]/,'explicit Gallery iframe bypasses first-login Print redirect');
+ assert.match(landing,/!.*\['pbDesktopPanel','pbCrmTab','pbStorePanel','pbDesktopContent','view'(?:,'pbMobileGallery')?\]\.some\(/,'explicit Gallery iframe bypasses first-login Print redirect');
  assert.match(chooser,/q\.get\('pbDesktopPanel'\)!=='print'/,'Lab chooser must disappear for Gallery/Store');
 });
 test('R1997: switching Gallery/Store never recreates Print or navigates the root',()=>{

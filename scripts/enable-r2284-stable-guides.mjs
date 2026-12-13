@@ -102,7 +102,7 @@ function guideDefaults(key) {
 function guideCopyCache(key,values) {
   try {
     const cacheKey='pb2290-shell:copy:'+key;
-    if(values){sessionStorage.setItem(cacheKey,JSON.stringify(values));return values;}
+    if(values){const json=JSON.stringify(values);if(sessionStorage.getItem(cacheKey)!==json)sessionStorage.setItem(cacheKey,json);return values;}
     const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
     if(Array.isArray(cached)&&cached.length===3&&cached.every(v=>typeof v==='string'))return cached;
   }catch{}

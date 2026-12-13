@@ -1884,3 +1884,7 @@ runR1314(process.execPath,['--test','scripts/test-r2277-rental-registration-trac
 
 // Desktop photographer tabs and immediate lab selection feedback.
 await deployStep('./enable-r2280-desktop-workspaces.mjs');
+
+// R2281: preserve explicit desktop print chooser on reload and mask stale paint.
+await deployStep('./enable-r2281-desktop-print-refresh.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2281-desktop-print-refresh.mjs'],{stdio:'inherit'});

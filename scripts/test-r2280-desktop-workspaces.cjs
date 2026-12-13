@@ -158,7 +158,39 @@ const { chromium } = require('playwright'),
       assert.equal(await tab(key).getAttribute('aria-current'),'page');
       assert.equal(await p.locator('#pbR99LabChooser').count(),0);
     }
-    console.log('PASS desktop workspaces, delayed lab selection, chooser refresh and isolated Gallery/Store reloads');
+    // R2283: reproduce the archive-based outer URL from the reported screenshot.
+    await p.goto('https://panel.test/photographer/archive?workspace=print&pbDesktopPanel=gallery&pbDesktopPrintView=chooser',{waitUntil:'domcontentloaded'});
+    await frame('gallery').locator(selectors.gallery).first().waitFor({state:'visible'});
+    await p.reload({waitUntil:'domcontentloaded'});
+    await frame('gallery').locator(selectors.gallery).first().waitFor({state:'visible'});
+    await p.waitForFunction(()=>!document.documentElement.classList.contains('pb2282PanelBoot'));
+    await p.evaluate(()=>{
+      window.pb2283Leaks=[];
+      const sample=()=>{
+        const active=document.querySelector('#pb1126DesktopHeader .pb1126MainNav [aria-current="page"]')?.dataset.pb1126Kind;
+        const panel=document.querySelector('.pb1126ContentPanel[data-panel="'+active+'"]:not([hidden])');
+        const doc=panel?.querySelector('iframe')?.contentDocument;
+        const chooser=!!doc?.querySelector('#pbR99LabChooser');
+        const loading=panel?.querySelector('.pb1126Loading:not([hidden])');
+        const row=document.querySelector('#pb1126DesktopHeader>.pb1126Secondary');
+        if(row&&(active==='gallery'||(active==='print'&&chooser)||loading)){
+          const style=getComputedStyle(row);
+          if(row.getBoundingClientRect().height>0&&style.display!=='none'&&style.visibility!=='hidden')window.pb2283Leaks.push({active,chooser,text:row.textContent.slice(0,200)});
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    for(const key of ['print','gallery','print','store','gallery','print']){
+      await tab(key).click();
+      await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
+      await p.waitForFunction(k=>document.querySelector('.pb1126ContentPanel[data-panel='+k+'] .pb1126Loading')?.hidden,key);
+      const row=p.locator('#pb1126DesktopHeader>.pb1126Secondary');
+      assert.equal(await row.isVisible(),false,'secondary row must stay hidden on '+key+' chooser');
+    }
+    await p.waitForTimeout(250);
+    assert.deepEqual(await p.evaluate(()=>window.pb2283Leaks),[],'no intermediate painted secondary header after gallery reload');
+    console.log('PASS desktop workspaces, chooser refresh and frame-by-frame secondary header ownership');
   } finally {
     await b.close();
   }

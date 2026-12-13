@@ -77,13 +77,25 @@ function installGuideRestore() {
     const panel = panels.get(selected);
     if (!panel || selected !== cover.dataset.panel) return cover.remove();
     const loading = panel.querySelector('.pb1126Loading');
+    const expected = cover.shadowRoot.querySelector('[data-guide]').getBoundingClientRect();
+    let aligned = false, readySince = 0;
     function check() {
       if (!cover.isConnected || panel.hidden || selected !== cover.dataset.panel ||
-          loading.querySelector('button') || (loading.hidden && chrome?.isConnected &&
-          chrome.querySelector('.pb1126MainNav [aria-current="page"]'))) {
+          loading.querySelector('button')) {
         cover.remove();
         return;
       }
+      if (loading.hidden && chrome?.querySelector('.pb1126MainNav [aria-current="page"]')) {
+        const frame = panel.querySelector('iframe');
+        const rect = frame.contentDocument?.querySelector(selectors[selected])?.getBoundingClientRect();
+        const bounds = frame.getBoundingClientRect();
+        const ready = rect && Math.abs(bounds.top+rect.top-expected.top)<1 &&
+          Math.abs(bounds.left+rect.left-expected.left)<1 && Math.abs(rect.height-expected.height)<1;
+        // A changed layout or a different destination must not stall a ready panel.
+        if (!readySince) readySince = performance.now();
+        if ((ready && aligned) || performance.now()-readySince > 450) return cover.remove();
+        aligned = ready;
+      } else readySince = 0;
       requestAnimationFrame(check);
     }
     check();
@@ -93,6 +105,38 @@ function installGuideRestore() {
 function paintProperties() {
   return ['color','fontFamily','fontSize','fontWeight','lineHeight','textAlign',
     'borderRadius','border','borderBottom','backgroundColor','boxShadow','backgroundImage','whiteSpace'];
+}
+
+// One opaque canvas masks both the outer app and the embedded guide until
+// their final positions agree. Keep the saved header and guide motionless.
+function addLens(shadow, bottom) {
+  const style = document.createElement('style');
+  style.textContent = `
+    .focus{position:absolute;inset:var(--guide-end) 0 0;display:grid;place-items:center}
+    .lens{position:relative;width:58px;height:58px;border-radius:50%;background:white;
+      box-shadow:0 10px 28px #244dc324,0 0 0 1px #dce7ff;display:grid;place-items:center}
+    .lens::before,.lens::after{content:"";position:absolute;border-radius:50%}
+    .lens::before{inset:-7px;background:conic-gradient(transparent 8%,#8bcfff 42%,#305eff 58%,transparent 59%);
+      mask:radial-gradient(closest-side,transparent 90%,black 93%)}
+    .lens::after{inset:9px;background:repeating-conic-gradient(from 15deg,#2346c6,#518dff 57deg,white 58deg 60deg);
+      mask:radial-gradient(closest-side,transparent 34%,black 38%)}
+    .glint{width:9px;height:9px;border-radius:50%;background:#3267ef;box-shadow:0 0 9px #67baff}
+    @media(prefers-reduced-motion:no-preference){
+      .lens::before{animation:orbit 1.15s linear infinite}
+      .lens::after{animation:focus 1.8s ease-in-out infinite}
+      .glint{animation:light 1.8s ease-in-out infinite}
+      @keyframes orbit{to{transform:rotate(360deg)}}
+      @keyframes focus{50%{transform:rotate(60deg) scale(.84)}}
+      @keyframes light{50%{opacity:.45;transform:scale(.55)}}
+    }`;
+  const focus = document.createElement('div');
+  focus.className = 'focus';
+  focus.style.setProperty('--guide-end',bottom+'px');
+  const lens = document.createElement('div');
+  lens.className = 'lens';
+  lens.appendChild(document.createElement('span')).className = 'glint';
+  focus.append(lens);
+  shadow.append(style,focus);
 }
 
 // Run synchronously before stylesheets, the application and the session request.
@@ -110,8 +154,8 @@ function firstPaint() {
     cover.dataset.panel = saved.panel;
     cover.inert = true;
     cover.setAttribute('aria-hidden','true');
-    cover.style.cssText = 'position:fixed;inset:0 0 auto;z-index:2147483647;pointer-events:none;background:#eff4ff;overflow:hidden';
-    cover.style.height = saved.bottom+'px';
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#eff4ff;overflow:hidden';
+
     const shadow = cover.attachShadow({mode:'open'});
     for (const [i,box] of saved.boxes.entries()) {
       const el = document.createElement('div');
@@ -131,6 +175,7 @@ function firstPaint() {
       }
       shadow.append(el);
     }
+    addLens(shadow,saved.bottom);
     document.documentElement.append(cover);
     const clear = () => cover.remove();
     setTimeout(clear,10000);
@@ -146,6 +191,10 @@ function firstPaint() {
   } catch { /* Normal startup remains available without session storage. */ }
 }
 const css = `@media(min-width:821px){
+ html:has(> #pb2285Paint) .pb1126ContentPanel > iframe{pointer-events:none!important}
+ html:has(> #pb2285Paint){overflow:hidden!important;background:#eff4ff!important}
+ html.pb1126Desktop body section.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store])>.pb1126Loading:not([hidden]),
+ html:is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{background:#eff4ff!important}
  html:has(> #pb2285Paint):is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{display:none!important}
  html.pb1126Desktop.pb1126PanelOpen:is(.pb2282PanelBoot,.pb2281RestoringPrint):has(#pb1126DesktopHeader .pb1126MainNav [aria-current="page"]):has(.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store]):not([hidden]))::after{display:none!important}
 }
@@ -186,5 +235,5 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,'frame.src=restorePrintView(', 'watch.start(restorePrintView(');
   return once(source,"'/photographer/orders/flow')+'?'+q;}","'/photographer/orders/flow')+'?'+q);}");
 });
-update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2285&secondaryOwner=r2283'),
+update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+addLens.toString()+';'+paintProperties.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2286&secondaryOwner=r2283'),
   '</head>', '<style id="pb2284Guides">'+css+'</style></head>'));

@@ -56,7 +56,10 @@ export function patchPortal(s){
  // Reuse the exact shared toolbar styles and table renderer; do not activate
  // the equipment-only rental invoice writer for production orders.
  const css='/* R2293 frame financial presentation */\nhtml body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]{display:flex!important;align-items:center!important;gap:6px!important;direction:rtl!important;flex-wrap:nowrap!important}html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar [data-pb1442-mode="invoices"][hidden]{display:none!important}\nhtml body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb890InvoiceRange{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:6px!important;padding:0!important;margin:0!important;width:auto!important;min-width:0!important;background:transparent!important;border:0!important;box-shadow:none!important}html body.rentalAppReady.pb2186Equipment #accounting #pb1442StoreBar #pb890InvoiceRange label{display:block!important;font-size:0!important;min-width:0!important;margin:0!important}\n';
- return once(s,'</body>','<style id="pb2293FrameFinance">'+css+'</style></body>');
+ // The portal contains nested printable HTML templates with their own closing body tags.
+ const at=s.lastIndexOf('</body>');
+ if(at<0)throw Error('R2293 outer portal closing body missing');
+ return s.slice(0,at)+'<style id="pb2293FrameFinance">'+css+'</style>'+s.slice(at);
 }
 function write(file,s){
  const b=Buffer.from(s);fs.writeFileSync(file,b);

@@ -12,16 +12,31 @@ const {setup}=require('./r1567-browser-fixture.cjs');
    'auth/me':{user:{userId:'U',labRole:'customer',platformRole:'user',photographerName:'عکاس',labId:lab.id},lab},
    'photographer/navigation-tabs':{tabs:{},connectedLab:true},
    'customer/labs':{labs:[lab],memberships:[lab]},
-   'customer/client-galleries':{billing:{enabled:true,unlimited:true},galleries:[],printSizes:[],uploadAvailable:true}
+   'customer/client-galleries':{billing:{enabled:true,unlimited:true},galleries:[],printSizes:[],uploadAvailable:true},
+   'customer/equipment-rental/shops':{shops:[{id:'demo',name:'فروشگاه آزمایشی'}]}
   }))await p.route('**/api/'+path+'**',r=>r.fulfill({json}));
+  await p.route('**/equipment-rental/book?**',r=>r.fulfill({path:process.cwd()+'/dist/api/equipment-rental-book.html'}));
+  await p.addInitScript(()=>{
+    if(window!==top)return;
+    window.pb2292Fades=[];
+    const animate=Element.prototype.animate;
+    Element.prototype.animate=function(...args){
+      if(this.matches('.pb2291Copy'))window.pb2292Fades.push({key:this.parentElement.pbRequestedKey,from:args[0][0].opacity,to:args[0][1].opacity});
+      return animate.apply(this,args);
+    };
+  });
   const tab=k=>p.locator('#pb1126DesktopHeader [data-pb1126-kind='+k+']');
   const panel=k=>p.locator('.pb1126ContentPanel[data-panel='+k+']');
-  const guide=k=>panel(k).frameLocator('iframe').locator(k==='print'?'.pbR99LabIntro':'.clientGalleryIntro').first();
+  const guide=k=>panel(k).frameLocator('iframe').locator(({print:'.pbR99LabIntro',gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead'})[k]).first();
   const cache=k=>'pb2290-shell:'+k+':'+(k==='print'?'chooser':'main');
+  async function settled(k){
+   await p.waitForFunction(key=>{const c=document.getElementById('pb2291Guide');return c?.pbDisplayedKey===key&&c.pbResolved&&c.pbFade?.playState!=='running'&&Number(getComputedStyle(c.firstElementChild).opacity)===1},k);
+  }
   async function ready(k){
    await tab(k).waitFor();
    await guide(k).waitFor({state:'visible'});
    await panel(k).locator('.pb1126Loading').waitFor({state:'hidden'});
+   await settled(k);
    await p.waitForFunction(key=>{const s=JSON.parse(sessionStorage.getItem(key)||'null');return s&&s.boxes.length>s.split},cache(k));
   }
   await p.goto('https://panel.test/photographer/gallery?pbDesktopPanel=gallery',{waitUntil:'domcontentloaded'});
@@ -45,15 +60,28 @@ const {setup}=require('./r1567-browser-fixture.cjs');
     }
     requestAnimationFrame(inspect);
   });
-  for(const k of ['print','gallery','print','gallery','print']){
+  async function switchOnce(k){
+    await p.evaluate(()=>window.pb2292Fades=[]);
     await tab(k).click();await ready(k);
-    await p.waitForFunction(key=>JSON.parse(document.getElementById('pb2291Guide').dataset.copy)[0]===key,k);
+    const original=await p.locator('#pb2291Guide .pb2291Copy').innerText();
+    // Simulate a late data hydration / mutation from the active native guide.
+    // The displayed shared copy must not restart its fade.
+    await guide(k).evaluate(el=>{
+      const detail=el.querySelector('.pb1159IntroPreview,p');
+      if(detail){const text=detail.textContent;detail.textContent=text+' / late hydration';setTimeout(()=>{detail.textContent=text;},80);}
+    });
+    await p.waitForTimeout(420);
+    assert.equal(await p.locator('#pb2291Guide .pb2291Copy').innerText(),original,'late hydration must not replace active guide copy');
+    const fades=await p.evaluate(()=>window.pb2292Fades);
+    assert.equal(fades.length,2,'one fade-out/in pair per switch to '+k);
+    assert.deepEqual(fades.map(f=>f.to),[0,1]);
   }
+  for(const k of ['print','gallery','store','print','gallery','store','print'])await switchOnce(k);
   await p.evaluate(()=>window.pb2291Monitor=false);
   assert.deepEqual(await p.evaluate(()=>window.pb2291Errors),[],'one fixed blue guide across all switches');
   assert(await p.evaluate(()=>!!sessionStorage.getItem('pb2290-shell:gallery:main')));
-  for(const k of ['gallery','print','gallery']){
-   await tab(k).click();await ready(k);
+  for(const k of ['gallery','store','print','gallery']){
+   await switchOnce(k);
    let release;
    const gate=new Promise(r=>release=r);
    const hold=async r=>{await gate;try{await r.fallback()}catch{}};
@@ -72,6 +100,7 @@ const {setup}=require('./r1567-browser-fixture.cjs');
    try{
     await p.locator('#pb2285Paint').waitFor({state:'detached'});
     await ready(k);
+    assert.deepEqual(await p.evaluate(()=>window.pb2292Fades),[],'no text fade replay on initial reload handoff');
    }catch(error){
     console.error(await p.evaluate(key=>{const panel=document.querySelector('.pb1126ContentPanel[data-panel='+key+']');return {url:location.href,cover:!!document.getElementById('pb2285Paint'),phase:panel?.pb2289Phase,loading:panel?.querySelector('.pb1126Loading')?.textContent,frame:panel?.querySelector('iframe')?.src,active:document.querySelector('#pb1126DesktopHeader [aria-current=page]')?.dataset.pb1126Kind}},k));
     throw error;

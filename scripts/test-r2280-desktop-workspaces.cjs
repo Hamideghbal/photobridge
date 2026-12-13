@@ -185,7 +185,7 @@ const { chromium } = require('playwright'),
       if(k==='gallery' && releaseGallery){
         try {
           const preview=panel(k).locator('.pb2287Loading');
-          await preview.locator('.galleryGuide').waitFor({state:'visible'});
+          await p.locator('#pb2291Guide').waitFor({state:'visible'});
           await frame(k).locator('.card.panel[role=status]').filter({hasText:'در حال دریافت گالری'}).first().waitFor({state:'attached'});
           assert.ok(await preview.locator('.pb1838UserVector').isVisible());
           assert.equal(await panel(k).locator('iframe').evaluate(el=>getComputedStyle(el).opacity),'0');

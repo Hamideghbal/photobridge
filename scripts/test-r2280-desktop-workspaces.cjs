@@ -100,6 +100,7 @@ const { chromium } = require('playwright'),
         const preview = p.locator('#pb2285Paint');
         await preview.waitFor({state:'visible'});
         assert.deepEqual(await preview.locator('[data-header]').boundingBox(),header);
+        assert.equal(await preview.locator('[data-snapshot]').filter({hasText:'Powered by PhotoBridge'}).count(),1);
         assert.deepEqual(await preview.locator('[data-guide]').boundingBox(),before);
         if (indicatorBefore) assert.deepEqual(await preview.locator('[data-indicator]').boundingBox(),indicatorBefore);
         if (headerGraphics) assert.ok(await preview.locator('[data-snapshot] img').count()>0,'header logo/icon must be present in first paint');
@@ -133,6 +134,8 @@ const { chromium } = require('playwright'),
         await p.evaluate(k=>{
           window.missingChrome=[];
           window.logoShifts=[];
+          window.reloadPhases=[];
+          window.reloadLogoBounds=null;
           const start=performance.now();
           function sample(){
             const cover=document.getElementById('pb2285Paint');
@@ -146,6 +149,8 @@ const { chromium } = require('playwright'),
             }
             const doc=panel?.querySelector('iframe')?.contentDocument;
             const visible=el=>el?.checkVisibility({opacityProperty:true,visibilityProperty:true}) && el.offsetWidth;
+            const phase=cover?'loading':panel?.querySelector('.pb1126Loading')?.hidden?'ready':'loading';
+            if(window.reloadPhases.at(-1)!==phase)window.reloadPhases.push(phase);
             if(!cover && (!['print','gallery','store'].every(t=>visible(document.querySelector('[data-pb1126-kind='+t+']'))) ||
               !visible(doc?.querySelector({gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead',print:'.pbR99LabIntro'}[k])) ||
               !panel?.querySelector('.pb1126Loading')?.hidden)) window.missingChrome.push(k);
@@ -157,11 +162,16 @@ const { chromium } = require('playwright'),
         await p.unroute('**/*', intercept);
       }
       await p.locator('#pb2285Paint').waitFor({state:'detached'});
+      if(key!=='store')assert.ok(await p.evaluate(()=>performance.now())>=2300,'the branded loader must complete its first animation cycle');
       await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
       assert.equal(await frame(key).locator(selectors[key]+':visible').count(),1);
       await p.waitForTimeout(350);
       assert.deepEqual(await p.evaluate(()=>window.missingChrome),[]);
       assert.deepEqual(await p.evaluate(()=>window.logoShifts),[],'reload logo must not jump at handoff');
+      assert.deepEqual(await p.evaluate(()=>window.reloadPhases),['loading','ready'],'one loading-to-ready transition only');
+      const footer=p.locator('#pb2289Footer');
+      assert.equal(await footer.textContent(),'Powered by PhotoBridge');
+      assert.equal((await footer.boundingBox()).y+(await footer.boundingBox()).height,p.viewportSize().height);
     }
     let releaseGallery;
     const galleryPending = new Promise(resolve=>{ releaseGallery=resolve; });
@@ -198,6 +208,8 @@ const { chromium } = require('playwright'),
       const gap = box.y - header.y - header.height;
       console.log(k, gap, box.width, box.height);
       assert.equal(gap, 20);
+      assert.ok(await p.locator('#pb2289Footer').isVisible());
+      assert.equal(await p.locator('#pb2289Footer').count(),1);
       assert.equal(await tab(k).getAttribute('aria-current'), 'page');
       assert.equal(await p.locator('#root').evaluate(el=>getComputedStyle(el).opacity),'0','outer legacy workspace must not paint through '+k);
       if(k==='print'){

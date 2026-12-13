@@ -66,7 +66,13 @@ function revealWorkspace(panel, frame, loading, watch) {
     installSharedFooter(doc);
     if (!panel.hidden) {
       schedule();
-      if(!panel.pb2280Loaded && !document.getElementById('pb2285Paint'))fadeWorkspace(panel);
+      if(!panel.pb2280Loaded && !document.getElementById('pb2285Paint')){
+        fadeWorkspace(panel);
+        if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+          const guide=doc.querySelector({print:'.pbR99LabIntro',gallery:'.clientGalleryIntro',store:'.pbR96StoreChooserHead'}[key]);
+          guide?.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});
+        }
+      }
     }
     panel.pb2280Loaded=true;
     if(!panel.hidden)requestAnimationFrame(()=>window.pb2290SaveShell?.(true));
@@ -168,12 +174,13 @@ function installGuideRestore() {
       if(!force && performance.now()-lastSave<250)return;
       if (document.getElementById('pb2285Paint')) return;
       const panel = panels.get(selected);
-      if (!panel || panel.hidden || !Object.hasOwn(selectors, selected) ||
-          !panel.querySelector('.pb1126Loading').hidden || !chrome?.isConnected) return;
+      if (!panel || panel.hidden || !Object.hasOwn(selectors, selected) || !chrome?.isConnected) return;
+      if(chrome.querySelector('.pb1126MainNav [aria-current="page"]')?.dataset.pb1126Kind!==selected)return;
+      const loading=panel.querySelector('.pb1126Loading');
       const frame = panel.querySelector('iframe');
       const guide = frame.contentDocument?.querySelector(selectors[selected]);
       const rect = guide?.getBoundingClientRect();
-      const guideVisible=!!rect?.width && !!rect.height && rect.top>=0 && rect.height<=Math.min(600,innerHeight*.8);
+      const guideVisible=loading.hidden && !!rect?.width && !!rect.height && rect.top>=0 && rect.height<=Math.min(600,innerHeight*.8);
       const bounds = frame.getBoundingClientRect();
       const boxes = [];
       function capture(el, offsetX, offsetY) {
@@ -197,11 +204,16 @@ function installGuideRestore() {
         if (!el.parentElement.closest('svg')) capture(el,0,0);
       }
       const split = boxes.length;
+      if(split>1){
+        const header=boxes.slice(0,split);
+        sessionStorage.setItem('pb2290-shell:header',JSON.stringify({panel:selected,width:innerWidth,boxes:header,split,time:Date.now(),bottom:chrome.getBoundingClientRect().bottom,viewportHeight:innerHeight,viewportWidth:document.documentElement.clientWidth}));
+      }
       if(guideVisible)for (const el of [guide,...guide.querySelectorAll('h1,h2,p,summary strong,summary .pb1159IntroPreview,summary .pb1159IntroMore')])
         capture(el,bounds.left,bounds.top);
       if(split<2)return;
       const cacheKey=shellCacheKey(selected);
       const prior=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
+      if(!loading.hidden && prior?.boxes?.length>prior.split && prior.width===innerWidth)return;
       if(!guideVisible && prior?.boxes?.length>prior.split && prior.width===innerWidth &&
           (selected!=='print'||new URLSearchParams(location.search).get('pbDesktopPrintView')!=='lab'))return;
       const value=JSON.stringify({
@@ -216,6 +228,7 @@ function installGuideRestore() {
   window.pb2290SaveShell=saveShell;
   addEventListener('beforeunload',()=>saveShell(true));
   addEventListener('pagehide',()=>saveShell(true));
+  document.addEventListener('click',e=>{if(e.target?.closest?.('.pb1124Exit,.headerLogoutBtn,.mobileHeaderPower'))clearShellCache();},true);
   addEventListener('photobridge-auth-session-changed',e=>{
     const role=e.detail?.labRole;
     if(role&&role!=='undefined'&&role!=='customer')clearShellCache();
@@ -354,7 +367,21 @@ function firstPaint() {
     const valid=s=>s&&s.width===innerWidth&&s.panel===key&&Array.isArray(s.boxes)&&Date.now()-s.time<12*60*60*1000;
     if(!valid(saved)){
       const legacy=JSON.parse(sessionStorage.getItem('pb2285-paint')||'null');
-      saved=valid(legacy)?legacy:{panel:key,width:innerWidth,boxes:[],bottom:72,viewportWidth:document.documentElement.clientWidth,viewportHeight:innerHeight};
+      const shared=JSON.parse(sessionStorage.getItem('pb2290-shell:header')||'null');
+      if(valid(legacy))saved=legacy;
+      else if(shared?.width===innerWidth&&Array.isArray(shared.boxes)&&Date.now()-shared.time<12*60*60*1000){
+        saved={...shared,panel:key};
+        const old=shared.boxes.find(b=>b.tab===shared.panel),next=shared.boxes.find(b=>b.tab===key);
+        if(old&&next&&old!==next){
+          for(const indicator of shared.boxes.filter(b=>b.indicator)){
+            const inset=indicator.left-old.left;
+            indicator.left=next.left+inset;indicator.width=Math.max(0,next.width-(old.width-indicator.width));
+          }
+          for(const prop of ['color','backgroundColor','backgroundImage','border','borderBottom','boxShadow']){
+            const value=old.style[prop];old.style[prop]=next.style[prop];next.style[prop]=value;
+          }
+        }
+      }else saved={panel:key,width:innerWidth,boxes:[],bottom:72,viewportWidth:document.documentElement.clientWidth,viewportHeight:innerHeight};
     }
 
     const cover = document.createElement('div');
@@ -462,6 +489,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,' function render(){',' function render(){requestAnimationFrame(()=>window.pb2290SaveShell?.());');
   source = once(source,'if(loader)loader.hidden=!transitioning;',
     "if(loader && !panel.pb2289Phase && !panel.pb2280Loaded)loader.hidden=false;");
+  source = once(source,"host.append(chrome);document.body.append(host);","host.append(chrome);document.body.append(host);if(!document.getElementById('pb2285Paint')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)chrome.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});");
   source = once(source,'panel.append(frame,loading);','panel.append(frame,loading);panelBrand(panel,key);');
   source = once(source,'panel.hidden=false;selected=key;',
     'panel.hidden=false;selected=key;restoreGuide?.();restoreGuide=null;requestAnimationFrame(()=>window.pb2290SaveShell?.(true));');

@@ -1877,3 +1877,7 @@ runR1314(process.execPath,['--test','scripts/test-r2274-rental-inventory-visibil
 // R2275: final read-only equipment custody history and shared Windows UI.
 runR1314(process.execPath,['scripts/enable-r2275-equipment-history.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2275-equipment-history.mjs'],{stdio:'inherit'});
+
+// R2276: final inventory search and read-only server diagnostics after history.
+runR1314(process.execPath,['scripts/enable-r2276-inventory-search.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2276-inventory-search.mjs'],{stdio:'inherit'});

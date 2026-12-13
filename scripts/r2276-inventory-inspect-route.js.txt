@@ -1,0 +1,20 @@
+    // R2276: read-only owner inspection, including hidden legacy rows. Never expose them in public catalog.
+    if(req.method==='GET'&&url.pathname==='/api/rental/inventory-inspect'){
+        const shop=await equipmentRentalCurrentShop(a);if(!shop)return sendJson(res,401,{error:'rental_auth_required'});
+        const term=String(url.searchParams.get('q')||'').trim();
+        if(!term||term.length>100)return sendJson(res,400,{error:'invalid_inventory_query'});
+        await ensureEquipmentRentalAssetTrackingSchema();
+        const normalized=normalizeDigits(term).toLowerCase().replace(/سونی/g,'sony');
+        const q=await pool.query(
+          "SELECT i.id,i.category,i.brand,i.title,i.model,i.stock_total,"+
+          "CASE WHEN i.deleted_at IS NOT NULL THEN 'deleted' WHEN i.sku ILIKE 'SOFIA-DEMO-%' THEN 'legacy_demo_sku' ELSE 'visible' END visibility,"+
+          "(SELECT count(*)::int FROM equipment_rental_assets a WHERE a.shop_id=i.shop_id AND a.item_id=i.id AND a.active=true AND a.deleted_at IS NULL) active_units,"+
+          "ARRAY(SELECT a.system_code FROM equipment_rental_assets a WHERE a.shop_id=i.shop_id AND a.item_id=i.id AND a.deleted_at IS NULL ORDER BY a.created_at DESC,a.id LIMIT 20) unit_codes "+
+          "FROM equipment_rental_items i WHERE i.shop_id=$1 AND ("+
+          "strpos(lower(concat_ws(' ',i.brand,i.model,i.title,i.sku,i.category)),$2)>0 OR "+
+          "(regexp_replace($2,'[^[:alnum:]]','','g')<>'' AND strpos(regexp_replace(lower(concat_ws(' ',i.brand,i.model,i.title,i.sku,i.category)),'[^[:alnum:]]','','g'),regexp_replace($2,'[^[:alnum:]]','','g'))>0) OR "+
+          "EXISTS(SELECT 1 FROM equipment_rental_assets a WHERE a.shop_id=i.shop_id AND a.item_id=i.id AND (strpos(lower(a.system_code),$2)>0 OR strpos(lower(coalesce(a.serial_number,'')),$2)>0))) "+
+          "ORDER BY i.deleted_at NULLS FIRST,i.updated_at DESC,i.id LIMIT 31",[shop.id,normalized]);
+        res.setHeader('Cache-Control','private, no-store');
+        return sendJson(res,200,{source:'server_inventory_inspection',rows:q.rows.slice(0,30),hasMore:q.rows.length>30});
+    }

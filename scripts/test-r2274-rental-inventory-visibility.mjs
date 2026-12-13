@@ -37,7 +37,22 @@ test('R2276 rental search handles model variants, Persian digits, QR and wrong-c
  assert.equal(pb2276SearchMatch('۱۰۰۰۰۵۰۱',['10000501']),true);
  assert.equal(pb2276SearchMatch('Canon',['Sony','FE F35']),false);
  assert.match(portal,/id="pb2276RentalSearch"/);
- assert.match(portal,/data-pb2276-item-id=/);
+ assert.match(portal,/data-pb2205-card=/);
+ assert.match(portal,/rows\.get\(String\(el\.dataset\.pb2205Card/);
  assert.match(portal,/جست‌وجو در همه دسته‌ها/);
  assert.match(portal,/categoryOk&&brandOk&&\(!q\.trim\(\)\|\|pb2276RentalSearchMatch/);
+});
+
+test('R2276a search maps stable equipment IDs independently of card CSS or attribute order',()=>{
+ const script=[...portal.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).find(s=>s.includes('function pb2276RentalSearchMatch('));
+ assert.ok(script);
+ const start=script.indexOf('function pb2276SearchKey('),end=script.indexOf('function applyEquipmentFilters(',start);
+ assert.ok(start>=0&&end>start);
+ const ctx={pb918EquipmentBrand:r=>r.brand,categoryLabel:x=>x};vm.createContext(ctx);vm.runInContext(script.slice(start,end),ctx);
+ const rows=new Map([['lens',{title:'Sony FE F35',brand:'Sony',category:'lens'}],['camera',{title:'FC 5',brand:'Sony',category:'camera'}]]);
+ const assets=new Map([['lens',['10000501','serial123']]]);
+ assert.equal(ctx.pb2276RentalSearchMatch({dataset:{pb2205Card:'lens'}},'F ۳۵',rows,assets),true);
+ assert.equal(ctx.pb2276RentalSearchMatch({dataset:{pb2205Card:'lens'}},'۱۰۰۰۰۵۰۱',rows,assets),true);
+ assert.equal(ctx.pb2276RentalSearchMatch({dataset:{pb2205Card:'camera'}},'FC5',rows,assets),true);
+ assert.equal(ctx.pb2276RentalSearchMatch({dataset:{pb2205Card:'camera'}},'F35',rows,assets),false);
 });

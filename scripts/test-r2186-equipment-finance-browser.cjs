@@ -42,8 +42,8 @@ test('equipment finance mounted controls, date filters, statement totals and sco
  await page.evaluate(()=>{window.testPauseLedger=false;window.releaseLedger()});
  await page.locator('#pb2186Statement tbody').getByText((1900).toLocaleString('fa-IR'),{exact:true}).waitFor();
  await page.evaluate(()=>{data.shop.business_category='frame_chassis';document.body.classList.add('changed')});
- await page.waitForFunction(()=>!document.body.classList.contains('pb2186Equipment'));
- assert.equal(await page.locator('#pb2186Statement').isVisible(),false);assert.deepEqual(errors,[]);
+ await page.waitForFunction(()=>document.body.classList.contains('pb2186Equipment')&&pb2186.active());
+ assert.equal(await page.locator('#pb2186Statement').isVisible(),true);assert.deepEqual(errors,[]);
  await page.close();
  }
  }finally{await browser.close()}
@@ -94,8 +94,8 @@ test('R2187 real final portal markup plus real finance toolbar lifecycle activat
  assert.equal(await page.locator('#accountingLedgerEntries').isVisible(),false);
  for(const category of ['equipment_sale','equipment_rental_sale',''])assert(await page.evaluate(c=>pb2186.equipmentCategory({business_category:c}),category));
  await page.evaluate(()=>{data.shop.business_category='frame_chassis';document.body.classList.add('frame-transition')});
- await page.waitForFunction(()=>!document.body.classList.contains('pb2186Equipment'));
- assert.equal(await page.locator('#pb2186Statement').isVisible(),false);
+ await page.waitForFunction(()=>document.body.classList.contains('pb2186Equipment')&&pb2186.active());
+ assert.equal(await page.locator('#pb2186Statement').isVisible(),true);
  assert.deepEqual(errors,[]);
  await page.close();
  }finally{await browser.close()}

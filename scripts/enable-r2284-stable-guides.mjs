@@ -97,6 +97,44 @@ function guideDefaults(key) {
     store:['انتخاب فروشگاه','فروشگاهی که می‌خواهید وارد آن شوید انتخاب کنید.','']
   }[key];
 }
+// Resolve the text once per tab activation. Frame boot, React rerenders and
+// native guide reattachment may update the cache, never replay the transition.
+function guideCopyCache(key,values) {
+  try {
+    const cacheKey='pb2290-shell:copy:'+key;
+    if(values){sessionStorage.setItem(cacheKey,JSON.stringify(values));return values;}
+    const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
+    if(Array.isArray(cached)&&cached.length===3&&cached.every(v=>typeof v==='string'))return cached;
+  }catch{}
+  return null;
+}
+function setGuideCopy(card,key,values) {
+  const copy=card.firstElementChild;
+  const title=copy.querySelector('h2'),description=copy.querySelector('p'),more=copy.querySelector('button');
+  const signature=JSON.stringify([key,...values]);
+  const from=Number(getComputedStyle(copy).opacity)||0;
+  card.pbFade?.cancel();
+  card.dataset.copy=signature;
+  const apply=()=>{
+    title.textContent=values[0];description.textContent=values[1];more.textContent=values[2];
+    more.hidden=!values[2];
+    more.disabled=!card.pbNative;
+    card.pbDisplayedKey=key;
+  };
+  if(!title.textContent||card.pbDisplayedKey===key||document.getElementById('pb2285Paint')||matchMedia('(prefers-reduced-motion:reduce)').matches){
+    apply();
+    return;
+  }
+  // One outgoing/incoming sequence per activation; no replay when data arrives.
+  const out=copy.animate([{opacity:from},{opacity:0}],{duration:100,easing:'ease-in',fill:'forwards'});
+  card.pbFade=out;
+  out.finished.then(()=>{
+    if(card.dataset.copy!==signature||card.pbRequestedKey!==key)return;
+    apply();out.cancel();
+    card.pbFade=copy.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'});
+    card.pbFade.finished.then(()=>window.pb2290SaveShell?.(true),()=>{});
+  },()=>{});
+}
 function syncSharedGuide() {
   const key=selected, defaults=guideDefaults(key);
   let card=document.getElementById('pb2291Guide');
@@ -114,7 +152,10 @@ function syncSharedGuide() {
     if(card)card.hidden=true;
     document.documentElement.classList.remove('pb2291GuideActive');
   };
-  if(!defaults||!panel||panel.hidden||!chrome?.isConnected)return hide();
+  if(!defaults||!panel||panel.hidden||!chrome?.isConnected){
+    if(card&&!defaults){card.pbRequestedKey=null;card.pbResolved=false;card.pbFade?.cancel();}
+    return hide();
+  }
   const ready=!!loading?.hidden;
   if(!nativeVisible&&ready&&((key==='print'&&doc?.querySelector('.photographerPrintModeNav'))||
     (key==='store'&&doc?.querySelector('#frameCustomerNav,#pbR1123StoreDesktopNav')&&!doc.body.classList.contains('pbR96ChoosingStore'))))return hide();
@@ -138,12 +179,12 @@ function syncSharedGuide() {
   document.documentElement.classList.add('pb2291GuideActive');
   if(card.pbNative!==native)restore();
   const copy=card.firstElementChild, title=copy.querySelector('h2'),description=copy.querySelector('p'),more=copy.querySelector('button');
-  let values=defaults;
+  let actual=null;
   if(nativeVisible){
     const heading=native.querySelector('h1,h2,summary strong');
     const detail=native.querySelector('.pb1159IntroPreview,p');
     const action=native.querySelector('summary .pb1159IntroMore');
-    values=[heading?.textContent?.trim()||defaults[0],detail?.textContent?.trim()||defaults[1],action?.textContent?.trim()||''];
+    if(ready)actual=[heading?.textContent?.trim()||defaults[0],detail?.textContent?.trim()||defaults[1],action?.textContent?.trim()||''];
     if(ready&&card.pbNative!==native){
       if(!doc.getElementById('pb2291GuideMask')){
         const style=doc.createElement('style');style.id='pb2291GuideMask';
@@ -154,24 +195,24 @@ function syncSharedGuide() {
       card.pbNative=native;
     }
   }
-  const signature=JSON.stringify([key,...values]);
-  if(card.dataset.copy===signature){more.hidden=!values[2]||!card.pbNative;return;}
-  card.dataset.copy=signature;
-  card.pbFade?.cancel();
-  const apply=()=>{
-    title.textContent=values[0];description.textContent=values[1];more.textContent=values[2];
-    more.hidden=!values[2]||!card.pbNative;
-  };
-  if(!title.textContent||matchMedia('(prefers-reduced-motion:reduce)').matches){apply();return;}
-  // Only the text layer fades. The blue surface is one persistent DOM node.
-  const out=copy.animate([{opacity:1},{opacity:0}],{duration:100,easing:'ease-in',fill:'forwards'});
-  card.pbFade=out;
-  out.finished.then(()=>{
-    if(card.dataset.copy!==signature)return;
-    apply();out.cancel();
-    card.pbFade=copy.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'});
-    card.pbFade.finished.then(()=>window.pb2290SaveShell?.(true),()=>{});
-  },()=>{});
+  if(actual)guideCopyCache(key,actual);
+  more.disabled=!card.pbNative||card.pbDisplayedKey!==key;
+  if(card.pbRequestedKey!==key){
+    card.pbRequestedKey=key;
+    card.pbResolved=false;
+    // An interrupted outgoing transition must not commit an older tab.
+    if(card.pbFade?.playState==='running')card.pbFade.cancel();
+  }
+  if(card.pbResolved)return;
+  // Cached copy is available synchronously after a reload; for a genuinely
+  // new tab keep the previous text until the authoritative guide is ready.
+  const values=actual||guideCopyCache(key);
+  if(!values){
+    if(!title.textContent){setGuideCopy(card,key,defaults);}
+    return;
+  }
+  card.pbResolved=true;
+  setGuideCopy(card,key,values);
 }
 function installSharedFooter(doc) {
   if (!document.getElementById('pb2289Footer')) {
@@ -252,7 +293,8 @@ function installGuideRestore() {
       if(!cacheAllowed||(!force && performance.now()-lastSave<1000))return;
       if (document.getElementById('pb2285Paint')) return;
       const currentCopy=document.querySelector('#pb2291Guide:not([hidden]) .pb2291Copy');
-      if(currentCopy&&Number(getComputedStyle(currentCopy).opacity)<.99)return;
+      const currentCard=currentCopy?.parentElement;
+      if(currentCopy&&(Number(getComputedStyle(currentCopy).opacity)<.99||currentCard.pbDisplayedKey!==selected||!currentCard.pbResolved))return;
       const panel = panels.get(selected);
       if (!panel || panel.hidden || !Object.hasOwn(selectors, selected) || !chrome?.isConnected) return;
       if(chrome.querySelector('.pb1126MainNav [aria-current="page"]')?.dataset.pb1126Kind!==selected||Number(getComputedStyle(chrome).opacity)<.99)return;
@@ -581,6 +623,7 @@ const css = `@media(min-width:821px){
  #pb2291Guide p{color:inherit;margin:0;font:500 12px/1.6 Vazirmatn,Tahoma,sans-serif}
  #pb2291Guide button{color:inherit;pointer-events:auto;background:none;border:0;padding:0;margin-top:4px;cursor:pointer;font:700 11px/1.4 Vazirmatn,Tahoma,sans-serif}
  #pb2291Guide button[hidden]{display:none}
+ #pb2291Guide button:disabled{opacity:1;cursor:default}
 
  html.pb1126Desktop body section.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store])>.pb1126Loading:not([hidden]),
  html:is(.pb2282PanelBoot,.pb2281RestoringPrint)::after{background:#eff4ff!important}
@@ -607,7 +650,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   // Resolve primary identity from the authenticated outer app while the selected frame starts.
   source = once(source,'?(current&&nativeHeader(current)):nativeHeader(document);',
     '?((current&&nativeHeader(current))||nativeHeader(document)):nativeHeader(document);');
-  const helpers = [panelBrand, paintProperties, captureGraphic, shellCacheKey, clearShellCache, installGuideRestore, workspaceReady, desktopLoadWatch, guideDefaults, syncSharedGuide, installSharedFooter, revealWorkspace].join('\n');
+  const helpers = [panelBrand, paintProperties, captureGraphic, shellCacheKey, clearShellCache, installGuideRestore, workspaceReady, desktopLoadWatch, guideDefaults, guideCopyCache, setGuideCopy, syncSharedGuide, installSharedFooter, revealWorkspace].join('\n');
   source = once(source,'function fadeWorkspace(panel)',helpers+
     '\n let restoreGuide=installGuideRestore();\n function fadeWorkspace(panel)');
   // The legacy print observer also runs before iframe load; do not let an
@@ -628,5 +671,5 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,'frame.src=restorePrintView(', 'watch.start(restorePrintView(');
   return once(source,"'/photographer/orders/flow')+'?'+q;}","'/photographer/orders/flow')+'?'+q);}");
 });
-update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';'+shellCacheKey.toString()+';'+clearShellCache.toString()+';'+guideDefaults.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2291&secondaryOwner=r2283'),
+update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';'+shellCacheKey.toString()+';'+clearShellCache.toString()+';'+guideDefaults.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2292&secondaryOwner=r2283'),
   '</head>', '<style id="pb2284Guides">'+css+'</style></head>'));

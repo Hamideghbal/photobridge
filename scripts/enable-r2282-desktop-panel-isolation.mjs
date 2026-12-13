@@ -70,7 +70,7 @@ export function patchPage(html){
  for(const asset of [nav,chooser]){
   const re=new RegExp('src="/'+asset.replaceAll('.','[.]')+'\\?[^"]+"','g');
   if([...html.matchAll(re)].length!==1)throw Error('R2282 asset reference '+asset);
-  html=html.replace(re,x=>x.slice(0,-1)+'&panelIsolation=r2282"');
+  html=html.replace(re,x=>x.includes('&refresh=r2281')?x.replace('&refresh=r2281','&panelIsolation=r2282&refresh=r2281'):x.slice(0,-1)+'&panelIsolation=r2282"');
  }
  return html;
 }

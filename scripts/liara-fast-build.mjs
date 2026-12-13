@@ -1869,3 +1869,7 @@ runR1314(process.execPath,['--test','scripts/test-r2272-photographer-notificatio
 // R2273 final web password recovery uses the existing common OTP flow.
 await deployStep('./enable-r2273-password-recovery.mjs');
 runR1314(process.execPath,['--test','scripts/test-r2273-password-recovery.cjs'],{stdio:'inherit'});
+
+// R2274: final rental inventory identity and filter visibility on web and Windows.
+runR1314(process.execPath,['scripts/enable-r2274-rental-inventory-visibility.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2274-rental-inventory-visibility.mjs'],{stdio:'inherit'});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {patchPortal} from './enable-r2293-frame-finance-cooperation.mjs';
+import {patchPortal,patchFinance} from './enable-r2293-frame-finance-cooperation.mjs';
 test('slow workspace requests never replace the logo with a retry prompt',()=>{
  const s=fs.readFileSync('dist/web/photobridge-r1126-desktop-navigation.js','utf8');
  const start=s.indexOf('function desktopLoadWatch('),end=s.indexOf('function guideDefaults(',start);
@@ -30,11 +30,18 @@ test('slow workspace requests never replace the logo with a retry prompt',()=>{
 });
 test('finance style is appended only to the outer portal body after embedded print templates',()=>{
  const runtime=fs.readFileSync('dist/web/photobridge-r2186-equipment-finance.js','utf8');
- const html='<html><body><script>const print="</body></html>";</script><script id="pb2187EquipmentFinanceRuntime">'+runtime+'</script></body></html>';
- const out=patchPortal(html);
- assert.equal(out.split('</body>').length,3);
- assert(out.includes('const print="</body></html>"'));
- assert(out.lastIndexOf('id="pb2293FrameFinance"')>out.indexOf('const print='));
- assert(out.endsWith('</style></body></html>'));
- assert.equal(patchPortal(out),out);
+ // The real runtime already contains a printable statement with its own
+ // closing body tag. Compare against the input, not a hardcoded tag count.
+ for(const inner of [runtime,patchFinance(runtime)]){
+  const html='<html><body><script>const print="</body></html>";const second="</body></html>";</script><script id="pb2187EquipmentFinanceRuntime">'+inner+'</script></body></html>';
+  const expected=html.replace(inner,()=>patchFinance(inner));
+  const out=patchPortal(html);
+  assert.equal(out.split('</body>').length,expected.split('</body>').length);
+  const marker='<style id="pb2293FrameFinance">';
+  assert.equal(out.split(marker).length,2,'insert the style exactly once');
+  const at=out.indexOf(marker),end=out.indexOf('</style>',at)+8;
+  assert.equal(end,out.lastIndexOf('</body>'),'style must directly precede the outer closing body');
+  assert.equal(out.slice(0,at)+out.slice(end),expected,'all original print templates and runtime content must be preserved');
+  assert.equal(patchPortal(out),out);
+ }
 });

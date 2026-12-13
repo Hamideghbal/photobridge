@@ -241,6 +241,11 @@ jobs:
           node scripts/test-r1603-lab-pricing-browser.cjs
       - name: Verify lab manager role is preserved during customer enrollment
         run: PB_PGLITE_PATH=/tmp/photobridge-frame-browser/node_modules/@electric-sql/pglite node --test scripts/test-lab-admin-role-preservation.cjs
+      - name: Verify repeated photographer refresh with persistent header and guide
+        run: |
+          export NODE_PATH=/tmp/photobridge-frame-browser/node_modules
+          export PB_BROWSER_EXECUTABLE="$(node -p "require('playwright').chromium.executablePath()")"
+          node scripts/test-r2290-persistent-tab-shell.cjs
       - name: Verify mobile and desktop customer appointment calendar
         run: |
           export NODE_PATH=/tmp/photobridge-frame-browser/node_modules

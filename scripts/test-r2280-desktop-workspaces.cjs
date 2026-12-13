@@ -76,6 +76,7 @@ const { chromium } = require('playwright'),
     const frame = (k) => panel(k).frameLocator('iframe');
     async function reloadWithDelay(key) {
       await panel(key).locator('.pb1126Loading').waitFor({state:'hidden'});
+      await p.emulateMedia({reducedMotion:key==='store'?'reduce':'no-preference'});
       const before = await frame(key).locator(selectors[key]).first().boundingBox();
       const header = await p.locator('#pb1126DesktopHeader').boundingBox();
       let releaseFrame, releaseNavigation;
@@ -100,13 +101,21 @@ const { chromium } = require('playwright'),
         releaseNavigation();
         await p.waitForFunction(k => document.querySelector('[data-pb1126-kind='+k+']')?.getAttribute('aria-current') === 'page', key);
         assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement,'::after').display),'none');
-        assert.ok(await preview.evaluate(el=>el.shadowRoot.textContent.trim().length>0));
+        assert.equal(await preview.locator('[data-guide]').count(),1);
+        assert.ok(await preview.locator('.lens').isVisible());
+        const motion = await preview.locator('.lens').evaluate(el=>getComputedStyle(el,'::before').animationName);
+        assert.equal(motion,key==='store'?'none':'orbit');
+        assert.deepEqual(await preview.boundingBox(),{x:0,y:0,...p.viewportSize()});
+        assert.equal(await preview.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(239, 244, 255)');
+        assert.ok(await preview.evaluate(el=>el.shadowRoot.querySelector('[data-guide]').nextElementSibling.textContent.trim().length>0));
       } finally {
         releaseNavigation();
         releaseFrame();
         await p.unroute('**/*', intercept);
       }
       await p.locator('#pb2285Paint').waitFor({state:'detached'});
+      await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
+      assert.equal(await frame(key).locator(selectors[key]+':visible').count(),1);
     }
     for (const k of ['print', 'store', 'gallery', 'print', 'gallery', 'store', 'print']) {
       await tab(k).click();
@@ -139,6 +148,7 @@ const { chromium } = require('playwright'),
     await tab('print').click();
     assert.equal(await p.evaluate(() => transitions.length), count);
     const button = frame('print').locator('[data-select]').first();
+    await button.waitFor({state:'visible'});
     await button.evaluate((el) => {
       el.click();
       window.immediate = [el.disabled, el.getAttribute('aria-busy'), el.textContent];

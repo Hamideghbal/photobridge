@@ -42,6 +42,14 @@ const { chromium } = require('playwright'),
       }
     });
     p.setDefaultTimeout(12000);
+    await p.addInitScript(() => {
+      if (window === top) return;
+      document.addEventListener('animationstart', event => {
+        if (event.animationName !== 'pb2284Enter') return;
+        const key = frameElement.parentElement.dataset.panel;
+        if (top.transitions?.at(-1) !== key) top.transitions?.push(key);
+      });
+    });
     await p.goto('https://panel.test/photographer/gallery', { waitUntil: 'domcontentloaded' });
     await p.waitForTimeout(1200);
     let choice = p.locator('#pb2087AccountPicker [data-portal=photographer]');
@@ -57,15 +65,7 @@ const { chromium } = require('playwright'),
       await gate;
       await r.fulfill({ status: attempts === 1 ? 503 : 200, json: { ok: attempts > 1 } });
     });
-    await p.evaluate(() => {
-      window.transitions = [];
-      const animate = Element.prototype.animate;
-      Element.prototype.animate = function (keys, options) {
-        if (this.matches('.pb1126ContentPanel iframe') && options.duration === 165)
-          transitions.push(this.parentNode.dataset.panel);
-        return animate.call(this, keys, options);
-      };
-    });
+    await p.evaluate(() => { window.transitions = []; });
     const selectors = {
       print: '.pbR99LabIntro',
       gallery: '.clientGalleryIntro',
@@ -74,6 +74,32 @@ const { chromium } = require('playwright'),
     const tab = (k) => p.locator('[data-pb1126-kind=' + k + ']').first();
     const panel = (k) => p.locator('.pb1126ContentPanel[data-panel=' + k + ']');
     const frame = (k) => panel(k).frameLocator('iframe');
+    async function reloadWithDelay(key) {
+      await panel(key).locator('.pb1126Loading').waitFor({state:'hidden'});
+      let releaseFrame;
+      const gate = new Promise(resolve => { releaseFrame = resolve; });
+      const intercept = async route => {
+        if (route.request().isNavigationRequest() && route.request().frame() !== p.mainFrame()) {
+          const path = new URL(route.request().url()).pathname;
+          if (path === { print:'/photographer/orders/flow', gallery:'/photographer/gallery', store:'/equipment-rental/book' }[key])
+            await gate;
+        }
+        await route.fallback();
+      };
+      await p.route('**/*', intercept);
+      try {
+        await p.reload({waitUntil:'domcontentloaded'});
+        const preview = panel(key).locator('.pb2284Guide');
+        await preview.waitFor({state:'visible'});
+        await p.waitForFunction(k => document.querySelector('[data-pb1126-kind='+k+']')?.getAttribute('aria-current') === 'page', key);
+        assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement,'::after').display),'none');
+        assert.ok((await preview.innerText()).trim());
+      } finally {
+        releaseFrame();
+        await p.unroute('**/*', intercept);
+      }
+      await panel(key).locator('.pb2284Guide').waitFor({state:'detached'});
+    }
     for (const k of ['print', 'store', 'gallery', 'print', 'gallery', 'store', 'print']) {
       await tab(k).click();
       const intro = frame(k).locator(selectors[k]).first();
@@ -143,7 +169,7 @@ const { chromium } = require('playwright'),
     await frame('print').locator('.pbR99LabIntro').first().waitFor({state:'visible'});
     await p.waitForFunction(() => new URL(location.href).searchParams.get('pbDesktopPrintView') === 'chooser');
     const beforeRefresh = attempts;
-    await p.reload({waitUntil:'domcontentloaded'});
+    await reloadWithDelay('print');
     await frame('print').locator('.pbR99LabIntro').first().waitFor({state:'visible'});
     await p.waitForFunction(() => !document.documentElement.classList.contains('pb2281RestoringPrint'));
     assert.equal(new URL(p.url()).searchParams.get('pbDesktopPrintView'), 'chooser');
@@ -151,7 +177,7 @@ const { chromium } = require('playwright'),
     for(const key of ['gallery','store']){
       await tab(key).click();
       await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
-      await p.reload({waitUntil:'domcontentloaded'});
+      await reloadWithDelay(key);
       await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
       await p.waitForFunction(()=>!document.documentElement.classList.contains('pb2282PanelBoot'));
       assert.equal(await p.locator('#root').evaluate(el=>getComputedStyle(el).opacity),'0');

@@ -17,14 +17,21 @@ function fadeWorkspace(panel) {
     return;
   const frame = panel.querySelector('iframe');
   if (!frame?.animate || !panel.querySelector('.pb1126Loading')?.hidden) return;
-  panel.pb2280Fade?.cancel();
-  panel.pb2280Fade = frame.animate(
-    [
-      { opacity: 0.22, transform: 'translateY(5px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ],
-    { duration: 165, easing: 'cubic-bezier(.2,.7,.3,1)' },
-  );
+  const doc = frame.contentDocument;
+  if (!doc?.head) return;
+  // A frame load can precede React/data readiness. CSS also covers siblings
+  // inserted later, without polling or fading the guide and frame together.
+  const id = 'pb2284ContentMotion';
+  doc.getElementById(id)?.remove();
+  const style = doc.createElement('style');
+  style.id = id;
+  style.textContent = `@media(prefers-reduced-motion:no-preference){
+    @keyframes pb2284Enter{from{opacity:.3;translate:0 6px}to{opacity:1;translate:0 0}}
+    :is(.pbR99LabIntro,.pbR96StoreChooserHead,.clientGalleryIntro) ~ :not(style,script,[hidden]){
+      animation:pb2284Enter 220ms cubic-bezier(.2,.7,.3,1)
+    }
+  }`;
+  doc.head.append(style);
 }
 function navigation(source) {
   source = once(

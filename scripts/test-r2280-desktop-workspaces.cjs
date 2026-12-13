@@ -133,7 +133,17 @@ const { chromium } = require('playwright'),
     assert.equal(before, 1);
     assert.equal(attempts, 2);
     assert.deepEqual(errors, []);
-    console.log('PASS desktop workspaces and delayed lab selection');
+    // R2281: the chooser must win over the already selected server-side lab.
+    await tab('print').click();
+    await frame('print').locator('.pbR99LabIntro').first().waitFor({state:'visible'});
+    await p.waitForFunction(() => new URL(location.href).searchParams.get('pbDesktopPrintView') === 'chooser');
+    const beforeRefresh = attempts;
+    await p.reload({waitUntil:'domcontentloaded'});
+    await frame('print').locator('.pbR99LabIntro').first().waitFor({state:'visible'});
+    await p.waitForFunction(() => !document.documentElement.classList.contains('pb2281RestoringPrint'));
+    assert.equal(new URL(p.url()).searchParams.get('pbDesktopPrintView'), 'chooser');
+    assert.equal(attempts, beforeRefresh, 'refresh must never select a laboratory');
+    console.log('PASS desktop workspaces, delayed lab selection and chooser refresh');
   } finally {
     await b.close();
   }

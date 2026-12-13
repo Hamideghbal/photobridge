@@ -26,25 +26,16 @@ function workspaceReady(doc,key,expectChooser) {
   return true;
 }
 function desktopLoadWatch(frame,loading) {
-  let timer;
-  const finish=()=>clearTimeout(timer);
+  // A slow read is not an error. Preserve the running logo and keep polling
+  // readiness in revealWorkspace rather than replacing it with a retry button.
   const start=url=>{
-    finish();
     const panel=frame.parentElement;
     if(panel){panel.pb2289Phase='waiting';panel.pb2289Document=null;panel.pb2289Started=performance.now();}
     loading.textContent='در حال دریافت…';
     loading.hidden=false;
-    timer=setTimeout(()=>{
-      if (!frame.isConnected || loading.hidden) return;
-      if(panel)panel.pb2289Phase='error';
-      loading.textContent='دریافت این بخش طول کشید.';
-      const retry=document.createElement('button');
-      retry.type='button';retry.textContent='تلاش دوباره';retry.onclick=()=>start(url);loading.append(retry);
-      schedule();
-    },20000);
     frame.src=url;
   };
-  return {start,finish};
+  return {start,finish:()=>{}};
 }
 function revealWorkspace(panel, frame, loading, watch) {
   const doc = frame.contentDocument;
@@ -78,7 +69,7 @@ function revealWorkspace(panel, frame, loading, watch) {
   const already=panel.pb2280Loaded;
   if(already && !cover && loading.hidden)return show();
   function inspect(){
-    if(!current()||panel.pb2289Phase==='error')return;
+    if(!current())return;
     const now=performance.now();
     if(!panel.hidden && visibleSince===null)visibleSince=now;
     if(workspaceReady(doc,key,expectChooser)){
@@ -367,8 +358,7 @@ function installGuideRestore() {
     const expected = cover.shadowRoot.querySelector('[data-guide]')?.getBoundingClientRect();
     let aligned = 0, readySince = 0;
     function check() {
-      if (!cover.isConnected || panel.hidden || selected !== cover.dataset.panel ||
-          loading.querySelector('button')) {
+      if (!cover.isConnected || panel.hidden || selected !== cover.dataset.panel) {
         document.documentElement.classList.remove('pb2282PanelBoot','pb2281RestoringPrint');
         cover.remove();
         return;
@@ -592,11 +582,8 @@ function firstPaint() {
     // Keep this same short-lived snapshot until the live surface takes over.
     document.documentElement.append(cover);
     const clear = () => cover.remove();
-    setTimeout(()=>{
-      if(!cover.isConnected)return;
-      document.documentElement.classList.remove('pb2282PanelBoot','pb2281RestoringPrint');
-      clear();
-    },30000);
+    // Do not tear down the refresh cover on elapsed time. The ready-panel
+    // handoff owns removal, including for responses slower than 30 seconds.
     addEventListener('resize',()=>{if(innerWidth!==saved.width)clear()},{once:true});
     addEventListener('popstate',clear,{once:true});
     // The initial event can carry the literal string "undefined" before /me returns.
@@ -605,7 +592,8 @@ function firstPaint() {
       if (!location.pathname.startsWith('/photographer/') || (role && role !== 'undefined' && role !== 'customer')) {clearShellCache();clear();}
     };
     addEventListener('photobridge-auth-session-changed',sessionChanged);
-    setTimeout(()=>removeEventListener('photobridge-auth-session-changed',sessionChanged),20000);
+    const cleanup=new MutationObserver(()=>{if(!cover.isConnected){removeEventListener('photobridge-auth-session-changed',sessionChanged);cleanup.disconnect();}});
+    cleanup.observe(document.documentElement,{childList:true});
   } catch { /* Normal startup remains available without session storage. */ }
 }
 const css = `@media(min-width:821px){
@@ -631,7 +619,7 @@ const css = `@media(min-width:821px){
  html.pb1126Desktop.pb1126PanelOpen:is(.pb2282PanelBoot,.pb2281RestoringPrint):has(#pb1126DesktopHeader .pb1126MainNav [aria-current="page"]):has(.pb1126ContentPanel:is([data-panel=print],[data-panel=gallery],[data-panel=store]):not([hidden]))::after{display:none!important}
 }
  .pb2287Loading{display:none;position:absolute;inset:0;background:#eff4ff;z-index:6;pointer-events:none}
- .pb1126ContentPanel>.pb1126Loading:not([hidden]):not(:has(button))+.pb2287Loading{display:block}
+ .pb1126ContentPanel>.pb1126Loading:not([hidden])+.pb2287Loading{display:block}
 `;
 
 function once(source, anchor, value) {
@@ -671,5 +659,5 @@ update('photobridge-r1126-desktop-navigation.js', source => {
   source = once(source,'frame.src=restorePrintView(', 'watch.start(restorePrintView(');
   return once(source,"'/photographer/orders/flow')+'?'+q;}","'/photographer/orders/flow')+'?'+q);}");
 });
-update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';'+shellCacheKey.toString()+';'+clearShellCache.toString()+';'+guideDefaults.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2292&secondaryOwner=r2283'),
+update('index.html', html => once(once(once(html,'<head>', '<head><script id="pb2285Boot">(()=>{'+logoSource(html)+addBrand.toString()+';window.pb2287Brand=addBrand;'+paintProperties.toString()+';'+shellCacheKey.toString()+';'+clearShellCache.toString()+';'+guideDefaults.toString()+';('+firstPaint.toString()+')()})()</script>'),'&secondaryOwner=r2283','&stableGuide=r2294&secondaryOwner=r2283'),
   '</head>', '<style id="pb2284Guides">'+css+'</style></head>'));

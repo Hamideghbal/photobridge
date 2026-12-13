@@ -28,7 +28,29 @@ const {setup}=require('./r1567-browser-fixture.cjs');
   const account=p.locator('#pb2087AccountPicker [data-portal=photographer]');
   if(await account.isVisible())await account.click();
   await ready('gallery');
-  await tab('print').click();await ready('print');
+  await p.locator('#pb2291Guide').waitFor({state:'visible'});
+  await p.evaluate(()=>{
+    const card=document.getElementById('pb2291Guide');
+    const rect=card.getBoundingClientRect();
+    const expected=[rect.x,rect.y,rect.width,rect.height];
+    const gradient=getComputedStyle(card).backgroundImage;
+    window.pb2291Errors=[];window.pb2291Monitor=true;
+    function inspect(){
+      if(!window.pb2291Monitor)return;
+      const current=document.getElementById('pb2291Guide'),r=current?.getBoundingClientRect();
+      if(current!==card||current.hidden||getComputedStyle(current).display==='none'||getComputedStyle(current).opacity!=='1'||
+        [r.x,r.y,r.width,r.height].some((v,i)=>Math.abs(v-expected[i])>.5)||getComputedStyle(current).backgroundImage!==gradient)
+        window.pb2291Errors.push('guide background changed');
+      requestAnimationFrame(inspect);
+    }
+    requestAnimationFrame(inspect);
+  });
+  for(const k of ['print','gallery','print','gallery','print']){
+    await tab(k).click();await ready(k);
+    await p.waitForFunction(key=>JSON.parse(document.getElementById('pb2291Guide').dataset.copy)[0]===key,k);
+  }
+  await p.evaluate(()=>window.pb2291Monitor=false);
+  assert.deepEqual(await p.evaluate(()=>window.pb2291Errors),[],'one fixed blue guide across all switches');
   assert(await p.evaluate(()=>!!sessionStorage.getItem('pb2290-shell:gallery:main')));
   for(const k of ['gallery','print','gallery']){
    await tab(k).click();await ready(k);
@@ -46,9 +68,14 @@ const {setup}=require('./r1567-browser-fixture.cjs');
      assert.equal(await cover.getAttribute('data-panel'),k);
      if(i===0)await p.reload({waitUntil:'commit'});
     }
-   }finally{release();await p.unroute('**/photobridge-r1126-desktop-navigation.js*',hold);}
-   await p.locator('#pb2285Paint').waitFor({state:'detached'});
-   await ready(k);
+   }finally{release();}
+   try{
+    await p.locator('#pb2285Paint').waitFor({state:'detached'});
+    await ready(k);
+   }catch(error){
+    console.error(await p.evaluate(key=>{const panel=document.querySelector('.pb1126ContentPanel[data-panel='+key+']');return {url:location.href,cover:!!document.getElementById('pb2285Paint'),phase:panel?.pb2289Phase,loading:panel?.querySelector('.pb1126Loading')?.textContent,frame:panel?.querySelector('iframe')?.src,active:document.querySelector('#pb1126DesktopHeader [aria-current=page]')?.dataset.pb1126Kind}},k));
+    throw error;
+   }finally{await p.unroute('**/photobridge-r1126-desktop-navigation.js*',hold);}
   }
   assert.deepEqual(errors,[]);
   console.log('PASS per-tab shell cache, immediate repeated reload, print and gallery guide preservation');

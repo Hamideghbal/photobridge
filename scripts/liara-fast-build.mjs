@@ -1896,3 +1896,4 @@ runR1314(process.execPath,['--test','scripts/test-r2282-desktop-panel-isolation.
 // R2283: bind second-header visibility to the current desktop frame.
 await deployStep('./enable-r2283-desktop-secondary-header.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2283-desktop-secondary-header.mjs'],{stdio:'inherit'});
+await deployStep('./enable-r2284-stable-guides.mjs');

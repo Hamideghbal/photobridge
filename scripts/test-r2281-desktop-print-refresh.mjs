@@ -19,7 +19,7 @@ test('final desktop controller persists the view and restores it before navigati
  const source=fs.readFileSync(nav,'utf8');
  new Function(source);
  assert.match(source,/restorePrintView\(restoredPrint,key,query\.toString\(\)\)\|\|/);
- assert.match(source,/function openPrintChooser\(doc\)\{\s*if\(doc\?\.querySelector\("#pbR99LabChooser,\.photographerPrintModeNav"\)\)rememberPrintView\("chooser"\)/);
+ assert.match(source,/function openPrintChooser\(doc\)\{\s*(?:document\.documentElement\.classList\.add\('pb2283SecondaryBlocked'\);\s*)?if\(doc\?\.querySelector\("#pbR99LabChooser,\.photographerPrintModeNav"\)\)rememberPrintView\("chooser"\)/);
  assert.match(source,/rememberPrintView\('lab'\)/);
  assert.match(source,/syncPrintView\(panel\);fadeWorkspace\(panel\)/);
  // Execute the real bundled helper with isolated browser stand-ins.

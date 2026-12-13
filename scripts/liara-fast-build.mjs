@@ -1888,3 +1888,7 @@ await deployStep('./enable-r2280-desktop-workspaces.mjs');
 // R2281: preserve explicit desktop print chooser on reload and mask stale paint.
 await deployStep('./enable-r2281-desktop-print-refresh.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2281-desktop-print-refresh.mjs'],{stdio:'inherit'});
+
+// R2282: isolate the active desktop panel from the outer application's paint.
+await deployStep('./enable-r2282-desktop-panel-isolation.mjs', true);
+runR1314(process.execPath,['--test','scripts/test-r2282-desktop-panel-isolation.mjs'],{stdio:'inherit'});

@@ -89,6 +89,11 @@ const { chromium } = require('playwright'),
       console.log(k, gap, box.width, box.height);
       assert.equal(gap, 20);
       assert.equal(await tab(k).getAttribute('aria-current'), 'page');
+      assert.equal(await p.locator('#root').evaluate(el=>getComputedStyle(el).opacity),'0','outer legacy workspace must not paint through '+k);
+      if(k==='print'){
+        assert.equal(await frame('print').locator('#root').evaluate(el=>getComputedStyle(el).opacity),'0','chooser must hide underlying lab workspace');
+        assert.equal(await p.locator('#pbR99LabChooser').count(),0,'outer shell must not create another chooser');
+      }
     }
     for (const path of ['/photographer/orders/flow', '/photographer/gallery', '/equipment-rental/book']) {
       assert.equal(documents.get(path) || 0, 1, 'expected a single document for ' + path);
@@ -143,7 +148,17 @@ const { chromium } = require('playwright'),
     await p.waitForFunction(() => !document.documentElement.classList.contains('pb2281RestoringPrint'));
     assert.equal(new URL(p.url()).searchParams.get('pbDesktopPrintView'), 'chooser');
     assert.equal(attempts, beforeRefresh, 'refresh must never select a laboratory');
-    console.log('PASS desktop workspaces, delayed lab selection and chooser refresh');
+    for(const key of ['gallery','store']){
+      await tab(key).click();
+      await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
+      await p.reload({waitUntil:'domcontentloaded'});
+      await frame(key).locator(selectors[key]).first().waitFor({state:'visible'});
+      await p.waitForFunction(()=>!document.documentElement.classList.contains('pb2282PanelBoot'));
+      assert.equal(await p.locator('#root').evaluate(el=>getComputedStyle(el).opacity),'0');
+      assert.equal(await tab(key).getAttribute('aria-current'),'page');
+      assert.equal(await p.locator('#pbR99LabChooser').count(),0);
+    }
+    console.log('PASS desktop workspaces, delayed lab selection, chooser refresh and isolated Gallery/Store reloads');
   } finally {
     await b.close();
   }

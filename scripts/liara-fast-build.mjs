@@ -1901,3 +1901,6 @@ await deployStep('./enable-r2284-stable-guides.mjs');
 // R2293: final frame shop access policy and shared finance design, after all legacy writers.
 runR1314(process.execPath,['scripts/enable-r2293-frame-finance-cooperation.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2293-frame-finance-cooperation.mjs'],{stdio:'inherit'});
+
+// R2294: slow desktop tab loading and outer portal HTML regression.
+runR1314(process.execPath,['--test','scripts/test-r2294-continuous-loader.mjs'],{stdio:'inherit'});

@@ -45,7 +45,7 @@ export function pb2276SearchMatch(query,values){
 export function patchRentalSearch(s){
  if(s.includes('id="pb2276RentalSearch"'))return s;
  const runtime=pb2276SearchKey.toString()+'\n'+pb2276SearchMatch.toString()+'\n'+
- "function pb2276RentalSearchMatch(el,query,rows,assets){const row=rows.get(String(el.dataset.pb2205Card||''));if(!row)return false;return pb2276SearchMatch(query,[row.title,row.model,row.brand,pb918EquipmentBrand(row),row.sku,categoryLabel(row.category),...(assets.get(String(row.id))||[])])}\n";
+ "function pb2276RentalSearchMatch(el,query,rows,assets){const row=rows.get(String(el.dataset.pb2205Card||''));if(!row)return false;return pb2276SearchMatch(query,[row.title,row.model,row.brand,pb918EquipmentBrand(row),row.sku,categoryLabel(row.category),...(assets.get(String(el.dataset.pb2205Card||''))||[])])}\n";
  s=once(s,'function applyEquipmentFilters(scope){',runtime+'function applyEquipmentFilters(scope){');
  const a=s.indexOf('function applyEquipmentFilters(scope){'),b=s.indexOf('function applyCategoryFilter(',a);
  if(a<0||b<=a)throw Error('R2276 filter boundary');

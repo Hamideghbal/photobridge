@@ -1,0 +1,140 @@
+const { chromium } = require('playwright'),
+  { setup } = require('./r1567-browser-fixture.cjs');
+(async () => {
+  let b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    let p = await b.newPage({
+        viewport: { width: Number(process.env.WIDTH) || 1440, height: 900 },
+        serviceWorkers: 'block',
+      }),
+      { errors } = await setup(p, { native: false });
+    const lab = { id: '10000000-0000-4000-8000-000000000001', name: 'لابراتوار تست', connected: true };
+    for (let [path, json] of Object.entries({
+      'auth/me': {
+        user: {
+          userId: 'U',
+          labRole: 'customer',
+          platformRole: 'user',
+          photographerName: 'عکاس',
+          labId: lab.id,
+        },
+        lab,
+      },
+      'photographer/navigation-tabs': { tabs: {}, connectedLab: true },
+      'customer/labs': { labs: [lab], memberships: [lab] },
+      'customer/client-galleries': {
+        billing: { enabled: true, unlimited: true },
+        galleries: [],
+        printSizes: [],
+        uploadAvailable: true,
+      },
+      'customer/equipment-rental/shops': { shops: [{ id: 'demo', name: 'فروشگاه آزمایشی' }] },
+    }))
+      await p.route('**/api/' + path + '**', (r) => r.fulfill({ json }));
+    await p.route('**/equipment-rental/book?**', (r) =>
+      r.fulfill({ path: process.cwd() + '/dist/api/equipment-rental-book.html' }),
+    );
+    const documents = new Map();
+    p.on('request', (req) => {
+      if (req.isNavigationRequest() && req.frame().parentFrame() === p.mainFrame()) {
+        const path = new URL(req.url()).pathname;
+        documents.set(path, (documents.get(path) || 0) + 1);
+      }
+    });
+    p.setDefaultTimeout(12000);
+    await p.goto('https://panel.test/photographer/gallery', { waitUntil: 'domcontentloaded' });
+    await p.waitForTimeout(1200);
+    let choice = p.locator('#pb2087AccountPicker [data-portal=photographer]');
+    if (await choice.isVisible()) await choice.click();
+    const assert = require('node:assert/strict');
+    let attempts = 0,
+      release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await p.route('**/api/customer/labs/*/select', async (r) => {
+      attempts++;
+      await gate;
+      await r.fulfill({ status: attempts === 1 ? 503 : 200, json: { ok: attempts > 1 } });
+    });
+    await p.evaluate(() => {
+      window.transitions = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keys, options) {
+        if (this.matches('.pb1126ContentPanel iframe') && options.duration === 165)
+          transitions.push(this.parentNode.dataset.panel);
+        return animate.call(this, keys, options);
+      };
+    });
+    const selectors = {
+      print: '.pbR99LabIntro',
+      gallery: '.clientGalleryIntro',
+      store: '.pbR96StoreChooserHead',
+    };
+    const tab = (k) => p.locator('[data-pb1126-kind=' + k + ']').first();
+    const panel = (k) => p.locator('.pb1126ContentPanel[data-panel=' + k + ']');
+    const frame = (k) => panel(k).frameLocator('iframe');
+    for (const k of ['print', 'store', 'gallery', 'print', 'gallery', 'store', 'print']) {
+      await tab(k).click();
+      const intro = frame(k).locator(selectors[k]).first();
+      await intro.waitFor({ state: 'visible' });
+      await p.waitForFunction(
+        (key) => document.querySelector('.pb1126ContentPanel[data-panel=' + key + '] .pb1126Loading')?.hidden,
+        k,
+      );
+      await p.waitForTimeout(300);
+      const box = await intro.boundingBox(),
+        header = await p.locator('#pb1126DesktopHeader').boundingBox();
+      const gap = box.y - header.y - header.height;
+      console.log(k, gap, box.width, box.height);
+      assert.equal(gap, 20);
+      assert.equal(await tab(k).getAttribute('aria-current'), 'page');
+    }
+    for (const path of ['/photographer/orders/flow', '/photographer/gallery', '/equipment-rental/book']) {
+      assert.equal(documents.get(path) || 0, 1, 'expected a single document for ' + path);
+    }
+    assert.deepEqual(await p.evaluate(() => transitions.slice(-4)), ['print', 'gallery', 'store', 'print']);
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    const count = await p.evaluate(() => transitions.length);
+    await tab('gallery').click();
+    await tab('print').click();
+    assert.equal(await p.evaluate(() => transitions.length), count);
+    const button = frame('print').locator('[data-select]').first();
+    await button.evaluate((el) => {
+      el.click();
+      window.immediate = [el.disabled, el.getAttribute('aria-busy'), el.textContent];
+    });
+    assert.deepEqual(await button.evaluate(() => window.immediate), [true, 'true', 'در حال ورود…']);
+    await p.waitForTimeout(500);
+    assert(
+      await button.evaluate(
+        (el) =>
+          el.matches(':disabled') &&
+          document
+            .elementFromPoint(el.getBoundingClientRect().x + 10, el.getBoundingClientRect().y + 10)
+            ?.closest('[data-select]') === el,
+      ),
+    );
+    release();
+    await frame('print').locator('[data-select]:enabled').first().waitFor();
+    assert.equal(await button.getAttribute('aria-busy'), null);
+    const before = attempts;
+    await button.click();
+    await frame('print').locator('.photographerPrintModeNav').first().waitFor({ state: 'attached' });
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector('.pb1126ContentPanel[data-panel=print] iframe')
+          .contentWindow.location.search.includes('pbEntryDone=lab') ||
+        !document
+          .querySelector('.pb1126ContentPanel[data-panel=print] iframe')
+          .contentWindow.location.search.includes('pbLabChooser=1'),
+    );
+    assert.equal(before, 1);
+    assert.equal(attempts, 2);
+    assert.deepEqual(errors, []);
+    console.log('PASS desktop workspaces and delayed lab selection');
+  } finally {
+    await b.close();
+  }
+})();

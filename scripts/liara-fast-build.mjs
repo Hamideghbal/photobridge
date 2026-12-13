@@ -1881,3 +1881,6 @@ runR1314(process.execPath,['--test','scripts/test-r2275-equipment-history.mjs'],
 // R2277: exact model identity, visible card verification, and read-only registration trace.
 runR1314(process.execPath,['scripts/enable-r2277-rental-registration-trace.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2277-rental-registration-trace.mjs'],{stdio:'inherit'});
+
+// Desktop photographer tabs and immediate lab selection feedback.
+await deployStep('./enable-r2280-desktop-workspaces.mjs');

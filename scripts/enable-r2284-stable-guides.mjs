@@ -304,21 +304,41 @@ function logoSource(html) {
   const svg = html.match(/<svg class="pb1838UserVector"[\s\S]*?<\/svg>/)?.[0];
   const mobile = fs.readFileSync('scripts/r1838-unified-launch.css','utf8');
   if (!svg || !mobile.includes('@keyframes pb1838Iris')) throw Error('Mobile PhotoBridge logo missing');
+  const fontRules = mobile.split('\n').filter(line=>line.startsWith('@font-face')).map(line=>line.replace(/url\('([^']+)'\)/g,(url,path)=>{
+    const file='dist/web'+path;
+    return fs.existsSync(file)?"url('data:font/woff2;base64,"+fs.readFileSync(file).toString('base64')+"')":url;
+  })).join('\n');
   const rules = mobile.split('\n').filter(line =>
     /^(#pb1838User|@keyframes pb1838|@media\(prefers-reduced-motion)/.test(line) ||
     /^#pbR1361MobileSplash (?:\.pb1838UserVector|\.ink|\[|path)/.test(line)
   ).join('\n').replaceAll('#pbR1361MobileSplash','.brand');
   return 'const brandMarkup='+JSON.stringify(svg).replaceAll('<','\\u003c')+
-    ', brandRules='+JSON.stringify(rules)+';';
+    ', brandRules='+JSON.stringify(fontRules+'\n'+rules)+';';
 }
 
 function addBrand(shadow,bottom,viewport) {
   const style = document.createElement('style');
   style.textContent = brandRules + `
     .stage{position:absolute;inset:var(--guide-end) 0 0;display:grid;place-items:center;direction:ltr}
-    .brand{width:min(164px,35vw,32vh);flex:none;line-height:0;--s-ink:#3b2e24;--s-gap:#eff4ff;--s-accent:#b97f35}
+    .brand{width:min(208px,35vw,32vh);flex:none;line-height:0;position:relative;isolation:isolate;--s-ink:#3b2e24;--s-gap:#eff4ff;--s-accent:#b97f35}
+    .brand .pb1838UserVector{display:block;width:100%;height:auto;shape-rendering:geometricPrecision;text-rendering:geometricPrecision;position:relative;z-index:1}
+    .brand::before{content:"";position:absolute;inset:-22% -15%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(185,127,53,.11),rgba(185,127,53,.035) 42%,transparent 72%);opacity:.75}
     @media(prefers-reduced-motion:no-preference){
-      #pb1838Usershine{animation-iteration-count:infinite}
+      .brand [pathLength="1"]{animation-duration:.78s;animation-timing-function:cubic-bezier(.22,.61,.36,1)}
+      #pb1838UsertowL,#pb1838UsertowR{animation-duration:.66s;animation-timing-function:cubic-bezier(.22,.61,.36,1)}
+      .brand path[id^="pb1838Userblade"]{animation-duration:.76s;animation-timing-function:cubic-bezier(.22,.61,.36,1)}
+      #pb1838Userword{animation-duration:.65s;animation-delay:.72s;animation-timing-function:cubic-bezier(.22,.61,.36,1)}
+      #pb1838Usertag,#pb1838UserdotO,#pb1838UserdotI{animation-duration:.62s;animation-delay:.94s}
+      #pb1838Usershine{animation:pb1838Shine 1.15s cubic-bezier(.4,0,.2,1) 1.15s infinite both}
+      .brand::before{animation:pb2290WarmLight 2.3s ease-in-out infinite}
+      @keyframes pb1838Letter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+      @keyframes pb1838Shine{0%{opacity:0;transform:translateX(0) skewX(-18deg)}20%{opacity:.42}78%{opacity:.42}100%{opacity:0;transform:translateX(1150px) skewX(-18deg)}}
+      @keyframes pb2290WarmLight{0%,100%{opacity:.55}50%{opacity:.9}}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .brand::before,.brand *{animation:none!important;transition:none!important}
+      .brand [pathLength="1"]{stroke-dashoffset:0}
+      #pb1838Usershine{opacity:0}
     }`;
   const stage = document.createElement('div');
   stage.className = 'stage';
@@ -331,7 +351,7 @@ function addBrand(shadow,bottom,viewport) {
   }
   const brand = document.createElement('div');
   brand.className = 'brand';
-  if (viewport) brand.style.width=Math.min(164,viewport.width*.35,viewport.height*.32)+'px';
+  if (viewport) brand.style.width=Math.min(208,viewport.width*.35,viewport.height*.32)+'px';
   brand.innerHTML = brandMarkup;
   stage.append(brand);
   shadow.append(style,stage);

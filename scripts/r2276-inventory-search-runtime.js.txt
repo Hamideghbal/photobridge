@@ -1,0 +1,45 @@
+/* PB2276 inventory search: existing cards only, no write or repaint per keystroke. */
+function pb2276SearchKey(value){
+ return String(value??'').normalize('NFKC').toLowerCase().replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f]/g,' ').replace(/سونی/g,'sony').trim();
+}
+function pb2276Compact(value){return pb2276SearchKey(value).replace(/[^\p{L}\p{N}]/gu,'')}
+function pb2276Matches(fields,query){
+ const q=pb2276SearchKey(query);if(!q)return true;
+ const words=q.split(/\s+/).filter(Boolean),hay=fields.map(pb2276SearchKey),compact=hay.map(pb2276Compact);
+ return words.every(w=>hay.some(x=>x.includes(w))||(pb2276Compact(w)&&compact.some(x=>x.includes(pb2276Compact(w)))))||Boolean(pb2276Compact(q)&&compact.some(x=>x.includes(pb2276Compact(q))));
+}
+function pb2276InventoryMatches(query,rows,assets){
+ const map=new Map();
+ for(const a of assets||[]){if(a.deleted_at)continue;const id=String(a.item_id);if(!map.has(id))map.set(id,[]);map.get(id).push(a.system_code,a.serial_number)}
+ return new Set((rows||[]).filter(row=>pb2276Matches([row.title,row.model,row.brand,pb918EquipmentBrand(row),row.category,categoryLabel(row.category),row.sku,...(map.get(String(row.id))||[])],query)).map(row=>String(row.id)));
+}
+function pb2276SearchValue(){return String($('#pb2276EquipmentSearch')?.value||'').trim()}
+function pb2276PaintResult(count,query){const el=$('#pb2276SearchStatus');if(!el)return;const value=query?(count?fa(count)+' مدل پیدا شد؛ جستجو در تمام دسته‌ها':'تجهیزی در فهرست پیدا نشد؛ برای بررسی رکوردهای سرور از دکمه کنار جستجو استفاده کنید.') : '';if(el.textContent!==value)el.textContent=value}
+function pb2276ClearSearch(){const inp=$('#pb2276EquipmentSearch');if(inp)inp.value='';const results=$('#pb2276ServerResults');if(results){results.hidden=true;results.replaceChildren()}}
+function pb2276BindSearch(){
+ const input=$('#pb2276EquipmentSearch'),clear=$('#pb2276ClearSearch'),check=$('#pb2276CheckServer'),results=$('#pb2276ServerResults');if(!input||input.dataset.bound)return;input.dataset.bound='1';let token=0;
+ input.addEventListener('input',()=>{token++;results.hidden=true;results.replaceChildren();applyEquipmentFilters('items')});
+ clear.onclick=()=>{token++;pb2276ClearSearch();applyEquipmentFilters('items');input.focus()};
+ check.onclick=async()=>{
+  const query=input.value.trim();if(!query){input.focus();return}const request=++token;check.disabled=true;results.hidden=false;results.textContent='در حال بررسی اطلاعات سرور…';
+  try{
+   const out=await api('/api/rental/inventory-inspect?q='+encodeURIComponent(query),{cache:'no-store'});
+   if(request!==token)return;
+   if(out?.source!=='server_inventory_inspection'||!Array.isArray(out.rows))throw Error('not_server_inspection');
+   results.replaceChildren();
+   const add=(tag,text,root=results)=>{const n=document.createElement(tag);n.textContent=text;root.append(n);return n};
+   add('b','نتیجه بررسی رکوردهای موجودی سرور');
+   if(!out.rows.length)add('p','رکوردی با این نام یا کد در فروشگاه پیدا نشد.');
+   for(const row of out.rows){
+    const block=add('div','');block.className='pb2276InspectRow';
+    add('b',[row.brand,row.model||row.title].filter(Boolean).join(' '),block);
+    add('p','دسته: '+categoryLabel(row.category)+' · موجودی ثبت‌شده: '+fa(row.stock_total)+' · واحدهای فعال: '+fa(row.active_units),block);
+    add('p','وضعیت: '+({visible:'در فهرست قابل نمایش است',legacy_demo_sku:'به علت کد داخلی آزمایشی از فهرست پنهان شده؛ نیاز به بررسی و اصلاح رکورد',deleted:'رکورد حذف‌شده؛ نیاز به بررسی'}[row.visibility]||'نامشخص'),block);
+    if(row.unit_codes?.length)add('p','کد واحدها (حداکثر ۲۰ کد آخر): '+row.unit_codes.join('، '),block);
+   }
+   if(out.hasMore)add('p','نتیجه بیشتر وجود دارد؛ عبارت دقیق‌تری وارد کنید.');
+   const refresh=add('button','تازه‌سازی فهرست');refresh.type='button';refresh.onclick=async()=>{refresh.disabled=true;try{await pb854RefreshOverview('items');applyEquipmentFilters('items')}catch{add('p','تازه‌سازی انجام نشد. دوباره تلاش کنید.')}finally{refresh.disabled=false}};
+  }catch{if(request===token)results.textContent='بررسی مستقیم سرور در دسترس نیست؛ اتصال اینترنت یا نسخه برنامه را بررسی کنید.'}
+  finally{check.disabled=false}
+ };
+}

@@ -35,12 +35,13 @@ export function patchPortal(s){
  if(s.includes('/* PB2274 normalized brand and saved item visibility */'))return s;
  s=once(s,'function pb918EquipmentBrand(row){',runtime+'\nfunction pb918EquipmentBrand(row){');
  s=once(s,"const counts={};source.forEach(x=>{const b=pb918EquipmentBrand(x);if(b)counts[b]=(counts[b]||0)+1});const brands=Object.keys(counts).sort((a,b)=>a.localeCompare(b,'fa',{sensitivity:'base'}));",
- "const counts=Object.create(null),labels=Object.create(null);source.forEach(x=>{const label=pb918EquipmentBrand(x),b=pb2274BrandKey(label);if(b){counts[b]=(counts[b]||0)+1;if(!labels[b])labels[b]=label}});const brands=Object.keys(counts).sort((a,b)=>labels[a].localeCompare(labels[b],'fa',{sensitivity:'base'}));active=active==='all'?'all':pb2274BrandKey(active);");
+ "const counts=Object.create(null),labels=Object.create(null);source.forEach(x=>{const label=pb918EquipmentBrand(x),b=pb2274BrandKey(label);if(b){counts[b]=(counts[b]||0)+1;if(!labels[b])labels[b]=b==='sony'?'Sony':label}});const brands=Object.keys(counts).sort((a,b)=>labels[a].localeCompare(labels[b],'fa',{sensitivity:'base'}));active=active==='all'?'all':pb2274BrandKey(active);");
  const fstart=s.indexOf('function renderBrandFilters('),fend=s.indexOf('function applyEquipmentFilters',fstart);
  if(fstart<0||fend<=fstart)throw Error('R2274 brand filters');
  const f=s.slice(fstart,fend);
- s=s.slice(0,fstart)+once(f,'esc(b)}</span>','esc(labels[b])}</span>')+s.slice(fend);
+ s=s.slice(0,fstart)+once(once(f,'esc(b)}</span>','esc(labels[b])}</span>'),'data-brand-filter="${esc(b)}"','data-brand-filter="${esc(labels[b])}"')+s.slice(fend);
  s=once(s,"String(el.dataset.brand||'')===brand","pb2274BrandKey(el.dataset.brand)===pb2274BrandKey(brand)");
+ s=once(s,"b.dataset.brandFilter===brand","pb2274BrandKey(b.dataset.brandFilter)===pb2274BrandKey(brand)");
  s=once(s,"async function pb854RefreshOverview(tab){const next=await api('/api/rental/overview');","async function pb854RefreshOverview(tab){const next=await api('/api/rental/overview',{cache:'no-store'});");
  const start=s.indexOf("$('#itemForm').addEventListener('submit',async e=>"),end=s.indexOf("$('#saleItemForm').addEventListener('submit',async e=>",start);
  if(start<0||end<=start)throw Error('R2274 rental save boundary');

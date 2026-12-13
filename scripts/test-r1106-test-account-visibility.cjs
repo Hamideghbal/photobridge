@@ -58,8 +58,11 @@ test('real PostgreSQL: mobile-based test visibility, targeted invitations and ac
  const frameShopId=crypto.randomUUID();
  await db.query('INSERT INTO equipment_rental_shops(id,name,manager_mobile,private_admin_only,business_category) VALUES($1,$2,$3,false,$4)',[frameShopId,'Frame producer','09129999998','frame_chassis']);
  assert.equal(await gates.discover(db,ids.outsider,frameShopId,'sale'),true,'public production shop may be discovered without an invitation');
- assert.equal(await gates.access(db,ids.outsider,frameShopId,'sale'),true,'first production order does not require existing cooperation');
- assert.equal(await gates.access(db,ids.outsider,frameShopId,'rental'),false,'production browsing never grants a rental membership');
+ assert.equal(await gates.access(db,ids.outsider,frameShopId,'sale'),false,'production storefront requires approved cooperation');
+ await db.query("INSERT INTO equipment_rental_shop_memberships(shop_id,user_id,role,active) VALUES($1,$2,'photographer',true)",[frameShopId,ids.outsider]);
+ assert.equal(await gates.access(db,ids.outsider,frameShopId,'sale'),true,'approved photographer may enter the frame shop');
+ await db.query('UPDATE equipment_rental_shop_memberships SET active=false WHERE shop_id=$1 AND user_id=$2',[frameShopId,ids.outsider]);
+ assert.equal(await gates.access(db,ids.outsider,frameShopId,'sale'),false,'revoked membership blocks the storefront');
  }finally{await db.query('ROLLBACK');db.release();await pool.end()}
 });
 test('all production visibility SELECTs compile against the disposable local PostgreSQL schema',async()=>{

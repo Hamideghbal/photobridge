@@ -1897,3 +1897,7 @@ runR1314(process.execPath,['--test','scripts/test-r2282-desktop-panel-isolation.
 await deployStep('./enable-r2283-desktop-secondary-header.mjs', true);
 runR1314(process.execPath,['--test','scripts/test-r2283-desktop-secondary-header.mjs'],{stdio:'inherit'});
 await deployStep('./enable-r2284-stable-guides.mjs');
+
+// R2293: final frame shop access policy and shared finance design, after all legacy writers.
+runR1314(process.execPath,['scripts/enable-r2293-frame-finance-cooperation.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2293-frame-finance-cooperation.mjs'],{stdio:'inherit'});

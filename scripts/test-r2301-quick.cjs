@@ -1,0 +1,40 @@
+const {chromium}=require('playwright')
+const fs=require('node:fs'),assert=require('node:assert/strict'),test=require('node:test')
+test('public invitation code opens a minimal photographer form and requests verification',async t=>{
+ const b=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium'})
+ t.after(()=>b.close())
+ const p=await b.newPage({viewport:{width:390,height:820}})
+ p.setDefaultTimeout(45000)
+ let submitted
+ const origin='https://photobridge.ir'
+ await p.route('**/*',r=>{
+  const u=new URL(r.request().url()),f='dist/web'+u.pathname
+  if(u.origin!==origin)return r.abort()
+  if(u.pathname==='/api/public/photographer-signup'&&r.request().method()==='POST'){
+    submitted=r.request().postDataJSON()
+    return r.fulfill({status:202,json:{challengeId:'test',verificationRequired:true}})
+  }
+  if(u.pathname==='/api/public/signup-account')return r.fulfill({json:{existingAccount:false,canVerify:true}})
+  if(u.pathname.startsWith('/api/'))return r.fulfill({json:u.pathname.includes('invite')||u.pathname.includes('signup')?{invite:{issuerType:'lab',issuerLabName:'نمونه',code:'PB-1234567890',usable:true}}:null})
+  if(r.request().resourceType()==='document')return r.fulfill({path:'dist/web/index.html'})
+  return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort()
+ })
+ await p.goto(origin+'/photographer#signup',{waitUntil:'domcontentloaded'})
+ const quick=p.locator('.pbInviteOnlyLoginNote')
+ await quick.locator('input').fill('PB-۱۲۳۴۵۶۷۸۹۰')
+ await quick.locator('button').click()
+ const form=p.locator('.photographerSignupForm')
+ await form.getByLabel('نام عکاس',{exact:true}).fill('آرش')
+ assert.equal(await form.locator('select:visible,.photographerSignupLocationPicker:visible').count(),0)
+ assert.doesNotMatch(await form.innerText(),/تاریخ تولد|تکرار رمز|لوکیشن/)
+ await form.locator('input[inputmode=tel]').first().fill('09120000000')
+ await form.locator('input[type=password]').first().fill('example-password')
+ await p.waitForFunction(()=>window.pbSignupExisting&&!document.body.innerText.includes("در حال بررسی شماره"))
+ await form.getByRole('button',{name:/تأیید موبایل/}).click()
+ await p.waitForTimeout(900)
+ assert.equal(submitted?.name,'آرش')
+ assert.equal(submitted?.inviteCode,'PB-1234567890')
+ assert.equal(submitted?.password,'example-password')
+ await p.goto(origin+'/',{waitUntil:'domcontentloaded'})
+ await p.locator('a[data-quick-invite]:visible').first().waitFor()
+})

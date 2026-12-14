@@ -9,6 +9,8 @@ export function compactSms(args){
   if(link){const short='PhotoBridge\n'+(args.metadata?.kind==='approval'?'روتوش‌شده آماده است':'انتخاب عکس')+'\n'+link;if(short.length<=70)return short;}
  }
  if(args.purpose!=='lab_photographer_permanent_invite'||!args.metadata?.shortToken)return text;
+ // Already formatted with the code and both URLs. Compacting to the last URL loses signup.
+ if(text.includes('\nکد دعوت: '))return text;
  const link=text.match(/https?:\/\/[^\s]+/g)?.at(-1);if(!link)return text;
  const lab=text.match(/لابراتوار\s+«([^»]+)»/)?.[1]||'لابراتوار';
  return labSmsName(lab)+'\nدعوت شما\n'+link;

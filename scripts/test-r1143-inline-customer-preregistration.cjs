@@ -7,7 +7,8 @@ const ui=fs.readFileSync('dist/web/photobridge-r1137-lab-local-intake.js','utf8'
 const start=source.indexOf('const ensureDelegatedCustomerInvite = async');
 const end=source.indexOf('// Intake created by the lab on behalf',start);
 assert(start>=0&&end>start,'pre-registration route found');
-const route=source.slice(start,end);
+const formatter=source.match(/function labPhotographerInviteSms\([\s\S]*?\n}/)[0];
+const route=formatter+'\n'+source.slice(start,end);
 const customerId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 async function exercise({pathname='/api/lab/delegated-customers',body={},existing=false,member=null,priorDebt=false,existingInvite=false,sendAllowed=true,enabled=true,registeredAccount=false}={}){
  const statements=[],ledger=[],sms=[],answers=[];
@@ -31,7 +32,7 @@ async function exercise({pathname='/api/lab/delegated-customers',body={},existin
  const args={
   req:{method:'POST'},url:{pathname},res:{},bodyJson:async()=>({name:'نام موقت لابراتوار',mobile:'09120000001',initialDebt:50000,sendInvitation:false,...body}),
   requireLocalIntakePrimary:async()=>enabled,normalizeMobile:x=>x,pool,labId:'lab',a:{userId:'actor'},crypto,
-  passwordHash:x=>x,PUBLIC_APP_URL:'https://app.test',
+  passwordHash:x=>x,PUBLIC_APP_URL:'https://app.test',PUBLIC_GUIDE_URL:'https://app.test/guide',
   newPhotographerInviteCode:()=> 'LABINV',
   ensurePhotographerInviteSmsShortLink:async()=>({token:'shortToken',url:'https://app.test/j/shortToken'}),
   ensureFinanceAccounts:async()=>{},postBalancedFinanceTransaction:async(db,data)=>ledger.push(data),
@@ -62,6 +63,8 @@ test('preexisting global user is reused with pending membership; invitation SMS 
  assert.equal(r.sms[0].chargeLabId,undefined);
  assert.equal(r.sms[0].chargeRentalShopId,undefined);
  assert.match(r.sms[0].message,/https:\/\/app\.test\/j\/shortToken/);
+ assert.match(r.sms[0].message,/کد دعوت: code\n/);
+ assert.match(r.sms[0].message,/https:\/\/app\.test\/guide/);
  assert.doesNotMatch(r.sms[0].message,/\/invite\//);
  assert(!r.statements.some(x=>x.sql.includes('INSERT INTO users(')));
 });

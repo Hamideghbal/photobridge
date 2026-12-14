@@ -112,7 +112,7 @@ class Queue {
   async tick() {
     if(this.busy) return
     this.busy=true
-    const summary={waiting:0,done:0,errors:0}
+    const summary={waiting:0,done:0,errors:0,uploads:[]}
     try {
       await fs.mkdir(this.root,{recursive:true})
       for(const name of await fs.readdir(this.root)) {
@@ -124,6 +124,7 @@ class Queue {
             const checkpoint=()=>atomic(file,this.vault.encryptString(JSON.stringify(job)))
             try { await this.process(job,checkpoint) } catch(e) { retry(job,e) }
             await checkpoint()
+            if(job.done)summary.uploads.push({id:job.id,count:job.count})
           }
           if(job.done) { this.finished.add(name);summary.done++ }
           else { summary.waiting++; if(job.error||job.files.some(f=>f.error)) summary.errors++ }

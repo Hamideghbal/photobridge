@@ -1,0 +1,141 @@
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const crypto = require('node:crypto')
+const digest = data => crypto.createHash('sha256').update(data).digest('hex')
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
+function check(ok) { if (!ok) throw Error('invalid_queue_data') }
+
+async function atomic(file, bytes) {
+  const temp = file + '.' + crypto.randomUUID()
+  await fs.writeFile(temp, bytes, {flush:true, mode:0o600})
+  await fs.rename(temp, file)
+}
+
+// A batch is invisible to the worker until its encrypted manifest is committed.
+class Queue {
+  constructor(root, vault, transport, progress=()=>{}) {
+    this.progress=progress
+    this.finished=new Set()
+    Object.assign(this,{root,vault,transport})
+    this.staging = new Map()
+  }
+  async begin({id,owner,lab,count,settings}) {
+    check([id,owner,lab].every(uuid) && Number.isSafeInteger(count) && count>0)
+    const batch = crypto.randomUUID()
+    await fs.mkdir(path.join(this.root,batch),{recursive:true,mode:0o700})
+    this.staging.set(batch,{id,owner,lab,count,settings:{delivery:settings.delivery,priority:settings.priority},
+      batch,key:crypto.randomBytes(32).toString('hex'),files:[]})
+    return batch
+  }
+  async add(batch,id,payload,data) {
+    const job = this.staging.get(batch)
+    check(job && uuid(id) && data instanceof Uint8Array && data.length>0 &&
+      payload.bytes===data.length && !job.files.some(f=>f.id===id))
+    const iv = crypto.randomBytes(12)
+    const cipher = crypto.createCipheriv('aes-256-gcm',Buffer.from(job.key,'hex'),iv)
+    const bytes = Buffer.concat([iv,cipher.update(data),cipher.final(),cipher.getAuthTag()])
+    await atomic(path.join(this.root,batch,id),bytes)
+    job.files.push({id,payload,checksum:digest(data)})
+  }
+  async commit(batch) {
+    const job=this.staging.get(batch)
+    check(job && job.files.length===job.count)
+    this.staging.delete(batch)
+    const file=path.join(this.root,job.id+'.job')
+    const manifest=this.vault.encryptString(JSON.stringify(job))
+    const staged=path.join(this.root,batch,'manifest')
+    await atomic(staged,manifest)
+    // Exclusive link prevents a renderer replay from replacing an in-flight job.
+    try { await fs.link(staged,file) }
+    catch(e) {
+      if(e.code!=='EEXIST') throw e
+      const old=await this.read(file)
+      const identity=j=>JSON.stringify([j.owner,j.lab,j.settings,j.files.map(f=>[f.id,f.payload,f.checksum])])
+      check(identity(old)===identity(job))
+    }
+  }
+  async read(file) {
+    return JSON.parse(this.vault.decryptString(await fs.readFile(file)))
+  }
+  async original(job,f) {
+    const buf=await fs.readFile(path.join(this.root,job.batch,f.id))
+    const cipher=crypto.createDecipheriv('aes-256-gcm',Buffer.from(job.key,'hex'),buf.subarray(0,12))
+    cipher.setAuthTag(buf.subarray(-16))
+    const data=Buffer.concat([cipher.update(buf.subarray(12,-16)),cipher.final()])
+    check(digest(data)===f.checksum)
+    return data
+  }
+  async transfer(job,f,api,put) {
+    const id=f.id
+    const registered=await api('/uploads/recovery-presign',{...f.payload,orderId:job.id,clientFileId:id,checksum:f.checksum})
+    check(registered.fileId===id)
+    const probe=registered.fresh===true && registered.uploadUrl
+      ? {fileId:id,uploaded:false,uploadUrl:registered.uploadUrl}
+      : await api('/uploads/'+id+'/retry',{})
+    check(probe.fileId===id && typeof probe.uploaded==='boolean')
+    if(!probe.uploaded) await put(probe.uploadUrl,await this.original(job,f),f.payload.contentType,id)
+    const result=await api('/uploads/complete',{fileId:id})
+    if(result.processing) { f.next=Date.now()+5000; return }
+    check(result.ok===true)
+    f.done=true
+  }
+  async process(job,checkpoint) {
+    const {api,put}=this.transport(job)
+    const {order}=await api('/recovery-orders',{...job.settings,mode:'print',recoveryId:job.id})
+    check(order?.id===job.id && order.status && !['cancelled','deleted'].includes(order.status))
+    if(order.status!=='uploading') {job.done=true;return}
+    let done=job.files.filter(f=>f.done).length
+    let lastSaved=Date.now()
+    this.progress(done,job.count)
+    for(const f of job.files) {
+      if(f.done || f.next>Date.now()) continue
+      try { await this.transfer(job,f,api,put); f.error=null }
+      catch(e) { retry(f,e) }
+      if(f.done) done++
+      this.progress(done,job.count)
+      // Bound the amount of re-probing after a power loss without rewriting
+      // the full encrypted manifest for every small photo.
+      if(Date.now()-lastSaved>15000) {
+        await checkpoint()
+        lastSaved=Date.now()
+      }
+    }
+    if(job.files.every(f=>f.done)) {
+      const result=await api('/orders/'+job.id+'/submit',{}, {'x-photobridge-upload-count':String(job.count)})
+      check(result.order?.id===job.id && result.order.status && !['uploading','cancelled','deleted'].includes(result.order.status))
+      job.done=true
+    }
+    job.attempt=0
+    job.error=null
+    if(!job.done) job.next=Math.min(...job.files.filter(f=>!f.done).map(f=>f.next||0))
+  }
+  async tick() {
+    if(this.busy) return
+    this.busy=true
+    const summary={waiting:0,done:0,errors:0}
+    try {
+      await fs.mkdir(this.root,{recursive:true})
+      for(const name of await fs.readdir(this.root)) {
+        if(!name.endsWith('.job')) continue
+        if(this.finished.has(name)){summary.done++;continue}
+        try {
+          const file=path.join(this.root,name),job=await this.read(file)
+          if(!job.done && !(job.next>Date.now())) {
+            const checkpoint=()=>atomic(file,this.vault.encryptString(JSON.stringify(job)))
+            try { await this.process(job,checkpoint) } catch(e) { retry(job,e) }
+            await checkpoint()
+          }
+          if(job.done) { this.finished.add(name);summary.done++ }
+          else { summary.waiting++; if(job.error||job.files.some(f=>f.error)) summary.errors++ }
+        } catch { summary.errors++ }
+      }
+      return summary
+    } finally { this.busy=false }
+  }
+}
+function retry(item,error) {
+  item.attempt=(item.attempt||0)+1
+  item.error=error.status||'retry'
+  item.next=Date.now()+Math.round(Math.min(120000,2000*2**Math.min(6,item.attempt))*(0.5+Math.random()/2))
+}
+module.exports={Queue}

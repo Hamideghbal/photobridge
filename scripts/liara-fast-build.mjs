@@ -1908,3 +1908,7 @@ runR1314(process.execPath,['--test','scripts/test-r2294-continuous-loader.mjs'],
 // R2296: final shared SMS recovery, live collaboration and frame invoice controls.
 runR1314(process.execPath,['scripts/enable-r2295-password-invite-frame-toolbar.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2296-password-invite-frame-toolbar.mjs'],{stdio:'inherit'});
+
+runR1314(process.execPath,["scripts/enable-r2298-photographer.mjs"],{stdio:"inherit"});
+// R2297: update final Lab web and frozen native recovery, after all UI writers.
+runR1314(process.execPath,['scripts/enable-r2297-native-lab-recovery.mjs'],{stdio:'inherit'});

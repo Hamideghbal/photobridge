@@ -18,13 +18,16 @@ test('real archive SQL: 21 issued invoices including 19 manual, 2 photo orders, 
  const load=new Function(server.slice(a,b)+'\nreturn archiveOrdersForLab')();
  const d=new PGlite();
  try{
- await d.exec("CREATE TABLE users(id text,name text);CREATE TABLE labs(id text,name text);CREATE TABLE orders(id text,number int,mode text,status text,album_stage text,updated_at timestamptz,created_at timestamptz,printed_at timestamptz,walkin_customer_name text,customer_id text,lab_id text,source text);CREATE TABLE invoices(id text,order_id text,number int,total int,issued_at timestamptz,pdf_ready boolean);CREATE TABLE order_status_events(order_id text,status text,created_at timestamptz);CREATE TABLE order_files(id text,order_id text,original_state text,original_delete_after timestamptz);INSERT INTO users VALUES('customer','Studio');INSERT INTO labs VALUES('lab','Lab'),('foreign','Other');");
+ await d.exec("CREATE TABLE users(id text,name text);CREATE TABLE labs(id text,name text);CREATE TABLE orders(id text,number int,offline_reference text,mode text,status text,album_stage text,updated_at timestamptz,created_at timestamptz,printed_at timestamptz,walkin_customer_name text,customer_id text,lab_id text,source text);CREATE TABLE invoices(id text,order_id text,number int,total int,issued_at timestamptz,pdf_ready boolean);CREATE TABLE order_status_events(order_id text,status text,created_at timestamptz);CREATE TABLE order_files(id text,order_id text,original_state text,original_delete_after timestamptz);INSERT INTO users VALUES('customer','Studio');INSERT INTO labs VALUES('lab','Lab'),('foreign','Other');");
+ await d.exec("CREATE TABLE photographer_profiles(user_id text,studio_name text); CREATE TABLE finance_payments(invoice_id text,amount bigint); ALTER TABLE invoices ADD COLUMN offline_reference text, ADD COLUMN items jsonb, ADD COLUMN subtotal bigint, ADD COLUMN discount bigint, ADD COLUMN account_balance_at_issue bigint;");
+ await d.exec("INSERT INTO photographer_profiles VALUES('customer','عکاس')");
  for(let i=1;i<=21;i++){
  await d.query("INSERT INTO orders(id,number,mode,status,updated_at,created_at,customer_id,lab_id,source) VALUES($1,$2,'print','completed','2026-12-01T10:00:00Z','2026-12-01T09:00:00Z','customer','lab',$3)",['o'+i,i,i<=19?'manual_invoice':'photographer']);
  await d.query("INSERT INTO invoices VALUES($1,$2,$3,100,'2026-12-01T10:00:00Z',false)",['i'+i,'o'+i,i]);
  }
  await d.exec("INSERT INTO orders(id,number,mode,status,updated_at,created_at,customer_id,lab_id,source) VALUES('foreign',99,'print','completed','2026-12-01T10:00:00Z','2026-12-01T09:00:00Z','customer','foreign','manual_invoice');INSERT INTO invoices VALUES('foreign','foreign',99,100,'2026-12-01T10:00:00Z',false);");
  const rows=await load(d,'lab');assert.equal(rows.length,21);assert.deepEqual(pb2155DayCounts(rows),{invoices:21,orders:2});assert.equal(rows.filter(r=>r.manual_invoice).length,19);
+ assert.ok(rows.every(row=>row.customer_name==='عکاس'));
  assert.equal((await load(d,'lab','customer')).length,2);assert.equal(patchServer(server),server);
  }finally{await d.close()}
 });

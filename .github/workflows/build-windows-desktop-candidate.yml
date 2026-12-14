@@ -7,7 +7,7 @@ on:
       target:
         description: Desktop application to build
         type: choice
-        options: [lab, store, both]
+        options: [lab, store, both, photographer]
         default: lab
         required: true
 
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   store-windows-x64:
-    if: inputs.target != 'lab'
+    if: inputs.target == 'store' || inputs.target == 'both'
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
@@ -59,7 +59,7 @@ jobs:
 
 
   lab-windows-x64:
-    if: inputs.target != 'store'
+    if: inputs.target == 'lab' || inputs.target == 'both'
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
@@ -127,3 +127,29 @@ jobs:
           retention-days: 14
 
 
+  photographer-windows-x64:
+    if: inputs.target == 'photographer'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/photographer-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - shell: pwsh
+        run: Get-FileHash dist/*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photobridge-photographer-windows-x64
+          path: |
+            apps/photographer-desktop/dist/*.exe
+            apps/photographer-desktop/dist/*.blockmap
+            apps/photographer-desktop/dist/latest.yml
+            apps/photographer-desktop/dist/SHA256.txt
+          if-no-files-found: error

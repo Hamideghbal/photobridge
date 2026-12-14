@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Tray,Menu,safeStorage,ipcMain,session,Notification}=require('electron')
+const {app,BrowserWindow,Tray,safeStorage,ipcMain,session,Notification}=require('electron')
 const {autoUpdater}=require('electron-updater')
 const {Queue}=require('./queue.cjs')
 const path=require('node:path')
@@ -36,6 +36,7 @@ function transport(job) {
   }
 }
 function start() {
+  app.setAppUserModelId('ir.photobridge.photographer')
   const icon=path.join(__dirname,'icon.png')
   const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total)=>{
     tray.setToolTip('PhotoBridge Photographer • تأیید شده '+done+' از '+total+' عکس')
@@ -50,35 +51,28 @@ function start() {
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)
-    if(action==='commit') void poll()
+    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});void poll()}
     return result
   })
   tray=new Tray(icon)
   tray.on('click',()=>win.show())
-  tray.setContextMenu(Menu.buildFromTemplate([
-    {label:'نمایش پنل عکاس',click:()=>win.show()},
-    {label:'اجرا هنگام ورود به ویندوز',type:'checkbox',checked:app.getLoginItemSettings({args:['--tray']}).openAtLogin,
-      click:item=>app.setLoginItemSettings({openAtLogin:item.checked,args:['--tray']})},
-    {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}
-  ]))
-  let completed
+  let completed=0
+  let firstScan=true
   async function poll() {
     try {
       const state=await queue.tick()
       if(!state)return
       win.setProgressBar(-1)
       tray.setToolTip('PhotoBridge Photographer • در صف '+state.waiting+' • نیازمند بررسی یا تلاش مجدد '+state.errors)
-      if(state.done>completed)new Notification({title:'PhotoBridge Photographer',body:'سفارش ثبت شد. وضعیت پرداخت را در سفارش‌ها بررسی کنید.'}).show()
+      if(state.done>completed && !firstScan)new Notification({title:'PhotoBridge Photographer',body:'سفارش ثبت شد. وضعیت پرداخت را در سفارش‌ها بررسی کنید.'}).show()
       completed=state.done
+      firstScan=false
     } catch {tray.setToolTip('خطا در خواندن صف ارسال')}
   }
   void poll()
   setInterval(poll,4000)
+  require('./desktop.cjs').install(win,tray,autoUpdater)
   const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))
-  open()
-  if(app.isPackaged) {
-    const update=()=>autoUpdater.checkForUpdatesAndNotify().catch(()=>{})
-    update()
-    setInterval(update,6*3600000)
-  }
+  if(process.argv.includes('--tray'))win.once('show',open)
+  else open()
 }

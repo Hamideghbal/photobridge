@@ -123,3 +123,63 @@ test('expired URL is renewed, conversion is polled and overlapping timers cannot
  assert.deepEqual(puts,[[one,'expired'],[two,'expired'],[one,'renewed']])
  assert.equal(submits,1)
 })
+
+test('a new process resumes the committed manifest without loading a page',async t=>{
+  const transport=job=>({api:async(route,body)=>{
+    if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+    if(route.endsWith('presign'))return {fileId:body.clientFileId,fresh:true,uploadUrl:'local'}
+    if(route.endsWith('complete'))return {ok:true}
+    assert.ok(route.endsWith('submit'))
+    return {order:{id:job.id,status:'sent'}}
+  },put:async()=>{uploaded++}})
+  let uploaded=0
+  const {queue,batch,one,two,add,root}=await setup(t,transport)
+  await add(one);await add(two);await queue.commit(batch)
+  assert.equal((await new Queue(root,vault,transport).tick()).done,1)
+  assert.equal((await new Queue(root,vault,transport).tick()).done,1)
+  assert.equal(uploaded,2)
+})
+const {collect,monitor}=require('./alerts.cjs')
+test('download and shop transitions produce one alert each across restarts',()=>{
+  const state={sources:{},items:[]}
+  collect(state,'lab',[{id:'1',status:'sent'}],'lab')
+  collect(state,'shop',[{id:'1',status:'pending'}],'shop')
+  assert.equal(state.items.length,0)
+  const restored=JSON.parse(JSON.stringify(state))
+  for(let i=0;i<2;i++){
+    collect(restored,'lab',[{id:'1',status:'downloaded',downloaded_at:'today'}],'lab')
+    collect(restored,'shop',[{id:'1',status:'approved'}],'shop')
+  }
+  assert.equal(restored.items.length,2)
+  assert.match(restored.items[1].body,/دانلود/)
+  assert.match(restored.items[0].body,/تأیید/)
+})
+test('polling handles offline periods and isolates photographer sessions',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'alerts-'))
+  t.after(()=>fs.rm(root,{force:true,recursive:true}))
+  let value='one',status='sent',offline=false,shown
+  const notices=[]
+  const session={cookies:{get:async()=>[{value}],on(){}},fetch:async url=>{
+    if(offline)throw Error('offline')
+    return {ok:true,json:async()=>({memberships:[{active:true,id:'a'}],labId:'a',notifications:[],bookings:[],orders:url.includes('_lab')?[{id:'1',status}]:[]})}
+  }}
+  const start=()=>monitor({session,origin:'https://photobridge.ir',vault:{...vault,isEncryptionAvailable:()=>true},root,notify:x=>notices.push(x),render:x=>shown=x})
+  await start()()
+  offline=true;status='printing';await start()()
+  offline=false;await start()();await start()()
+  assert.equal(notices.length,1)
+  assert.equal(shown.length,1)
+  value='two';await start()()
+  assert.equal(shown.length,0)
+})
+test('Windows registers tray startup once and respects an opt-out',async t=>{
+  const {startup}=require('./desktop.cjs')
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'startup-'))
+  t.after(()=>fs.rm(root,{force:true,recursive:true}))
+  let current={openAtLogin:false}
+  const app={isPackaged:true,getPath:()=>root,setLoginItemSettings:s=>current=s,getLoginItemSettings:()=>current}
+  const item=startup(app,'win32')
+  assert.deepEqual(current,{openAtLogin:true,args:['--tray']})
+  item.click({checked:false})
+  assert.equal(startup(app,'win32').checked,false)
+})

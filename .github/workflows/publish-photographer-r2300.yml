@@ -1,0 +1,33 @@
+name: Stage verified Photographer 1.0.1
+on:
+  push:
+    branches: [release/photographer-r2300-assets]
+    paths: [.github/workflows/publish-photographer-r2300.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Validate original Windows artifact before staging release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=photographer-windows
+          target=0af86145d124c218f060fe91447fe1bfbb93c318
+          test "$(gh api repos/$GH_REPO/actions/runs/49287666672 --jq .head_sha)" = "$target"
+          gh api repos/$GH_REPO/actions/artifacts/16752080034/zip > candidate.zip
+          echo '67908420b1790790e43c16d43c6ea9a3ca5eb9a1228dd13c3ff59e88b99cdd1b  candidate.zip' | sha256sum -c
+          unzip candidate.zip
+          tr -d '\r' < SHA256.txt | sha256sum -c
+          exe=PhotoBridge-Photographer-1.0.1.exe
+          test -s "$exe.blockmap"
+          grep -Fx 'version: 1.0.1' latest.yml
+          grep -Fx "path: $exe" latest.yml
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | openssl base64 -A)" latest.yml
+          sha256sum "$exe" "$exe.blockmap" latest.yml
+          gh release create "$tag" --target "$target" --draft --prerelease --title 'PhotoBridge Photographer 1.0.1 • Windows x64 • R2300' --notes 'نسخه آزمایشی ویندوز ۱۰ و ۱۱ برای عکاسان. روی نسخه ۱.۰.۰ یک بار دستی نصب و اجرا کنید. برنامه با ورود به ویندوز، ارسال سفارش‌های ذخیره‌شده را در پس‌زمینه ادامه می‌دهد. اعلان‌ها و دو گزینه به‌روزرسانی از منوی برنامه در دسترس هستند. نصب‌کننده امضای دیجیتال ندارد.' "$exe" "$exe.blockmap" SHA256.txt latest.yml

@@ -19,23 +19,26 @@ function placement(bounds,area){
 function install(win,tray){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog}=require('electron')
   const ses=session.defaultSession
-  let panel,items=[],local=[],ready,checking=false,hideTimer,manual=false
+  let panel,items=[],local=[],ready,checking=false,hideTimer,manual=false,lastPaint=null
   function paint(){
     if(!panel||panel.isDestroyed())return
     const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     const rows=items.map(x=>'<article><small>'+new Date(x.time).toLocaleString('fa-IR')+'</small><b>'+escape(x.title)+'</b><p>'+escape(x.body)+'</p></article>').join('')
     const html=`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><title>اعلان‌های عکاس</title>
-    <style>body{margin:0;background:#f3f6fb;color:#192849;font:13px/1.8 Tahoma;padding:0 12px}h2{position:sticky;top:0;background:#183662;color:white;padding:12px;margin:0 -12px;font-size:15px}button{float:left;color:white;background:none;border:0;cursor:pointer;font-size:20px}article{background:white;padding:16px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}small{display:block;color:#566985}p{margin:0}</style><h2><a href="about:blank" style="float:left;color:white;text-decoration:none" aria-label="بستن">✕</a>فوتوبریج • اعلان‌های عکاس</h2>${rows||'هنوز اعلانی برای نمایش نیست. برای دریافت اعلان‌ها وارد حساب عکاس شوید.'}</html>`
-    panel.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).catch(()=>{})
+    <style>body{margin:0;background:#f3f6fb;color:#192849;font:13px/1.8 Tahoma;padding:0 12px}h2{position:sticky;top:0;background:#183662;color:white;padding:12px;margin:0 -12px;font-size:15px}button{float:left;color:white;background:none;border:0;cursor:pointer;font-size:20px}article{background:white;padding:16px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}small{display:block;color:#566985}p{margin:0}</style><h2><a href="about:blank" style="float:left;color:white;text-decoration:none" aria-label="بستن">✕</a>فوتوبریج • اعلان‌های عکاس</h2><a href="about:blank#open" style="display:block;margin:12px 0;padding:9px;border-radius:10px;text-align:center;text-decoration:none;background:#315efb;color:white;font-weight:bold">باز کردن برنامه عکاس</a>${rows||'هنوز اعلانی برای نمایش نیست. برای دریافت اعلان‌ها وارد حساب عکاس شوید.'}</html>`
+    if(html===lastPaint)return
+    lastPaint=html
+    panel.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).catch(()=>{if(lastPaint===html)lastPaint=null})
   }
   function show(auto=false){
     const bounds=tray.getBounds()
     const display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
     const rect=placement(bounds,display.workArea)
     if(!panel||panel.isDestroyed()){
+      lastPaint=null
       panel=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
         webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}})
-      panel.webContents.on('will-navigate',event=>{event.preventDefault();panel.hide()})
+      panel.webContents.on('will-navigate',(event,url)=>{event.preventDefault();panel.hide();if(url==='about:blank#open'){if(win.isMinimized())win.restore();win.show();win.focus()}})
       panel.on('blur',()=>panel.hide())
       panel.on('hide',()=>{manual=false;clearTimeout(hideTimer)})
       panel.on('focus',()=>{manual=true;clearTimeout(hideTimer)})

@@ -40,7 +40,6 @@ class Queue {
   async commit(batch) {
     const job=this.staging.get(batch)
     check(job && job.files.length===job.count)
-    this.staging.delete(batch)
     const file=path.join(this.root,job.id+'.job')
     const manifest=this.vault.encryptString(JSON.stringify(job))
     const staged=path.join(this.root,batch,'manifest')
@@ -53,6 +52,8 @@ class Queue {
       const identity=j=>JSON.stringify([j.owner,j.lab,j.settings,j.files.map(f=>[f.id,f.payload,f.checksum])])
       check(identity(old)===identity(job))
     }
+    // Only release staging after the encrypted durable job is committed.
+    this.staging.delete(batch)
   }
   async read(file) {
     return JSON.parse(this.vault.decryptString(await fs.readFile(file)))
@@ -89,7 +90,7 @@ class Queue {
     this.progress(done,job.count)
     for(const f of job.files) {
       if(f.done || f.next>Date.now()) continue
-      try { await this.transfer(job,f,api,put); f.error=null }
+      try { await this.transfer(job,f,api,put); f.error=null; f.errorCode=null; f.errorStage=null }
       catch(e) { retry(f,e) }
       if(f.done) done++
       this.progress(done,job.count)
@@ -107,12 +108,14 @@ class Queue {
     }
     job.attempt=0
     job.error=null
+    job.errorCode=null
+    job.errorStage=null
     if(!job.done) job.next=Math.min(...job.files.filter(f=>!f.done).map(f=>f.next||0))
   }
   async tick() {
     if(this.busy) return
     this.busy=true
-    const summary={waiting:0,done:0,errors:0,uploads:[]}
+    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[]}
     try {
       await fs.mkdir(this.root,{recursive:true})
       for(const name of await fs.readdir(this.root)) {
@@ -127,7 +130,14 @@ class Queue {
             if(job.done)summary.uploads.push({id:job.id,count:job.count})
           }
           if(job.done) { this.finished.add(name);summary.done++ }
-          else { summary.waiting++; if(job.error||job.files.some(f=>f.error)) summary.errors++ }
+          else {
+            summary.waiting++;
+            const failed=job.error?job:job.files.find(f=>f.error)
+            if(failed){
+              summary.errors++
+              if(summary.issues.length<10)summary.issues.push({status:typeof failed.error==='number'?failed.error:null,code:failed.errorCode||'retry',stage:failed.errorStage||'queue',next:failed.next||null})
+            }
+          }
         } catch { summary.errors++ }
       }
       return summary
@@ -137,6 +147,9 @@ class Queue {
 function retry(item,error) {
   item.attempt=(item.attempt||0)+1
   item.error=error.status||'retry'
+  const safe=value=>typeof value==='string'&&/^[a-z0-9_-]{1,80}$/i.test(value)?value:null
+  item.errorCode=safe(error.code)||safe(error.message)||'retry'
+  item.errorStage=safe(error.stage)||'queue'
   item.next=Date.now()+Math.round(Math.min(120000,2000*2**Math.min(6,item.attempt))*(0.5+Math.random()/2))
 }
 module.exports={Queue}

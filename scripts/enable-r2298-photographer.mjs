@@ -164,7 +164,7 @@ w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("fl
 // R2308: use only the existing settings route. No extra dialog, iframe, or document reload.
 w=section(w,'function Hf(','function Vf(',part=>{
  const anchor='e.jsxs("footer",{className:"productFooter",children:["Powered by ",e.jsx("b",{children:"PhotoBridge"})]})'
- return one(part,anchor,'e.jsx(PB2308ProfileReminder,{route:Se,profile:p.profile,labId:_e}),'+anchor)
+ return one(part,anchor,anchor+',e.jsx(PB2308ProfileReminder,{route:Se,profile:p.profile,labId:_e})')
 })
 w=section(w,'function ew(','function tw(',part=>{
  // The two existing location branches (standalone and lab) keep their layout and use the same details form.

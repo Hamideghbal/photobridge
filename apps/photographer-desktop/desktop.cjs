@@ -89,7 +89,7 @@ function install(win,tray,cancelJob,pauseJob){
   ses.cookies.on('changed',(_,cookie)=>{
     if(cookie.name==='photobridge_photographer_session'){remote=[];rebuild();paint()}
   })
-  tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show()})
+  tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show(false,!!status.jobId&&status.mode!=='idle')})
   tray.on('double-click',()=>{hide();openMain()})
   const poll=monitor({session:ses,origin:'https://photobridge.ir',vault:safeStorage,root:app.getPath('userData'),notify,
     render:rows=>{remote=rows;rebuild();paint()}})

@@ -18,9 +18,40 @@ small{display:block;color:#61738c;font-size:11px}p{margin:4px 0 0}
 footer{display:flex;gap:8px;padding:10px 12px;background:white;border-top:1px solid #e0e8f4;flex-shrink:0}
 #open{flex:1;background:#245bd0;color:white;font-weight:700}#dismiss{background:#edf2fa;color:#23416e}
 .labName{display:block;color:#245bd0;font-weight:800;margin-bottom:4px}.cancel{color:#b42318;background:#fff0ee;margin-top:8px;font-size:12px}.pause{color:#245bd0;background:#eaf1ff;margin-top:8px;font-size:12px}#uploadControls{display:flex;gap:8px;justify-content:flex-end}[hidden]{display:none!important}
+body.compact{overflow:hidden;line-height:1.45}
+body.compact header{padding:6px 10px;min-height:40px;gap:7px}body.compact header img{width:25px;height:25px}
+body.compact header strong{font-size:12px}body.compact #close{padding:5px 9px}
+body.compact #upload{flex:1;min-height:0;overflow:hidden;margin:6px 9px;padding:9px 11px;display:flex;flex-direction:column;gap:3px}
+body.compact #lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:13px}
+body.compact #state{font-size:12px}
+body.compact #order{font-weight:700;color:#245bd0;font-size:12px}
+body.compact progress{height:8px;min-height:8px;margin:4px 0 2px}
+body.compact #detail{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+body.compact #uploadControls,body.compact #confirmCancel{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:auto;flex-shrink:0}
+body.compact #confirmCancel small{margin-inline-end:auto;font-size:11px}
+body.compact .pause,body.compact .cancel{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;border-radius:9px;padding:4px 10px;margin:0;font-weight:700;font-size:11px}
+body.compact .pause{background:#e8f0ff;color:#285bc4}body.compact .cancel{background:#fff0ee;color:#a92e24}
+body.compact #pauseIcon,body.compact #cancel span{font-size:15px;line-height:1}
+body.compact footer{padding:5px 9px;gap:6px}body.compact footer button{padding:5px 8px;font-size:11px;min-height:28px}
+body.compact button:focus-visible{outline:2px solid #3266ce;outline-offset:2px}
+[hidden]{display:none!important}
+.jobHead{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0}
+.jobHead .labName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jobActions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+body.compact #upload{flex:0 0 auto;min-height:112px}
+body.compact #uploadControls{margin:0;gap:5px;flex-shrink:0}
+body.compact #uploadControls button,body.compact .jobActions button{min-height:24px;padding:3px 9px;font-size:11px}
+body.compact #confirmCancel{margin:3px 0 0;padding:6px;background:#fff7f5;border:1px solid #f4d7d2;border-radius:9px}
+body.compact #confirmText{min-width:0;overflow-wrap:anywhere;color:#8b3029}
+body.compact main{overflow:hidden;padding:0 9px;flex:1;min-height:0}
+body.compact main article{padding:8px 10px;margin:0 0 6px;min-height:91px}
+body.compact main article p{font-size:11px}
+body.compact .moreJobs{font-size:11px;color:#536582}
+#retryNow{background:#e8f0ff;color:#285bc4}
+[hidden]{display:none!important}
 </style></head><body>
 <header><img src="./icon.png" alt=""><strong>مرکز اعلان‌های فوتوبریج</strong><button id="close" aria-label="بستن">×</button></header>
-<section id="upload" hidden aria-live="polite"><strong id="lab" class="labName" hidden></strong><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="uploadControls" hidden><button id="pause" class="pause">Ⅱ توقف موقت</button><button id="cancel" class="cancel">لغو ارسال</button></div><div id="confirmCancel" hidden><small>از لغو این ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button> <button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
+<section id="upload" hidden aria-live="polite"><div class="jobHead"><strong id="lab" class="labName" hidden></strong><div id="uploadControls" hidden><button id="pause" class="pause">توقف</button><button id="cancel" class="cancel">لغو</button></div></div><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="confirmCancel" hidden><small id="confirmText">از لغو ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button><button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
 <main id="items" aria-label="اعلان‌ها"><p>هنوز اعلانی برای نمایش نیست.</p></main>
-<footer><button id="open">مشاهده و باز کردن برنامه</button><button id="history" hidden>اعلان‌ها</button><button id="dismiss">بستن</button></footer>
+<footer><button id="open">مشاهده و باز کردن برنامه</button><button id="retryNow" hidden>تلاش مجدد</button><button id="history" hidden>اعلان‌ها</button><button id="dismiss">بستن</button></footer>
 </body></html>

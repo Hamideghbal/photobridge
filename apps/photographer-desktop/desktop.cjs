@@ -20,7 +20,7 @@ function install(win,tray,cancelJob,pauseJob){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
   let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
-  const seenCompleted=new Set()
+  const seenCompleted=new Set(),shownCompletions=new Set()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
   let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
   let quietStartup=process.argv.includes('--tray'),compact=false,closedForJob=null,terminal=null
@@ -46,7 +46,7 @@ function install(win,tray,cancelJob,pauseJob){
   }
   function show(auto=false,upload=false){
     if(auto&&!upload&&(quietStartup||compact||panel?.isVisible()))return
-    if(upload&&auto&&closedForJob===status.jobId)return
+    if(upload&&auto&&closedForJob===status.jobId&&status.mode!=='completed')return
     compact=upload;resize();paint()
     if(!auto)quietStartup=false
     wanted=auto?'auto':'manual'
@@ -144,6 +144,12 @@ function install(win,tray,cancelJob,pauseJob){
   function completion(job){
     return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.'+(job.orderNumber?' شماره سفارش: '+job.orderNumber:''),time:job.time||Date.now()}
   }
+  function announceCompletion(job){
+    if(shownCompletions.has(job.id))return
+    shownCompletions.add(job.id);closedForJob=null
+    terminal={mode:'completed',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count,verified:job.count};status=terminal
+    paint();show(true,true)
+  }
   return {
     queued(job){terminal=null;closedForJob=null;upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{}),jobId:job?.id};paint();show(true,true)},
     progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling||pending.find(x=>x.id===job?.id)?.paused)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{}),jobId:job?.id};paint();if(job?.id&&!openedJobs.has(job.id)){openedJobs.add(job.id);terminal=null;show(true,true)}},
@@ -166,12 +172,12 @@ function install(win,tray,cancelJob,pauseJob){
         if(seenCompleted.has(job.id))continue
         seenCompleted.add(job.id)
         // A completion immediately before a crash should still be visible after login.
-        if(Date.now()-job.time<120000&&!pending.length&&!terminal){terminal={mode:'completed',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count,verified:job.count};status=terminal;show(true,true)}
+        if(Date.now()-job.time<120000&&!pending.length)announceCompletion(job)
       }
     },
     completed(job){
       if(!seenCompleted.has(job.id)){seenCompleted.add(job.id);local.unshift(completion(job));rebuild();paint()}
-      if(!pending.length){status=terminal||{mode:'completed',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count,verified:job.count};paint();show(true,true)}
+      announceCompletion(job)
     }
   }
 }

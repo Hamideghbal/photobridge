@@ -74,3 +74,6 @@ Native handoff uses a scoped browser checkpoint acknowledgement, SPA return inst
 
 ## R2307 / 1.0.9
 Native title version/network, compact transfer panel, server order number, inline cancellation with local/server distinction, restart transfer popup and combined profile/map modal. Matching web/API deployment and Windows validation required.
+
+## R2308 / 1.0.10
+Compact upload layout without scroll, single-row confirmation, once-only completion popup even when progress was dismissed. Optional profile now uses existing settings/location page and existing map, not another modal. Native settings navigation is SPA-only, avoiding nested utility iframe; web and API deployment required. No changes to queue transport or database schema. Windows and live settings navigation require validation.

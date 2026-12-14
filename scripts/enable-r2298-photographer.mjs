@@ -66,15 +66,28 @@ s=one(s,"    if (req.method === 'PUT' && url.pathname === '/api/photographer/pro
         if(!a || requestPortal(req)!=='photographer' || !requireRole(a,'customer'))
             return sendJson(res,403,{error:'photographer_auth_required'});
         if(req.method==='GET'){
-            const q=await pool.query('SELECT studio_name,province,city,birth_jalali FROM photographer_profiles WHERE user_id=$1',[a.userId]);
+            const q=await pool.query('SELECT studio_name,province,city,birth_jalali,location_lat,location_lng,location_address FROM photographer_profiles WHERE user_id=$1',[a.userId]);
             return sendJson(res,200,q.rows[0]||null);
         }
         const b=await bodyJson(req),name=String(b.name||'').trim(),province=String(b.province||'').trim(),city=String(b.city||'').trim(),birth=normalizeDigits(String(b.birth||'').trim());
         if(!name||name.length>140||((province||city)&&!isValidIranLocation(province,city))||
            (birth&&!/^(13|14)\d{2}\/(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(birth)))
             return sendJson(res,400,{error:'invalid_fields'});
-        const q=await pool.query("UPDATE photographer_profiles SET studio_name=$2,province=$3,city=$4,birth_jalali=COALESCE(NULLIF($5,''),birth_jalali),updated_at=now() WHERE user_id=$1",[a.userId,name,province,city,birth]);
-        return sendJson(res,q.rowCount?200:404,{ok:!!q.rowCount});
+        // Global, role-scoped studio location. An omitted location preserves the existing coordinates.
+        const hasPoint=b.locationLat!=null||b.locationLng!=null;
+        const lat=hasPoint?Number(b.locationLat):null,lng=hasPoint?Number(b.locationLng):null;
+        const address=b.locationAddress==null?null:String(b.locationAddress).trim();
+        if((hasPoint&&(b.locationLat==null||b.locationLng==null||b.locationLat===''||b.locationLng===''||!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))||(address!==null&&address.length>1000))
+            return sendJson(res,400,{error:'invalid_location'});
+        const c=await pool.connect();let q;
+        try{
+            await c.query('BEGIN');
+            q=await c.query("UPDATE photographer_profiles SET studio_name=$2,province=COALESCE(NULLIF($3,''),province),city=COALESCE(NULLIF($4,''),city),birth_jalali=COALESCE(NULLIF($5,''),birth_jalali),location_lat=COALESCE($6,location_lat),location_lng=COALESCE($7,location_lng),location_address=COALESCE($8,location_address),updated_at=now() WHERE user_id=$1 RETURNING studio_name,province,city,birth_jalali,location_lat,location_lng,location_address",[a.userId,name,province,city,birth,lat,lng,address]);
+            // Retain the same legacy location mirror as /api/customer/location for existing courier/store readers.
+            if(q.rowCount&&(hasPoint||address!==null))await c.query("UPDATE users SET location_lat=COALESCE($2,location_lat),location_lng=COALESCE($3,location_lng),location_address=COALESCE($4,location_address),location_updated_at=now(),updated_at=now() WHERE id=$1",[a.userId,lat,lng,address]);
+            await c.query('COMMIT');
+        }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}
+        return sendJson(res,q.rowCount?200:404,q.rowCount?{ok:true,profile:q.rows[0]}:{error:'photographer_profile_missing'});
     }
     if (req.method === 'PUT' && url.pathname === '/api/photographer/profile/avatar')`)
 w=one(w,'J=(E==null?void 0:E.existingAccount)||null,me=',`quickLab=(T?.issuerType||E?.invite?.issuerType)==="lab"&&!E?.rejoiningAccount?.required,J=(E==null?void 0:E.existingAccount)||null,me=`)
@@ -132,31 +145,30 @@ w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;f
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w=one(w,'function ej({d:t,onDone:a,','function ej({d:t,onDone:a,onNativeQueued,')
 w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("flow");Fe("orders");history.replaceState(null,"",Au("orders","flow")+(new URLSearchParams(location.search).get("workspace")==="print"?"?workspace=print":""));window.dispatchEvent(new PopStateEvent("popstate"))},onDone:()=>{ae(1),Ze("flow"),De(_e)}')
-w=one(w,'children:[e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"','children:[e.jsx(PB2307Profile,{route:Se,profile:p.profile,labId:_e}),e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"')
+// Reuse existing web header controls rather than adding a second gear or changing the header grid.
+w=one(w,'onClick:()=>Le("settings"),title:"تنظیمات عکاسی"','onClick:()=>{Fe("settings"),Dn("/photographer/settings/profile")},title:"تنظیمات عکاسی"')
+w=one(w,'Dn("/photographer/settings")},title:"تنظیمات عکاسی"','Dn("/photographer/settings/profile")},title:"تنظیمات عکاسی"')
+// R2309: reuse the existing settings route and remove the lab-local location tab.
+w=one(w,'return L==="location"?"location":L==="prices"?"prices":L==="account"?"account":L==="invites"?"invites":l?"account":"location"','return L==="location"||L==="profile"?"profile":L==="prices"?"prices":L==="account"?"account":L==="invites"?"invites":l?"profile":"prices"')
+w=one(w,'if(l)return e.jsxs("section",{className:"settingsWorkspace photographerSettings standalonePhotographerSettings"','if(m==="profile")return e.jsx(PB2307Profile,{});if(l)return e.jsxs("section",{className:"settingsWorkspace photographerSettings standalonePhotographerSettings"')
+w=one(w,'className:m==="location"?"active":"",onClick:()=>h("location"),children:"موقعیت عکاسی"','className:m==="profile"?"active":"",onClick:()=>h("profile"),children:"پروفایل عکاسی"')
+w=one(w,'e.jsx("button",{className:m==="location"?"active":"",onClick:()=>h("location"),children:"موقعیت و آدرس"}),','')
+w=one(w,'موقعیت و تعرفه‌ها جدا هستند تا هر صفحه فقط یک کار مشخص داشته باشد.','تعرفه‌های لابراتوار و دعوت همکار را از اینجا مدیریت کنید.')
 w+='\n;'+PB2307Profile.toString()+'\n'
-function PB2307Profile({route,profile,labId}){
- const [data,setData]=x.useState(null),[open,setOpen]=x.useState(false),[later,setLater]=x.useState(false),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[point,setPoint]=x.useState(null),[address,setAddress]=x.useState('')
- const eligible=!!window.photoBridgeQueue&&['orders','labs'].includes(route),endpoint='/api/photographer/optional-profile'
- x.useEffect(()=>{if(!eligible)return;let alive=true;Me(endpoint).then(v=>{if(alive&&v){setData(v);setLater(sessionStorage.pbProfileLater==='1')}}).catch(()=>{});return()=>{alive=false}},[eligible,labId])
- x.useEffect(()=>{if(!eligible)setOpen(false)},[eligible])
- x.useEffect(()=>{if(!open)return;const key=ev=>{if(ev.key==='Escape'&&!busy)setOpen(false)};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[open,busy])
- if(!eligible||!data)return null
- const valid=profile?.location_lat!=null&&profile?.location_lng!=null&&Ra(profile.location_lat,profile.location_lng)
- const missing=!data.studio_name||!data.province||!data.city||!data.birth_jalali||!valid
- const start=()=>{setPoint(valid?{lat:Number(profile.location_lat),lng:Number(profile.location_lng)}:null);setAddress(profile?.location_address||'');setMessage('');setOpen(true)}
- const close=()=>{if(!busy){setOpen(false);setLater(true);sessionStorage.pbProfileLater='1'}}
- const btn=(label,fn,primary=false)=>e.jsx('button',{type:'button',disabled:busy,onClick:fn,style:{font:'inherit',fontWeight:700,border:0,borderRadius:10,padding:'8px 14px',minHeight:38,background:primary?'#285ed3':'#eaf1fa',color:primary?'white':'#284469',cursor:'pointer'},children:label})
- const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:5,fontWeight:600},children:[label,e.jsx('input',{name,placeholder,value:data[name]||'',onChange:ev=>setData(old=>({...old,[name]:ev.target.value})),style:{font:'inherit',width:'100%',minHeight:42,border:'1px solid #d5dfed',background:'#f8faff',borderRadius:10,padding:'8px 10px'}})]})
- const submit=async ev=>{ev.preventDefault();if(busy)return;setBusy(true);setMessage('');try{
- await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})})
- if(point?.lat!=null&&point?.lng!=null&&Ra(point.lat,point.lng))await Me('/api/customer/location?_lab='+encodeURIComponent(labId),{method:'PUT',body:JSON.stringify({locationLat:point.lat,locationLng:point.lng,locationAddress:address})})
- setOpen(false);setLater(true);sessionStorage.pbProfileLater='1'
- }catch{setMessage('ذخیره کامل نشد؛ اطلاعات و اتصال را بررسی کنید.')}finally{setBusy(false)}}
- const actions={display:'flex',gap:8,justifyContent:'flex-end',marginTop:12}
- const prompt=!later&&missing&&!open?e.jsxs('div',{style:{position:'fixed',bottom:18,left:18,zIndex:1000,width:'min(350px,calc(100vw - 36px))',padding:14,background:'#fff',border:'1px solid #dce6f5',borderRadius:16,boxShadow:'0 10px 32px #173b6326',fontFamily:'Vazirmatn,sans-serif',direction:'rtl',color:'#1d3557'},children:[e.jsx('b',{children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0',fontSize:12},children:'اطلاعات و موقعیت عکاسی را در یک پنجره تکمیل کنید.'}),e.jsxs('div',{style:actions,children:[btn('بعداً',close),btn('تکمیل اطلاعات',start,true)]})]}):null
- const modal=open?e.jsx('div',{role:'dialog','aria-modal':true,'aria-label':'اطلاعات و موقعیت عکاسی',style:{position:'fixed',inset:0,zIndex:20000,display:'grid',placeItems:'center',padding:16,background:'#172b4d66',direction:'rtl',fontFamily:'Vazirmatn,sans-serif'},children:e.jsxs('section',{style:{background:'#fff',borderRadius:18,width:'min(740px,100%)',maxHeight:'90vh',overflow:'auto',boxShadow:'0 20px 65px #173b6340',color:'#1d3557'},children:[e.jsxs('header',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 18px',background:'linear-gradient(120deg,#2454bb,#3779db)',color:'#fff'},children:[e.jsx('strong',{children:'اطلاعات و موقعیت عکاسی'}),btn('×',close)]}),e.jsxs('form',{onSubmit:submit,style:{padding:18},children:[e.jsx('p',{children:'تکمیل موارد اختیاری مانع استفاده از برنامه نیست.'}),e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:16},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان'),field('شهر','city','شهر')]}),e.jsx(Nr,{compact:true,lat:point?.lat??undefined,lng:point?.lng??undefined,onChange:setPoint,onAddressChange:setAddress,province:data.province||'',city:data.city||'',title:'موقعیت عکاسی (اختیاری)'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message}),e.jsxs('div',{style:actions,children:[btn('بعداً تکمیل می‌کنم',close),e.jsx('button',{type:'submit',disabled:busy,className:'primary',style:{font:'inherit',fontWeight:700,border:0,borderRadius:10,padding:'10px 16px',background:'#285ed3',color:'white'},children:busy?'در حال ذخیره…':'ذخیره اطلاعات'})]})]})]})}):null
- return e.jsxs(e.Fragment,{children:[prompt,modal]})
+function PB2307Profile(){
+ const [data,setData]=x.useState(null),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[point,setPoint]=x.useState(null),[address,setAddress]=x.useState('');
+ const endpoint='/api/photographer/optional-profile';
+ x.useEffect(()=>{let alive=true;Me(endpoint).then(v=>{if(!alive)return;if(!v){setMessage('پروفایل یافت نشد.');return}setData(v);if(v.location_lat!=null&&v.location_lng!=null&&Ra(v.location_lat,v.location_lng))setPoint({lat:Number(v.location_lat),lng:Number(v.location_lng)});setAddress(v.location_address||'')}).catch(()=>{if(alive)setMessage('دریافت اطلاعات پروفایل انجام نشد.')});return()=>{alive=false}},[]);
+ const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:6},children:[label,e.jsx('input',{name,placeholder,value:data?.[name]||'',disabled:busy,onChange:ev=>setData(old=>({...old,[name]:ev.target.value}))})]});
+ const submit=async ev=>{ev.preventDefault();if(busy||!data)return;setBusy(true);setMessage('');try{
+ const coords=point?.lat!=null&&point?.lng!=null&&Ra(point.lat,point.lng)?{locationLat:point.lat,locationLng:point.lng}:{};
+ const res=await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,...(data.province&&data.city?{province:data.province,city:data.city}:{}),birth:data.birth_jalali||'',...coords,locationAddress:address||undefined})});
+ if(res.profile)setData(res.profile);setMessage('اطلاعات پروفایل ذخیره شد.');
+ }catch{setMessage('ذخیره انجام نشد؛ اطلاعات و اتصال را بررسی کنید.')}finally{setBusy(false)}};
+ return e.jsxs('section',{className:'settingsWorkspace photographerSettings standalonePhotographerSettings',style:{display:'block',width:'100%'},children:[e.jsxs('section',{className:'card panel compactPanel photographerLocationSettings',children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'پروفایل و تنظیمات عکاسی'}),e.jsx('p',{children:'اطلاعات مشترک شما در تمام خدمات فوتوبریج؛ تکمیل موارد اختیاری مانع استفاده از برنامه نیست.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:()=>{if(window.self===window.top)Dn('/photographer/gallery');else if(window.parent.pb2309CloseProfile)window.parent.pb2309CloseProfile()},children:'بازگشت'})]}),data&&e.jsxs('form',{onSubmit:submit,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:16},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان (اختیاری)','province','استان'),field('شهر (اختیاری)','city','شهر'),e.jsxs('label',{style:{display:'grid',gap:6},children:['آدرس (اختیاری)',e.jsx('input',{value:address,disabled:busy,onChange:ev=>setAddress(ev.target.value)})]})]}),e.jsx(Nr,{compact:true,lat:point?.lat??undefined,lng:point?.lng??undefined,onChange:setPoint,onAddressChange:setAddress,province:data.province||'',city:data.city||'',title:'موقعیت عکاسی روی نقشه (اختیاری)'}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':'ذخیره اطلاعات'})]}),message&&e.jsx('p',{role:'status',children:message})]})]})
 }
 
 save(server,s)
 save(web,w)
+const profileIndex=fs.readFileSync(index,'utf8').replace(/(assets\/index-UIRefine-v655-r84\.js\?[^"']*)/g,'$1&globalProfile=r2309').replace(/(photobridge-r1635-photographer-inline-settings\.js\?[^"']*)/g,'$1&globalProfile=r2309');
+save(index,profileIndex)

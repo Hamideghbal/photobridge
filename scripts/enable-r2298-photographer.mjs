@@ -93,10 +93,12 @@ w=one(w,'manager.contextLab=lab;PB1854manager',`manager.contextOwner=String(owne
   }
   if(!mounted)return;PB1854manager`)
 w=one(w,'const result=await manager.run(PB1854payload',`
-  if(PB2309NativeBridge()||/PhotoBridgePhotographerDesktop/i.test(navigator.userAgent)){
+  const nativeMode=!!PB2309NativeBridge()||/PhotoBridgePhotographerDesktop/i.test(navigator.userAgent);
+  const oldOrder=nativeMode&&manager.snapshot()?.orderId;
+  if(oldOrder&&!await PB2309ConfirmOrder('بازیابی سفارش قبلی','این سفارش پیش از انتقال به صف ویندوز در سرور ایجاد شده است. برای جلوگیری از سفارش تکراری، فقط همین سفارش را در صفحه بازیابی ادامه دهید.','ادامه سفارش قبلی'))return;
+  if(nativeMode&&!oldOrder){
     const queue=PB2309NativeBridge();
     if(!queue){Ze('ارتباط با صف ویندوز برقرار نشد. عکس‌ها محفوظ‌اند؛ دوباره تلاش کنید.');return}
-    if(manager.snapshot()?.orderId){Ze('این سفارش با نسخه قدیمی در سرور ایجاد شده است. برای جلوگیری از سفارش تکراری، آن را از مسیر بازیابی سفارش بررسی کنید.');return}
     PB2306handoff.current=true;
     try{
     await manager.selection(E.current,{delivery:Z,priority:Se},{claim:true});
@@ -123,7 +125,6 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     if(PB1854manager.current===manager){
      for(const group of E.current)for(const file of group.files)zs(file);
      E.current=[];k([]);PB1854setSnapshot(null);Ge(null);be(0);Ze('');ft(false);
-     if(window.top!==window){try{window.parent.dispatchEvent(new CustomEvent('pb2309-native-queued'))}catch{}}
      onNativeQueued?.();
     }
     return;
@@ -132,6 +133,7 @@ w=one(w,'const result=await manager.run(PB1854payload',`
   const result=await manager.run(PB1854payload`)
 w=one(w,"if(W){ce();return}const manager=PB1854manager.current;","if(W){const native=PB2309NativeBridge(),active=PB1854manager.current,snap=active?.snapshot();ce();if(native?.cancel&&snap)try{await native.cancel({id:snap.id,owner:active.contextOwner,lab:active.contextLab})}catch(error){Ze(window.PB1854PrintRecovery.failure(error).reason)}return}const manager=PB1854manager.current;")
 w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)","try{const snap=manager.snapshot();if(PB2309NativeBridge()?.cancel&&snap){const result=await PB2309NativeBridge().cancel({id:snap.id,owner:manager.contextOwner,lab:manager.contextLab});if(result.alreadySubmitted){Ze('این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.');return}}await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)")
+w=one(w,'&&manager.canResumeAutomatically()){','&&manager.canResumeAutomatically()&&!(PB2309NativeBridge()&&manager.snapshot()?.orderId)){')
 w=one(w,"!window.confirm('این ارسال از صف کنار گذاشته شود؟ عکس‌های اصلیِ ذخیره‌شده در سرور پاک نمی‌شوند.')","!await PB2309ConfirmOrder('حذف پیش‌نویس ارسال','این ارسال از صف کنار گذاشته شود؟ عکس‌های اصلی محفوظ خواهند ماند.','حذف ارسال')")
 w=one(w,'if(confirm(`سفارش #${V(De.number)} هنوز توسط لابراتوار دانلود نشده است. با حذف سفارش، فایل‌های ارسال‌شده پاک و سفارش از صف لابراتوار خارج می‌شود. مطمئنی؟`))','if(await PB2309ConfirmOrder("حذف سفارش "+V(De.number),"این سفارش هنوز دانلود نشده است. با تأیید، فایل‌های ارسال‌شده حذف و سفارش از صف لابراتوار خارج می‌شود.","حذف سفارش"))')
 w=one(w,'await Me(`/api/customer/orders/${De.id}`,{method:"DELETE"}),J.current=','await Me(`/api/customer/orders/${De.id}`,{method:"DELETE"}).then(result=>{if(result?.ok===true)PB2309NativeBridge()?.orderDeleted?.({id:String(De.id),orderNumber:String(result.order?.number??De.number??""),labName:String(De.lab_name||De.labName||document.querySelector(".simplePrintPilotLabStatic")?.textContent||"")}).catch(()=>{})}),J.current=')

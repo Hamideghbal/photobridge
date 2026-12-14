@@ -480,3 +480,28 @@ test('multi-order notification expands but never exceeds display height',()=>{
  assert.ok(placement(bounds,area,true,3).height>placement(bounds,area,true,1).height)
  assert.equal(placement(bounds,area,true,20).height,780)
 })
+
+test('confirmed deletion notice opens after a hidden transfer and does not repeat',async()=>{
+ const {EventEmitter}=require('node:events'),vm=require('node:vm'),nativeFs=require('node:fs')
+ let panel,shows=0,last
+ const app=Object.assign(new EventEmitter(),{isPackaged:false,getPath:()=>os.tmpdir(),getVersion:()=> '1.0.11',getLoginItemSettings:()=>({openAtLogin:false})})
+ const tray=Object.assign(new EventEmitter(),{getBounds:()=>({x:1000,y:780,width:20,height:20}),setContextMenu(){}})
+ const main=Object.assign(new EventEmitter(),{setMenu(){},isVisible:()=>false})
+ const ipcMain=new EventEmitter(),cookies=new EventEmitter()
+ class Panel extends EventEmitter{
+  constructor(){super();panel=this;this.visible=false;this.webContents=Object.assign(new EventEmitter(),{mainFrame:{},send:(_,data)=>{last=data},setWindowOpenHandler(){}})}
+  isDestroyed(){return false}isVisible(){return this.visible}setBounds(){}
+  loadFile(){return Promise.resolve()}showInactive(){this.visible=true;shows++}
+  show(){this.visible=true;shows++}focus(){}hide(){this.visible=false}
+ }
+ const electron={app,Menu:{buildFromTemplate:x=>x},session:{defaultSession:{cookies}},screen:{getDisplayMatching:()=>({workArea:{x:0,y:0,width:1200,height:800}})},safeStorage:{},BrowserWindow:Panel,dialog:{},ipcMain}
+ const module={exports:{}},source=nativeFs.readFileSync(path.join(__dirname,'desktop.cjs'),'utf8')
+ vm.runInNewContext(source,{module,require:name=>name==='electron'?electron:name==='./alerts.cjs'?{monitor:()=>()=>Promise.resolve()}:require(name),process:{argv:[],platform:'test'},__dirname,setInterval:()=>0,console})
+ const notices=module.exports.install(main,tray,async()=>{},async()=>{}),job={id:'order-id',labName:'قصر عکس',count:2,orderNumber:'1234',time:Date.now()}
+ notices.queued(job);await Promise.resolve()
+ ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
+ const state={pending:[],cancelResults:[job],uploads:[],recent:[],online:true,waiting:0,errors:0}
+ notices.summary(state);assert.equal(panel.visible,true);assert.equal(last.status.mode,'cancelled');assert.equal(last.status.orderNumber,'1234')
+ ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
+ notices.summary(state);assert.equal(panel.visible,false);assert.equal(shows,2)
+})

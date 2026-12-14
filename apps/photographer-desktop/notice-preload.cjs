@@ -7,7 +7,7 @@ function render(data){
   const s=data.status||{},list=data.items||[],get=id=>document.getElementById(id)
   document.body.classList.toggle('compact',!!data.compact)
   get('upload').hidden=s.mode==='idle'&&!data.compact
-  get('items').hidden=!!data.compact;get('history').hidden=!data.compact
+  get('items').hidden=!!data.compact&&!(data.pending||[]).some(job=>job.id!==s.jobId);get('history').hidden=!data.compact
   get('retryNow').hidden=!['retry','offline','connecting','sending','queued','finalizing'].includes(s.mode)
   get('order').textContent=s.orderNumber?'شماره سفارش: '+s.orderNumber:'';get('order').hidden=!s.orderNumber
   const titles={starting:'در حال بررسی صف ارسال',idle:'صف ارسال خالی است',connecting:'در حال اتصال به لابراتوار',sending:'در حال ارسال عکس‌ها',finalizing:'در حال تأیید و ثبت نهایی',retry:'در انتظار تلاش مجدد',offline:'منتظر اتصال اینترنت',auth:'برای ادامه ارسال وارد حساب شوید',queued:'در صف ارسال خودکار',paused:'ارسال موقتاً متوقف است',cancelling:'ارسال متوقف شد',completed:'ارسال با موفقیت انجام شد',cancelled:'سفارش حذف شد'}

@@ -87,14 +87,16 @@ w=section(w,'!w&&e.jsxs(e.Fragment,{children:[e.jsxs("label",{children:["نام 
 w=one(w,'e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword','!quickLab&&e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword')
 w=one(w,'const PB1863progress=x.useRef',`const PB2303descriptor=(snapshot,owner,lab)=>({id:snapshot.id,owner:String(owner),lab,settings:snapshot.settings,files:snapshot.groups.flatMap(group=>group.files.map(file=>({id:file.serverId,checksum:file.checksum,payload:PB1854payload(group,file)})))});const PB1863progress=x.useRef`)
 w=one(w,'manager.contextLab=lab;PB1854manager',`manager.contextOwner=String(owner);manager.contextLab=lab;
-  const native=window.photoBridgeQueue,current=manager.snapshot();
+  const native=PB2309NativeBridge(),current=manager.snapshot();
   if(native?.hasCommitted&&current&&!current.orderId&&current.groups.some(g=>g.files.length)&&await native.hasCommitted(PB2303descriptor(current,owner,lab))){
    try{await manager.finishNative(current)}catch{await manager.restore();if(manager.snapshot()?.id===current.id){if(mounted)PB1854setInitError('این سفارش در صف ویندوز است. وضعیت آن را در اعلان‌ها بررسی کنید.');return}}
   }
   if(!mounted)return;PB1854manager`)
 w=one(w,'const result=await manager.run(PB1854payload',`
-  if(window.photoBridgeQueue && !manager.snapshot()?.orderId && !ids && !yg()){
-    const queue=window.photoBridgeQueue;
+  if(PB2309NativeBridge()||/PhotoBridgePhotographerDesktop/i.test(navigator.userAgent)){
+    const queue=PB2309NativeBridge();
+    if(!queue){Ze('ارتباط با صف ویندوز برقرار نشد. عکس‌ها محفوظ‌اند؛ دوباره تلاش کنید.');return}
+    if(manager.snapshot()?.orderId){Ze('این سفارش با نسخه قدیمی در سرور ایجاد شده است. برای جلوگیری از سفارش تکراری، آن را از مسیر بازیابی سفارش بررسی کنید.');return}
     PB2306handoff.current=true;
     try{
     await manager.selection(E.current,{delivery:Z,priority:Se},{claim:true});
@@ -104,7 +106,7 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     const batch=await queue.begin({id:snapshot.id,owner:manager.contextOwner,lab:manager.contextLab,labName:String(t?.lab?.name||''),count:files.length,settings:snapshot.settings});
     const selected=new Map(E.current.flatMap(g=>g.files.map(f=>[f.id,f.file])));
     for(const {group,file} of files){
-      const blob=selected.get(file.id);
+      const blob=selected.get(file.id) instanceof Blob?selected.get(file.id):await manager.getOriginal(file.id);
       if(controller.signal.aborted||PB1854manager.current!==manager||!blob)throw Error('upload_paused');
       await queue.add(batch,file.serverId,PB1854payload(group,file),new Uint8Array(await blob.arrayBuffer()));
     }
@@ -121,14 +123,40 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     if(PB1854manager.current===manager){
      for(const group of E.current)for(const file of group.files)zs(file);
      E.current=[];k([]);PB1854setSnapshot(null);Ge(null);be(0);Ze('');ft(false);
+     if(window.top!==window){try{window.parent.dispatchEvent(new CustomEvent('pb2309-native-queued'))}catch{}}
      onNativeQueued?.();
     }
     return;
     }finally{PB2306handoff.current=false}
   }
   const result=await manager.run(PB1854payload`)
-w=one(w,"if(W){ce();return}const manager=PB1854manager.current;","if(W){const native=window.photoBridgeQueue,active=PB1854manager.current,snap=active?.snapshot();ce();if(native?.cancel&&snap)try{await native.cancel({id:snap.id,owner:active.contextOwner,lab:active.contextLab})}catch(error){Ze(window.PB1854PrintRecovery.failure(error).reason)}return}const manager=PB1854manager.current;")
-w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)","try{const snap=manager.snapshot();if(window.photoBridgeQueue?.cancel&&snap){const result=await window.photoBridgeQueue.cancel({id:snap.id,owner:manager.contextOwner,lab:manager.contextLab});if(result.alreadySubmitted){Ze('این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.');return}}await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)")
+w=one(w,"if(W){ce();return}const manager=PB1854manager.current;","if(W){const native=PB2309NativeBridge(),active=PB1854manager.current,snap=active?.snapshot();ce();if(native?.cancel&&snap)try{await native.cancel({id:snap.id,owner:active.contextOwner,lab:active.contextLab})}catch(error){Ze(window.PB1854PrintRecovery.failure(error).reason)}return}const manager=PB1854manager.current;")
+w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)","try{const snap=manager.snapshot();if(PB2309NativeBridge()?.cancel&&snap){const result=await PB2309NativeBridge().cancel({id:snap.id,owner:manager.contextOwner,lab:manager.contextLab});if(result.alreadySubmitted){Ze('این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.');return}}await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)")
+w=one(w,"!window.confirm('این ارسال از صف کنار گذاشته شود؟ عکس‌های اصلیِ ذخیره‌شده در سرور پاک نمی‌شوند.')","!await PB2309ConfirmOrder('حذف پیش‌نویس ارسال','این ارسال از صف کنار گذاشته شود؟ عکس‌های اصلی محفوظ خواهند ماند.','حذف ارسال')")
+w=one(w,'if(confirm(`سفارش #${V(De.number)} هنوز توسط لابراتوار دانلود نشده است. با حذف سفارش، فایل‌های ارسال‌شده پاک و سفارش از صف لابراتوار خارج می‌شود. مطمئنی؟`))','if(await PB2309ConfirmOrder("حذف سفارش "+V(De.number),"این سفارش هنوز دانلود نشده است. با تأیید، فایل‌های ارسال‌شده حذف و سفارش از صف لابراتوار خارج می‌شود.","حذف سفارش"))')
+w=one(w,'await Me(`/api/customer/orders/${De.id}`,{method:"DELETE"}),J.current=','await Me(`/api/customer/orders/${De.id}`,{method:"DELETE"}).then(result=>{if(result?.ok===true)PB2309NativeBridge()?.orderDeleted?.({id:String(De.id),orderNumber:String(result.order?.number??De.number??""),labName:String(De.lab_name||De.labName||document.querySelector(".simplePrintPilotLabStatic")?.textContent||"")}).catch(()=>{})}),J.current=')
+w+='\n;'+PB2309NativeBridge.toString()+'\n;'+PB2309ConfirmOrder.toString()+'\n'
+function PB2309NativeBridge(){
+ try{return window.photoBridgeQueue||(window.parent!==window&&window.parent.location.origin===location.origin?window.parent.photoBridgeQueue:null)}catch{return null}
+}
+function PB2309ConfirmOrder(title,message,action){
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog'),panel=document.createElement('div'),heading=document.createElement('strong'),body=document.createElement('p'),buttons=document.createElement('div'),cancel=document.createElement('button'),yes=document.createElement('button')
+  dialog.dir='rtl';dialog.setAttribute('aria-label',title);dialog.style.cssText='border:1px solid #dde6f3;border-radius:18px;padding:0;width:min(420px,calc(100vw - 32px));max-width:100%;background:white;color:#243b5c;box-shadow:0 18px 60px #132c6040;font:14px/1.8 Vazirmatn,Tahoma,sans-serif;z-index:99999'
+  const style=document.createElement('style');style.textContent='dialog.pb2309Confirm::backdrop{background:#142b4a66}'
+  dialog.className='pb2309Confirm';dialog.append(style,panel);panel.style.padding='20px'
+  heading.textContent=title;heading.style.cssText='display:block;font-size:16px;font-weight:800;color:#245bd0'
+  body.textContent=message;body.style.margin='12px 0 18px'
+  buttons.style.cssText='display:flex;gap:8px;justify-content:flex-end'
+  cancel.type=yes.type='button';cancel.textContent='انصراف';yes.textContent=action
+  for(const button of [cancel,yes])button.style.cssText='font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;cursor:pointer'
+  cancel.style.background='#eaf0fa';cancel.style.color='#284469';yes.style.background='#b42318';yes.style.color='white'
+  buttons.append(cancel,yes);panel.append(heading,body,buttons);document.body.append(dialog)
+  let done=false;const finish=value=>{if(done)return;done=true;dialog.close();dialog.remove();resolve(value)}
+  cancel.onclick=()=>finish(false);yes.onclick=()=>finish(true);dialog.addEventListener('cancel',ev=>{ev.preventDefault();finish(false)});dialog.addEventListener('close',()=>finish(false))
+  try{dialog.showModal();cancel.focus()}catch{dialog.remove();resolve(false)}
+ })
+}
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w=one(w,'function ej({d:t,onDone:a,','function ej({d:t,onDone:a,onNativeQueued,')
 w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("flow");Fe("orders");history.replaceState(null,"",Au("orders","flow")+(new URLSearchParams(location.search).get("workspace")==="print"?"?workspace=print":""));window.dispatchEvent(new PopStateEvent("popstate"))},onDone:()=>{ae(1),Ze("flow"),De(_e)}')
@@ -181,8 +209,10 @@ function PB2308ProfilePage({profile,labId}){
 const navFile='dist/web/photobridge-r1126-desktop-navigation.js'
 let nav=fs.readFileSync(navFile,'utf8')
 nav=one(nav,"  const page=utilityPages[kind];if(!page)return false;","  const page=utilityPages[kind];if(!page)return false;\n  if(kind==='settings'&&window.photoBridgeQueue){const u=new URL(location.href);if(!u.pathname.startsWith('/photographer/settings')){try{sessionStorage.setItem('pb2308SettingsReturn',u.pathname+u.search+u.hash)}catch{}u.pathname='/photographer/settings/location';for(const key of ['pbDesktopPanel','pbLabChooser','pbEntryDone','workspace','completeProfile','pbCrmTab','pbStorePanel'])u.searchParams.delete(key);history.pushState(history.state,'',u.pathname+u.search);window.dispatchEvent(new PopStateEvent('popstate'));}return true;}")
+nav=one(nav,"  if(key==='print'||key==='crm'){open(key);return;}","  if(key==='print'&&window.photoBridgeQueue){closePanels();const u=new URL('/photographer/orders/flow?workspace=print&pbLabChooser=1',location.origin);if(location.pathname+location.search!==u.pathname+u.search)location.assign(u.href);return;}\n  if(key==='print'||key==='crm'){open(key);return;}")
 save(navFile,nav)
-save(index,fs.readFileSync(index,'utf8').replaceAll('photobridge-r1126-desktop-navigation.js?v=','photobridge-r1126-desktop-navigation.js?r2308=1&v=').replaceAll('index-UIRefine-v655-r84.js?v=','index-UIRefine-v655-r84.js?r2308=1&v='))
+// Preserve legacy URL prefix assertions and append release token.
+save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1'))
 
 save(server,s)
 save(web,w)

@@ -468,3 +468,15 @@ test('R2308 closing progress does not suppress a single completion popup',async(
  ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
  notices.completed(job);assert.equal(panel.visible,false);assert.equal(shows,2)
 })
+
+test('stalled request releases the worker when interrupted, even if fetch never settles',async()=>{
+ const {request}=require('./upload-network.cjs'),controller=new AbortController()
+ const promise=request({}, {fetch:()=>new Promise(()=>{})},'https://photobridge.ir/api/test',{authenticated:true,signal:controller.signal})
+ controller.abort()
+ await assert.rejects(promise,e=>e.code==='network_interrupted')
+})
+test('multi-order notification expands but never exceeds display height',()=>{
+ const {placement}=require('./desktop.cjs'),area={x:0,y:0,width:1200,height:800},bounds={x:1100,y:780,width:20,height:20}
+ assert.ok(placement(bounds,area,true,3).height>placement(bounds,area,true,1).height)
+ assert.equal(placement(bounds,area,true,20).height,780)
+})

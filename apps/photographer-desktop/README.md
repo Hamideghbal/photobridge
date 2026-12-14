@@ -77,3 +77,6 @@ Native title version/network, compact transfer panel, server order number, inlin
 
 ## R2308 / 1.0.10
 Compact upload layout without scroll, single-row confirmation, once-only completion popup even when progress was dismissed. Optional profile now uses existing settings/location page and existing map, not another modal. Native settings navigation is SPA-only, avoiding nested utility iframe; web and API deployment required. No changes to queue transport or database schema. Windows and live settings navigation require validation.
+
+## R2309 / 1.0.11
+Text-only top-row controls, confirmed deletion notice, expanding multi-job compact panel, request abort and queue wake on reconnect plus manual retry. Native-only routing for new print jobs, same-origin parent bridge for embedded documents. Existing browser drafts with separate server order IDs are not silently migrated or duplicated. A styled confirmation replaces raw order deletion dialogs. Fix previous asset cache token ordering so old build checks remain valid. Windows and server validation required.

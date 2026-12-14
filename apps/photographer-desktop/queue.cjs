@@ -18,14 +18,16 @@ class Queue {
     this.finished=new Set()
     this.recent=new Map()
     this.recovered=false
+    this.cancelled=new Set()
+    this.active=null
     Object.assign(this,{root,vault,transport})
     this.staging = new Map()
   }
-  async begin({id,owner,lab,count,settings}) {
+  async begin({id,owner,lab,labName,count,settings}) {
     check([id,owner,lab].every(uuid) && Number.isSafeInteger(count) && count>0)
     const batch = crypto.randomUUID()
     await fs.mkdir(path.join(this.root,batch),{recursive:true,mode:0o700})
-    this.staging.set(batch,{id,owner,lab,count,settings:{delivery:settings.delivery,priority:settings.priority},
+    this.staging.set(batch,{id,owner,lab,labName:typeof labName==='string'?labName.slice(0,160):'',count,settings:{delivery:settings.delivery,priority:settings.priority},
       batch,key:crypto.randomBytes(32).toString('hex'),files:[]})
     return batch
   }
@@ -42,6 +44,7 @@ class Queue {
   async commit(batch) {
     const job=this.staging.get(batch)
     check(job && job.files.length===job.count)
+    if(await this.isCancelled(job.id))throw Error('queue_cancelled')
     const file=path.join(this.root,job.id+'.job')
     const manifest=this.vault.encryptString(JSON.stringify(job))
     const staged=path.join(this.root,batch,'manifest')
@@ -71,6 +74,24 @@ class Queue {
       return stored&&stored.checksum===f.checksum&&JSON.stringify(stored.payload)===JSON.stringify(f.payload)
     })
   }
+  async isCancelled(id){
+    if(this.cancelled.has(id))return true
+    try{await fs.access(path.join(this.root,id+'.cancel'));this.cancelled.add(id);return true}
+    catch(error){if(error.code==='ENOENT')return false;throw error}
+  }
+  async cancel({id,owner,lab}={}){
+    check([id,owner,lab].every(uuid))
+    let job
+    try{job=await this.read(path.join(this.root,id+'.job'))}
+    catch(error){if(error.code==='ENOENT')return {found:false};throw error}
+    check(job.owner===owner&&job.lab===lab)
+    if(job.done&&!job.cancelled)return {found:true,alreadySubmitted:true}
+    await atomic(path.join(this.root,id+'.cancel'),this.vault.encryptString(JSON.stringify({id,owner,lab,time:Date.now()})))
+    this.cancelled.add(id)
+    if(this.active?.id===id)this.active.controller.abort()
+    return {found:true,cancelled:true}
+  }
+  async assertNotCancelled(job){if(await this.isCancelled(job.id))throw Error('queue_cancelled')}
   async read(file) {
     return JSON.parse(this.vault.decryptString(await fs.readFile(file)))
   }
@@ -96,22 +117,27 @@ class Queue {
     check(result.ok===true)
     f.done=true
   }
-  reportProgress(done,total,partial=0,phase='sending') { try { this.progress(done,total,partial,phase) } catch {} }
+  reportProgress(done,total,partial=0,phase='sending',job) { try { this.progress(done,total,partial,phase,job&&{id:job.id,lab:job.lab,labName:job.labName}) } catch {} }
   async process(job,checkpoint) {
-    this.reportProgress(job.files.filter(f=>f.done).length,job.count,0,'connecting')
-    const {api,put}=this.transport(job)
+    this.reportProgress(job.files.filter(f=>f.done).length,job.count,0,'connecting',job)
+    const transport=this.transport(job)
+    if(!job.labName&&transport.labName)try{job.labName=await transport.labName()||''}catch{}
+    const api=async(...args)=>{await this.assertNotCancelled(job);const result=await transport.api(...args);await this.assertNotCancelled(job);return result}
+    const put=async(...args)=>{await this.assertNotCancelled(job);const result=await transport.put(...args,this.active?.controller.signal);await this.assertNotCancelled(job);return result}
     const {order}=await api('/recovery-orders',{...job.settings,mode:'print',recoveryId:job.id})
-    check(order?.id===job.id && order.status && !['cancelled','deleted'].includes(order.status))
+    check(order?.id===job.id && order.status)
+    if(['cancelled','deleted'].includes(order.status)){job.cancelled=true;return}
     if(order.status!=='uploading') {job.done=true;return}
     let done=job.files.filter(f=>f.done).length
     let lastSaved=Date.now()
-    this.reportProgress(done,job.count)
+    this.reportProgress(done,job.count,0,'sending',job)
     for(const f of job.files) {
+      await this.assertNotCancelled(job)
       if(f.done || f.next>Date.now()) continue
-      try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending')); f.error=null; f.errorCode=null; f.errorStage=null }
-      catch(e) { retry(f,e) }
+      try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending',job)); f.error=null; f.errorCode=null; f.errorStage=null }
+      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');retry(f,e) }
       if(f.done) done++
-      this.reportProgress(done,job.count)
+      this.reportProgress(done,job.count,0,'sending',job)
       // Every verified original is checkpointed before starting another file.
       if(f.done||Date.now()-lastSaved>15000) {
         await checkpoint()
@@ -119,7 +145,7 @@ class Queue {
       }
     }
     if(job.files.every(f=>f.done)) {
-      this.reportProgress(job.count,job.count,0,'finalizing')
+      this.reportProgress(job.count,job.count,0,'finalizing',job)
       const result=await api('/orders/'+job.id+'/submit',{}, {'x-photobridge-upload-count':String(job.count)})
       check(result.order?.id===job.id && result.order.status && !['uploading','cancelled','deleted'].includes(result.order.status))
       job.done=true
@@ -145,7 +171,7 @@ class Queue {
   async tick({wake=false,online=true}={}) {
     if(this.busy) return
     this.busy=true
-    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[],verified:0,total:0,recent:[],online}
+    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[],verified:0,total:0,recent:[],pending:[],cancelled:0,online}
     try {
       await fs.mkdir(this.root,{recursive:true})
       if(!this.recovered){await this.recoverCommittedManifests();this.recovered=true}
@@ -154,23 +180,43 @@ class Queue {
         if(this.finished.has(name)){summary.done++;continue}
         try {
           const file=path.join(this.root,name),job=await this.read(file)
+          const checkpoint=()=>atomic(file,this.vault.encryptString(JSON.stringify(job)))
+          if(await this.isCancelled(job.id)&&!job.done&&!job.cancelled){
+            if(online&&(!job.cancelNext||wake||job.cancelNext<=Date.now())){
+              try{
+                const result=await this.transport(job).cancelDraft()
+                if(result.cancelled===true){job.cancelled=true;job.cancelledAt=Date.now()}
+                else if(result.alreadySubmitted===true){job.done=true;job.completedAt=Date.now()}
+                else throw Error('cancel_not_confirmed')
+              }catch(error){job.cancelNext=Date.now()+15000}
+              await checkpoint()
+            }
+            if(!job.cancelled&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true});continue}
+          }
+          if(job.cancelled){summary.cancelled++;continue}
           if(!job.done&&online&&(wake||!(job.next>Date.now()))) {
             if(wake){job.next=0;for(const f of job.files)if(!f.done)f.next=0}
-            const checkpoint=()=>atomic(file,this.vault.encryptString(JSON.stringify(job)))
+            this.active={id:job.id,controller:new AbortController()}
             try { await this.process(job,checkpoint) } catch(e) {
-              if(e.code==='upload_queue_incomplete'){for(const f of job.files){f.done=false;f.next=0}}
-              retry(job,e)
-            }
+              if(e.code==='recovery_cancelled'){job.cancelled=true}
+              else if(!await this.isCancelled(job.id)){
+                if(e.code==='upload_queue_incomplete'){for(const f of job.files){f.done=false;f.next=0}}
+                retry(job,e)
+              }
+            } finally {this.active=null}
             if(job.done)job.completedAt=Date.now()
             await checkpoint()
-            if(job.done)summary.uploads.push({id:job.id,count:job.count,time:job.completedAt})
+            if(job.done)summary.uploads.push({id:job.id,lab:job.lab,labName:job.labName,count:job.count,time:job.completedAt})
           }
+          if(job.cancelled){summary.cancelled++;continue}
+          if(await this.isCancelled(job.id)&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true});continue}
           if(job.done) {
             this.finished.add(name);summary.done++
-            if(Number.isFinite(job.completedAt))this.recent.set(job.id,{id:job.id,count:job.count,time:job.completedAt})
+            if(Number.isFinite(job.completedAt))this.recent.set(job.id,{id:job.id,lab:job.lab,labName:job.labName,count:job.count,time:job.completedAt})
           }
           else {
             summary.waiting++;
+            summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length});
             summary.verified+=job.files.filter(f=>f.done).length
             summary.total+=job.count
             const failed=job.error?job:job.files.find(f=>f.error)

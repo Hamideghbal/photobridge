@@ -6,20 +6,22 @@ const origin='https://photobridge.ir'
 let win,tray,quitting=false
 if(!app.requestSingleInstanceLock()) app.quit()
 else app.whenReady().then(start)
-app.on('second-instance',()=>win?.show())
+app.on('second-instance',(_event,argv)=>{if(!argv.includes('--tray'))win?.show()})
 app.on('before-quit',()=>{quitting=true})
 function transport(job) {
   const headers={'x-photobridge-portal':'photographer','x-photobridge-queue-owner':job.owner}
   const send=(url,options)=>request(net,session.defaultSession,url,{authenticated:true,...options})
   return {
+    labName:async()=>{const data=await send(origin+'/api/customer/labs?_lab='+job.lab,{headers});return data?.memberships?.find(x=>x.id===job.lab)?.name||''},
+    cancelDraft:()=>send(origin+'/api/customer/orders/'+job.id+'/recovery-cancel?_lab='+job.lab,{method:'POST',headers:{...headers,'content-type':'application/json'},body:Buffer.from('{}')}),
     api:async(route,body,extra)=>{
       const stage=route==='/recovery-orders'?'create_order':route==='/uploads/recovery-presign'?'register_file':route.endsWith('/retry')?'probe_file':route==='/uploads/complete'?'verify_file':'submit_order'
       try{return await send(origin+'/api/customer'+route+'?_lab='+job.lab,{method:'POST',headers:{...headers,...extra,'content-type':'application/json'},body:Buffer.from(JSON.stringify(body))})}
       catch(error){error.stage=stage;throw error}
     },
-    async put(url,body,type,id,onProgress) {
+    async put(url,body,type,id,onProgress,signal) {
       const target=new URL(url,origin)
-      const options={method:'PUT',body,timeout:600000,onProgress,headers:{'content-type':type||'application/octet-stream'}}
+      const options={method:'PUT',body,timeout:600000,onProgress,signal,headers:{'content-type':type||'application/octet-stream'}}
       try{
         if(target.origin===origin) {
           if(target.pathname!=='/api/customer/uploads/local/'+id)throw Error('invalid_local_url')
@@ -38,8 +40,8 @@ function start() {
   const icon=path.join(__dirname,'icon.png')
   let notices=null
   const display=(method,...args)=>{try{notices?.[method]?.(...args)}catch{}}
-  const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total,partial,phase)=>{
-    display('progress',done,total,partial,phase)
+  const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total,partial,phase,job)=>{
+    display('progress',done,total,partial,phase,job)
     try{tray.setToolTip('فوتوبریج • تأیید شده '+done+' از '+total+' عکس');win.setProgressBar(Math.min(.99,(done+partial)/Math.max(1,total)))}catch{}
   })
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
@@ -47,16 +49,17 @@ function start() {
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
   win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==origin)e.preventDefault()})
   win.webContents.setWindowOpenHandler(({url})=>new URL(url).origin===origin?{action:'allow'}:{action:'deny'})
-  for(const action of ['begin','add','commit','hasCommitted']) ipcMain.handle('queue:'+action,async(e,...args)=>{
+  for(const action of ['begin','add','commit','hasCommitted','cancel']) ipcMain.handle('queue:'+action,async(e,...args)=>{
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)
     if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued');void poll(true)}
+    if(action==='cancel'){void poll(true)}
     return result
   })
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
-  try{notices=require('./desktop.cjs').install(win,tray)}catch{tray.on('click',()=>win.show())}
+  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result})}catch{tray.on('click',()=>win.show())}
   let wakePending=true,running=false,lastOnline=null
   async function poll(wake=false) {
     if(wake)wakePending=true

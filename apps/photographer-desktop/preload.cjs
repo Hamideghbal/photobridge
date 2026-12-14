@@ -3,6 +3,7 @@ if(window.top===window && location.origin==='https://photobridge.ir') {
   contextBridge.exposeInMainWorld('photoBridgeQueue',{
     noticeCenter:true,
     desktopInfo:()=>ipcRenderer.invoke('desktop:info'),
+    orderDeleted:job=>ipcRenderer.invoke('desktop:order-deleted',job),
     cancel:meta=>ipcRenderer.invoke('queue:cancel',meta),
     hasCommitted:meta=>ipcRenderer.invoke('queue:hasCommitted',meta),
     begin:meta=>ipcRenderer.invoke('queue:begin',meta),

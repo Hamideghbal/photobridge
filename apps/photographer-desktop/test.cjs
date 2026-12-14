@@ -135,8 +135,10 @@ test('a new process resumes the committed manifest without loading a page',async
   let uploaded=0
   const {queue,batch,one,two,add,root}=await setup(t,transport)
   await add(one);await add(two);await queue.commit(batch)
-  assert.equal((await new Queue(root,vault,transport).tick()).done,1)
-  assert.equal((await new Queue(root,vault,transport).tick()).done,1)
+  const resumed=await new Queue(root,vault,transport).tick()
+  assert.equal(resumed.done,1)
+  assert.equal(resumed.uploads[0].count,2)
+  assert.deepEqual((await new Queue(root,vault,transport).tick()).uploads,[])
   assert.equal(uploaded,2)
 })
 const {collect,monitor}=require('./alerts.cjs')
@@ -151,7 +153,7 @@ test('download and shop transitions produce one alert each across restarts',()=>
     collect(restored,'shop',[{id:'1',status:'approved'}],'shop')
   }
   assert.equal(restored.items.length,2)
-  assert.match(restored.items[1].body,/دانلود/)
+  assert.match(restored.items[1].body,/دریافت/)
   assert.match(restored.items[0].body,/تأیید/)
 })
 test('polling handles offline periods and isolates photographer sessions',async t=>{
@@ -182,4 +184,32 @@ test('Windows registers tray startup once and respects an opt-out',async t=>{
   assert.deepEqual(current,{openAtLogin:true,args:['--tray']})
   item.click({checked:false})
   assert.equal(startup(app,'win32').checked,false)
+})
+test('popup stays inside the taskbar monitor including secondary and vertical displays',()=>{
+ const {placement}=require('./desktop.cjs')
+ const area={x:-1920,y:0,width:1920,height:1040}
+ assert.deepEqual(placement({x:-60,y:1050,width:16,height:16},area),{x:-400,y:600,width:390,height:430})
+ assert.equal(placement({x:-1930,y:900,width:16,height:16},area).x,-1910)
+ assert.equal(placement({x:0,y:0,width:0,height:0},area).y,600)
+})
+test('photographer update requires correct key, channel, size, hash and newer version',async t=>{
+ const {generateKeyPairSync}=require('node:crypto')
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519')
+ const {sign}=require('./sign.cjs'),{download}=require('./signed.cjs')
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'signed-'))
+ t.after(()=>fs.rm(root,{force:true,recursive:true}))
+ const bytes=Buffer.from('test data')
+ const manifest=sign(bytes,'1.0.5',privateKey,publicKey)
+ assert.throws(()=>sign(bytes,'1.0.5',privateKey))
+ let body=bytes
+ const get=async url=>url.endsWith('download')?new Response(body,{headers:{'content-length':body.length}}):Response.json(manifest)
+ const check=()=>download(root,'1.0.2',get,publicKey)
+ assert.deepEqual(await fs.readFile((await check()).file),bytes)
+ assert.equal(await download(root,'1.0.5',get,publicKey),null)
+ body=Buffer.from('bad')
+ await assert.rejects(check,/invalid_size/)
+ body=Buffer.from('test datb')
+ await assert.rejects(check,/invalid_hash/)
+ manifest.channel='store'
+ await assert.rejects(check,/invalid_signature/)
 })

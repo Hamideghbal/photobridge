@@ -153,3 +153,14 @@ jobs:
             apps/photographer-desktop/dist/latest.yml
             apps/photographer-desktop/dist/SHA256.txt
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-Photographer-Builder
+          path: |
+            apps/photographer-desktop/Build-Signed.cmd
+            apps/photographer-desktop/*.cjs
+            apps/photographer-desktop/package.json
+            apps/photographer-desktop/package-lock.json
+            apps/photographer-desktop/icon.png
+            apps/photographer-desktop/README.md
+          if-no-files-found: error

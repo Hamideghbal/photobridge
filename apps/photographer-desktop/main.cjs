@@ -1,5 +1,4 @@
-const {app,BrowserWindow,Tray,safeStorage,ipcMain,session,Notification}=require('electron')
-const {autoUpdater}=require('electron-updater')
+const {app,BrowserWindow,Tray,safeStorage,ipcMain,session}=require('electron')
 const {Queue}=require('./queue.cjs')
 const path=require('node:path')
 const origin='https://photobridge.ir'
@@ -55,23 +54,19 @@ function start() {
     return result
   })
   tray=new Tray(icon)
-  tray.on('click',()=>win.show())
-  let completed=0
-  let firstScan=true
+  const uploadNotice=require('./desktop.cjs').install(win,tray)
   async function poll() {
     try {
       const state=await queue.tick()
       if(!state)return
       win.setProgressBar(-1)
       tray.setToolTip('PhotoBridge Photographer • در صف '+state.waiting+' • نیازمند بررسی یا تلاش مجدد '+state.errors)
-      if(state.done>completed && !firstScan)new Notification({title:'PhotoBridge Photographer',body:'سفارش ثبت شد. وضعیت پرداخت را در سفارش‌ها بررسی کنید.'}).show()
-      completed=state.done
-      firstScan=false
+      for(const job of state.uploads)uploadNotice(job)
     } catch {tray.setToolTip('خطا در خواندن صف ارسال')}
   }
   void poll()
   setInterval(poll,4000)
-  require('./desktop.cjs').install(win,tray,autoUpdater)
+  require('electron').powerMonitor.on('resume',poll)
   const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))
   if(process.argv.includes('--tray'))win.once('show',open)
   else open()

@@ -10,66 +10,77 @@ function startup(app,platform=process.platform) {
   return {label:'اجرا هنگام ورود به ویندوز',type:'checkbox',checked:app.getLoginItemSettings({args}).openAtLogin,
     click:item=>{set(item.checked);fs.writeFileSync(marker,'1')}}
 }
-function install(win,tray,autoUpdater){
-  const {app,Menu,session,Notification,safeStorage,BrowserWindow,dialog}=require('electron')
+function placement(bounds,area){
+  const width=Math.min(390,area.width-20),height=Math.min(430,area.height-20)
+  const left=bounds.width&&bounds.x<area.x+area.width/2
+  const top=bounds.height&&bounds.y<area.y+area.height/2
+  return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
+}
+function install(win,tray){
+  const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog}=require('electron')
   const ses=session.defaultSession
-  let panel,items=[],local=[],ready=false,checking=false
+  let panel,items=[],local=[],ready,checking=false,hideTimer,manual=false
   function paint(){
     if(!panel||panel.isDestroyed())return
     const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     const rows=items.map(x=>'<article><small>'+new Date(x.time).toLocaleString('fa-IR')+'</small><b>'+escape(x.title)+'</b><p>'+escape(x.body)+'</p></article>').join('')
     const html=`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><title>اعلان‌های عکاس</title>
-    <style>body{background:#f3f6fb;color:#192849;font:14px/2 Tahoma;padding:16px}article{background:white;padding:16px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}small{display:block;color:#566985}p{margin:0}</style><h2>اعلان‌های سفارش‌ها</h2>${rows||'هنوز اعلانی برای نمایش نیست. برای دریافت اعلان‌ها وارد حساب عکاس شوید.'}</html>`
+    <style>body{margin:0;background:#f3f6fb;color:#192849;font:13px/1.8 Tahoma;padding:0 12px}h2{position:sticky;top:0;background:#183662;color:white;padding:12px;margin:0 -12px;font-size:15px}button{float:left;color:white;background:none;border:0;cursor:pointer;font-size:20px}article{background:white;padding:16px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}small{display:block;color:#566985}p{margin:0}</style><h2><a href="about:blank" style="float:left;color:white;text-decoration:none" aria-label="بستن">✕</a>فوتوبریج • اعلان‌های عکاس</h2>${rows||'هنوز اعلانی برای نمایش نیست. برای دریافت اعلان‌ها وارد حساب عکاس شوید.'}</html>`
     panel.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).catch(()=>{})
   }
-  function show(){
+  function show(auto=false){
+    const bounds=tray.getBounds()
+    const display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
+    const rect=placement(bounds,display.workArea)
     if(!panel||panel.isDestroyed()){
-      panel=new BrowserWindow({width:470,height:650,autoHideMenuBar:true,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}})
-      panel.removeMenu()
+      panel=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
+        webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}})
+      panel.webContents.on('will-navigate',event=>{event.preventDefault();panel.hide()})
+      panel.on('blur',()=>panel.hide())
+      panel.on('hide',()=>{manual=false;clearTimeout(hideTimer)})
+      panel.on('focus',()=>{manual=true;clearTimeout(hideTimer)})
       paint()
     }
-    panel.show()
-    void poll()
+    panel.setBounds(rect)
+    if(!auto){manual=true;panel.show();panel.focus();void poll();return}
+    if(manual)return
+    panel.showInactive()
+    clearTimeout(hideTimer)
+    hideTimer=setTimeout(()=>{if(!manual&&!panel.isDestroyed())panel.hide()},12000)
   }
-  function notify(body){
-    if(!Notification.isSupported())return
-    const toast=new Notification({title:'PhotoBridge Photographer',body})
-    toast.on('click',show)
-    toast.show()
-  }
+  const notify=()=>show(true)
+  ses.cookies.on('changed',(_,cookie,cause,removed)=>{
+    if(cookie.name==='photobridge_photographer_session'&&removed&&cause!=='overwrite'){local=[];items=[];paint()}
+  })
+  tray.on('click',()=>show())
+  tray.on('double-click',()=>win.show())
   const poll=monitor({session:ses,origin:'https://photobridge.ir',vault:safeStorage,root:app.getPath('userData'),notify,
     render:rows=>{items=[...local,...rows].sort((a,b)=>b.time-a.time);paint()}})
   void poll()
   setInterval(poll,120000)
-  ses.on('will-download',(_,item,contents)=>{
-    if(contents===win.webContents)item.once('done',(_,state)=>{
-      if(state==='completed'){
-        local.unshift({title:'دانلود در ویندوز',body:'دانلود فایل کامل شد',time:Date.now()})
-        local.length=Math.min(20,local.length)
-        items.unshift(local[0])
-        paint()
-        notify('دانلود فایل کامل شد')
-      }
-    })
-  })
   const info=message=>dialog.showMessageBox({type:'info',title:'PhotoBridge Photographer',message})
   async function upgrade(){
-    if((await dialog.showMessageBox({message:'نسخه جدید آماده است. ارسال‌ها پس از اجرای مجدد ادامه می‌یابند.',buttons:['نصب و اجرای دوباره','بعداً'],cancelId:1})).response===0)
-      autoUpdater.quitAndInstall(false,true)
+    const {file,manifest}=ready
+    const answer=await dialog.showMessageBox({message:'نسخه '+manifest.version+' آماده است. پس از نصب، برنامه را اجرا کنید تا ارسال‌ها ادامه پیدا کنند.',buttons:['نصب','بعداً'],cancelId:1})
+    if(answer.response!==0)return
+    const hash=require('node:crypto').createHash('sha256')
+    for await(const chunk of fs.createReadStream(file))hash.update(chunk)
+    if(hash.digest('hex')!==manifest.sha256){ready=null;throw Error('invalid_hash')}
+    const error=await require('electron').shell.openPath(file)
+    if(error)throw Error('installer_failed')
+    app.quit()
   }
-  autoUpdater.on('update-downloaded',()=>{ready=true;void upgrade()})
-  autoUpdater.on('error',()=>{})
   async function check(clicked=false){
-    if(ready)return clicked&&upgrade()
     if(checking)return clicked&&info('بررسی یا دانلود نسخه جدید در حال انجام است.')
     if(!app.isPackaged)return clicked&&info('به‌روزرسانی در نسخه نصب‌شده فعال است.')
     checking=true
     try{
-      const result=await autoUpdater.checkForUpdates()
-      if(!result)throw Error('no_feed')
-      if(clicked)void info(result.isUpdateAvailable?'دانلود نسخه جدید آغاز شد.':'برنامه به‌روز است. نسخه '+app.getVersion())
-      await result.downloadPromise
-    }catch{if(clicked)void info('دریافت به‌روزرسانی ممکن نشد. دوباره تلاش کنید.')}
+      if(!ready)ready=await require('./signed.cjs').download(app.getPath('temp'),app.getVersion())
+      if(ready){
+        if(clicked||win.isVisible())await upgrade()
+        else win.once('show',()=>void check(true))
+      }else if(clicked)void info('برنامه به‌روز است. نسخه '+app.getVersion())
+    }catch{if(clicked)void info('دریافت یا تأیید امضای نسخه جدید انجام نشد.')}
     finally{checking=false}
   }
   void check()
@@ -87,11 +98,19 @@ function install(win,tray,autoUpdater){
     }catch{void info('ارتباط با سرور برقرار نشد. ظاهر برنامه تغییر نکرد.')}
   }
   const controls=()=>[
-    {label:'اعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:show},
+    {label:'اعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:()=>show()},
     {label:'به‌روزرسانی ظاهر',accelerator:'Ctrl+Shift+R',click:refresh},
     {label:'به‌روزرسانی برنامه ('+app.getVersion()+')',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
     {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
+  return job=>{
+    const item={title:'ارسال عکس‌ها تکمیل شد',body:'آپلود '+job.count+' عکس برای سفارش '+job.id.slice(0,8)+' با موفقیت انجام شد.',time:Date.now()}
+    local.unshift(item)
+    local.length=Math.min(20,local.length)
+    items=[item,...items].slice(0,100)
+    paint()
+    show(true)
+  }
 }
-module.exports={install,startup}
+module.exports={install,startup,placement}

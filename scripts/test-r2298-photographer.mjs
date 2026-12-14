@@ -21,13 +21,15 @@ async function signup(issuer_type,body={},existing=null) {
  return vm.runInNewContext('(async()=>{'+route+'})()',context)
 }
 test('only lab invitations may defer the profile and OTP is still required',async()=>{
- const result=await signup('lab')
+ assert.equal((await signup('lab')).data.error,'name_required')
+ const result=await signup('lab',{name:'آرش'})
+ assert.equal(result.payload.name,'آرش')
  assert.equal(result.status,202)
  assert.equal(result.data.verificationRequired,true)
  assert.equal(result.payload.quickLab,true)
  assert.equal(result.payload.locationLat,null)
  assert.equal(result.payload.birthJalali,'')
- assert.equal((await signup('lab',{password:'tiny'})).data.error,'password_too_short')
+ assert.equal((await signup('lab',{password:'tiny',name:'آرش'})).data.error,'password_too_short')
  for(const issuer of ['rental','photographer'])assert.equal((await signup(issuer)).data.error,'name_required')
  assert.equal((await signup('lab',{}, {active:true,adminDeletedPhotographer:{userId:'removed'}})).data.error,'name_required')
 })
@@ -43,7 +45,7 @@ test('native recovery hashes and browser fingerprint match the final bytes',()=>
  assert.ok(read(root+asset).includes('queue.commit(batch)'))
 })
 test('a verified lab challenge keeps shared credential proof and does not invent a location',async()=>{
- const {payload}=await signup('lab')
+ const {payload}=await signup('lab',{name:'آرش'})
  const source=server.slice(server.indexOf('async function completePublicPhotographerSignupVerification('),server.indexOf('async function resolvePasswordResetUser('))
  const queries=[],proof=[],noop=async()=>{}
  const db={release(){},async query(sql,params){

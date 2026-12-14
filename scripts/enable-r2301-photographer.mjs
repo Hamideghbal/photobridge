@@ -1,0 +1,95 @@
+import fs from 'node:fs'
+import {brotliCompressSync,gzipSync} from 'node:zlib'
+const read=f=>fs.readFileSync(f,'utf8')
+function save(f,s){
+ fs.writeFileSync(f,s)
+ for(const [suffix,zip] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(f+suffix))fs.writeFileSync(f+suffix,zip(s))
+}
+function one(s,a,b){
+ if(s.split(a).length!==2)throw Error('R2301 anchor '+a)
+ return s.replace(a,()=>b)
+}
+const root='dist/web/',bundle='assets/index-UIRefine-v655-r84.js'
+for(const f of [root+bundle,root+'lab-desktop-ui/'+bundle]){
+ let w=read(f)
+ const anchor="e.jsx('p',{className:'pb1438InviteIntro',children:'"
+ w=one(w,anchor,"e.jsxs('p',{className:'pb1438InviteIntro',children:[invite?.code&&e.jsxs('span',{style:{display:'inline-flex',alignItems:'center',gap:8,marginLeft:12},children:['کد دعوت',e.jsx('bdi',{dir:'ltr',style:{userSelect:'all',fontSize:15},children:invite.code}),e.jsx('button',{type:'button',onClick:async ev=>{const btn=ev.currentTarget;btn.textContent=await PB1376CopyInvite(invite.code)?'کپی شد':'کد را انتخاب کنید';setTimeout(()=>btn.textContent='کپی کد دعوت',1800)},children:'کپی کد دعوت'})]}),'کد را برای ثبت‌نام سریع بدهید یا ")
+ w=one(w,"'}),e.jsxs('div',{className:'pb1436InviteLink'","']}),e.jsxs('div',{className:'pb1436InviteLink'")
+ if(f===root+bundle){
+  w=one(w,'quickLab?[]:[e.jsxs("label"','quickLab?[e.jsxs("label",{children:["نام عکاس",e.jsx("input",{value:l.name,required:true,maxLength:140,autoComplete:"name",onChange:ev=>c({...l,name:ev.target.value})})]})]:[e.jsxs("label"')
+  w=one(w,'if(!quickLab&&!J&&!window.pbSignupExisting','if(quickLab&&!J&&!l.name.trim()){f("نام عکاس را وارد کنید.");return}if(!quickLab&&!J&&!window.pbSignupExisting')
+  w=one(w,'name:J||quickLab?"":l.name','name:J?"":l.name.trim()')
+  w=one(w,'!(quickLab&&o)&&e.jsxs','!(quickLab&&new URLSearchParams(location.search).has("invite"))&&e.jsxs')
+  w=one(w,'className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["موبایل"','className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["نام عکاس",e.jsx("input",{value:r.name,required:true,maxLength:140,onChange:ev=>o({...r,name:ev.target.value})})]}),e.jsxs("label",{children:["موبایل"')
+  w=one(w,"data.studio_name!=='عکاس'||data.province","data.province&&data.city&&data.birth_jalali")
+ }
+ save(f,w)
+}
+const nav=root+'photobridge-public-nav-v625.js'
+let n=read(nav).replace(/note.textContent='عضویت عکاس فقط[^']+';/,`
+ note.innerHTML='<details><summary style="cursor:pointer;font-size:13px;font-weight:bold">ثبت‌نام سریع عکاس با کد دعوت</summary><label>کد دعوت لابراتوار<input dir="ltr" maxlength="80" placeholder="PB-XXXXXXXXXX" autocomplete="off"></label><button type="button">ادامه ثبت‌نام</button><small role="alert"></small></details>';
+ const field=note.querySelector('input'),go=note.querySelector('button'),msg=note.querySelector('small');
+ note.querySelector('details').open=true;
+ field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go.click()}};
+ go.onclick=async()=>{
+  const code=field.value.trim().toUpperCase().replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
+  if(!/^[A-Z0-9_-]{3,80}$/.test(code)){msg.textContent='کد دعوت را وارد کنید';return}
+  go.disabled=true;
+  try{
+   const res=await fetch('/api/public/photographer-invites/'+encodeURIComponent(code),{cache:'no-store'});
+   const data=await res.json();
+   if(!res.ok||data.valid===false||!(data.invite||data).issuerType){msg.textContent='کد دعوت معتبر نیست یا منقضی شده است.';return}
+   location.assign('/photographer/signup?invite='+encodeURIComponent(code))
+  }catch{msg.textContent='بررسی کد انجام نشد. دوباره تلاش کنید.'}
+  finally{go.disabled=false}
+ };
+ fetch('/api/public/photographer-desktop-release').then(r=>r.ok?r.json():null).then(data=>{
+  if(!data?.version)return;
+  const a=document.createElement('a');a.href='/api/public/photographer-desktop-release/download';a.textContent='دانلود برنامه ویندوز عکاس '+data.version;note.append(a)
+ }).catch(()=>{});
+`)
+if(!n.includes('ثبت‌نام سریع عکاس با کد دعوت'))throw Error('login')
+n=n.replace(/var copy='عضویت عکاس در PhotoBridge فقط[^']+';/,"var copy='با کد یا لینک دعوت لابراتوار و تأیید موبایل عضو شوید.';")
+n=one(n,"var heroActions=root.querySelector('.publicHeroCopy .publicActions');",`var heroActions=root.querySelector('.publicHeroCopy .publicActions');
+ if(heroActions&&!heroActions.querySelector('[data-quick-invite]')){
+ const link=document.createElement('a');link.dataset.quickInvite='1';link.href='/photographer#signup';link.textContent='ثبت‌نام سریع عکاس';heroActions.append(link)}`)
+n=one(n,"if(normalize(location.pathname)!=='/photographer')return;", "if(!/^[/]photographer([/]|$)/.test(location.pathname)||location.pathname==='/photographer/signup')return;")
+n=one(n,"path!=='/'&&path!=='/photographer'||typeof MutationObserver","path!=='/'&&!/^[/]photographer([/]|$)/.test(path)||typeof MutationObserver")
+save(nav,n)
+const api='dist/api/server.js'
+let s=read(api)
+s=one(s,"!existingPhotographer && !adminDeletedPhotographer && !name;","!existingPhotographer && !adminDeletedPhotographer;\n        if(quickLab&&!name)return sendJson(res,400,{error:'name_required'});")
+s=one(s,"quickLab:true,name:'عکاس',province:","quickLab:true,name,province:")
+s=one(s,"requestedName || inv.target_name || (quickLab?'عکاس':'')","requestedName || inv.target_name || ''")
+// Use the same signed installer contract as Store with isolated channel, setting, pending uploads and public download.
+const convert=t=>t.replaceAll('STORE_DESKTOP','PHOTOGRAPHER_DESKTOP').replaceAll('storeDesktopRelease','photographerDesktopRelease').replaceAll(/Store(?!dKey)/g,'Photographer').replaceAll('store-desktop','photographer-desktop').replaceAll('store_desktop','photographer_desktop').replaceAll('store_installer','photographer_installer').replaceAll('store_update','photographer_update').replaceAll('desktopReleasePendingUploads','photoPending')
+function between(a,b){
+ const i=s.indexOf(a),j=s.indexOf(b,i+1)
+ if(i<0||j<i)throw Error(a)
+ return s.slice(i,j)
+}
+const start="    if (req.method === 'GET' && url.pathname === '/api/admin/store-desktop-release')"
+const routes=convert(between(start,"    if (req.method === 'GET' && url.pathname === '/api/admin/lab-desktop-release')")).replace('photoPending.set(uploadId', 'for(const [token,pending] of photoPending)if(pending.expires<Date.now())photoPending.delete(token);photoPending.set(uploadId')
+const helpers=convert(between('function cleanStoreDesktopRelease(x)','function cleanLabDesktopRelease(x)'))
+const signature=read('dist/api/store-update-trust.cjs').replaceAll("'store'","'photographer'")
+save('dist/api/photographer-update-trust.cjs',signature)
+save('dist/api/photographer-native-update.js',convert(read('dist/api/store-native-update.js')).replaceAll('store-update-trust','photographer-update-trust').replaceAll("'store'","'photographer'"))
+s=one(s,start,`
+    if(req.method==='GET' && ['/api/public/photographer-desktop-release','/api/public/photographer-desktop-release/download'].includes(url.pathname)){
+      const release=await photographerDesktopReleaseSetting()
+      if(!release?.verifiedManifest || !release.objectKey)return sendJson(res,404,{error:'release_not_found'})
+      res.setHeader('Cache-Control','no-store')
+      if(!url.pathname.endsWith('/download'))return sendJson(res,200,release.verifiedManifest)
+      res.setHeader('Content-Disposition','attachment; filename="PhotoBridge-Photographer-Setup-'+release.version+'-x64.exe"')
+      if(await sendPhotographerUpdateFile(res,{...release,autoUpdate:release.verifiedManifest},key=>s3Download.send(new GetObjectCommand({Bucket:S3_BUCKET,Key:key}))))return
+      return sendJson(res,404,{error:'release_not_found'})
+    }
+`+routes+start)
+s=one(s,"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';",`import {cleanPhotographerUpdate,validatePhotographerUpdate,sendPhotographerUpdateFile} from './photographer-native-update.js';
+const PHOTOGRAPHER_DESKTOP_RELEASE_SETTING_KEY='photographer_desktop_release',photoPending=new Map();
+`+helpers+"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';")
+save(api,s)
+const admin=root+'photobridge-admin-desktop-release-v62.js'
+const original=read(admin)
+save(admin,original+'\n;'+convert(original).replaceAll('pbR62','pbR2301').replaceAll("'store'","'photographer'").replaceAll('فروشگاه تجهیزات','عکاسان').replaceAll('فروشگاه','عکاس').replace(/<p>نسخه نصب‌شونده[^<]+<[/]p>/,'<p>فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید. پس از تأیید، دانلود در صفحه ورود عکاس و به‌روزرسانی برنامه فعال می‌شود.</p>'))
+save(root+'index.html',read(root+'index.html').replaceAll('authDock=r1963','authDock=r1963&quick=r2301').replace('desktop-release-v62.js?v=r2198','desktop-release-v62.js?v=r2198&photo=r2301').replaceAll('quick=r2298','quick=r2298&signup=r2301'))

@@ -23,22 +23,32 @@ IDs, persisted part checksums/ETags, scoped renewals, completion and abort opera
 SHA256 protects the local copy and binds registration metadata. Remote probing checks
 state and byte length, not an independently computed remote SHA256.
 
-Before release, sign and verify the Windows installer and publish its latest.yml,
-blockmap and installer together at the configured HTTPS feed. The CI artifact alone
-does not publish an update. Test on Windows with a controlled account and two labs.
-Interrupt a transfer, close the window, reboot and verify the original order and
-file counts at the intended lab. Check prepaid orders separately for receipt requirements.
+## Windows build and signing
 
-After the root build run `node --test scripts/test-r2298-photographer.mjs`.
-With Playwright and Chromium available run
-`PB_PHOTOGRAPHER_QUEUE=1 node scripts/test-r1854-print-recovery-browser.cjs` from the repository root.
+Use a clean checkout on Windows 10 or 11 x64 with Node 22. Run Build-Signed.cmd
+in this directory and enter the local path to the same Ed25519 PEM private key used
+for Lab and Store. The key must stay outside the project. For encrypted keys use
+PB_UPDATE_PASSPHRASE in the local process environment. The shell equivalent is
 
-1.0.1 uses a dedicated public photographer-windows release tag. Keep the versioned
-installer and blockmap names unchanged, and publish latest.yml last. 1.0.0 users
-must install 1.0.1 once because their original feed does not provide an update manifest.
-Ctrl+Shift+R refreshes web UI without clearing cookies or the queue. Ctrl+Shift+U checks
-the installer feed. Ctrl+Shift+N opens recent alerts. While authenticated, the app
-compares order snapshots about every two minutes. Changes between polls may coalesce.
-The first snapshot establishes a baseline and includes existing unread messages.
-Alert history is scoped to the session and encrypted locally. Download completion in
-the Windows browser is shown separately from lab acknowledgment.
+```powershell
+npm ci
+npm test
+$env:PB_UPDATE_PRIVATE_KEY_PATH = 'D:\Keys\PhotoBridge.pem'
+npm run build:signed
+```
+
+For the next release increment the package version and lockfile together before
+building. Upload the EXE and its matching JSON from dist in the platform admin
+guide panel under «برنامه ویندوز عکاسان». The public download appears at
+/photographer after a verified upload. The app checks the signed site feed at
+startup, every six hours, or with Ctrl+Shift+U. This signature verifies the
+PhotoBridge update manifest. Windows Authenticode requires a separate certificate.
+The manual GitHub candidate is unsigned. Install the first site build manually
+over the old GitHub-feed version to switch channels.
+
+At sign-in the tray worker starts without loading a page. A single click shows
+alerts, a double click opens the app. Ctrl+Shift+N opens alerts. Ctrl+Shift+R
+refreshes web UI. Upload confirmations include work recovered during startup.
+Order transitions are sampled every two minutes and may coalesce between polls.
+Sign in again if credentials expire. Test on Windows with a controlled account,
+network interruption and restart after the saved-on-device confirmation.

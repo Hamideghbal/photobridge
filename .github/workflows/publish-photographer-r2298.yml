@@ -1,0 +1,28 @@
+name: Publish verified PhotoBridge Photographer R2298 installer
+on:
+  push:
+    branches: [release/photographer-r2298-assets]
+    paths: [.github/workflows/publish-photographer-r2298.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify the original Windows artifact and attach it to the matching prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=photographer-v1.0.0-r2298
+          file=PhotoBridge-Photographer-Windows.zip
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = 3e21f081fd11c76f20b975214a3f77dd487bdb94
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
+          gh api "repos/$GH_REPO/actions/artifacts/16727542155/zip" > "$file"
+          echo "e57de7ba29f001e47d0cddb3ed9af7eca6e8547d3ec6e8a8c6f51d2827cddb2f  $file" | sha256sum --check
+          unzip -p "$file" 'PhotoBridge Photographer Setup 1.0.0.exe' > setup.exe
+          echo "8857c98b228585138523ab28574614d3de3c88923fbcc745f800b62b090006c6  setup.exe" | sha256sum --check
+          gh release upload "$tag" "$file"

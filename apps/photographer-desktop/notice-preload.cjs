@@ -5,12 +5,17 @@ function render(data){
   latest=data
   if(document.readyState==='loading')return
   const s=data.status||{},list=data.items||[],get=id=>document.getElementById(id)
-  get('upload').hidden=s.mode==='idle'
-  get('state').textContent=s.mode==='sending'?'در حال ارسال عکس‌ها':s.mode==='retry'?'ارسال در انتظار تلاش مجدد':'در صف ارسال خودکار'
+  get('upload').hidden=false
+  const titles={starting:'در حال بررسی صف ارسال',idle:'صف ارسال خالی است',connecting:'در حال اتصال به لابراتوار',sending:'در حال ارسال عکس‌ها',finalizing:'در حال تأیید و ثبت نهایی',retry:'در انتظار تلاش مجدد',offline:'منتظر اتصال اینترنت',auth:'برای ادامه ارسال وارد حساب شوید',queued:'در صف ارسال خودکار'}
+  get('state').textContent=titles[s.mode]||titles.starting
   const total=Number(s.total)||0,verified=Number(s.verified)||0,bar=get('bar')
-  if(total){bar.value=Math.max(0,Math.min(99,100*verified/total))}
-  else bar.removeAttribute('value')
-  get('detail').textContent=(total?fa(verified)+' از '+fa(total)+' عکس تأیید شده • ':'')+(s.mode==='retry'?'پس از برقراری شرایط ارسال ادامه دارد.':s.mode==='sending'&&verified===total&&total?'در حال ثبت نهایی سفارش':s.mode==='sending'?'در حال انتقال و تأیید فایل‌ها':fa(s.waiting)+' سفارش در انتظار ارسال')
+  const partial=Math.max(0,Math.min(.99,Number(s.partial)||0))
+  const active=['connecting','sending','finalizing'].includes(s.mode)
+  bar.hidden=s.mode==='idle'
+  if(total){bar.value=Math.max(0,Math.min(99,100*(verified+partial)/total))}
+  else if(active||s.mode==='starting')bar.removeAttribute('value');else bar.value=0
+  const details={idle:'پس از انتخاب عکس و ثبت سفارش، پیشرفت اینجا نمایش داده می‌شود.',starting:'در حال خواندن سفارش‌های ذخیره‌شده',offline:'به محض اتصال، ارسال خودکار ادامه پیدا می‌کند.',auth:'فایل‌ها محفوظ‌اند. ورود به همان حساب لازم است.',retry:'فایل‌ها محفوظ‌اند؛ تلاش مجدد خودکار انجام می‌شود.',finalizing:'در انتظار تأیید ثبت سفارش در سرور',connecting:'در حال بررسی وضعیت سفارش در سرور',sending:'در حال انتقال و تأیید عکس‌ها',queued:fa(s.waiting)+' سفارش در انتظار ارسال'}
+  get('detail').textContent=(total?fa(verified)+' از '+fa(total)+' عکس تأیید شده • '+fa(Math.min(99,Math.floor(100*(verified+partial)/total)))+'٪ • ':'')+(details[s.mode]||'')+(s.mode==='retry'&&s.issue?' ('+s.issue+')':'')
   const key=JSON.stringify(list)
   if(key===lastItems)return
   lastItems=key

@@ -1,4 +1,5 @@
-const {app,BrowserWindow,Tray,safeStorage,ipcMain,session}=require('electron')
+const {app,BrowserWindow,Tray,safeStorage,ipcMain,session,net,powerMonitor}=require('electron')
+const {request}=require('./upload-network.cjs')
 const {Queue}=require('./queue.cjs')
 const path=require('node:path')
 const origin='https://photobridge.ir'
@@ -9,28 +10,26 @@ app.on('second-instance',()=>win?.show())
 app.on('before-quit',()=>{quitting=true})
 function transport(job) {
   const headers={'x-photobridge-portal':'photographer','x-photobridge-queue-owner':job.owner}
-  async function send(url,init) {
-    const response=await session.defaultSession.fetch(url,{redirect:'error',credentials:'include',...init})
-    if(!response.ok) throw Object.assign(Error('request_failed'),{status:response.status})
-    return response.json()
-  }
+  const send=(url,options)=>request(net,session.defaultSession,url,{authenticated:true,...options})
   return {
-    api:(route,body,extra)=>send(origin+'/api/customer'+route+'?_lab='+job.lab,{
-      method:'POST',headers:{...headers,...extra,'content-type':'application/json'},
-      body:JSON.stringify(body),signal:AbortSignal.timeout(60000)
-    }),
-    async put(url,body,type,id) {
+    api:async(route,body,extra)=>{
+      const stage=route==='/recovery-orders'?'create_order':route==='/uploads/recovery-presign'?'register_file':route.endsWith('/retry')?'probe_file':route==='/uploads/complete'?'verify_file':'submit_order'
+      try{return await send(origin+'/api/customer'+route+'?_lab='+job.lab,{method:'POST',headers:{...headers,...extra,'content-type':'application/json'},body:Buffer.from(JSON.stringify(body))})}
+      catch(error){error.stage=stage;throw error}
+    },
+    async put(url,body,type,id,onProgress) {
       const target=new URL(url,origin)
-      const options={method:'PUT',body,signal:AbortSignal.timeout(600000),redirect:'error'}
-      if(target.origin===origin) {
-        if(target.pathname!=='/api/customer/uploads/local/'+id) throw Error('invalid_local_url')
-        target.searchParams.set('_lab',job.lab)
-        await send(target.href,{...options,headers:{...headers,'content-type':type}})
-      } else {
-        if(target.protocol!=='https:' || !url.startsWith('https://')) throw Error('invalid_storage_url')
-        const r=await fetch(target,{...options,headers:{'content-type':type}})
-        if(!r.ok) throw Error('storage_failed')
-      }
+      const options={method:'PUT',body,timeout:600000,onProgress,headers:{'content-type':type||'application/octet-stream'}}
+      try{
+        if(target.origin===origin) {
+          if(target.pathname!=='/api/customer/uploads/local/'+id)throw Error('invalid_local_url')
+          target.searchParams.set('_lab',job.lab)
+          await send(target.href,{...options,headers:{...headers,...options.headers}})
+        }else{
+          if(target.protocol!=='https:'||!url.startsWith('https://'))throw Error('invalid_storage_url')
+          await request(net,session.defaultSession,target.href,options)
+        }
+      }catch(error){error.stage='transfer_original';throw error}
     }
   }
 }
@@ -39,10 +38,9 @@ function start() {
   const icon=path.join(__dirname,'icon.png')
   let notices=null
   const display=(method,...args)=>{try{notices?.[method]?.(...args)}catch{}}
-  const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total)=>{
-    tray.setToolTip('فوتوبریج • تأیید شده '+done+' از '+total+' عکس')
-    win.setProgressBar(Math.min(.99,done/Math.max(1,total)))
-    display('progress',done,total)
+  const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total,partial,phase)=>{
+    display('progress',done,total,partial,phase)
+    try{tray.setToolTip('فوتوبریج • تأیید شده '+done+' از '+total+' عکس');win.setProgressBar(Math.min(.99,(done+partial)/Math.max(1,total)))}catch{}
   })
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
@@ -53,25 +51,44 @@ function start() {
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)
-    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued');void poll()}
+    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued');void poll(true)}
     return result
   })
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
   try{notices=require('./desktop.cjs').install(win,tray)}catch{tray.on('click',()=>win.show())}
-  async function poll() {
+  let wakePending=true,running=false,lastOnline=null
+  async function poll(wake=false) {
+    if(wake)wakePending=true
+    if(running)return
+    running=true
     try {
-      const state=await queue.tick()
+      const online=net.isOnline()
+      if(online&&lastOnline!==true)wakePending=true
+      lastOnline=online
+      const force=online&&wakePending
+      if(online)wakePending=false
+      const state=await queue.tick({wake:force,online})
       if(!state)return
-      win.setProgressBar(-1)
-      tray.setToolTip('فوتوبریج • در صف '+state.waiting+' • نیازمند بررسی '+state.errors)
       display('summary',state)
       for(const job of state.uploads)display('completed',job)
-    } catch {tray.setToolTip('خطا در خواندن صف ارسال')}
+      try{
+        win.setProgressBar(state.waiting?Math.min(.99,state.verified/Math.max(1,state.total)):-1)
+        tray.setToolTip('فوتوبریج • در صف '+state.waiting+' • نیازمند بررسی '+state.errors)
+      }catch{}
+    } catch {try{tray.setToolTip('خطا در خواندن صف ارسال')}catch{}}
+    finally{running=false}
   }
-  void poll()
-  setInterval(poll,4000)
-  require('electron').powerMonitor.on('resume',poll)
+  // Startup, network return and cookie availability wake the worker without navigating the UI.
+  let cookieTimer
+  session.defaultSession.cookies.on('changed',(_,cookie,cause,removed)=>{
+    if(cookie.name!=='photobridge_photographer_session'||removed)return
+    clearTimeout(cookieTimer)
+    cookieTimer=setTimeout(async()=>{await session.defaultSession.cookies.flushStore().catch(()=>{});void poll(true)},700)
+  })
+  void poll(true)
+  setInterval(()=>void poll(),4000)
+  powerMonitor.on('resume',()=>void poll(true))
   const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))
   if(process.argv.includes('--tray'))win.once('show',open)
   else open()

@@ -16,6 +16,8 @@ class Queue {
   constructor(root, vault, transport, progress=()=>{}) {
     this.progress=progress
     this.finished=new Set()
+    this.recent=new Map()
+    this.recovered=false
     Object.assign(this,{root,vault,transport})
     this.staging = new Map()
   }
@@ -80,7 +82,7 @@ class Queue {
     check(digest(data)===f.checksum)
     return data
   }
-  async transfer(job,f,api,put) {
+  async transfer(job,f,api,put,onBytes=()=>{}) {
     const id=f.id
     const registered=await api('/uploads/recovery-presign',{...f.payload,orderId:job.id,clientFileId:id,checksum:f.checksum})
     check(registered.fileId===id)
@@ -88,15 +90,15 @@ class Queue {
       ? {fileId:id,uploaded:false,uploadUrl:registered.uploadUrl}
       : await api('/uploads/'+id+'/retry',{})
     check(probe.fileId===id && typeof probe.uploaded==='boolean')
-    if(!probe.uploaded) await put(probe.uploadUrl,await this.original(job,f),f.payload.contentType,id)
+    if(!probe.uploaded) await put(probe.uploadUrl,await this.original(job,f),f.payload.contentType,id,onBytes)
     const result=await api('/uploads/complete',{fileId:id})
     if(result.processing) { f.next=Date.now()+5000; return }
     check(result.ok===true)
     f.done=true
   }
-  reportProgress(done,total) { try { this.progress(done,total) } catch {} }
+  reportProgress(done,total,partial=0,phase='sending') { try { this.progress(done,total,partial,phase) } catch {} }
   async process(job,checkpoint) {
-    this.reportProgress(job.files.filter(f=>f.done).length,job.count)
+    this.reportProgress(job.files.filter(f=>f.done).length,job.count,0,'connecting')
     const {api,put}=this.transport(job)
     const {order}=await api('/recovery-orders',{...job.settings,mode:'print',recoveryId:job.id})
     check(order?.id===job.id && order.status && !['cancelled','deleted'].includes(order.status))
@@ -106,18 +108,18 @@ class Queue {
     this.reportProgress(done,job.count)
     for(const f of job.files) {
       if(f.done || f.next>Date.now()) continue
-      try { await this.transfer(job,f,api,put); f.error=null; f.errorCode=null; f.errorStage=null }
+      try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending')); f.error=null; f.errorCode=null; f.errorStage=null }
       catch(e) { retry(f,e) }
       if(f.done) done++
       this.reportProgress(done,job.count)
-      // Bound the amount of re-probing after a power loss without rewriting
-      // the full encrypted manifest for every small photo.
-      if(Date.now()-lastSaved>15000) {
+      // Every verified original is checkpointed before starting another file.
+      if(f.done||Date.now()-lastSaved>15000) {
         await checkpoint()
         lastSaved=Date.now()
       }
     }
     if(job.files.every(f=>f.done)) {
+      this.reportProgress(job.count,job.count,0,'finalizing')
       const result=await api('/orders/'+job.id+'/submit',{}, {'x-photobridge-upload-count':String(job.count)})
       check(result.order?.id===job.id && result.order.status && !['uploading','cancelled','deleted'].includes(result.order.status))
       job.done=true
@@ -128,24 +130,45 @@ class Queue {
     job.errorStage=null
     if(!job.done) job.next=Math.min(...job.files.filter(f=>!f.done).map(f=>f.next||0))
   }
-  async tick() {
+  async recoverCommittedManifests(){
+    // A power loss between writing the commit manifest and linking it must not strand a batch.
+    for(const entry of await fs.readdir(this.root,{withFileTypes:true})){
+      if(!entry.isDirectory()||!uuid(entry.name))continue
+      const staged=path.join(this.root,entry.name,'manifest')
+      try{
+        const job=await this.read(staged)
+        if(!uuid(job.id)||job.batch!==entry.name||!Array.isArray(job.files)||job.files.length!==job.count)continue
+        await fs.link(staged,path.join(this.root,job.id+'.job')).catch(error=>{if(error.code!=='EEXIST')throw error})
+      }catch{}
+    }
+  }
+  async tick({wake=false,online=true}={}) {
     if(this.busy) return
     this.busy=true
-    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[],verified:0,total:0}
+    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[],verified:0,total:0,recent:[],online}
     try {
       await fs.mkdir(this.root,{recursive:true})
+      if(!this.recovered){await this.recoverCommittedManifests();this.recovered=true}
       for(const name of await fs.readdir(this.root)) {
         if(!name.endsWith('.job')) continue
         if(this.finished.has(name)){summary.done++;continue}
         try {
           const file=path.join(this.root,name),job=await this.read(file)
-          if(!job.done && !(job.next>Date.now())) {
+          if(!job.done&&online&&(wake||!(job.next>Date.now()))) {
+            if(wake){job.next=0;for(const f of job.files)if(!f.done)f.next=0}
             const checkpoint=()=>atomic(file,this.vault.encryptString(JSON.stringify(job)))
-            try { await this.process(job,checkpoint) } catch(e) { retry(job,e) }
+            try { await this.process(job,checkpoint) } catch(e) {
+              if(e.code==='upload_queue_incomplete'){for(const f of job.files){f.done=false;f.next=0}}
+              retry(job,e)
+            }
+            if(job.done)job.completedAt=Date.now()
             await checkpoint()
-            if(job.done)summary.uploads.push({id:job.id,count:job.count})
+            if(job.done)summary.uploads.push({id:job.id,count:job.count,time:job.completedAt})
           }
-          if(job.done) { this.finished.add(name);summary.done++ }
+          if(job.done) {
+            this.finished.add(name);summary.done++
+            if(Number.isFinite(job.completedAt))this.recent.set(job.id,{id:job.id,count:job.count,time:job.completedAt})
+          }
           else {
             summary.waiting++;
             summary.verified+=job.files.filter(f=>f.done).length
@@ -158,6 +181,7 @@ class Queue {
           }
         } catch { summary.errors++ }
       }
+      summary.recent=[...this.recent.values()].sort((a,b)=>b.time-a.time).slice(0,80)
       return summary
     } finally { this.busy=false }
   }

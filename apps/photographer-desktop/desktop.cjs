@@ -19,12 +19,14 @@ function placement(bounds,area){
 function install(win,tray){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
-  let panel,items=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
-  let status={mode:'idle',verified:0,total:0,waiting:0,errors:0}
+  let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
+  const seenCompleted=new Set()
+  const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
+  let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0}
   app.on('before-quit',()=>{quitting=true})
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      panel.webContents.send('notice:data',{items,status})
+      try{panel.webContents.send('notice:data',{items,status})}catch{}
     }
   }
   function openMain(){
@@ -46,7 +48,7 @@ function install(win,tray){
     if(!panel||panel.isDestroyed()){
       panelReady=false
       const instance=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
-        backgroundColor:'#f3f6fb',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+        backgroundColor:'#f3f6fb',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
       panel=instance
       panel.webContents.on('will-navigate',event=>event.preventDefault())
       panel.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -67,12 +69,12 @@ function install(win,tray){
   })
   const notify=()=>show(true)
   ses.cookies.on('changed',(_,cookie)=>{
-    if(cookie.name==='photobridge_photographer_session'){local=[];items=[];paint()}
+    if(cookie.name==='photobridge_photographer_session'){remote=[];rebuild();paint()}
   })
   tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show()})
   tray.on('double-click',()=>{hide();openMain()})
   const poll=monitor({session:ses,origin:'https://photobridge.ir',vault:safeStorage,root:app.getPath('userData'),notify,
-    render:rows=>{items=[...local,...rows].sort((a,b)=>b.time-a.time).slice(0,100);paint()}})
+    render:rows=>{remote=rows;rebuild();paint()}})
   void poll()
   setInterval(poll,120000)
   const info=message=>dialog.showMessageBox({type:'info',title:'PhotoBridge Photographer',message})
@@ -121,17 +123,29 @@ function install(win,tray){
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
     {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
+  function completion(job){
+    return {title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.',time:job.time||Date.now()}
+  }
   return {
-    queued(){status={mode:'queued',verified:0,total:0,waiting:Math.max(1,status.waiting),errors:0};paint();show(true)},
-    progress(verified,total){status={...status,mode:'sending',verified,total};paint()},
+    queued(){status={mode:'queued',verified:0,total:0,waiting:Math.max(1,status.waiting),errors:0,partial:0};paint();show(true)},
+    progress(verified,total,partial,phase){status={...status,mode:phase||'sending',verified,total,partial:partial||0};paint()},
     summary(state){
-      status={mode:state.errors?'retry':state.waiting?'queued':'idle',verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors};
-      paint()
+      const issue=state.issues?.[0]
+      const mode=!state.online&&state.waiting?'offline':state.waiting&&(issue?.status===401||issue?.code==='queue_owner_changed')?'auth':state.errors?'retry':state.waiting?'queued':'idle'
+      status={mode,verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code}
+      // Restore successful local sends from the encrypted durable queue on every launch.
+      local=(state.recent||[]).map(completion)
+      rebuild();paint()
+      for(const job of state.recent||[]){
+        if(seenCompleted.has(job.id))continue
+        seenCompleted.add(job.id)
+        // A completion immediately before a crash should still be visible after login.
+        if(Date.now()-job.time<120000)show(true)
+      }
     },
     completed(job){
-      const item={title:'سفارش چاپ ثبت شد',body:'ارسال و ثبت نهایی '+job.count+' عکس با موفقیت انجام شد.',time:Date.now()}
-      local.unshift(item);local.length=Math.min(20,local.length)
-      items=[item,...items].slice(0,100);paint();show(true)
+      if(!seenCompleted.has(job.id)){seenCompleted.add(job.id);local.unshift(completion(job));rebuild();paint()}
+      show(true)
     }
   }
 }

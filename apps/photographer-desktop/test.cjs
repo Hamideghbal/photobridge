@@ -288,3 +288,76 @@ test('native handoff lookup is scoped and matches exact originals and print payl
  assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],payload:{bytes:123}},identity.files[1]]}),false)
  assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],checksum:'wrong'},identity.files[1]]}),false)
 })
+
+test('cold restart ignores stale retry deadline once and completes without a renderer',async t=>{
+ let sent=0,submitted=0
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  submitted++;return {order:{id:job.id,status:'sent'}}
+ },put:async()=>{sent++}})
+ const {queue,batch,one,two,add,root,file}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ const job=await queue.read(file);job.next=Date.now()+120000;job.files[0].done=true;job.files[1].next=job.next
+ await fs.writeFile(file,vault.encryptString(JSON.stringify(job)))
+ const restarted=new Queue(root,vault,transport)
+ assert.equal((await restarted.tick({wake:true,online:false})).waiting,1)
+ const state=await restarted.tick({wake:true,online:true})
+ assert.equal(state.done,1);assert.equal(sent,1);assert.equal(submitted,1)
+ assert.equal(state.recent.length,1);assert.ok(state.recent[0].time)
+ const afterCrash=await new Queue(root,vault,transport).tick({wake:true})
+ assert.equal(afterCrash.done,1);assert.equal(afterCrash.recent[0].id,job.id)
+ assert.equal(afterCrash.uploads.length,0);assert.equal(submitted,1)
+})
+test('restart recovers fully committed manifest if interrupted before link',async t=>{
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  return {order:{id:job.id,status:'sent'}}
+ },put:async()=>{}})
+ const {queue,batch,one,two,add,root,file}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ await fs.unlink(file)
+ assert.equal((await new Queue(root,vault,transport).tick({wake:true})).done,1)
+})
+test('byte progress is observed during transfer; verified files checkpoint before the next original',async t=>{
+ let file,root,observed=[],puts=0
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  return {order:{id:job.id,status:'sent'}}
+ },put:async(url,data,type,id,progress)=>{
+  if(++puts===2){const saved=JSON.parse(await fs.readFile(file,'utf8'));assert.equal(saved.files.filter(f=>f.done).length,1)}
+  progress(.5)
+ }})
+ const fixture=await setup(t,transport);file=fixture.file;root=fixture.root
+ fixture.queue.progress=(done,total,partial,phase)=>observed.push({done,total,partial,phase})
+ await fixture.add(fixture.one);await fixture.add(fixture.two);await fixture.queue.commit(fixture.batch)
+ assert.equal((await fixture.queue.tick()).done,1)
+ assert.ok(observed.some(x=>x.partial===.5));assert.ok(observed.some(x=>x.phase==='finalizing'))
+})
+test('main process HTTP uses the persistent session only for PhotoBridge and parses server errors',async()=>{
+ const {EventEmitter}=require('node:events')
+ const {request}=require('./upload-network.cjs')
+ const session={},calls=[]
+ const net={request(options){
+  calls.push(options);const req=new EventEmitter()
+  req.getUploadProgress=()=>({active:true,started:true,current:1,total:2})
+  req.abort=()=>req.emit('abort')
+  req.end=()=>queueMicrotask(()=>{
+   const res=new EventEmitter();res.statusCode=options.url.includes('conflict')?409:200
+   req.emit('response',res)
+   res.emit('data',Buffer.from(res.statusCode===409?'{"error":"upload_queue_incomplete"}':'{"ok":true}'))
+   res.emit('end');req.emit('close')
+  });return req
+ }}
+ assert.deepEqual(await request(net,session,'https://photobridge.ir/api/test',{authenticated:true,body:Buffer.from('a')}),{ok:true})
+ assert.equal(calls[0].session,session);assert.equal(calls[0].credentials,'include')
+ await request(net,session,'https://storage.example/file',{method:'PUT',body:Buffer.from('a')})
+ assert.equal(calls[1].credentials,'omit')
+ await assert.rejects(request(net,session,'https://storage.example/file',{authenticated:true}),/invalid_request_origin/)
+ await assert.rejects(request(net,session,'https://photobridge.ir/conflict',{authenticated:true}),e=>e.status===409&&e.code==='upload_queue_incomplete')
+})

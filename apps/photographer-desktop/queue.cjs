@@ -80,20 +80,22 @@ class Queue {
     check(result.ok===true)
     f.done=true
   }
+  reportProgress(done,total) { try { this.progress(done,total) } catch {} }
   async process(job,checkpoint) {
+    this.reportProgress(job.files.filter(f=>f.done).length,job.count)
     const {api,put}=this.transport(job)
     const {order}=await api('/recovery-orders',{...job.settings,mode:'print',recoveryId:job.id})
     check(order?.id===job.id && order.status && !['cancelled','deleted'].includes(order.status))
     if(order.status!=='uploading') {job.done=true;return}
     let done=job.files.filter(f=>f.done).length
     let lastSaved=Date.now()
-    this.progress(done,job.count)
+    this.reportProgress(done,job.count)
     for(const f of job.files) {
       if(f.done || f.next>Date.now()) continue
       try { await this.transfer(job,f,api,put); f.error=null; f.errorCode=null; f.errorStage=null }
       catch(e) { retry(f,e) }
       if(f.done) done++
-      this.progress(done,job.count)
+      this.reportProgress(done,job.count)
       // Bound the amount of re-probing after a power loss without rewriting
       // the full encrypted manifest for every small photo.
       if(Date.now()-lastSaved>15000) {
@@ -115,7 +117,7 @@ class Queue {
   async tick() {
     if(this.busy) return
     this.busy=true
-    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[]}
+    const summary={waiting:0,done:0,errors:0,uploads:[],issues:[],verified:0,total:0}
     try {
       await fs.mkdir(this.root,{recursive:true})
       for(const name of await fs.readdir(this.root)) {
@@ -132,6 +134,8 @@ class Queue {
           if(job.done) { this.finished.add(name);summary.done++ }
           else {
             summary.waiting++;
+            summary.verified+=job.files.filter(f=>f.done).length
+            summary.total+=job.count
             const failed=job.error?job:job.files.find(f=>f.error)
             if(failed){
               summary.errors++

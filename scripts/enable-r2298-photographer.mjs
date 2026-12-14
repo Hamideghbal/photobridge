@@ -102,7 +102,7 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     await queue.commit(batch);
     await manager.discard();
     manager.reset();
-    window.alert('فایل‌ها روی این دستگاه ذخیره شدند. ارسال در پس‌زمینه ادامه دارد. وضعیت ثبت نهایی را در سفارش‌ها بررسی کنید.');
+    if(!queue.noticeCenter)window.alert('فایل‌ها روی این دستگاه ذخیره شدند. ارسال در پس‌زمینه ادامه دارد. وضعیت ثبت نهایی را در سفارش‌ها بررسی کنید.');
     location.assign('/photographer/orders');
     return;
   }

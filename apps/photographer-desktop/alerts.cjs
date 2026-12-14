@@ -1,20 +1,22 @@
 const fs=require('node:fs/promises')
 const path=require('node:path')
 const {createHash}=require('node:crypto')
-const labels={received:'دریافت شد',downloaded:'لابراتوار عکس‌ها را دریافت کرد',printing:'در حال چاپ',printed:'چاپ شد',ready:'آماده',completed:'تکمیل شد',cancelled:'لغو شد',approved:'تأیید شد',rejected:'رد شد',confirmed:'تأیید شد',pending:'در انتظار',payment_pending:'در انتظار پرداخت',paid:'پرداخت شد',returned:'بازگردانده شد',delivered:'تحویل شد',needs_fix:'نیاز به اصلاح',reviewing:'در حال بررسی',ready_print:'آماده چاپ',sent:'ارسال شد'}
+const labels={received:'دریافت شد',downloaded:'دانلود شد',printing:'در حال چاپ',printed:'چاپ شد',ready:'آماده',completed:'تکمیل شد',cancelled:'لغو شد',approved:'تأیید شد',rejected:'رد شد',confirmed:'تأیید شد',pending:'در انتظار',payment_pending:'در انتظار پرداخت',paid:'پرداخت شد',returned:'بازگردانده شد',delivered:'تحویل شد',needs_fix:'نیاز به اصلاح',reviewing:'در حال بررسی',ready_print:'آماده چاپ',sent:'ارسال شد'}
 function collect(state,source,rows,title) {
   const old=state.sources[source], next={}
   for(const row of rows.slice().reverse()){
-    const current={status:row.status,receipt:row.receipt_status}
+    const current={status:row.status,receipt:row.receipt_status,download:!!row.downloaded_at}
     next[row.id]=current
     const prev=old?.[row.id]
     const prefix=(row.shop_name||title)+' • '+(row.number||String(row.id).slice(0,8))
-    const add=body=>state.items.unshift({title:prefix,body,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh:!!old})
+    const add=(body,fresh=!!old)=>state.items.unshift({title:prefix,body,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
     if(!prev) {
-      if(source==='notifications' && !row.read_at) add(row.title+' • '+row.message)
+      if(source==='notifications' && !state.items.some(item=>item.eventId===String(row.id))) add(row.title+' • '+row.message,!!old&&!row.read_at)
+      else if(old && current.download) add('دریافت عکس‌ها در لابراتوار تکمیل شد')
       continue
     }
-    if(current.status!==prev.status)
+    if(current.download&&!prev.download)add('دریافت عکس‌ها در لابراتوار تکمیل شد')
+    if(current.status!==prev.status && !(current.download&&!prev.download&&current.status==='downloaded'))
       add('وضعیت سفارش تغییر کرد • '+(labels[current.status]||current.status))
     if(current.receipt && current.receipt!==prev.receipt)add('رسید پرداخت • '+(labels[current.receipt]||current.receipt))
   }
@@ -43,7 +45,9 @@ function monitor({session,origin,vault,root,notify,render}) {
       }
       let state={sources:{},items:[]}
       try{state=JSON.parse(vault.decryptString(await fs.readFile(file)))}catch{}
+      if(epoch===generation)render(state.items)
       const labs=await get('labs')
+      let failures=0
       for(const [route,key,title] of [
         ['notifications','notifications','اعلان'],
         ['equipment-rental/bookings','bookings','اجاره'],
@@ -55,7 +59,7 @@ function monitor({session,origin,vault,root,notify,render}) {
           if(route.startsWith('orders?') && route!=='orders?_lab='+result.labId)continue
           collect(state,route,result[key],title)
         }catch(e){if(e.status===401||generation!==epoch)throw e
-        }
+          if(++failures>=2)break}
       }
       if(epoch!==generation)return
       state.items=state.items.slice(0,80)

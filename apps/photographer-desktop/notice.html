@@ -18,12 +18,40 @@ small{display:block;color:#61738c;font-size:11px}p{margin:4px 0 0}
 footer{display:flex;gap:8px;padding:10px 12px;background:white;border-top:1px solid #e0e8f4;flex-shrink:0}
 #open{flex:1;background:#245bd0;color:white;font-weight:700}#dismiss{background:#edf2fa;color:#23416e}
 .labName{display:block;color:#245bd0;font-weight:800;margin-bottom:4px}.cancel{color:#b42318;background:#fff0ee;margin-top:8px;font-size:12px}.pause{color:#245bd0;background:#eaf1ff;margin-top:8px;font-size:12px}#uploadControls{display:flex;gap:8px;justify-content:flex-end}[hidden]{display:none!important}
-body{overflow:auto;display:block}header{position:sticky;top:0;z-index:2;gap:6px;padding:7px 10px}header img{width:26px;height:26px}header strong{font-size:12px;line-height:1.5}header button{padding:5px 7px;font-size:11px;white-space:nowrap}#open,#history{flex:none;background:#ffffff25;color:#fff;font-size:11px}#close{font-size:17px}#content{display:flow-root;padding:7px 9px}#upload,article{position:relative;margin:0 0 6px;padding:9px;min-height:0;overflow:visible}#upload:last-child,article:last-child{margin-bottom:0}main{padding:0;overflow:visible;min-height:0}#uploadControls,.rowActions{display:flex;gap:5px;float:left;margin:0 0 2px 0}#uploadControls button,.rowActions button{font-size:11px;padding:4px 7px;margin:0}#upload strong,.labName{font-size:12px;margin:0}progress{clear:both;margin:7px 0 3px;height:8px}#detail{font-size:11px;line-height:1.7}#count{margin:0 0 5px;color:#51627b}article p{font-size:11px;clear:both}article .labName{display:inline-block}article.deleted,#upload.deleted{background:#fff5f4;border-color:#f0b5b0;color:#a6261c}#confirmCancel{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#142b4c66;padding:13px}#confirmCancel .modal{width:100%;max-width:320px;background:white;border-radius:14px;padding:15px;box-shadow:0 12px 30px #13274e45;border:1px solid #dfe7f3}#confirmCancel h2{margin:0 0 6px;color:#a6261c;font-size:16px}#confirmCancel p{font-size:12px;margin:5px 0 12px;color:#51627b}.modalActions{display:flex;gap:8px;justify-content:flex-end}.modalActions button{margin:0;font-weight:700}#yesCancel{background:#b42318;color:white}#keep{background:#edf2fa;color:#23416e}body:has(#items[hidden]) #upload{margin-bottom:0}
+body.compact{overflow:hidden;line-height:1.45}
+body.compact header{padding:6px 10px;min-height:40px;gap:7px}body.compact header img{width:25px;height:25px}
+body.compact header strong{font-size:12px}body.compact #close{padding:5px 9px}
+body.compact #upload{flex:1;min-height:0;overflow:hidden;margin:6px 9px;padding:9px 11px;display:flex;flex-direction:column;gap:3px}
+body.compact #lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:13px}
+body.compact #state{font-size:12px}
+body.compact #order{font-weight:700;color:#245bd0;font-size:12px}
+body.compact progress{height:8px;min-height:8px;margin:4px 0 2px}
+body.compact #detail{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+body.compact #uploadControls,body.compact #confirmCancel{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:auto;flex-shrink:0}
+body.compact #confirmCancel small{margin-inline-end:auto;font-size:11px}
+body.compact .pause,body.compact .cancel{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;border-radius:9px;padding:4px 10px;margin:0;font-weight:700;font-size:11px}
+body.compact .pause{background:#e8f0ff;color:#285bc4}body.compact .cancel{background:#fff0ee;color:#a92e24}
+body.compact #pauseIcon,body.compact #cancel span{font-size:15px;line-height:1}
+body.compact footer{padding:5px 9px;gap:6px}body.compact footer button{padding:5px 8px;font-size:11px;min-height:28px}
+body.compact button:focus-visible{outline:2px solid #3266ce;outline-offset:2px}
+[hidden]{display:none!important}
+.jobHead{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0}
+.jobHead .labName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jobActions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+body.compact #upload{flex:0 0 auto;min-height:112px}
+body.compact #uploadControls{margin:0;gap:5px;flex-shrink:0}
+body.compact #uploadControls button,body.compact .jobActions button{min-height:24px;padding:3px 9px;font-size:11px}
+body.compact #confirmCancel{margin:3px 0 0;padding:6px;background:#fff7f5;border:1px solid #f4d7d2;border-radius:9px}
+body.compact #confirmText{min-width:0;overflow-wrap:anywhere;color:#8b3029}
+body.compact main{overflow:hidden;padding:0 9px;flex:1;min-height:0}
+body.compact main article{padding:8px 10px;margin:0 0 6px;min-height:91px}
+body.compact main article p{font-size:11px}
+body.compact .moreJobs{font-size:11px;color:#536582}
+#retryNow{background:#e8f0ff;color:#285bc4}
+[hidden]{display:none!important}
 </style></head><body>
-<header><img src="./icon.png" alt=""><strong>اعلان‌های فوتوبریج</strong><button id="open">برنامه</button><button id="history">همه اعلان‌ها</button><button id="close" aria-label="بستن">×</button></header>
-<div id="content"><small id="count" hidden></small>
-<section id="upload" hidden aria-live="polite"><div id="uploadControls" hidden><button id="pause" class="pause">توقف موقت</button><button id="cancel" class="cancel">حذف سفارش</button></div><strong id="lab" class="labName" hidden></strong><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div></section>
+<header><img src="./icon.png" alt=""><strong>مرکز اعلان‌های فوتوبریج</strong><button id="close" aria-label="بستن">×</button></header>
+<section id="upload" hidden aria-live="polite"><div class="jobHead"><strong id="lab" class="labName" hidden></strong><div id="uploadControls" hidden><button id="pause" class="pause">توقف</button><button id="cancel" class="cancel">لغو</button></div></div><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="confirmCancel" hidden><small id="confirmText">از لغو ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button><button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
 <main id="items" aria-label="اعلان‌ها"><p>هنوز اعلانی برای نمایش نیست.</p></main>
-</div>
-<div id="confirmCancel" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle"><div class="modal"><h2 id="confirmTitle">حذف سفارش</h2><strong id="confirmLab"></strong><p>آیا از حذف این سفارش مطمئن هستید؟ ارسال متوقف می‌شود و پس از تأیید سرور، سفارش حذف خواهد شد.</p><div class="modalActions"><button id="keep" class="pause">انصراف</button><button id="yesCancel" class="cancel">حذف سفارش</button></div></div></div>
+<footer><button id="open">مشاهده و باز کردن برنامه</button><button id="retryNow" hidden>تلاش مجدد</button><button id="history" hidden>اعلان‌ها</button><button id="dismiss">بستن</button></footer>
 </body></html>

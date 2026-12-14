@@ -12,7 +12,7 @@ function transport(job) {
   const headers={'x-photobridge-portal':'photographer','x-photobridge-queue-owner':job.owner}
   const send=(url,options)=>request(net,session.defaultSession,url,{authenticated:true,...options})
   return {
-    labName:async()=>{const data=await send(origin+'/api/customer/labs?_lab='+job.lab,{headers});return data?.memberships?.find(x=>x.id===job.lab)?.name||''},
+    labName:async signal=>{const data=await send(origin+'/api/customer/labs?_lab='+job.lab,{headers,signal});return data?.memberships?.find(x=>x.id===job.lab)?.name||''},
     cancelDraft:async()=>{
       const base=origin+'/api/customer/orders/'+job.id,scope='?_lab='+job.lab;
       try{return await send(base+'/recovery-cancel'+scope,{method:'POST',headers:{...headers,'content-type':'application/json'},body:Buffer.from('{}')})}
@@ -28,9 +28,9 @@ function transport(job) {
         return {cancelled:true};
       }
     },
-    api:async(route,body,extra)=>{
+    api:async(route,body,extra,signal)=>{
       const stage=route==='/recovery-orders'?'create_order':route==='/uploads/recovery-presign'?'register_file':route.endsWith('/retry')?'probe_file':route==='/uploads/complete'?'verify_file':'submit_order'
-      try{return await send(origin+'/api/customer'+route+'?_lab='+job.lab,{method:'POST',headers:{...headers,...extra,'content-type':'application/json'},body:Buffer.from(JSON.stringify(body))})}
+      try{return await send(origin+'/api/customer'+route+'?_lab='+job.lab,{method:'POST',headers:{...headers,...extra,'content-type':'application/json'},body:Buffer.from(JSON.stringify(body)),signal})}
       catch(error){error.stage=stage;throw error}
     },
     async put(url,body,type,id,onProgress,signal) {
@@ -60,6 +60,7 @@ function start() {
   })
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+  win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/1.0.12')
   function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}
   win.on('page-title-updated',event=>{event.preventDefault();title()});title();setInterval(title,4000)
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
@@ -73,12 +74,19 @@ function start() {
     if(action==='cancel'){void poll(true)}
     return result
   })
+  ipcMain.handle('desktop:offline-key',async e=>{
+    if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)return null
+    const [cookie]=await session.defaultSession.cookies.get({url:origin,name:'photobridge_photographer_session'})
+    if(!cookie?.value)return null
+    return require('node:crypto').createHmac('sha256',cookie.value).update('pb-photo-offline-v1').digest('base64')
+  })
   ipcMain.handle('desktop:info',e=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');return {version:app.getVersion(),online:net.isOnline()}})
+  ipcMain.handle('desktop:order-deleted',(e,job)=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');if(!job||typeof job.id!=='string'||! /^[0-9a-f-]{36}$/i.test(job.id))return false;display('deleted',{id:job.id,labName:String(job.labName||'').slice(0,160),orderNumber:String(job.orderNumber||'').slice(0,40),time:Date.now()});return true})
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
-  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result})}catch{tray.on('click',()=>win.show())}
+  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)})}catch{tray.on('click',()=>win.show())}
   win.removeMenu()
-  let wakePending=true,running=false,lastOnline=null
+  let wakePending=true,running=false,lastOnline=null,observedOnline=net.isOnline()
   async function poll(wake=false) {
     if(wake)wakePending=true
     if(running)return
@@ -98,7 +106,7 @@ function start() {
         tray.setToolTip('فوتوبریج • در صف '+state.waiting+' • نیازمند بررسی '+state.errors)
       }catch{}
     } catch {try{tray.setToolTip('خطا در خواندن صف ارسال')}catch{}}
-    finally{running=false}
+    finally{running=false;if(wakePending&&net.isOnline())queueMicrotask(()=>void poll())}
   }
   // Startup, network return and cookie availability wake the worker without navigating the UI.
   let cookieTimer
@@ -108,8 +116,8 @@ function start() {
     cookieTimer=setTimeout(async()=>{await session.defaultSession.cookies.flushStore().catch(()=>{});void poll(true)},700)
   })
   void poll(true)
-  setInterval(()=>void poll(),4000)
-  powerMonitor.on('resume',()=>void poll(true))
+  setInterval(()=>{const online=net.isOnline();if(online!==observedOnline){observedOnline=online;queue.interrupt();void poll(true)}else void poll()},4000)
+  powerMonitor.on('resume',()=>{queue.interrupt();void poll(true)})
   const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))
   if(process.argv.includes('--tray'))win.once('show',open)
   else open()

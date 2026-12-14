@@ -145,19 +145,16 @@ w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;f
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w=one(w,'function ej({d:t,onDone:a,','function ej({d:t,onDone:a,onNativeQueued,')
 w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("flow");Fe("orders");history.replaceState(null,"",Au("orders","flow")+(new URLSearchParams(location.search).get("workspace")==="print"?"?workspace=print":""));window.dispatchEvent(new PopStateEvent("popstate"))},onDone:()=>{ae(1),Ze("flow"),De(_e)}')
-w=one(w,'children:[e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"','children:[e.jsx(PB2307ProfileLink,{route:Se}),e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"')
+// Reuse existing web header controls rather than adding a second gear or changing the header grid.
+w=one(w,'onClick:()=>Le("settings"),title:"تنظیمات عکاسی"','onClick:()=>{Fe("settings"),Dn("/photographer/settings/profile")},title:"تنظیمات عکاسی"')
+w=one(w,'Dn("/photographer/settings")},title:"تنظیمات عکاسی"','Dn("/photographer/settings/profile")},title:"تنظیمات عکاسی"')
 // R2309: reuse the existing settings route and remove the lab-local location tab.
 w=one(w,'return L==="location"?"location":L==="prices"?"prices":L==="account"?"account":L==="invites"?"invites":l?"account":"location"','return L==="location"||L==="profile"?"profile":L==="prices"?"prices":L==="account"?"account":L==="invites"?"invites":l?"profile":"prices"')
 w=one(w,'if(l)return e.jsxs("section",{className:"settingsWorkspace photographerSettings standalonePhotographerSettings"','if(m==="profile")return e.jsx(PB2307Profile,{});if(l)return e.jsxs("section",{className:"settingsWorkspace photographerSettings standalonePhotographerSettings"')
 w=one(w,'className:m==="location"?"active":"",onClick:()=>h("location"),children:"موقعیت عکاسی"','className:m==="profile"?"active":"",onClick:()=>h("profile"),children:"پروفایل عکاسی"')
 w=one(w,'e.jsx("button",{className:m==="location"?"active":"",onClick:()=>h("location"),children:"موقعیت و آدرس"}),','')
 w=one(w,'موقعیت و تعرفه‌ها جدا هستند تا هر صفحه فقط یک کار مشخص داشته باشد.','تعرفه‌های لابراتوار و دعوت همکار را از اینجا مدیریت کنید.')
-w+='\n;'+PB2307ProfileLink.toString()+'\n'+PB2307Profile.toString()+'\n'
-function PB2307ProfileLink({route}){
- const topLevel=window.self===window.top;
- if(!topLevel||route==='settings')return null;
- return e.jsx('button',{type:'button',className:'rolePrimaryAction pb2309ProfileLink',title:'تنظیمات پروفایل عکاسی',onClick:()=>{if(window.pb1126OpenPhotographerWindow?.('profile'))return;Dn('/photographer/settings/profile')},children:'تنظیمات'})
-}
+w+='\n;'+PB2307Profile.toString()+'\n'
 function PB2307Profile(){
  const [data,setData]=x.useState(null),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[point,setPoint]=x.useState(null),[address,setAddress]=x.useState('');
  const endpoint='/api/photographer/optional-profile';
@@ -165,7 +162,7 @@ function PB2307Profile(){
  const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:6},children:[label,e.jsx('input',{name,placeholder,value:data?.[name]||'',disabled:busy,onChange:ev=>setData(old=>({...old,[name]:ev.target.value}))})]});
  const submit=async ev=>{ev.preventDefault();if(busy||!data)return;setBusy(true);setMessage('');try{
  const coords=point?.lat!=null&&point?.lng!=null&&Ra(point.lat,point.lng)?{locationLat:point.lat,locationLng:point.lng}:{};
- const res=await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||'',...coords,locationAddress:address||undefined})});
+ const res=await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,...(data.province&&data.city?{province:data.province,city:data.city}:{}),birth:data.birth_jalali||'',...coords,locationAddress:address||undefined})});
  if(res.profile)setData(res.profile);setMessage('اطلاعات پروفایل ذخیره شد.');
  }catch{setMessage('ذخیره انجام نشد؛ اطلاعات و اتصال را بررسی کنید.')}finally{setBusy(false)}};
  return e.jsxs('section',{className:'settingsWorkspace photographerSettings standalonePhotographerSettings',style:{display:'block',width:'100%'},children:[e.jsxs('section',{className:'card panel compactPanel photographerLocationSettings',children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'پروفایل و تنظیمات عکاسی'}),e.jsx('p',{children:'اطلاعات مشترک شما در تمام خدمات فوتوبریج؛ تکمیل موارد اختیاری مانع استفاده از برنامه نیست.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:()=>{if(window.self===window.top)Dn('/photographer/gallery');else if(window.parent.pb2309CloseProfile)window.parent.pb2309CloseProfile()},children:'بازگشت'})]}),data&&e.jsxs('form',{onSubmit:submit,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:16},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان (اختیاری)','province','استان'),field('شهر (اختیاری)','city','شهر'),e.jsxs('label',{style:{display:'grid',gap:6},children:['آدرس (اختیاری)',e.jsx('input',{value:address,disabled:busy,onChange:ev=>setAddress(ev.target.value)})]})]}),e.jsx(Nr,{compact:true,lat:point?.lat??undefined,lng:point?.lng??undefined,onChange:setPoint,onAddressChange:setAddress,province:data.province||'',city:data.city||'',title:'موقعیت عکاسی روی نقشه (اختیاری)'}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':'ذخیره اطلاعات'})]}),message&&e.jsx('p',{role:'status',children:message})]})]})
@@ -173,3 +170,5 @@ function PB2307Profile(){
 
 save(server,s)
 save(web,w)
+const profileIndex=fs.readFileSync(index,'utf8').replace(/(assets\/index-UIRefine-v655-r84\.js\?[^"']*)/g,'$1&globalProfile=r2309').replace(/(photobridge-r1635-photographer-inline-settings\.js\?[^"']*)/g,'$1&globalProfile=r2309');
+save(index,profileIndex)

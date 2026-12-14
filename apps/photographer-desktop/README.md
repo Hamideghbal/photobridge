@@ -68,3 +68,6 @@ Persistent local completion history, immediate cold-start/network-reconnect retr
 
 ## R2305 / 1.0.7
 Retains the 1.0.6 fetch transport. Durable local cancellation markers and scoped server cancellation require the matching web/API deployment. Startup stays in tray; notifications display lab names and cancellation actions. Local originals remain intact. Already submitted orders must use ordinary server cancellation. Real Windows and live lab validation still required.
+
+## R2306 / 1.0.8
+Native handoff uses a scoped browser checkpoint acknowledgement, SPA return instead of location.assign, one progress/control card per job, persistent manual pause, centered version and connectivity in photographer header, and a styled optional-profile modal. Requires the matching server/web deployment. Profile fields are existing supported fields only; no new identity-document schema. Real Windows and production verification remain required.

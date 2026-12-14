@@ -142,7 +142,8 @@ s+='\n/* PB1537 change-password only */\n';write(path,s);
 // The retired endpoint must not remain callable after removing its UI.
 path='dist/api/server.js';s=read(path);
 const routeStart=s.indexOf("    if(req.method==='POST'&&url.pathname==='/api/auth/lab-login-security/disable-password'){");
-const routeEnd=s.indexOf("    if (req.method === 'POST' && url.pathname === '/api/auth/password-reset/request')",routeStart);
+// Stop at the shared OTP function, not the public request handler below it.
+const routeEnd=s.indexOf("    const requestPasswordReset = async ",routeStart);
 if(routeStart<0||routeEnd<=routeStart)throw Error('R1537 disable-password route boundary changed');
 s=s.slice(0,routeStart)+'    /* PB1537 password-disable endpoint retired: OTP-verified password change only. */\n'+s.slice(routeEnd);
 s=replaceOne(s,"import {sendLabLoginAlert,disableLabPassword} from './lab-login-security.js';","import {sendLabLoginAlert} from './lab-login-security.js';",'retired route import');

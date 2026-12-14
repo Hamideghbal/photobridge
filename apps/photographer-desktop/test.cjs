@@ -434,3 +434,19 @@ test('compact notification height is shorter than history',()=>{
  const {placement}=require('./desktop.cjs'),area={x:0,y:0,width:1600,height:900},bounds={x:1500,y:890,width:20,height:10}
  assert.ok(placement(bounds,area,true).height<placement(bounds,area).height)
 })
+
+
+test('notice height follows content and remains within the work area',()=>{
+ const {placement}=require('./desktop.cjs'),area={x:0,y:0,width:1600,height:900},bounds={x:1500,y:890,width:20,height:10}
+ assert.equal(placement(bounds,area,true,180).height,180)
+ assert.equal(placement(bounds,area,true,520).height,520)
+ assert.equal(placement(bounds,area,true,1200).height,880)
+ assert.equal(placement(bounds,area,true,180).y,710)
+})
+test('confirmed deletion history retains identity and timestamp after restart, never reports sent',async t=>{
+ const transport=()=>({api:async()=>assert.fail('deleted job cannot send'),cancelDraft:async()=>({cancelled:true})})
+ const {queue,batch,one,two,add,root,meta}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch);await queue.cancel(meta)
+ const first=await queue.tick({wake:true});assert.equal(first.cancelResults.length,1);assert.equal(first.cancelResults[0].id,meta.id);assert.ok(first.cancelResults[0].time>0);assert.equal(first.uploads.length,0)
+ const second=await new Queue(root,vault,transport).tick();assert.deepEqual(second.cancelResults,first.cancelResults);assert.equal(second.recent.length,0);assert.equal(second.uploads.length,0)
+})

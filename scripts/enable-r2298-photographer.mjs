@@ -141,8 +141,8 @@ w=section(w,'function ew(','function tw(',part=>{
  // The two existing location branches (standalone and lab) keep their layout and use the same details form.
  const anchor='e.jsx(og,{profile:t.profile})'
  if(part.split(anchor).length!==3)throw Error('R2308 settings location anchors')
- part=part.replaceAll(anchor,'e.jsx(PB2308ProfilePage,{profile:t.profile,labId:String(t.lab?.id||"")})')
- return one(part,'Dn(`/photographer/settings/${B}`)','PB2308NavigateSettings(B)')
+ part=part.replaceAll(anchor,'e.jsx(window.photoBridgeQueue?PB2308ProfilePage:og,{profile:t.profile,labId:String(t.lab?.id||"")})')
+ return one(part,'Dn(`/photographer/settings/${B}`)','(window.photoBridgeQueue?PB2308NavigateSettings(B):Dn(`/photographer/settings/${B}`))')
 })
 w+='\n;'+PB2308NavigateSettings.toString()+'\n;'+PB2308ProfileReminder.toString()+'\n;'+PB2308ProfilePage.toString()+'\n'
 function PB2308NavigateSettings(tab='location'){

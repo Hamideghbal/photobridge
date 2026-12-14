@@ -440,5 +440,31 @@ test('R2308 compact upload CSS disables scrolling and uses one confirmation row'
  assert.match(html,/body\.compact #upload\{[^}]*overflow:hidden/)
  assert.match(html,/body\.compact #uploadControls,body\.compact #confirmCancel\{/)
  const pre=require('node:fs').readFileSync(require('node:path').join(__dirname,'notice-preload.cjs'),'utf8')
- assert.match(pre,/get\('uploadControls'\)\.hidden=true/)
+ assert.match(pre,/getElementById\('uploadControls'\)\.hidden=true/)
+})
+
+test('R2308 closing progress does not suppress a single completion popup',async()=>{
+ const {EventEmitter}=require('node:events'),vm=require('node:vm'),nativeFs=require('node:fs')
+ let panel=null,shows=0,last
+ const app=Object.assign(new EventEmitter(),{isPackaged:false,getPath:()=>os.tmpdir(),getVersion:()=> '1.0.10',getLoginItemSettings:()=>({openAtLogin:false})})
+ const tray=Object.assign(new EventEmitter(),{getBounds:()=>({x:1000,y:780,width:20,height:20}),setContextMenu(){}})
+ const main=Object.assign(new EventEmitter(),{setMenu(){},isVisible:()=>false})
+ const ipcMain=new EventEmitter(),cookies=new EventEmitter()
+ class Panel extends EventEmitter{
+  constructor(){super();panel=this;this.visible=false;this.webContents=Object.assign(new EventEmitter(),{mainFrame:{},send:(_event,data)=>{last=data},setWindowOpenHandler(){}})}
+  isDestroyed(){return false}isVisible(){return this.visible}setBounds(){}
+  loadFile(){return Promise.resolve()}showInactive(){this.visible=true;shows++}
+  show(){this.visible=true;shows++}focus(){}hide(){this.visible=false}
+ }
+ const electron={app,Menu:{buildFromTemplate:x=>x},session:{defaultSession:{cookies}},screen:{getDisplayMatching:()=>({workArea:{x:0,y:0,width:1200,height:800}})},safeStorage:{},BrowserWindow:Panel,dialog:{},ipcMain}
+ const module={exports:{}},source=nativeFs.readFileSync(path.join(__dirname,'desktop.cjs'),'utf8')
+ vm.runInNewContext(source,{module,require:name=>name==='electron'?electron:name==='./alerts.cjs'?{monitor:()=>()=>Promise.resolve()}:require(name),process:{argv:[],platform:'test'},__dirname,setInterval:()=>0,console})
+ const notices=module.exports.install(main,tray,async()=>{},async()=>{}),job={id:'order-id',labName:'قصر عکس',count:2,orderNumber:'1234',time:Date.now()}
+ notices.queued(job);await Promise.resolve();assert.equal(shows,1)
+ ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
+ assert.equal(panel.visible,false)
+ notices.progress(1,2,0,'sending',job);assert.equal(panel.visible,false)
+ notices.completed(job);assert.equal(panel.visible,true);assert.equal(last.status.mode,'completed');assert.equal(last.status.orderNumber,'1234');assert.equal(shows,2)
+ ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
+ notices.completed(job);assert.equal(panel.visible,false);assert.equal(shows,2)
 })

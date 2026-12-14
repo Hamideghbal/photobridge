@@ -21,7 +21,6 @@ for(const f of [root+bundle,root+'lab-desktop-ui/'+bundle]){
   w=one(w,'name:J||quickLab?"":l.name','name:J?"":l.name.trim()')
   w=one(w,'!(quickLab&&o)&&e.jsxs','!(quickLab&&new URLSearchParams(location.search).has("invite"))&&e.jsxs')
   w=one(w,'className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["موبایل"','className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["نام عکاس",e.jsx("input",{value:r.name,required:true,maxLength:140,onChange:ev=>o({...r,name:ev.target.value})})]}),e.jsxs("label",{children:["موبایل"')
-  w=one(w,"data.studio_name!=='عکاس'||data.province","data.province&&data.city&&data.birth_jalali")
  }
  save(f,w)
 }

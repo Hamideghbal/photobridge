@@ -11,6 +11,8 @@ part=once(part,"            let albumData = null;",`            const recoveryId
             if(req.PB1854recoveryOnly==='order'&&!recoveryId)return sendJson(res,400,{error:'recovery_id_required'});
             if(recoveryId && (mode!=='print'||!pb1854Uuid(recoveryId)))return sendJson(res,400,{error:'invalid_recovery_id'});
             if(recoveryId){
+                const cancelled=await pool.query("SELECT 1 FROM audit_log WHERE lab_id=$1 AND actor_id=$2 AND entity_type='order' AND entity_id=$3 AND action IN ('order.cancel_draft','order.native_cancel_draft') LIMIT 1",[labId,a.userId,recoveryId]);
+                if(cancelled.rowCount)return sendJson(res,409,{error:'recovery_cancelled'});
                 const existing=await pool.query('SELECT * FROM orders WHERE id=$1 AND lab_id=$2 AND customer_id=$3',[recoveryId,labId,a.userId]);
                 if(existing.rowCount){
                     const saved=existing.rows[0];
@@ -27,16 +29,23 @@ part=once(part,"            await audit(a.userId, labId, 'order.create_draft'",`
                 if(!saved||saved.mode!=='print'||saved.delivery!==delivery||saved.priority!==priority)return sendJson(res,409,{error:'draft_identity_conflict'});
                 return sendJson(res,200,{order:saved,replay:true});
             }
+            if(recoveryId){
+                const cancelled=await pool.query("SELECT 1 FROM audit_log WHERE lab_id=$1 AND actor_id=$2 AND entity_type='order' AND entity_id=$3 AND action IN ('order.cancel_draft','order.native_cancel_draft') LIMIT 1",[labId,a.userId,recoveryId]);
+                if(cancelled.rowCount){await pool.query("UPDATE orders SET status='cancelled',updated_at=now() WHERE id=$1 AND lab_id=$2 AND customer_id=$3 AND status='uploading'",[recoveryId,labId,a.userId]);return sendJson(res,409,{error:'recovery_cancelled'});}
+            }
             await audit(a.userId, labId, 'order.create_draft'`);
 part=once(part,'return sendJson(res, 201, { order: q.rows[0] });',
     'return sendJson(res, 201, { order: q.rows[0], ...(recoveryId ? { fresh: true } : {}) });');
 api=api.slice(0,start)+part+api.slice(end);api=once(api,create,orderAlias+create);
+api=once(api,'        const customerOrder =',"        const pbNativeCancel=url.pathname.split('/');\n        if(req.method==='POST'&&pbNativeCancel.length===6&&pbNativeCancel[1]==='api'&&pbNativeCancel[2]==='customer'&&pbNativeCancel[3]==='orders'&&pb1854Uuid(pbNativeCancel[4])&&pbNativeCancel[5]==='recovery-cancel'){\n            const id=pbNativeCancel[4],c=await pool.connect();\n            let keys=[];\n            try{\n                await c.query('BEGIN');\n                const current=await c.query('SELECT id,status,mode FROM orders WHERE id=$1 AND lab_id=$2 AND customer_id=$3 FOR UPDATE',[id,labId,a.userId]);\n                const row=current.rows[0];\n                if(row&&row.status!=='uploading'&&row.status!=='cancelled'){await c.query('ROLLBACK');return sendJson(res,200,{alreadySubmitted:true});}\n                if(row&&row.mode!=='print'){await c.query('ROLLBACK');return sendJson(res,409,{error:'invalid_recovery_order'});}\n                await c.query(\"INSERT INTO audit_log(actor_id,lab_id,action,entity_type,entity_id,data) VALUES($1,$2,'order.native_cancel_draft','order',$3,$4)\",[a.userId,labId,id,JSON.stringify({native:true})]);\n                if(row&&row.status==='uploading'){\n                    const files=await c.query('SELECT object_key FROM order_files WHERE order_id=$1 AND lab_id=$2 AND customer_id=$3',[id,labId,a.userId]);\n                    keys=files.rows.map(f=>f.object_key).filter(Boolean);\n                    await c.query(\"UPDATE orders SET status='cancelled',updated_at=now() WHERE id=$1 AND lab_id=$2 AND customer_id=$3 AND status='uploading'\",[id,labId,a.userId]);\n                    await c.query(\"UPDATE order_files SET original_state='deleted',original_delete_after=NULL,deleted_at=COALESCE(deleted_at,now()) WHERE order_id=$1 AND lab_id=$2 AND customer_id=$3\",[id,labId,a.userId]);\n                }\n                await c.query('COMMIT');\n            }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}\n            await Promise.all(keys.map(key=>deleteStoredKeyBestEffort(key).catch(()=>false)));\n            return sendJson(res,200,{cancelled:true});\n        }\n"+'        const customerOrder =');
 const presign="        if (req.method === 'POST' && url.pathname === '/api/customer/uploads/presign') {";
 api=once(api,presign,fs.readFileSync('scripts/r1855-exclude-route.js.txt','utf8')+fs.readFileSync('scripts/r1854-retry-route.js.txt','utf8')+"        if(req.method==='POST'&&url.pathname==='/api/customer/uploads/recovery-presign'){req.PB1854recoveryOnly='file';url.pathname='/api/customer/uploads/presign';}\n"+presign);
 start=api.indexOf(presign);end=api.indexOf('const localUpload =',start);part=api.slice(start,end);
 part=once(part,'            const id = crypto.randomUUID();',`            if(req.PB1854recoveryOnly==='file'&&!b.clientFileId)return sendJson(res,400,{error:'recovery_file_required'});
             if(b.clientFileId && (albumMode||!pb1854Uuid(b.clientFileId)||!/^[0-9a-f]{64}$/.test(String(b.checksum||''))))return sendJson(res,400,{error:'invalid_recovery_file'});
             if(b.clientFileId){
+                const cancelled=await pool.query("SELECT 1 FROM audit_log WHERE lab_id=$1 AND actor_id=$2 AND entity_type='order' AND entity_id=$3 AND action IN ('order.cancel_draft','order.native_cancel_draft') LIMIT 1",[labId,a.userId,orderId]);
+                if(cancelled.rowCount)return sendJson(res,409,{error:'recovery_cancelled'});
                 try{const existing=await pb1854ExistingFile(b.clientFileId,orderId,labId,a.userId,b);if(existing)return sendJson(res,200,{fileId:existing.id,replay:true,state:existing.original_state});}
                 catch(error){return sendJson(res,error.status||409,{error:error.message});}
             }
@@ -63,6 +72,8 @@ start=api.indexOf('const submitCustomerOrder =');end=api.indexOf('const customer
 part=once(part,"                await c.query('BEGIN');",`                await c.query('BEGIN');
                 if(req.headers['x-photobridge-upload-count']!==undefined){
                     const expected=Number(req.headers['x-photobridge-upload-count']);
+                    const stopped=await c.query("SELECT 1 FROM audit_log WHERE lab_id=$1 AND actor_id=$2 AND entity_type='order' AND entity_id=$3 AND action IN ('order.cancel_draft','order.native_cancel_draft') LIMIT 1",[labId,a.userId,submitCustomerOrder[1]]);
+                    if(stopped.rowCount){await c.query('ROLLBACK');return sendJson(res,409,{error:'recovery_cancelled'});}
                     const locked=await c.query('SELECT status FROM orders WHERE id=$1 AND lab_id=$2 AND customer_id=$3 FOR UPDATE',[submitCustomerOrder[1],labId,a.userId]);
                     if(locked.rows[0]?.status!=='uploading'){await c.query('ROLLBACK');return sendJson(res,409,{error:'recovery_already_submitted'});}
                     const count=await c.query("SELECT count(*)::int total,count(*) FILTER(WHERE original_state='active')::int ready FROM order_files WHERE order_id=$1 AND lab_id=$2 AND customer_id=$3 AND original_state<>'deleted'",[submitCustomerOrder[1],labId,a.userId]);

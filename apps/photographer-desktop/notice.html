@@ -12,15 +12,15 @@ header img{width:34px;height:34px;object-fit:contain}header strong{font-size:14p
 #close{background:#ffffff23;color:white;font-size:17px;line-height:1}
 main{padding:12px;overflow:auto;flex:1;min-height:0}
 article,#upload{background:#fff;border:1px solid #e0e8f4;border-radius:12px;padding:12px;margin:0 0 9px;overflow-wrap:anywhere}
-#upload{margin:12px 12px 0;flex-shrink:0}#upload strong{display:block}#detail{color:#51627b;font-size:12px}
-progress{display:block;width:100%;height:10px;accent-color:#3168d9;margin:10px 0 4px}
+#upload{margin:8px 10px;flex:1;min-height:0;overflow:auto}header{padding:8px 12px}footer{padding:6px 10px}#history{background:#edf2fa;color:#23416e;font-size:11px}#upload strong{display:block}#detail{color:#51627b;font-size:12px}
+progress{display:block;width:100%;height:12px;accent-color:#3168d9;margin:10px 0 4px;border:0;border-radius:8px;overflow:hidden}progress::-webkit-progress-bar{background:#e2eaf7;border-radius:8px}progress::-webkit-progress-value{background:linear-gradient(90deg,#245bd0,#5796ec);border-radius:8px;transition:width .2s linear}
 small{display:block;color:#61738c;font-size:11px}p{margin:4px 0 0}
 footer{display:flex;gap:8px;padding:10px 12px;background:white;border-top:1px solid #e0e8f4;flex-shrink:0}
 #open{flex:1;background:#245bd0;color:white;font-weight:700}#dismiss{background:#edf2fa;color:#23416e}
-[hidden]{display:none!important}
+.labName{display:block;color:#245bd0;font-weight:800;margin-bottom:4px}.cancel{color:#b42318;background:#fff0ee;margin-top:8px;font-size:12px}.pause{color:#245bd0;background:#eaf1ff;margin-top:8px;font-size:12px}#uploadControls{display:flex;gap:8px;justify-content:flex-end}[hidden]{display:none!important}
 </style></head><body>
 <header><img src="./icon.png" alt=""><strong>مرکز اعلان‌های فوتوبریج</strong><button id="close" aria-label="بستن">×</button></header>
-<section id="upload" hidden aria-live="polite"><strong id="state"></strong><progress id="bar" max="100"></progress><div id="detail"></div></section>
+<section id="upload" hidden aria-live="polite"><strong id="lab" class="labName" hidden></strong><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="uploadControls" hidden><button id="pause" class="pause">Ⅱ توقف موقت</button><button id="cancel" class="cancel">لغو ارسال</button></div><div id="confirmCancel" hidden><small>از لغو این ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button> <button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
 <main id="items" aria-label="اعلان‌ها"><p>هنوز اعلانی برای نمایش نیست.</p></main>
-<footer><button id="open">مشاهده و باز کردن برنامه</button><button id="dismiss">بستن</button></footer>
+<footer><button id="open">مشاهده و باز کردن برنامه</button><button id="history" hidden>اعلان‌ها</button><button id="dismiss">بستن</button></footer>
 </body></html>

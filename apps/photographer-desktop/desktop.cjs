@@ -2,51 +2,61 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {monitor}=require('./alerts.cjs')
 function startup(app,platform=process.platform) {
-  const args=['--tray'], marker=path.join(app.getPath('userData'),'startup-configured')
-  const set=openAtLogin=>app.setLoginItemSettings({openAtLogin,args})
+  const args=['--tray'], marker=path.join(app.getPath('userData'),'startup-tray-v2')
+  const set=openAtLogin=>app.setLoginItemSettings({openAtLogin,args,...(app.isPackaged&&platform==='win32'&&process.versions.electron?{path:process.execPath}:{})})
   if(app.isPackaged&&platform==='win32'&&!fs.existsSync(marker)){
     try{set(true);if(app.getLoginItemSettings({args}).openAtLogin)fs.writeFileSync(marker,'1')}catch{}
   }
   return {label:'اجرا هنگام ورود به ویندوز',type:'checkbox',checked:app.getLoginItemSettings({args}).openAtLogin,
     click:item=>{set(item.checked);fs.writeFileSync(marker,'1')}}
 }
-function placement(bounds,area){
-  const width=Math.min(390,area.width-20),height=Math.min(430,area.height-20)
+function placement(bounds,area,compact=false){
+  const width=Math.min(390,area.width-20),height=Math.min(compact?265:430,area.height-20)
   const left=bounds.width&&bounds.x<area.x+area.width/2
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
 }
-function install(win,tray){
+function install(win,tray,cancelJob,pauseJob){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
-  let panel,items=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
-  let status={mode:'idle',verified:0,total:0,waiting:0,errors:0}
+  let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
+  const seenCompleted=new Set()
+  const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
+  let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
+  let quietStartup=process.argv.includes('--tray'),compact=false,closedForJob=null,terminal=null
+  const openedJobs=new Set()
+  const labLabel=job=>job.labName||(job.lab?'لابراتوار '+job.lab.slice(0,8):'')
+  function upsert(job){if(!job?.id)return;const i=pending.findIndex(x=>x.id===job.id);if(i<0)pending.push(job);else pending[i]={...pending[i],...job}}
   app.on('before-quit',()=>{quitting=true})
+  function resize(){if(!panel||panel.isDestroyed())return;const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay();panel.setBounds(placement(bounds,display.workArea,compact))}
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      panel.webContents.send('notice:data',{items,status})
+      try{panel.webContents.send('notice:data',{items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
     }
   }
   function openMain(){
     if(win.isMinimized())win.restore()
     win.show();win.focus()
   }
-  function hide(){wanted=null;if(panel&&!panel.isDestroyed())panel.hide()}
+  function hide(){if(compact)closedForJob=status.jobId;wanted=null;if(panel&&!panel.isDestroyed())panel.hide()}
   function reveal(){
     if(!panelReady||!wanted||!panel||panel.isDestroyed())return
     if(wanted==='manual'){panel.show();panel.focus()}
     else if(!panel.isVisible())panel.showInactive()
   }
-  function show(auto=false){
-    if(auto&&panel?.isVisible())return
+  function show(auto=false,upload=false){
+    if(auto&&!upload&&(quietStartup||compact||panel?.isVisible()))return
+    if(upload&&auto&&closedForJob===status.jobId)return
+    compact=upload;resize();paint()
+    if(!auto)quietStartup=false
     wanted=auto?'auto':'manual'
     const bounds=tray.getBounds()
     const display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
-    const rect=placement(bounds,display.workArea)
+    const rect=placement(bounds,display.workArea,compact)
     if(!panel||panel.isDestroyed()){
       panelReady=false
       const instance=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
-        backgroundColor:'#f3f6fb',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+        backgroundColor:'#f3f6fb',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
       panel=instance
       panel.webContents.on('will-navigate',event=>event.preventDefault())
       panel.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -60,19 +70,29 @@ function install(win,tray){
     panel.setBounds(rect);reveal()
     if(!auto)void poll()
   }
-  ipcMain.on('notice:action',(event,action)=>{
+  ipcMain.on('notice:action',async(event,action,id)=>{
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
     if(action==='close')hide()
-    if(action==='open'){hide();openMain()}
+    if(action==='open'){quietStartup=false;hide();openMain()}
+    if(action==='history'){compact=false;resize();paint();return}
+    if(action==='pause'||action==='resume'){
+      const job=pending.find(x=>x.id===id&&!x.cancelling);if(!job)return
+      try{const result=await pauseJob({id:job.id,owner:job.owner,lab:job.lab,paused:action==='pause'});if(result.changed){upsert({...job,paused:result.paused});if(status.jobId===id)status={...status,mode:result.paused?'paused':'queued',partial:0};paint()}}catch{void dialog.showMessageBox(panel,{message:'تغییر وضعیت انجام نشد. دوباره تلاش کنید.'})}
+    }
+    if(action==='cancel'){
+      const job=pending.find(x=>x.id===id&&!x.cancelling)
+      if(!job)return
+      try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'cancelling',jobId:job.id,labName:labLabel(job),partial:0};paint()}else if(result.alreadySubmitted)void dialog.showMessageBox(panel,{message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void dialog.showMessageBox(panel,{message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
+    }
   })
   const notify=()=>show(true)
   ses.cookies.on('changed',(_,cookie)=>{
-    if(cookie.name==='photobridge_photographer_session'){local=[];items=[];paint()}
+    if(cookie.name==='photobridge_photographer_session'){remote=[];rebuild();paint()}
   })
-  tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show()})
+  tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show(false,!!status.jobId&&status.mode!=='idle')})
   tray.on('double-click',()=>{hide();openMain()})
   const poll=monitor({session:ses,origin:'https://photobridge.ir',vault:safeStorage,root:app.getPath('userData'),notify,
-    render:rows=>{items=[...local,...rows].sort((a,b)=>b.time-a.time).slice(0,100);paint()}})
+    render:rows=>{remote=rows;rebuild();paint()}})
   void poll()
   setInterval(poll,120000)
   const info=message=>dialog.showMessageBox({type:'info',title:'PhotoBridge Photographer',message})
@@ -121,17 +141,37 @@ function install(win,tray){
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
     {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
+  function completion(job){
+    return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.'+(job.orderNumber?' شماره سفارش: '+job.orderNumber:''),time:job.time||Date.now()}
+  }
   return {
-    queued(){status={mode:'queued',verified:0,total:0,waiting:Math.max(1,status.waiting),errors:0};paint();show(true)},
-    progress(verified,total){status={...status,mode:'sending',verified,total};paint()},
+    queued(job){terminal=null;closedForJob=null;upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{}),jobId:job?.id};paint();show(true,true)},
+    progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling||pending.find(x=>x.id===job?.id)?.paused)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{}),jobId:job?.id};paint();if(job?.id&&!openedJobs.has(job.id)){openedJobs.add(job.id);terminal=null;show(true,true)}},
     summary(state){
-      status={mode:state.errors?'retry':state.waiting?'queued':'idle',verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors};
-      paint()
+      pending=state.pending||[]
+      const cancelled=(state.cancelResults||[]).find(job=>job.id===status.jobId)
+      if(cancelled)terminal={mode:'cancelled',jobId:cancelled.id,labName:labLabel(cancelled),orderNumber:cancelled.orderNumber,total:cancelled.count,verified:0}
+      const finished=(state.uploads||[]).at(-1)
+      if(finished)terminal={mode:'completed',jobId:finished.id,labName:labLabel(finished),orderNumber:finished.orderNumber,total:finished.count,verified:finished.count}
+      const issue=state.issues?.[0]
+      const mode=!state.online&&state.waiting?'offline':state.waiting&&(issue?.status===401||issue?.code==='queue_owner_changed')?'auth':state.errors?'retry':state.waiting?'queued':'idle'
+      const focus=pending.find(x=>!x.paused&&!x.cancelling)||pending[0]
+      status={mode:focus?.cancelling?'cancelling':focus?.paused?'paused':mode,verified:focus?.verified||0,total:focus?.count||0,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code,labName:focus?labLabel(focus):'',jobId:focus?.id}
+      if(!focus&&terminal)status=terminal
+      if(focus){status.cancelIssue=focus.cancelIssue;if(!openedJobs.has(focus.id)&&!focus.paused&&!focus.cancelling){openedJobs.add(focus.id);show(true,true)}}
+      // Restore successful local sends from the encrypted durable queue on every launch.
+      local=(state.recent||[]).map(completion)
+      rebuild();paint()
+      for(const job of state.recent||[]){
+        if(seenCompleted.has(job.id))continue
+        seenCompleted.add(job.id)
+        // A completion immediately before a crash should still be visible after login.
+        if(Date.now()-job.time<120000&&!pending.length&&!terminal){terminal={mode:'completed',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count,verified:job.count};status=terminal;show(true,true)}
+      }
     },
     completed(job){
-      const item={title:'سفارش چاپ ثبت شد',body:'ارسال و ثبت نهایی '+job.count+' عکس با موفقیت انجام شد.',time:Date.now()}
-      local.unshift(item);local.length=Math.min(20,local.length)
-      items=[item,...items].slice(0,100);paint();show(true)
+      if(!seenCompleted.has(job.id)){seenCompleted.add(job.id);local.unshift(completion(job));rebuild();paint()}
+      if(!pending.length){status=terminal||{mode:'completed',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count,verified:job.count};paint();show(true,true)}
     }
   }
 }

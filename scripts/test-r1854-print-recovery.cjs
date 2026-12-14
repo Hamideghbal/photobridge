@@ -206,3 +206,15 @@ test('desktop retry stays in the live manager and respects pause',async()=>{
  assert.equal(m.canResumeAutomatically(),false);
  assert.equal(f.submits,0);
 });
+
+test('native handoff acknowledges exact snapshot without browser transfer or deleting originals',async()=>{
+ const f=fixture(),m=f.manager();await m.selection(f.groups(2),{delivery:'pickup',priority:'normal'});
+ const snapshot=m.snapshot();await m.finishNative(snapshot);
+ assert.equal(m.snapshot(),null);assert.equal(f.record.state,'empty');assert.equal(f.blobs.size,2);assert.equal(f.requests.length,0);
+});
+test('native handoff refuses to clear a different draft',async()=>{
+ const f=fixture(),m=f.manager();await m.selection(f.groups(2),{delivery:'pickup',priority:'normal'});
+ const snapshot=m.snapshot();await m.selection(f.groups(1),{delivery:'pickup',priority:'normal'});
+ await assert.rejects(m.finishNative(snapshot),/session_changed_in_another_tab/);
+ assert.equal(m.snapshot().groups[0].files.length,1);
+});

@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const clone=value=>JSON.parse(JSON.stringify(value));
+const nativeIdentity=s=>JSON.stringify([s.id,s.settings,s.groups.flatMap(g=>g.files.map(f=>[g.id,f.id,f.serverId,f.checksum]))]);
 const uuid=()=>root.crypto.randomUUID();
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function failure(error){
@@ -30,11 +31,16 @@ function browserStore(scope){
     });
    }):run();
   },
-  async save(session,{claim=false}={}){
+  async save(session,{claim=false,nativeHandoff=null}={}){
    if(claim&&(session.orderId||!session.groups.some(group=>group.files.length)))throw Error('session_changed_in_another_tab');
    const changed=old=>old&&((old.id===session.id&&(old.version||0)>session.version-1)||(old.id!==session.id&&old.state!=='submitted'&&old.groups?.some(g=>g.files?.length)));
    // A claim can rebase local selections, but it cannot take over a live server order.
    const check=old=>{
+    if(nativeHandoff){
+     if(old&&(old.id!==nativeHandoff.id||old.orderId||old.state!=='empty'&&nativeIdentity(old)!==nativeIdentity(nativeHandoff)))throw Error('session_changed_in_another_tab');
+     if(old){session.version=Math.max(session.version,(old.version||0)+1);session.updatedAt=Math.max(session.updatedAt,(old.updatedAt||0)+1)}
+     return;
+    }
     if(!claim){if(changed(old))throw Error('session_changed_in_another_tab');return}
     if(old?.orderId&&old.state!=='submitted')throw Error('session_changed_in_another_tab');
     if(old?.id===session.id&&old.orderId)throw Error('session_changed_in_another_tab');
@@ -66,7 +72,7 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
  const emit=()=>{const value=session?clone(session):null;onChange(value);listeners.forEach(fn=>fn(value))};
  const save=(options)=>{session.version=(session.version||0)+1;session.updatedAt=lastUpdated=Math.max(Date.now(),lastUpdated+1);const value=clone(session);saves=saves.catch(()=>{}).then(async()=>{
   const stored=await store.save(value,options);
-  if(options?.claim&&stored){session.version=stored.version;session.updatedAt=lastUpdated=stored.updatedAt;emit()}
+  if((options?.claim||options?.nativeHandoff)&&stored){session.version=stored.version;session.updatedAt=lastUpdated=stored.updatedAt;emit()}
  });emit();return saves};
  const all=()=>session.groups.flatMap(g=>g.files);
  const digests=new WeakMap();
@@ -146,6 +152,13 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
    catch(error){if(error?.data?.error==='upload_already_verified'){file.state='done';file.progress=100;file.error=null;await save()}throw error}
   },
   async discard(){await api.pause();await selectionTail;if(!session)return;const discard=async()=>{if(session.orderId&&(session.finalizationAttempted||session.finalizationAttempted===undefined&&all().every(file=>file.state==='done'))){await reconcileOrder();if(session.state!=='submitted')throw Error('finalization_pending')}if(session.state==='submitted')throw Error('order_no_longer_uploading');const previous=clone(session);session.discarded={at:Date.now(),orderId:session.orderId||null,groups:clone(session.groups)};session.state='empty';session.groups=[];session.orderId=null;session.orderCreated=false;session.finalizationAttempted=false;session.error=null;try{await save()}catch(error){session=previous;emit();throw error}bytes.clear();emit()};return locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return discard()}):discard()},
+  async finishNative(snapshot){
+   await selectionTail;await saves.catch(()=>{});
+   if(!session||session.orderId||nativeIdentity(session)!==nativeIdentity(snapshot))throw Error('session_changed_in_another_tab');
+   const previous=clone(session);session.state='empty';session.groups=[];session.autoResume=false;session.error=null;session.orderCreated=false;session.finalizationAttempted=false;
+   try{await save({nativeHandoff:snapshot})}catch(error){session=previous;emit();throw error}
+   session=null;bytes.clear();emit();
+  },
   async restore(){session=await store.load();if(!session)return null;lastUpdated=Number(session.updatedAt||0);bytes=new Map();if(session.state!=='submitted')for(const f of all()){if(['uploading','verifying'].includes(f.state))f.state='paused';try{await original(f);f.missing=false}catch{f.missing=true;f.persisted=false;if(f.state!=='done'){f.state='needs_attention';f.error=failure(Error('needs_reselection'))}}}emit();return session},
   async selection(groups,settings,options){
    if(session?.orderId){if(JSON.stringify(groups.map(g=>[g.id,g.files.map(f=>f.id)]))!==JSON.stringify(session.groups.map(g=>[g.id,g.files.map(f=>f.id)])))throw Error('selection_locked');return}

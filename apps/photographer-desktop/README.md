@@ -62,3 +62,15 @@ Build-Signed.cmd opens the same file picker after compilation.
 
 ## R2303 / 1.0.4 recovery candidate
 Based on the R2300 (1.0.1) native transport and startup behavior; retains the signed installer channel and compatible encrypted queue files. Notification center is a local single-load window using the bundled project Vazirmatn font, open/close actions and verified-file progress (not byte progress). The worker runs independently of the notice window. No offline page/profile changes. Real Windows and live lab upload verification is still required. Install over the previous app without clearing its data. The native alert is suppressed only when the matching R2303 web change is deployed. Run Build-Signed.cmd as administrator if winCodeSign extraction requires symbolic link privilege.
+
+## R2304 / 1.0.5
+Persistent local completion history, immediate cold-start/network-reconnect retry from the encrypted queue, explicit waiting-for-auth/offline states, per-file durable checkpoint, and measured upload progress. Uses the existing Electron session; does not extend or bypass revoked login. A previously interrupted browser-only send that never reached the native queue is not automatically migrated. First deploy R2303+ web handoff; then test real Windows including reboot with the main window never opened. Progress includes a fraction of the current file, not aggregate bytes. No production delivery has been confirmed.
+
+## R2305 / 1.0.7
+Retains the 1.0.6 fetch transport. Durable local cancellation markers and scoped server cancellation require the matching web/API deployment. Startup stays in tray; notifications display lab names and cancellation actions. Local originals remain intact. Already submitted orders must use ordinary server cancellation. Real Windows and live lab validation still required.
+
+## R2306 / 1.0.8
+Native handoff uses a scoped browser checkpoint acknowledgement, SPA return instead of location.assign, one progress/control card per job, persistent manual pause, centered version and connectivity in photographer header, and a styled optional-profile modal. Requires the matching server/web deployment. Profile fields are existing supported fields only; no new identity-document schema. Real Windows and production verification remain required.
+
+## R2307 / 1.0.9
+Native title version/network, compact transfer panel, server order number, inline cancellation with local/server distinction, restart transfer popup and combined profile/map modal. Matching web/API deployment and Windows validation required.

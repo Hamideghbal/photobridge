@@ -1,4 +1,4 @@
-const PB1863progress=x.useRef({sessionId:null,files:{}});
+const PB2306handoff=x.useRef(false);const PB1863progress=x.useRef({sessionId:null,files:{}});
 const PB2182retry=x.useRef(null);
 const PB2182mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -27,8 +27,8 @@ x.useEffect(()=>{
  window.addEventListener('photobridge-auth-session-changed',changed);return()=>window.removeEventListener('photobridge-auth-session-changed',changed);
 },[]);
 x.useEffect(()=>{
- const manager=PB1854manager.current;if(!PB1854ready||!manager||manager.snapshot()?.orderId)return;
- PB1854persist.current=manager.selection(T,{delivery:Z,priority:Se});PB1854persist.current.catch(error=>Ze(window.PB1854PrintRecovery.failure(error).reason));
+ const manager=PB1854manager.current;if(!PB1854ready||!manager||PB2306handoff.current||manager.snapshot()?.orderId||!T.length&&!manager.snapshot())return;
+ PB1854persist.current=manager.selection(T,{delivery:Z,priority:Se});PB1854persist.current.catch(error=>{if(!PB2306handoff.current)Ze(window.PB1854PrintRecovery.failure(error).reason)});
 },[T,Z,Se,PB1854ready]);
 x.useEffect(()=>{
  const warn=event=>{if(ie||PB1854manager.current?.hasUnsavedAccess()){event.preventDefault();event.returnValue=''}};

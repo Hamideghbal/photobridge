@@ -153,10 +153,43 @@ jobs:
             apps/photographer-desktop/dist/latest.yml
             apps/photographer-desktop/dist/SHA256.txt
           if-no-files-found: error
+      - name: Prepare portable Windows signer and source builder
+        shell: pwsh
+        run: |
+          $nodeDir = Split-Path (Get-Command node.exe).Source
+          New-Item -Type Directory -Path runtime, runtime/node_modules | Out-Null
+          Copy-Item "$nodeDir/node.exe", "$nodeDir/LICENSE" runtime
+          ./runtime/node.exe --test test.cjs
+          if ($LASTEXITCODE) { throw 'Portable Node test failed' }
+          $env:PB_UPDATE_PRIVATE_KEY_PATH = $PWD.Path
+          $output = ./runtime/node.exe sign.cjs --offline 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $output -notmatch 'Select the private PEM file') { throw "Bad directory check $output" }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-Photographer-Offline-Signer
+          path: |
+            apps/photographer-desktop/Sign-Installer.cmd
+            apps/photographer-desktop/sign.cjs
+            apps/photographer-desktop/trust.cjs
+            apps/photographer-desktop/package.json
+            apps/photographer-desktop/runtime/
+            apps/photographer-desktop/dist/*.exe
+            apps/photographer-desktop/dist/SHA256.txt
+          if-no-files-found: error
+      - name: Include npm for source builds
+        shell: pwsh
+        run: |
+          $nodeDir = Split-Path (Get-Command node.exe).Source
+          Copy-Item "$nodeDir/npm.cmd" runtime
+          Copy-Item "$nodeDir/node_modules/npm" runtime/node_modules -Recurse
+          $env:Path = "$PWD/runtime;$env:SystemRoot/System32;$env:SystemRoot"
+          ./runtime/npm.cmd test
       - uses: actions/upload-artifact@v4
         with:
           name: PhotoBridge-Photographer-Builder
           path: |
+            apps/photographer-desktop/runtime/
             apps/photographer-desktop/Build-Signed.cmd
             apps/photographer-desktop/*.cjs
             apps/photographer-desktop/package.json

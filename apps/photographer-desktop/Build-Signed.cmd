@@ -1,13 +1,20 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not defined PB_UPDATE_PRIVATE_KEY_PATH set /p "PB_UPDATE_PRIVATE_KEY_PATH=Full path to your PhotoBridge Ed25519 private PEM file: "
-if not exist "%PB_UPDATE_PRIVATE_KEY_PATH%" goto failed
-call npm ci || goto failed
-call npm test || goto failed
-call npm run build:signed || goto failed
+if exist "runtime\node.exe" set "PATH=%CD%\runtime;%PATH%"
+if exist "%ProgramFiles%\nodejs\npm.cmd" if not exist "runtime\npm.cmd" set "PATH=%ProgramFiles%\nodejs;%PATH%"
+where npm.cmd >nul 2>nul || goto missing
+where node.exe >nul 2>nul || goto missing
+call npm.cmd ci || goto failed
+call npm.cmd test || goto failed
+call npm.cmd run build:signed || goto failed
 start "" "%CD%\dist"
 exit /b 0
+:missing
+echo Use the complete portable Builder ZIP or install Node.js 22 with npm.
+echo To sign a prebuilt installer use the Offline Signer ZIP.
+pause
+exit /b 1
 :failed
 echo Build or signature verification failed. Do not upload unsigned files.
 pause

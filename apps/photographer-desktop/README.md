@@ -52,3 +52,10 @@ refreshes web UI. Upload confirmations include work recovered during startup.
 Order transitions are sampled every two minutes and may coalesce between polls.
 Sign in again if credentials expire. Test on Windows with a controlled account,
 network interruption and restart after the saved-on-device confirmation.
+
+The Windows workflow supplies two standalone ZIPs. Extract the complete archive
+before use. The Offline Signer includes a Windows Node runtime and a prebuilt
+installer. Run Sign-Installer.cmd, select your PEM file locally, then upload only
+the matching EXE and JSON from dist. It works without npm or a network connection.
+The source Builder includes npm and requires internet for dependency downloads.
+Build-Signed.cmd opens the same file picker after compilation.

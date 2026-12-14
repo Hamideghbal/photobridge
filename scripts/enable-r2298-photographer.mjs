@@ -170,7 +170,7 @@ w=section(w,'function ew(','function tw(',part=>{
  // The two existing location branches (standalone and lab) keep their layout and use the same details form.
  const anchor='e.jsx(og,{profile:t.profile})'
  if(part.split(anchor).length!==3)throw Error('R2308 settings location anchors')
- part=part.replaceAll(anchor,'e.jsx(window.photoBridgeQueue?PB2308ProfilePage:og,{profile:t.profile,labId:String(t.lab?.id||"")})')
+ part=part.replaceAll(anchor,'e.jsx(PB2309NativeBridge()?PB2308ProfilePage:og,{profile:t.profile,labId:String(t.lab?.id||"")})')
  return one(part,'Dn(`/photographer/settings/${B}`)','(window.photoBridgeQueue?PB2308NavigateSettings(B):Dn(`/photographer/settings/${B}`))')
 })
 w+='\n;'+PB2308NavigateSettings.toString()+'\n;'+PB2308ProfileReminder.toString()+'\n;'+PB2308ProfilePage.toString()+'\n'
@@ -193,27 +193,47 @@ function PB2308ProfileReminder({route,profile,labId}){
  const valid=profile?.location_lat!=null&&profile?.location_lng!=null&&Ra(profile.location_lat,profile.location_lng)
  if(data.studio_name&&data.province&&data.city&&data.birth_jalali&&valid)return null
  const close=()=>{setLater(true);sessionStorage.pbProfileLater='1'}
- const open=()=>{close();PB2308NavigateSettings('location')}
+ const open=()=>{close();if(window.pb2311Profile)window.pb2311Profile();else PB2308NavigateSettings('location')}
  const button=(label,fn,primary)=>e.jsx('button',{type:'button',onClick:fn,className:primary?'primary':'secondary',style:{fontFamily:'inherit',fontSize:13,lineHeight:1.5,fontWeight:700,borderRadius:10,padding:'9px 15px',minHeight:40,border:primary?'1px solid #285ed3':'1px solid #dce5f3',background:primary?'#285ed3':'#f2f6fc',color:primary?'#fff':'#294467',cursor:'pointer'},children:label})
- return e.jsxs('aside',{className:'card pb2308ProfileReminder',dir:'rtl',style:{position:'fixed',bottom:18,left:18,zIndex:1000,width:'min(380px,calc(100vw - 36px))',padding:16,background:'#fff',border:'1px solid #dce6f5',borderRadius:18,boxShadow:'0 10px 32px #173b6326',fontFamily:'Vazirmatn, Tahoma, sans-serif',color:'#1d3557',lineHeight:1.8},children:[e.jsx('h3',{style:{font:'inherit',fontSize:15,fontWeight:800,margin:0,color:'#245bd0'},children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0 12px',fontSize:12},children:'مشخصات و موقعیت عکاسی را در صفحه تنظیمات تکمیل کنید.'}),e.jsxs('div',{style:{display:'flex',gap:8,justifyContent:'flex-end'},children:[button('بعداً',close,false),button('تکمیل اطلاعات',open,true)]})]})
+ return e.jsxs('aside',{className:'card pb2308ProfileReminder',dir:'rtl',style:{position:'fixed',bottom:18,left:18,zIndex:1000,width:'min(380px,calc(100vw - 36px))',padding:16,background:'#fff',border:'1px solid #dce6f5',borderRadius:18,boxShadow:'0 10px 32px #173b6326',fontFamily:'inherit',fontSize:14,color:'#1d3557',lineHeight:1.8},children:[e.jsx('h3',{style:{font:'inherit',fontSize:15,fontWeight:800,margin:0,color:'#245bd0'},children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0 12px',fontSize:14},children:'مشخصات و موقعیت عکاسی را در صفحه تنظیمات تکمیل کنید.'}),e.jsxs('div',{style:{display:'flex',gap:8,justifyContent:'flex-end'},children:[button('بعداً',close,false),button('تکمیل اطلاعات',open,true)]})]})
 }
 function PB2308ProfilePage({profile,labId}){
  const [data,setData]=x.useState(null),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[saved,setSaved]=x.useState(false)
  const endpoint='/api/photographer/optional-profile'
  x.useEffect(()=>{let alive=true;Me(endpoint).then(v=>{if(alive)setData(v||{studio_name:profile?.studio_name||'',province:'',city:'',birth_jalali:''})}).catch(()=>{if(alive)setMessage('دریافت اطلاعات انجام نشد. اتصال را بررسی کنید.')});return()=>{alive=false}},[labId])
- const back=()=>{let path;try{path=sessionStorage.getItem('pb2308SettingsReturn');sessionStorage.removeItem('pb2308SettingsReturn')}catch{}if(!path||!/^[/]photographer(?:[/]|[?]|$)/.test(path)||path.startsWith('/photographer/settings'))path='/photographer/gallery';history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate'))}
+ const back=()=>{if(window.parent!==window&&window.parent.pb1635CloseInlineSettings){window.parent.pb1635CloseInlineSettings();return}let path;try{path=sessionStorage.getItem('pb2308SettingsReturn');sessionStorage.removeItem('pb2308SettingsReturn')}catch{}if(!path||!/^[/]photographer(?:[/]|[?]|$)/.test(path)||path.startsWith('/photographer/settings'))path='/photographer/gallery';history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate'))}
  const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:6,minWidth:0,fontWeight:600,color:'#233f65'},children:[label,e.jsx('input',{name,placeholder,value:data?.[name]||'',onChange:ev=>{setSaved(false);setData(old=>({...old,[name]:ev.target.value}))},style:{font:'inherit',boxSizing:'border-box',width:'100%',minHeight:44,border:'1px solid #d5dfed',background:'#f8faff',borderRadius:10,padding:'9px 12px',color:'#172b4d'}})]})
  const saveProfile=async ev=>{ev.preventDefault();if(!data||busy)return;setBusy(true);setMessage('');setSaved(false);try{await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})});setSaved(true);try{sessionStorage.pbProfileLater='1'}catch{}}catch{setMessage('ذخیره انجام نشد؛ نام، استان و شهر یا تاریخ تولد را بررسی کنید.')}finally{setBusy(false)}}
- return e.jsxs('div',{className:'pb2308ProfilePage',style:{display:'grid',gap:14,direction:'rtl',fontFamily:'Vazirmatn, Tahoma, sans-serif',minWidth:0},children:[e.jsxs('section',{className:'card panel compactPanel',style:{padding:18},children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'مشخصات عکاسی'}),e.jsx('p',{children:'اطلاعات حساب خود را تکمیل و ذخیره کنید.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:back,children:'بازگشت'})]}),data?e.jsxs('form',{onSubmit:saveProfile,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(220px,100%),1fr))',gap:14,margin:'12px 0'},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان محل فعالیت'),field('شهر','city','شهر محل فعالیت')]}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':saved?'ذخیره شد ✓':'ذخیره مشخصات'})]}):e.jsx('p',{children:message?'':'در حال دریافت مشخصات…'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message})]}),e.jsx(og,{profile})]})
+ return e.jsxs('div',{className:'pb2308ProfilePage',style:{display:'grid',gap:14,direction:'rtl',fontFamily:'inherit',fontSize:14,minWidth:0},children:[e.jsxs('section',{className:'card panel compactPanel',style:{padding:18},children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'مشخصات عکاسی'}),e.jsx('p',{children:'اطلاعات حساب خود را تکمیل و ذخیره کنید.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:back,children:'بازگشت'})]}),data?e.jsxs('form',{onSubmit:saveProfile,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(220px,100%),1fr))',gap:14,margin:'12px 0'},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان محل فعالیت'),field('شهر','city','شهر محل فعالیت')]}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':saved?'ذخیره شد ✓':'ذخیره مشخصات'})]}):e.jsx('p',{children:message?'':'در حال دریافت مشخصات…'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message})]}),e.jsx(og,{profile})]})
 }
 // Keep a direct in-document settings route in the native desktop, rather than nesting a utility iframe.
 const navFile='dist/web/photobridge-r1126-desktop-navigation.js'
 let nav=fs.readFileSync(navFile,'utf8')
-nav=one(nav,"  const page=utilityPages[kind];if(!page)return false;","  const page=utilityPages[kind];if(!page)return false;\n  if(kind==='settings'&&window.photoBridgeQueue){const u=new URL(location.href);if(!u.pathname.startsWith('/photographer/settings')){try{sessionStorage.setItem('pb2308SettingsReturn',u.pathname+u.search+u.hash)}catch{}u.pathname='/photographer/settings/location';for(const key of ['pbDesktopPanel','pbLabChooser','pbEntryDone','workspace','completeProfile','pbCrmTab','pbStorePanel'])u.searchParams.delete(key);history.pushState(history.state,'',u.pathname+u.search);window.dispatchEvent(new PopStateEvent('popstate'));}return true;}")
+nav=one(nav,"  const page=utilityPages[kind];if(!page)return false;","  const page=utilityPages[kind];if(!page)return false;\n  if(kind==='settings'&&window.photoBridgeQueue){if(window.pb2311Profile){window.pb2311Profile();return true}const u=new URL(location.href);if(!u.pathname.startsWith('/photographer/settings')){try{sessionStorage.setItem('pb2308SettingsReturn',u.pathname+u.search+u.hash)}catch{}u.pathname='/photographer/settings/location';for(const key of ['pbDesktopPanel','pbLabChooser','pbEntryDone','workspace','completeProfile','pbCrmTab','pbStorePanel'])u.searchParams.delete(key);history.pushState(history.state,'',u.pathname+u.search);window.dispatchEvent(new PopStateEvent('popstate'));}return true;}")
 nav=one(nav,"  if(key==='crm'||key==='calendar'){open(key);return;}","  if(key==='print'&&window.photoBridgeQueue){closePanels();const u=new URL('/photographer/orders/flow?workspace=print&pbLabChooser=1',location.origin);if(location.pathname+location.search!==u.pathname+u.search)location.assign(u.href);return;}\n  if(key==='crm'||key==='calendar'){open(key);return;}")
 save(navFile,nav)
+const settingsPath='dist/web/photobridge-r1635-photographer-inline-settings.js'
+let settings=fs.readFileSync(settingsPath,'utf8')
+settings=one(settings,' function sync(){',`
+ window.pb2311Profile=()=>open('location')
+ function sync(){`)
+settings=one(settings,'  if(!row)return;',`  if(!row)return;
+  const actions=header.querySelector('.pb1124PrimaryActions')
+  if(actions&&!actions.querySelector('.pb2311Gear')){
+   const gear=document.createElement('button')
+   gear.type='button';gear.className='pb2311Gear';gear.title='تنظیمات عکاسی'
+   gear.setAttribute('aria-label',gear.title)
+   gear.style.cssText='display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid #d5e0f3;border-radius:12px;background:white;color:#365582;cursor:pointer;padding:7px'
+   gear.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.7 2 .9 2.4-1.3 2.2 3.6-2 2v3.9l2 2-2.2 3.7-2.4-1.2-2 .9L14 22h-4l-.6-2.8-2-.9L5 19.5l-2.2-3.7 2-2V10l-2-2L5 4.3l2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.3"/></svg>'
+   gear.onclick=window.pb2311Profile;actions.prepend(gear)
+  }`)
+settings=one(settings,"if(header.querySelector('.pb1126MainNav>button.active')", "if(selected!=='location'&&header.querySelector('.pb1126MainNav>button.active')")
+settings=one(settings,'  if(nav.children.length!==options.length||options.some','  const visible=options.filter(item=>item.key!=="location");if(nav.children.length!==visible.length||visible.some')
+settings=one(settings,'for(const item of options){','for(const item of visible){')
+settings=one(settings,"doc.querySelector('.photographerLocationSettings')","doc.querySelector('.pb2308ProfilePage,.photographerLocationSettings')")
+save(settingsPath,settings)
 // Preserve legacy URL prefix assertions and append release token.
-save(index,fs.readFileSync(index,'utf8').replace('<head>','<head><script src="/pb-photo-offline.js?v=2310"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1'))
+save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2310"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1'))
 
 save(server,s)
 save(web,w)

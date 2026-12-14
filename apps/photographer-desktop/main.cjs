@@ -60,7 +60,7 @@ function start() {
   })
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
-  win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/1.0.12')
+  win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/'+app.getVersion())
   function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}
   win.on('page-title-updated',event=>{event.preventDefault();title()});title();setInterval(title,4000)
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
@@ -70,7 +70,7 @@ function start() {
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)
-    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued',result);void poll(true)}
+    if(action==='commit'){newlyQueued.set(result.id,result);await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued',result);void poll(true)}
     if(action==='cancel'){void poll(true)}
     return result
   })
@@ -86,7 +86,8 @@ function start() {
   // Register background worker independently of notification UI.
   try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)})}catch{tray.on('click',()=>win.show())}
   win.removeMenu()
-  let wakePending=true,running=false,lastOnline=null,observedOnline=net.isOnline()
+  const newlyQueued=new Map()
+  let firstScan=true,wakePending=true,running=false,lastOnline=null,observedOnline=net.isOnline()
   async function poll(wake=false) {
     if(wake)wakePending=true
     if(running)return
@@ -97,8 +98,20 @@ function start() {
       lastOnline=online
       const force=online&&wakePending
       if(online)wakePending=false
+      // Show all restored cards before a large first transfer blocks the queue loop.
+      if(firstScan&&online){
+        const initial=await queue.tick({wake:false,online:false})
+        if(initial?.pending.length)display('summary',{...initial,online:true})
+      }
+      firstScan=false
       const state=await queue.tick({wake:force,online})
       if(!state)return
+      // A commit can arrive after this scan enumerated its files.
+      for(const row of [...state.pending,...state.recent,...state.uploads,...state.cancelResults])newlyQueued.delete(row.id)
+      for(const row of newlyQueued.values()){
+        state.pending.push(row);state.waiting++;state.total+=row.count
+      }
+      newlyQueued.clear()
       display('summary',state)
       for(const job of state.uploads)display('completed',job)
       try{

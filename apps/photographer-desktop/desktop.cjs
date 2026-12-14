@@ -23,23 +23,34 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   const seenCompleted=new Set(),shownCompletions=new Set(),shownCancelled=new Set(),deletedNotices=new Map()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
   let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
+  let priority=[],measured=0
   let quietStartup=process.argv.includes('--tray'),compact=false,closedForJob=null,terminal=null
   const openedJobs=new Set()
   const labLabel=job=>job.labName||(job.lab?'لابراتوار '+job.lab.slice(0,8):'')
   function upsert(job){if(!job?.id)return;const i=pending.findIndex(x=>x.id===job.id);if(i<0)pending.push(job);else pending[i]={...pending[i],...job}}
   app.on('before-quit',()=>{quitting=true})
   const cardCount=()=>Math.max(1,pending.length+(status.jobId&&!pending.some(job=>job.id===status.jobId)?1:0))
-  function resize(){if(!panel||panel.isDestroyed())return;const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay();panel.setBounds(placement(bounds,display.workArea,compact,cardCount()))}
+  function resize(){
+    if(!panel||panel.isDestroyed())return
+    const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
+    const rect=placement(bounds,display.workArea,compact,cardCount())
+    if(compact&&measured){
+      const height=Math.min(display.workArea.height-20,measured)
+      if(!bounds.height||bounds.y>=display.workArea.y+display.workArea.height/2)rect.y+=rect.height-height
+      rect.height=height
+    }
+    panel.setBounds(rect)
+  }
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{if(compact)resize();panel.webContents.send('notice:data',{items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
+      try{if(compact)resize();panel.webContents.send('notice:data',{priority:compact?priority:[],items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
     }
   }
   function openMain(){
     if(win.isMinimized())win.restore()
     win.show();win.focus()
   }
-  function hide(){if(compact)closedForJob=status.jobId;wanted=null;if(panel&&!panel.isDestroyed())panel.hide()}
+  function hide(){priority=[];if(compact)closedForJob=status.jobId;wanted=null;if(panel&&!panel.isDestroyed())panel.hide()}
   function reveal(){
     if(!panelReady||!wanted||!panel||panel.isDestroyed())return
     if(wanted==='manual'){panel.show();panel.focus()}
@@ -57,7 +68,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     if(!panel||panel.isDestroyed()){
       panelReady=false
       const instance=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
-        backgroundColor:'#f3f6fb',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
+        backgroundColor:'#ffffff',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
       panel=instance
       panel.webContents.on('will-navigate',event=>event.preventDefault())
       panel.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -68,11 +79,12 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
         panelReady=true;paint();reveal()
       }).catch(()=>{if(panel===instance&&!instance.isDestroyed())instance.destroy()})
     }
-    panel.setBounds(rect);reveal()
+    resize();reveal()
     if(!auto)void poll()
   }
   ipcMain.on('notice:action',async(event,action,id)=>{
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
+    if(action==='height'&&compact&&Number.isInteger(id)&&id>=100&&id!==measured){measured=id;resize();return}
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
     if(action==='retry'){retryJobs();return}
@@ -87,15 +99,21 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
       try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'cancelling',jobId:job.id,labName:labLabel(job),partial:0};paint()}else if(result.alreadySubmitted)void dialog.showMessageBox(panel,{message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void dialog.showMessageBox(panel,{message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
     }
   })
-  const notify=()=>show(true)
+  const notify=(_message,cancellations=[])=>{
+    if(!cancellations.length)return show(true)
+    quietStartup=false;closedForJob=null
+    priority=[...cancellations,...priority].slice(0,80)
+    show(true,true)
+  }
   ses.cookies.on('changed',(_,cookie)=>{
-    if(cookie.name==='photobridge_photographer_session'){remote=[];rebuild();paint()}
+    if(cookie.name==='photobridge_photographer_session'){priority=[];remote=[];rebuild();paint()}
   })
   tray.on('click',()=>{if(panel?.isVisible()||wanted)hide();else show(false,!!status.jobId&&status.mode!=='idle')})
   tray.on('double-click',()=>{hide();openMain()})
   const poll=monitor({session:ses,origin:'https://photobridge.ir',vault:safeStorage,root:app.getPath('userData'),notify,
     render:rows=>{remote=rows;rebuild();paint()}})
   void poll()
+  setInterval(()=>void poll(true),15000)
   setInterval(poll,120000)
   const info=message=>dialog.showMessageBox({type:'info',title:'PhotoBridge Photographer',message})
   async function upgrade(){

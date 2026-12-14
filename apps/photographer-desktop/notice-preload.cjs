@@ -1,12 +1,16 @@
 const {ipcRenderer}=require('electron')
-let lastItems=null,latest=null
+let lastItems=null,latest=null,latestEvent=null
 const fa=n=>Number(n||0).toLocaleString('fa-IR')
 function render(data){
   latest=data
   if(document.readyState==='loading')return
   const s=data.status||{},list=data.items||[],get=id=>document.getElementById(id)
   document.body.classList.toggle('compact',!!data.compact)
-  get('upload').hidden=s.mode==='idle'&&!data.compact
+  get('upload').hidden=s.mode==='idle'||s.mode==='starting'
+  const priority=data.priority||[]
+  const count=(data.pending||[]).length
+  get('caption').textContent=count?fa(count)+' سفارش در صف ارسال':priority.length?fa(priority.length)+' اعلان جدید':'اعلان‌های عکاسی'
+  get('dismiss').textContent=priority.length?'دیدم':'بستن'
   get('items').hidden=!!data.compact&&!(data.pending||[]).some(job=>job.id!==s.jobId);get('history').hidden=!data.compact
   get('retryNow').hidden=!['retry','offline','connecting','sending','queued','finalizing'].includes(s.mode)
   get('order').textContent=s.orderNumber?'شماره سفارش: '+s.orderNumber:'';get('order').hidden=!s.orderNumber
@@ -27,24 +31,29 @@ function render(data){
   get('pause').textContent=selected?.paused?'ادامه':'توقف';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
   get('cancel').onclick=()=>selected&&confirmCancel(selected.id)
   if(confirmId&&!(data.pending||[]).some(job=>job.id===confirmId&&!job.cancelling))clearConfirm()
-  const key=JSON.stringify([list,data.pending,s.jobId,data.compact])
+  const key=JSON.stringify([priority,list,data.pending,s.jobId,data.compact])
   if(key===lastItems)return
   lastItems=key
   const frag=document.createDocumentFragment()
   const other=(data.pending||[]).filter(job=>job.id!==s.jobId)
-  const limit=data.compact?Math.max(0,Math.floor((window.innerHeight-225)/112)):other.length
-  for(const job of other.slice(0,limit)){
+  for(const job of other){
     const card=document.createElement('article'),name=document.createElement('strong'),body=document.createElement('p'),button=document.createElement('button')
-    name.className='labName';name.textContent=job.labName||'لابراتوار';body.textContent=job.cancelling?'ارسال متوقف شد؛ در انتظار تأیید لغو از سرور':(job.paused?'متوقف • ':'')+fa(job.verified)+' از '+fa(job.count)+' عکس تأیید شده'
-    button.textContent='لغو ارسال';button.hidden=!!job.cancelling;button.className='cancel';button.addEventListener('click',()=>confirmCancel(job.id));const pause=document.createElement('button');pause.className='pause';pause.textContent=job.paused?'ادامه':'توقف';pause.hidden=!!job.cancelling;pause.onclick=()=>ipcRenderer.send('notice:action',job.paused?'resume':'pause',job.id);const bar=document.createElement('progress');bar.max=100;bar.value=Math.min(99,100*job.verified/Math.max(1,job.count));const head=document.createElement('div'),actions=document.createElement('div');head.className='jobHead';actions.className='jobActions';actions.append(pause,button);head.append(name,actions);card.append(head,body,bar);frag.append(card)
+    name.className='labName';name.textContent=job.labName||'لابراتوار';body.textContent=job.cancelling?'ارسال متوقف شد؛ در انتظار تأیید لغو از سرور':(job.paused?'متوقف • ':'در صف • ')+fa(job.verified||0)+' از '+fa(job.count)+' عکس تأیید شده'
+    button.textContent='لغو ارسال';button.hidden=!!job.cancelling;button.className='cancel';button.addEventListener('click',()=>confirmCancel(job.id));const pause=document.createElement('button');pause.className='pause';pause.textContent=job.paused?'ادامه':'توقف';pause.hidden=!!job.cancelling;pause.onclick=()=>ipcRenderer.send('notice:action',job.paused?'resume':'pause',job.id);const bar=document.createElement('progress');bar.max=100;bar.value=Math.min(99,100*(job.verified||0)/Math.max(1,job.count));const head=document.createElement('div'),actions=document.createElement('div');head.className='jobHead';actions.className='jobActions';actions.append(pause,button);head.append(name,actions);card.append(head,body,bar);frag.append(card)
   }
-  if(data.compact&&other.length>limit){const extra=document.createElement('p');extra.className='moreJobs';extra.textContent=fa(other.length-limit)+' ارسال دیگر در صف • مشاهده در اعلان‌ها';frag.append(extra)}
-  for(const item of list){
+  const alerts=document.createDocumentFragment()
+  for(const item of [...priority,...list]){
     const card=document.createElement('article'),time=document.createElement('small'),title=document.createElement('strong'),body=document.createElement('p')
     const date=new Date(item.time);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('fa-IR')
-    title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body);frag.append(card)
+    title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body)
+    if(item.cancelled)card.className='cancelled'
+    if(priority.includes(item))alerts.append(card);else frag.append(card)
   }
-  if(!list.length&&!data.pending?.length){const p=document.createElement('p');p.textContent='هنوز اعلانی برای نمایش نیست.';frag.append(p)}
+  if(priority.length&&priority[0].eventId!==latestEvent)document.querySelector('main').scrollTop=0
+  latestEvent=priority[0]?.eventId
+  get('priority').replaceChildren(alerts)
+  get('priority').hidden=!priority.length
+  if(!data.compact&&!list.length&&!data.pending?.length){const p=document.createElement('p');p.textContent='هنوز اعلانی برای نمایش نیست.';frag.append(p)}
   get('items').hidden=!!data.compact&&!other.length;get('items').replaceChildren(frag)
 }
 let confirmId=null
@@ -54,10 +63,13 @@ ipcRenderer.on('notice:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['close','dismiss'])document.getElementById(id).addEventListener('click',()=>ipcRenderer.send('notice:action','close'))
   document.getElementById('open').addEventListener('click',()=>ipcRenderer.send('notice:action','open'))
-  window.addEventListener('resize',()=>{lastItems=null;if(latest)render(latest)})
+  const fit=()=>{if(latest?.compact)ipcRenderer.send('notice:action','height',Math.ceil(['heading','cards','actions'].reduce((sum,id)=>sum+document.getElementById(id).getBoundingClientRect().height,0)))}
+  const observer=new ResizeObserver(fit)
+  for(const id of ['heading','cards','actions'])observer.observe(document.getElementById(id))
+  window.addEventListener('resize',fit)
   document.getElementById('retryNow').onclick=()=>ipcRenderer.send('notice:action','retry')
   document.getElementById('history').onclick=()=>ipcRenderer.send('notice:action','history')
   document.getElementById('keep').onclick=clearConfirm
   document.getElementById('yesCancel').onclick=()=>{const id=confirmId;clearConfirm();if(id)ipcRenderer.send('notice:action','cancel',id)}
-  if(latest)render(latest)
+  if(latest)render(latest);fit()
 })

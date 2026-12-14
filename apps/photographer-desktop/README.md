@@ -74,3 +74,14 @@ Native handoff uses a scoped browser checkpoint acknowledgement, SPA return inst
 
 ## R2307 / 1.0.9
 Native title version/network, compact transfer panel, server order number, inline cancellation with local/server distinction, restart transfer popup and combined profile/map modal. Matching web/API deployment and Windows validation required.
+
+## R2308 / 1.0.10
+Compact upload layout without scroll, single-row confirmation, once-only completion popup even when progress was dismissed. Optional profile now uses existing settings/location page and existing map, not another modal. Native settings navigation is SPA-only, avoiding nested utility iframe; web and API deployment required. No changes to queue transport or database schema. Windows and live settings navigation require validation.
+
+## R2309 / 1.0.11
+Text-only top-row controls, confirmed deletion notice, expanding multi-job compact panel, request abort and queue wake on reconnect plus manual retry. Native-only routing for new print jobs, same-origin parent bridge for embedded documents. Existing browser drafts with separate server order IDs are not silently migrated or duplicated. A styled confirmation replaces raw order deletion dialogs. Fix previous asset cache token ordering so old build checks remain valid. Windows and server validation required.
+
+## R2310 / 1.0.12
+Install the matching web build and open the photographer portal online before disconnecting. A desktop-only service worker keeps the SPA and local JS, styles and fonts. The fetch wrapper encrypts JSON snapshots with a session-specific key. An expired or changed photographer session requires a fresh online visit. Snapshots are for reading only. Live actions such as deletion still require server confirmation. Photo submission uses the encrypted native queue and resumes with the same account. External media, maps and uncached data require connectivity.
+
+Run node --test apps/photographer-desktop/test.cjs and python qa/photographer-offline.py. On Windows check offline startup, selecting a lab, adding photos, restarting the application and reconnecting, then verify a single order number and its deletion notice.

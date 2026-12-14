@@ -128,14 +128,14 @@ class Queue {
   reportProgress(done,total,partial=0,phase='sending',job) { try { this.progress(done,total,partial,phase,job&&{id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:done}) } catch {} }
   async process(job,checkpoint) {
     this.reportProgress(job.files.filter(f=>f.done).length,job.count,0,'connecting',job)
-    const transport=this.transport(job)
-    if(!job.labName&&transport.labName)try{job.labName=await transport.labName()||''}catch{}
-    const api=async(...args)=>{await this.assertNotCancelled(job);const result=await transport.api(...args);await this.assertNotCancelled(job);return result}
-    const put=async(...args)=>{await this.assertNotCancelled(job);const result=await transport.put(...args,this.active?.controller.signal);await this.assertNotCancelled(job);return result}
+    const transport=this.transport(job),signal=this.active?.controller.signal
+    if(!job.labName&&transport.labName)try{job.labName=await transport.labName(signal)||''}catch{}
+    const api=async(route,body,extra)=>{await this.assertNotCancelled(job);if(signal?.aborted)throw Error('network_interrupted');const result=await transport.api(route,body,extra,signal);await this.assertNotCancelled(job);return result}
+    const put=async(...args)=>{await this.assertNotCancelled(job);const result=await transport.put(...args,signal);await this.assertNotCancelled(job);return result}
     const {order}=await api('/recovery-orders',{...job.settings,mode:'print',recoveryId:job.id})
     check(order?.id===job.id && order.status)
     if(order.number!=null)job.orderNumber=String(order.number)
-    if(['cancelled','deleted'].includes(order.status)){job.cancelled=true;return}
+    if(['cancelled','deleted'].includes(order.status)){job.cancelled=true;job.cancelledAt=Date.now();return}
     if(order.status!=='uploading') {job.done=true;return}
     let done=job.files.filter(f=>f.done).length
     let lastSaved=Date.now()
@@ -144,7 +144,7 @@ class Queue {
       await this.assertNotCancelled(job)
       if(f.done || f.next>Date.now()) continue
       try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending',job)); f.error=null; f.errorCode=null; f.errorStage=null }
-      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(await this.isPaused(job.id))throw Error('queue_paused');if(e.code==='recovery_cancelled')throw e;retry(f,e) }
+      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(await this.isPaused(job.id))throw Error('queue_paused');if(e.code==='recovery_cancelled'||signal?.aborted)throw e;retry(f,e) }
       if(f.done) done++
       this.reportProgress(done,job.count,0,'sending',job)
       // Every verified original is checkpointed before starting another file.
@@ -178,6 +178,7 @@ class Queue {
       }catch{}
     }
   }
+  interrupt(){if(this.active&&!this.active.controller.signal.aborted){this.active.controller.abort();return true}return false}
   async tick({wake=false,online=true}={}) {
     if(this.busy) return
     this.busy=true
@@ -195,20 +196,20 @@ class Queue {
             if(online&&(!job.cancelNext||wake||job.cancelNext<=Date.now())){
               try{
                 const result=await this.transport(job).cancelDraft()
-                if(result.cancelled===true){job.cancelled=true;job.cancelledAt=Date.now();job.cancelIssue=null}
+                if(result.cancelled===true){job.cancelled=true;job.cancelledAt=Date.now();job.cancelIssue=null;job.orderNumber=result.orderNumber||job.orderNumber}
                 else if(result.alreadySubmitted===true){job.done=true;job.completedAt=Date.now();job.orderNumber=result.orderNumber||job.orderNumber;summary.uploads.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.completedAt})}
                 else throw Error('cancel_not_confirmed')
               }catch(error){job.cancelNext=Date.now()+15000;job.cancelIssue=error.status===401||error.status===403?'auth':error.status===404||error.status===405?'server_version':'retry'}
               await checkpoint()
             }
-            if(!job.cancelled&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true,cancelIssue:job.cancelIssue||(!online?'offline':'retry')});continue}
+            if(!job.cancelled&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true,cancelIssue:job.cancelIssue||(!online?'offline':'retry')});continue}
           }
-          if(job.cancelled){if(!job.cancelledAt){job.cancelledAt=Date.now();await checkpoint()}summary.cancelled++;summary.cancelResults.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.cancelledAt||0});continue}
+          if(job.cancelled){summary.cancelled++;summary.cancelResults.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.cancelledAt||0});continue}
           if(!job.done&&online&&!await this.isPaused(job.id)&&(wake||!(job.next>Date.now()))) {
             if(wake){job.next=0;for(const f of job.files)if(!f.done)f.next=0}
             this.active={id:job.id,controller:new AbortController()}
             try { await this.process(job,checkpoint) } catch(e) {
-              if(e.code==='recovery_cancelled'){job.cancelled=true}
+              if(e.code==='recovery_cancelled'){job.cancelled=true;job.cancelledAt=Date.now()}
               else if(!await this.isCancelled(job.id)&&!await this.isPaused(job.id)){
                 if(e.code==='upload_queue_incomplete'){for(const f of job.files){f.done=false;f.next=0}}
                 retry(job,e)
@@ -218,15 +219,15 @@ class Queue {
             await checkpoint()
             if(job.done)summary.uploads.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.completedAt})
           }
-          if(job.cancelled){if(!job.cancelledAt){job.cancelledAt=Date.now();await checkpoint()}summary.cancelled++;summary.cancelResults.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.cancelledAt||0});continue}
-          if(await this.isCancelled(job.id)&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true,cancelIssue:job.cancelIssue||(!online?'offline':'retry')});continue}
+          if(job.cancelled){summary.cancelled++;summary.cancelResults.push({id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.cancelledAt||0});continue}
+          if(await this.isCancelled(job.id)&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true,cancelIssue:job.cancelIssue||(!online?'offline':'retry')});continue}
           if(job.done) {
             this.finished.add(name);summary.done++
             if(Number.isFinite(job.completedAt))this.recent.set(job.id,{id:job.id,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,time:job.completedAt})
           }
           else {
             summary.waiting++;
-            summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,orderNumber:job.orderNumber,count:job.count,verified:job.files.filter(f=>f.done).length,paused:await this.isPaused(job.id)});
+            summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,paused:await this.isPaused(job.id)});
             summary.verified+=job.files.filter(f=>f.done).length
             summary.total+=job.count
             const failed=job.error?job:job.files.find(f=>f.error)

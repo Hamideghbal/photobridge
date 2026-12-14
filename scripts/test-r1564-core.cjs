@@ -27,3 +27,25 @@ test('browser recovery uses canonical API routes; native and receipt requests re
  const source=read('dist/web/assets/index-UIRefine-v655-r84.js');
  for(const native of [false,true]){const calls=[],ctx={window:native?{pbNativeStorage:{}}:{},Me:async(url)=>{calls.push(url);return{order:{id:'new'}}}};vm.createContext(ctx);vm.runInContext(fn(source,'pb1451LiveRecovery'),ctx);await ctx.pb1451LiveRecovery('/api/lab/orders/new',{},'PATCH');await ctx.pb1451LiveRecovery('/api/lab/orders/new/download-receipt',{files:[]});assert.equal(calls[0],'/api/lab/orders/new'+(native?'/download':''));assert.equal(calls[1],'/api/lab/orders/new/download-receipt/download');}
 });
+
+test('lab invite code, bound signup link and guide survive SMS formatting and resends',async()=>{
+ const server=read('dist/api/server.js')
+ const {compactSms,smsParts}=await moduleApi()
+ const format=server.match(/function labPhotographerInviteSms\([\s\S]*?\n}/)?.[0]
+ const send=server.match(/async function sendSms\(args\) \{[\s\S]*?\n}/)?.[0]
+ assert.ok(format&&send)
+ const messages=[]
+ const api=vm.runInNewContext(format+'\n'+send+'\n;({sendSms,labPhotographerInviteSms})',{
+  PUBLIC_GUIDE_URL:'https://photobridge.ir/guide',compactSms,smsParts,normalizeMobile:String,
+  resolvedSMSSettings:async()=>({provider:'mock',configured:true}),logSms:async()=>{},
+  SMS_PROVIDER_ADAPTERS:{mock:async(_,message)=>{messages.push(message);return {}}}
+ })
+ const url='https://photobridge.ir/j/abcdef98765'
+ const message=api.labPhotographerInviteSms('نور',{code:'PB-1234567890'},url)
+ const expected='لابراتوار «نور» شما را به فوتوبریج دعوت کرده است.\nکد دعوت: PB-1234567890\nثبت‌نام سریع: '+url+'\nآموزش: https://photobridge.ir/guide'
+ for(let i=0;i<2;i++){
+  const result=await api.sendSms({purpose:'lab_photographer_permanent_invite',mobile:'09120000000',metadata:{shortToken:'abcdef98765'},message})
+  assert.equal(result.smsParts,smsParts(expected).parts)
+ }
+ assert.deepEqual(messages,[expected,expected])
+})

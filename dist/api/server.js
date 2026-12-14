@@ -57,6 +57,10 @@ const DEPLOY_REVISION = (() => { try { return fs.readFileSync(path.resolve(proce
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_APP_URL = String(process.env.PUBLIC_APP_URL || 'https://photobridge.ir').replace(/\/$/, '');
 const PUBLIC_GUIDE_URL = `${PUBLIC_APP_URL}/guide`;
+function labPhotographerInviteSms(labName, invite, signupUrl) {
+    const name = String(labName || 'PhotoBridge').replace(/\s+/g, ' ').trim().slice(0, 140);
+    return `لابراتوار «${name}» شما را به فوتوبریج دعوت کرده است.\nکد دعوت: ${invite.code}\nثبت‌نام سریع: ${signupUrl}\nآموزش: ${PUBLIC_GUIDE_URL}`;
+}
 const WEB_OTP_HOST = (() => { try {
     return new URL(PUBLIC_APP_URL).hostname;
 }
@@ -12972,7 +12976,7 @@ async function api(req, res, url) {
             return sendJson(res, 500, { error: String(e?.message || 'invite_sms_link_failed') });
         }
         const labName = String(lq.rows[0]?.name || '');
-        const message = `PhotoBridge\nلابراتوار «${labName || 'PhotoBridge'}» شما را برای همکاری دعوت کرده است.\nابتدا راهنمای ویدیویی را ببینید:\n${PUBLIC_GUIDE_URL}\nلینک عضویت یا اتصال حساب:\n${shortLink.url}`;
+        const message = labPhotographerInviteSms(labName, inv, shortLink.url);
         try {
             const out = await sendSms({ mobile, message, purpose: 'lab_photographer_permanent_invite', eventKey: 'photographer_invite', labId: scope.labId, metadata: { photographerInviteId: inv.id, permanent: true, sentBy: a.userId, shortToken: shortLink.token, previousDebt: shortLink.previousDebt } });
             await pool.query(`UPDATE photographer_invite_sms_links SET last_sent_at=now() WHERE token=$1`, [shortLink.token]).catch(() => { });
@@ -20023,7 +20027,7 @@ ${inviteUrl}`;
                 }
                 if(!permanent)throw new Error('invite_create_failed');
                 const short=await ensurePhotographerInviteSmsShortLink(permanent,labId,invite.target_mobile,null);
-                const message=`PhotoBridge\nلابراتوار «${invite.lab_name||'PhotoBridge'}» شما را برای همکاری دعوت کرده است.\nبرای تکمیل عضویت و پیگیری سفارش:\n${short.url}`;
+                const message=labPhotographerInviteSms(invite.lab_name, permanent, short.url);
                 const sms=await sendSms({mobile:invite.target_mobile,message,purpose:'lab_photographer_permanent_invite',
                     eventKey:'photographer_invite',labId,metadata:{invitationId,customerId,photographerInviteId:permanent.id,
                     shortToken:short.token,source:'manual_invoice'}});
@@ -21965,7 +21969,7 @@ ${inviteUrl}`;
                 catch (e) {
                     return sendJson(res, 500, { error: String(e?.message || 'invite_sms_link_failed') });
                 }
-                const inviteUrl = shortLink.url, labName = String(lq.rows[0]?.name || ''), message = `PhotoBridge\nلابراتوار «${labName || 'PhotoBridge'}» شما را برای همکاری دعوت کرده است.\nابتدا راهنمای ویدیویی را ببینید:\n${PUBLIC_GUIDE_URL}\nلینک عضویت یا اتصال حساب:\n${inviteUrl}`;
+                const inviteUrl = shortLink.url, labName = String(lq.rows[0]?.name || ''), message = labPhotographerInviteSms(labName, permanentInvite, inviteUrl);
                 try {
                     const out = await sendSms({ mobile, message, purpose: 'lab_photographer_permanent_invite', eventKey: 'photographer_invite', labId, chargeLabId: labId, serviceKey: 'sms_customer_notification', metadata: { photographerInviteId: permanentInvite.id, invitationId: inv.id, accountingSoftware: software, externalPartyId: partyId, connectedCustomerId: party.customer_id || null, rowInvite: true, shortToken: shortLink.token, previousDebt: shortLink.previousDebt } });
                     await c.query(`UPDATE photographer_invite_sms_links SET last_sent_at=now() WHERE token=$1`, [shortLink.token]).catch(() => { });

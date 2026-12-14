@@ -57,9 +57,11 @@ function start() {
     if(action==='cancel'){void poll(true)}
     return result
   })
+  ipcMain.handle('desktop:info',e=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');return {version:app.getVersion(),online:net.isOnline()}})
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
-  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result})}catch{tray.on('click',()=>win.show())}
+  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result})}catch{tray.on('click',()=>win.show())}
+  win.removeMenu()
   let wakePending=true,running=false,lastOnline=null
   async function poll(wake=false) {
     if(wake)wakePending=true

@@ -392,3 +392,20 @@ test('cancel during PUT prevents verification and submission',async t=>{
  assert.equal(signalSeen.aborted,true);assert.equal(verified,0)
  assert.equal((await queue.tick({wake:true})).cancelled,1)
 })
+
+test('manual pause survives restart and explicit resume continues same order',async t=>{
+ let transfers=0
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  return {order:{id:job.id,status:'sent'}}
+ },put:async()=>{transfers++}})
+ const {queue,batch,one,two,add,root,meta}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ assert.equal((await queue.setPaused({...meta,paused:true})).changed,true)
+ const restarted=new Queue(root,vault,transport)
+ assert.equal((await restarted.tick({wake:true})).pending[0].paused,true);assert.equal(transfers,0)
+ await restarted.setPaused({...meta,paused:false})
+ assert.equal((await restarted.tick({wake:true})).done,1);assert.equal(transfers,2)
+})

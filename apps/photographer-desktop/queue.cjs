@@ -92,7 +92,14 @@ class Queue {
     if(this.active?.id===id)this.active.controller.abort()
     return {found:true,cancelled:true}
   }
-  async assertNotCancelled(job){if(await this.isCancelled(job.id))throw Error('queue_cancelled')}
+  async isPaused(id){try{await fs.access(path.join(this.root,id+'.pause'));return true}catch(e){if(e.code==='ENOENT')return false;throw e}}
+  async setPaused({id,owner,lab,paused}={}){
+    check([id,owner,lab].every(uuid)&&typeof paused==='boolean');const job=await this.read(path.join(this.root,id+'.job'));check(job.owner===owner&&job.lab===lab)
+    if(job.done||job.cancelled||await this.isCancelled(id))return {changed:false}
+    const file=path.join(this.root,id+'.pause');if(paused){await atomic(file,this.vault.encryptString(JSON.stringify({id,owner,lab})));if(this.active?.id===id)this.active.controller.abort()}else await fs.rm(file,{force:true})
+    return {changed:true,paused}
+  }
+  async assertNotCancelled(job){if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(await this.isPaused(job.id))throw Error('queue_paused')}
   async read(file) {
     return JSON.parse(this.vault.decryptString(await fs.readFile(file)))
   }
@@ -136,7 +143,7 @@ class Queue {
       await this.assertNotCancelled(job)
       if(f.done || f.next>Date.now()) continue
       try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending',job)); f.error=null; f.errorCode=null; f.errorStage=null }
-      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(e.code==='recovery_cancelled')throw e;retry(f,e) }
+      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(await this.isPaused(job.id))throw Error('queue_paused');if(e.code==='recovery_cancelled')throw e;retry(f,e) }
       if(f.done) done++
       this.reportProgress(done,job.count,0,'sending',job)
       // Every verified original is checkpointed before starting another file.
@@ -195,12 +202,12 @@ class Queue {
             if(!job.cancelled&&!job.done){summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,cancelling:true});continue}
           }
           if(job.cancelled){summary.cancelled++;continue}
-          if(!job.done&&online&&(wake||!(job.next>Date.now()))) {
+          if(!job.done&&online&&!await this.isPaused(job.id)&&(wake||!(job.next>Date.now()))) {
             if(wake){job.next=0;for(const f of job.files)if(!f.done)f.next=0}
             this.active={id:job.id,controller:new AbortController()}
             try { await this.process(job,checkpoint) } catch(e) {
               if(e.code==='recovery_cancelled'){job.cancelled=true}
-              else if(!await this.isCancelled(job.id)){
+              else if(!await this.isCancelled(job.id)&&!await this.isPaused(job.id)){
                 if(e.code==='upload_queue_incomplete'){for(const f of job.files){f.done=false;f.next=0}}
                 retry(job,e)
               }
@@ -217,7 +224,7 @@ class Queue {
           }
           else {
             summary.waiting++;
-            summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length});
+            summary.pending.push({id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:job.files.filter(f=>f.done).length,paused:await this.isPaused(job.id)});
             summary.verified+=job.files.filter(f=>f.done).length
             summary.total+=job.count
             const failed=job.error?job:job.files.find(f=>f.error)

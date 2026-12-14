@@ -16,7 +16,7 @@ function placement(bounds,area){
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
 }
-function install(win,tray,cancelJob){
+function install(win,tray,cancelJob,pauseJob){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
   let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
@@ -29,7 +29,7 @@ function install(win,tray,cancelJob){
   app.on('before-quit',()=>{quitting=true})
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{panel.webContents.send('notice:data',{items,status,pending:pending.map(({id,lab,labName,count,verified,cancelling})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling}))})}catch{}
+      try{panel.webContents.send('notice:data',{items,status,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused}))})}catch{}
     }
   }
   function openMain(){
@@ -70,6 +70,10 @@ function install(win,tray,cancelJob){
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
+    if(action==='pause'||action==='resume'){
+      const job=pending.find(x=>x.id===id&&!x.cancelling);if(!job)return
+      try{const result=await pauseJob({id:job.id,owner:job.owner,lab:job.lab,paused:action==='pause'});if(result.changed){upsert({...job,paused:result.paused});if(status.jobId===id)status={...status,mode:result.paused?'paused':'queued',partial:0};paint()}}catch{void dialog.showMessageBox(panel,{message:'تغییر وضعیت انجام نشد. دوباره تلاش کنید.'})}
+    }
     if(action==='cancel'){
       const job=pending.find(x=>x.id===id&&!x.cancelling)
       if(!job)return
@@ -138,13 +142,14 @@ function install(win,tray,cancelJob){
     return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.',time:job.time||Date.now()}
   }
   return {
-    queued(job){upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{})};paint();show(true)},
-    progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{})};paint()},
+    queued(job){upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{}),jobId:job?.id};paint();show(true)},
+    progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling||pending.find(x=>x.id===job?.id)?.paused)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{}),jobId:job?.id};paint()},
     summary(state){
       pending=state.pending||[]
       const issue=state.issues?.[0]
       const mode=!state.online&&state.waiting?'offline':state.waiting&&(issue?.status===401||issue?.code==='queue_owner_changed')?'auth':state.errors?'retry':state.waiting?'queued':'idle'
-      status={mode,verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code,labName:pending.filter(x=>!x.cancelling).length===1?labLabel(pending.find(x=>!x.cancelling)):''}
+      const focus=pending.find(x=>!x.paused&&!x.cancelling)||pending[0]
+      status={mode:focus?.cancelling?'cancelling':focus?.paused?'paused':mode,verified:focus?.verified||0,total:focus?.count||0,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code,labName:focus?labLabel(focus):'',jobId:focus?.id}
       // Restore successful local sends from the encrypted durable queue on every launch.
       local=(state.recent||[]).map(completion)
       rebuild();paint()

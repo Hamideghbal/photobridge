@@ -213,3 +213,28 @@ test('photographer update requires correct key, channel, size, hash and newer ve
  manifest.channel='store'
  await assert.rejects(check,/invalid_signature/)
 })
+
+test('failed durable manifest commit retains staging for retry',async t=>{
+ const {queue,batch,one,two,add,file}=await setup(t,()=>assert.fail())
+ await add(one);await add(two)
+ const original=queue.vault
+ queue.vault={encryptString(){throw Error('vault_failure')}}
+ await assert.rejects(queue.commit(batch),/vault_failure/)
+ queue.vault=original
+ await queue.commit(batch)
+ assert.equal((await queue.read(file)).files.length,2)
+})
+test('safe API error stage and HTTP code persist in native queue',async t=>{
+ const transport=()=>({api:async()=>{throw Object.assign(Error('draft_identity_conflict'),{status:409,code:'draft_identity_conflict',stage:'create_order'})}})
+ const {queue,batch,one,two,add,file}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ const state=await queue.tick()
+ assert.equal(state.errors,1)
+ assert.equal(state.issues[0].status,409)
+ assert.equal(state.issues[0].code,'draft_identity_conflict')
+ assert.equal(state.issues[0].stage,'create_order')
+ const job=await queue.read(file)
+ assert.equal(job.errorCode,'draft_identity_conflict')
+ assert.equal(job.errorStage,'create_order')
+ assert.ok(job.next>Date.now())
+})

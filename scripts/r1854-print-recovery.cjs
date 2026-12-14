@@ -130,14 +130,14 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
    all().every(file=>file.state==='done'||!file.missing&&file.error?.retryable!==false)),
   hasUnsavedAccess:()=>savingSelection>0||!!busy||!!session&&all().some(f=>f.state!=='done'&&!f.persisted),
   reset(){if(session&&!['submitted','empty'].includes(session.state))throw Error('selection_locked');session=null;bytes.clear();emit()},
-  async pause(){liveSend=null;activeController?.abort();if(busy)await busy.catch(()=>{});if(session?.autoResume){session.autoResume=false;await save()}},
+  async pause(){liveSend=null;activeController?.abort();if(busy)await busy.catch(()=>{})},
   async getOriginal(id){const f=all().find(file=>file.id===id);if(!f)throw Error('photo_not_found');try{const blob=await original(f);if(f.checksum&&await checksum(blob)!==f.checksum)throw Error('needs_reselection');return blob}catch(error){f.missing=true;f.error=failure(error);if(f.state!=='done')f.state='needs_attention';await save();throw error}},
   async exclude(id){
    await api.pause();await selectionTail;
    const file=all().find(file=>file.id===id);if(!file)return api.restoredGroups();
    if(file.state==='done')throw Object.assign(Error('upload_already_verified'),{status:409});
    const remove=async()=>{
-    if(session.orderId&&!session.offlineReserved){
+    if(session.orderId){
      const controller=new root.AbortController(),timeout=setTimeout(()=>controller.abort(),15000);let result;try{result=await request('/api/customer/uploads/'+file.serverId+'/exclude',{method:'POST',body:JSON.stringify({orderId:session.orderId}),signal:controller.signal})}finally{clearTimeout(timeout)};
      if(!result.excluded)throw Error('exclusion_not_confirmed');
     }
@@ -145,14 +145,13 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
     session.groups=session.groups.map(group=>({...group,files:group.files.filter(f=>f.id!==id)})).filter(group=>group.files.length);
     session.state=all().length?'paused':'empty';session.error=null;
     if(session.autoResume)session.autoResume=false;
-    if(session.offlineReserved){session.orderId=null;session.orderCreated=false;session.offlineReserved=false}
     await save();
     bytes.delete(id);await store.deleteFile(id).catch(()=>{});return api.restoredGroups();
    };
    try{return await (locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return remove()}):remove())}
    catch(error){if(error?.data?.error==='upload_already_verified'){file.state='done';file.progress=100;file.error=null;await save()}throw error}
   },
-  async discard(){await api.pause();await selectionTail;if(!session)return;const discard=async()=>{if(session.orderId&&(session.finalizationAttempted||session.finalizationAttempted===undefined&&all().every(file=>file.state==='done'))){await reconcileOrder();if(session.state!=='submitted')throw Error('finalization_pending')}if(session.state==='submitted')throw Error('order_no_longer_uploading');const previous=clone(session);session.discarded={at:Date.now(),orderId:session.orderId||null,groups:clone(session.groups)};session.state='empty';session.groups=[];session.orderId=null;session.orderCreated=false;session.offlineReserved=false;session.autoResume=false;session.finalizationAttempted=false;session.error=null;try{await save()}catch(error){session=previous;emit();throw error}bytes.clear();emit()};return locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return discard()}):discard()},
+  async discard(){await api.pause();await selectionTail;if(!session)return;const discard=async()=>{if(session.orderId&&(session.finalizationAttempted||session.finalizationAttempted===undefined&&all().every(file=>file.state==='done'))){await reconcileOrder();if(session.state!=='submitted')throw Error('finalization_pending')}if(session.state==='submitted')throw Error('order_no_longer_uploading');const previous=clone(session);session.discarded={at:Date.now(),orderId:session.orderId||null,groups:clone(session.groups)};session.state='empty';session.groups=[];session.orderId=null;session.orderCreated=false;session.finalizationAttempted=false;session.error=null;try{await save()}catch(error){session=previous;emit();throw error}bytes.clear();emit()};return locks?.request?locks.request('pb1854:'+session.id,{mode:'exclusive',ifAvailable:true},lock=>{if(!lock)throw Error('upload_open_in_other_tab');return discard()}):discard()},
   async finishNative(snapshot){
    await selectionTail;await saves.catch(()=>{});
    if(!session||session.orderId||nativeIdentity(session)!==nativeIdentity(snapshot))throw Error('session_changed_in_another_tab');
@@ -187,30 +186,15 @@ function createManager({store,request,transfer,verify,makeThumbnail,sleep=wait,h
    const execute=async()=>{
     if(prepare){assertActive(signal);await prepare()}
     await selectionTail;if(!session||!all().length)throw Error('no_files');assertActive(signal);
-    session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){
-     // A deliberate full Send while offline reserves the same recovery order ID
-     // that will be used after reconnect. Merely selecting files never queues them.
-     if(!fileIds&&!session.orderId){
-      if(all().some(f=>!f.persisted||f.missing)){
-       session.state='needs_attention';session.error=failure(Error('local_checkpoint_failed'));await save();return null
-      }
-      session.orderId=uuid();session.orderCreated=false;session.offlineReserved=true;
-     }
-     if(!fileIds)session.autoResume=true;
-     session.state='paused';session.error=failure(Error('network_offline'));
-     for(const f of all())if(f.state!=='done')f.state='paused';
-     await save();return null
-    }const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
+    session.error=null;if(!session.orderId&&all().some(f=>!f.checksum)){session.state='needs_attention';session.error=failure(Error('file_read_failed'));await save();return null}if(!online()){session.state='paused';session.error=failure(Error('network_offline'));for(const f of all())if(f.state!=='done')f.state='paused';await save();return null}const previous=await reconcileOrder(signal);if(session.state==='submitted')return session.result;
     assertActive(signal);
     if(!fileIds){
      if(autoResume===true)session.autoResume=true;
-     if(autoResume==='live'){liveSend=session.id;if(session.autoResume!==true)session.autoResume='interrupted'}
+     if(autoResume==='live'){liveSend=session.id;session.autoResume='interrupted'}
     }
     if(!session.orderId){session.orderId=uuid();session.state='uploading';await save()}
     let freshOrder=false;
     if(!session.orderCreated){
-     // From this point a server write may have happened even if its response is lost.
-     if(session.offlineReserved){session.offlineReserved=false;await save()}
      const r=await request('/api/customer/recovery-orders',{method:'POST',body:JSON.stringify({mode:'print',...session.settings,recoveryId:session.orderId}),signal});
      if(r.order?.id!==session.orderId)throw Error('draft_identity_mismatch');
      freshOrder=r.fresh===true&&r.order.status==='uploading';

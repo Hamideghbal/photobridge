@@ -5,12 +5,13 @@ function render(data){
   latest=data
   if(document.readyState==='loading')return
   const s=data.status||{},list=data.items||[],get=id=>document.getElementById(id)
+  document.body.classList.toggle('compact',!!data.compact)
   get('upload').hidden=s.mode==='idle'&&!data.compact
   get('items').hidden=!!data.compact;get('history').hidden=!data.compact
   get('order').textContent=s.orderNumber?'شماره سفارش: '+s.orderNumber:'';get('order').hidden=!s.orderNumber
   const titles={starting:'در حال بررسی صف ارسال',idle:'صف ارسال خالی است',connecting:'در حال اتصال به لابراتوار',sending:'در حال ارسال عکس‌ها',finalizing:'در حال تأیید و ثبت نهایی',retry:'در انتظار تلاش مجدد',offline:'منتظر اتصال اینترنت',auth:'برای ادامه ارسال وارد حساب شوید',queued:'در صف ارسال خودکار',paused:'ارسال موقتاً متوقف است',cancelling:'ارسال متوقف شد',completed:'ارسال با موفقیت انجام شد',cancelled:'سفارش لغو شد'}
   get('state').textContent=titles[s.mode]||titles.starting
-  get('lab').textContent=s.labName||'';get('lab').hidden=!s.labName
+  get('lab').textContent=s.labName||'';get('lab').title=s.labName||'';get('lab').hidden=!s.labName
   const total=Number(s.total)||0,verified=Number(s.verified)||0,bar=get('bar')
   const partial=Math.max(0,Math.min(.99,Number(s.partial)||0))
   const active=['connecting','sending','finalizing'].includes(s.mode)
@@ -21,8 +22,8 @@ function render(data){
   const details={idle:'پس از انتخاب عکس و ثبت سفارش، پیشرفت اینجا نمایش داده می‌شود.',starting:'در حال خواندن سفارش‌های ذخیره‌شده',offline:'به محض اتصال، ارسال خودکار ادامه پیدا می‌کند.',auth:'فایل‌ها محفوظ‌اند. ورود به همان حساب لازم است.',retry:'فایل‌ها محفوظ‌اند؛ تلاش مجدد خودکار انجام می‌شود.',finalizing:'در انتظار تأیید ثبت سفارش در سرور',connecting:'در حال بررسی وضعیت سفارش در سرور',sending:'در حال انتقال و تأیید عکس‌ها',queued:fa(s.waiting)+' سفارش در انتظار ارسال',paused:'با دکمه ادامه، ارسال همین سفارش از سر گرفته می‌شود.',cancelling:s.cancelIssue==='server_version'?'ارسال محلی لغو شده؛ نسخه سرور هنوز لغو را تأیید نمی‌کند.':s.cancelIssue==='auth'?'ارسال محلی لغو شده؛ برای تأیید سرور وارد حساب شوید.':s.cancelIssue==='offline'?'ارسال محلی لغو شده؛ تأیید سرور بعد از اتصال.':'ارسال محلی متوقف شده؛ تلاش برای ثبت لغو در سرور.',completed:'همه عکس‌ها تأیید و سفارش ثبت شد.',cancelled:'ارسال متوقف و لغو در سرور تأیید شد.'}
   get('detail').textContent=(total&&!['completed','cancelled','cancelling'].includes(s.mode)?fa(verified)+' از '+fa(total)+' عکس تأیید شده • '+fa(Math.min(99,Math.floor(100*(verified+partial)/total)))+'٪ • ':'')+(details[s.mode]||'')+(s.mode==='retry'&&s.issue?' ('+s.issue+')':'')
   const selected=(data.pending||[]).find(job=>job.id===s.jobId)
-  const controls=get('uploadControls');controls.hidden=!selected||!!selected.cancelling
-  get('pause').textContent=selected?.paused?'▶ ادامه':'Ⅱ توقف موقت';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
+  const controls=get('uploadControls');controls.hidden=!selected||!!selected.cancelling||!!confirmId
+  get('pauseIcon').textContent=selected?.paused?'▶':'Ⅱ';get('pauseLabel').textContent=selected?.paused?'ادامه':'توقف';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
   get('cancel').onclick=()=>selected&&confirmCancel(selected.id)
   if(confirmId&&!(data.pending||[]).some(job=>job.id===confirmId&&!job.cancelling))clearConfirm()
   const key=JSON.stringify([list,data.pending,s.jobId,data.compact])
@@ -43,8 +44,8 @@ function render(data){
   get('items').replaceChildren(frag)
 }
 let confirmId=null
-function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').hidden=true}
-function confirmCancel(id){confirmId=id;document.getElementById('confirmCancel').hidden=false}
+function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').hidden=true;const selected=latest?.pending?.find(job=>job.id===latest?.status?.jobId);document.getElementById('uploadControls').hidden=!selected||!!selected.cancelling}
+function confirmCancel(id){confirmId=id;document.getElementById('uploadControls').hidden=true;document.getElementById('confirmCancel').hidden=false}
 ipcRenderer.on('notice:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['close','dismiss'])document.getElementById(id).addEventListener('click',()=>ipcRenderer.send('notice:action','close'))

@@ -102,7 +102,7 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     const snapshot=manager.snapshot(), files=snapshot.groups.flatMap(group=>group.files.map(file=>({group,file})));
     const descriptor=PB2303descriptor(snapshot,manager.contextOwner,manager.contextLab);
     if(!queue.hasCommitted||!await queue.hasCommitted(descriptor)){
-    const batch=await queue.begin({id:snapshot.id,owner:manager.contextOwner,lab:manager.contextLab,count:files.length,settings:snapshot.settings});
+    const batch=await queue.begin({id:snapshot.id,owner:manager.contextOwner,lab:manager.contextLab,labName:String(t?.lab?.name||''),count:files.length,settings:snapshot.settings});
     const selected=new Map(E.current.flatMap(g=>g.files.map(f=>[f.id,f.file])));
     for(const {group,file} of files){
       const blob=selected.get(file.id);
@@ -123,6 +123,8 @@ w=one(w,'const result=await manager.run(PB1854payload',`
     return;
   }
   const result=await manager.run(PB1854payload`)
+w=one(w,"if(W){ce();return}const manager=PB1854manager.current;","if(W){const native=window.photoBridgeQueue,active=PB1854manager.current,snap=active?.snapshot();ce();if(native?.cancel&&snap)try{await native.cancel({id:snap.id,owner:active.contextOwner,lab:active.contextLab})}catch(error){Ze(window.PB1854PrintRecovery.failure(error).reason)}return}const manager=PB1854manager.current;")
+w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)","try{const snap=manager.snapshot();if(window.photoBridgeQueue?.cancel&&snap){const result=await window.photoBridgeQueue.cancel({id:snap.id,owner:manager.contextOwner,lab:manager.contextLab});if(result.alreadySubmitted){Ze('این سفارش قبلاً ثبت شده است؛ فهرست سفارش‌ها را بررسی کنید.');return}}await manager.discard();if(PB1854manager.current!==manager)return;for(const group of E.current)")
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w+='\n;('+profile.toString()+')();\n'
 function profile(){

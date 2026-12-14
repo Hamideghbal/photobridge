@@ -84,7 +84,7 @@ class Queue {
     check([id,owner,lab].every(uuid))
     let job
     try{job=await this.read(path.join(this.root,id+'.job'))}
-    catch(error){if(error.code==='ENOENT')return {found:false};throw error}
+    catch(error){if(error.code!=='ENOENT')throw error;job=[...this.staging.values()].find(x=>x.id===id);if(!job)return {found:false}}
     check(job.owner===owner&&job.lab===lab)
     if(job.done&&!job.cancelled)return {found:true,alreadySubmitted:true}
     await atomic(path.join(this.root,id+'.cancel'),this.vault.encryptString(JSON.stringify({id,owner,lab,time:Date.now()})))
@@ -136,7 +136,7 @@ class Queue {
       await this.assertNotCancelled(job)
       if(f.done || f.next>Date.now()) continue
       try { await this.transfer(job,f,api,put,ratio=>this.reportProgress(done,job.count,ratio,'sending',job)); f.error=null; f.errorCode=null; f.errorStage=null }
-      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');retry(f,e) }
+      catch(e) { if(await this.isCancelled(job.id))throw Error('queue_cancelled');if(e.code==='recovery_cancelled')throw e;retry(f,e) }
       if(f.done) done++
       this.reportProgress(done,job.count,0,'sending',job)
       // Every verified original is checkpointed before starting another file.

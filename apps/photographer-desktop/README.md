@@ -65,3 +65,6 @@ Based on the R2300 (1.0.1) native transport and startup behavior; retains the si
 
 ## R2304 / 1.0.5
 Persistent local completion history, immediate cold-start/network-reconnect retry from the encrypted queue, explicit waiting-for-auth/offline states, per-file durable checkpoint, and measured upload progress. Uses the existing Electron session; does not extend or bypass revoked login. A previously interrupted browser-only send that never reached the native queue is not automatically migrated. First deploy R2303+ web handoff; then test real Windows including reboot with the main window never opened. Progress includes a fraction of the current file, not aggregate bytes. No production delivery has been confirmed.
+
+## R2305 / 1.0.7
+Retains the 1.0.6 fetch transport. Durable local cancellation markers and scoped server cancellation require the matching web/API deployment. Startup stays in tray; notifications display lab names and cancellation actions. Local originals remain intact. Already submitted orders must use ordinary server cancellation. Real Windows and live lab validation still required.

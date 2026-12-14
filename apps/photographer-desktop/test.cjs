@@ -339,25 +339,56 @@ test('byte progress is observed during transfer; verified files checkpoint befor
  assert.equal((await fixture.queue.tick()).done,1)
  assert.ok(observed.some(x=>x.partial===.5));assert.ok(observed.some(x=>x.phase==='finalizing'))
 })
-test('main process HTTP uses the persistent session only for PhotoBridge and parses server errors',async()=>{
- const {EventEmitter}=require('node:events')
- const {request}=require('./upload-network.cjs')
- const session={},calls=[]
- const net={request(options){
-  calls.push(options);const req=new EventEmitter()
-  req.getUploadProgress=()=>({active:true,started:true,current:1,total:2})
-  req.abort=()=>req.emit('abort')
-  req.end=()=>queueMicrotask(()=>{
-   const res=new EventEmitter();res.statusCode=options.url.includes('conflict')?409:200
-   req.emit('response',res)
-   res.emit('data',Buffer.from(res.statusCode===409?'{"error":"upload_queue_incomplete"}':'{"ok":true}'))
-   res.emit('end');req.emit('close')
-  });return req
- }}
- assert.deepEqual(await request(net,session,'https://photobridge.ir/api/test',{authenticated:true,body:Buffer.from('a')}),{ok:true})
- assert.equal(calls[0].session,session);assert.equal(calls[0].credentials,'include')
- await request(net,session,'https://storage.example/file',{method:'PUT',body:Buffer.from('a')})
- assert.equal(calls[1].credentials,'omit')
- await assert.rejects(request(net,session,'https://storage.example/file',{authenticated:true}),/invalid_request_origin/)
- await assert.rejects(request(net,session,'https://photobridge.ir/conflict',{authenticated:true}),e=>e.status===409&&e.code==='upload_queue_incomplete')
+
+test('fetch transport retains authenticated session and isolates external storage',async()=>{
+ const {request}=require('./upload-network.cjs'),calls=[]
+ const respond=async(url,options)=>{calls.push({url,options});return url.includes('conflict')?Response.json({error:'recovery_cancelled'},{status:409}):Response.json({ok:true})}
+ const ses={fetch:respond}
+ assert.deepEqual(await request({},ses,'https://photobridge.ir/api/test',{authenticated:true}),{ok:true})
+ assert.equal(calls[0].options.credentials,'include')
+ await request({},ses,'https://storage.example/file',{method:'PUT',body:Buffer.from('a'),headers:{'content-type':'image/jpeg',authorization:'secret'},fetchExternal:respond})
+ assert.equal(calls[1].options.credentials,'omit')
+ assert.deepEqual(calls[1].options.headers,{'content-type':'image/jpeg'})
+ await assert.rejects(request({},ses,'https://photobridge.ir/conflict',{authenticated:true}),e=>e.code==='recovery_cancelled')
+})
+test('cancelled committed order stays stopped across restart and synchronizes cancellation online',async t=>{
+ let sends=0,cancels=0
+ const transport=()=>({api:async()=>{sends++;assert.fail('cancelled job must never upload')},cancelDraft:async()=>{cancels++;return {cancelled:true}}})
+ const {queue,batch,one,two,add,root,meta}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ assert.equal((await queue.cancel(meta)).cancelled,true)
+ const restarted=new Queue(root,vault,transport)
+ assert.equal((await restarted.tick({online:false})).pending[0].cancelling,true)
+ assert.equal((await restarted.tick({wake:true})).cancelled,1)
+ assert.equal((await new Queue(root,vault,transport).tick()).cancelled,1)
+ assert.equal(sends,0);assert.equal(cancels,1)
+})
+test('server-cancelled orders never restart or notify successful submission',async t=>{
+ const transport=job=>({api:async()=>({order:{id:job.id,status:'cancelled'}}),put:async()=>assert.fail()})
+ const {queue,batch,one,two,add}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ const state=await queue.tick()
+ assert.equal(state.cancelled,1);assert.equal(state.waiting,0);assert.equal(state.uploads.length,0)
+})
+test('notification lab name comes from source membership or notification metadata',()=>{
+ const state={sources:{},items:[]}
+ collect(state,'orders?_lab=x',[{id:'1',status:'sent'}],'قصر عکس')
+ collect(state,'orders?_lab=x',[{id:'1',status:'printing'}],'قصر عکس')
+ collect(state,'notifications',[{id:'2',title:'اعلان',message:'سفارش',metadata:{labId:'y'}}],'اعلان',{y:'فوتولند'})
+ assert.equal(state.items[0].labName,'فوتولند');assert.equal(state.items[1].labName,'قصر عکس')
+})
+test('cancel during PUT prevents verification and submission',async t=>{
+ let signalSeen,uploadedResolve,verified=0
+ const started=new Promise(resolve=>{uploadedResolve=resolve})
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  verified++;throw Error('unexpected_after_cancel')
+ },put:async(url,data,type,id,progress,signal)=>{signalSeen=signal;uploadedResolve();await new Promise((resolve,reject)=>{if(signal.aborted)reject(Error('cancel'));else signal.addEventListener('abort',()=>reject(Error('cancel')),{once:true})})},cancelDraft:async()=>({cancelled:true})})
+ const {queue,batch,one,two,add,meta}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ const tick=queue.tick()
+ await started;await queue.cancel(meta);await tick
+ assert.equal(signalSeen.aborted,true);assert.equal(verified,0)
+ assert.equal((await queue.tick({wake:true})).cancelled,1)
 })

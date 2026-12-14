@@ -152,7 +152,8 @@ function install(win,tray,cancelJob,pauseJob){
     progress(verified,total,partial,phase,job){if(job?.id)sessionJobs.add(job.id);upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling||pending.find(x=>x.id===job?.id)?.paused)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{}),jobId:job?.id};paint();if(job?.id&&!openedJobs.has(job.id)){openedJobs.add(job.id);terminal=null;show(true,true)}},
     summary(state){
       pending=state.pending||[]
-      const cancelled=(state.cancelResults||[]).find(job=>job.id===status.jobId)
+      for(const job of pending)sessionJobs.add(job.id)
+      const cancelled=(state.cancelResults||[]).find(job=>job.id===status.jobId&&status.mode!=='cancelled')
       if(cancelled)terminal={mode:'cancelled',jobId:cancelled.id,labName:labLabel(cancelled),orderNumber:cancelled.orderNumber,total:cancelled.count,verified:0}
       const finished=(state.uploads||[]).at(-1)
       if(finished&&(!cancelled||(finished.time||0)>(cancelled.time||0)))terminal={mode:'completed',jobId:finished.id,labName:labLabel(finished),orderNumber:finished.orderNumber,total:finished.count,verified:finished.count}

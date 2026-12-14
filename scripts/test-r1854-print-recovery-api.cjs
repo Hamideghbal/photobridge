@@ -23,9 +23,9 @@ assert(copyStart>=0&&copyEnd>copyStart,'actual copy naming helper exists');
 const copyNaming=server.slice(copyStart,copyEnd);
 const owner='11111111-1111-4111-8111-111111111111',lab='22222222-2222-4222-8222-222222222222',order='33333333-3333-4333-8333-333333333333',file='44444444-4444-4444-8444-444444444444',size='55555555-5555-4555-8555-555555555555',other='66666666-6666-4666-8666-666666666666';
 async function fixture(){
- const db=new PGlite();await db.exec(`CREATE TABLE lab_memberships(lab_id uuid,user_id uuid,role text,active boolean,settlement_mode text);CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,customer_id uuid,mode text,status text,delivery text,priority text,album_data jsonb,album_stage text,settlement_mode text,payment_status text);CREATE TABLE order_files(id uuid PRIMARY KEY,order_id uuid,lab_id uuid,customer_id uuid,original_name text,relative_path text,object_key text,content_type text,bytes bigint,width int,height int,dpi int,print_size_id uuid,print_type text,chassis boolean,frame boolean,crop_handling text,print_copies int,addon_selection jsonb,original_state text);`);
+ const db=new PGlite();await db.exec(`CREATE TABLE audit_log(actor_id uuid,lab_id uuid,action text,entity_type text,entity_id uuid,data jsonb);CREATE TABLE lab_memberships(lab_id uuid,user_id uuid,role text,active boolean,settlement_mode text);CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,customer_id uuid,mode text,status text,delivery text,priority text,album_data jsonb,album_stage text,settlement_mode text,payment_status text,updated_at timestamptz);CREATE TABLE order_files(id uuid PRIMARY KEY,order_id uuid,lab_id uuid,customer_id uuid,original_name text,relative_path text,object_key text,content_type text,bytes bigint,width int,height int,dpi int,print_size_id uuid,print_type text,chassis boolean,frame boolean,crop_handling text,print_copies int,addon_selection jsonb,original_state text,original_delete_after timestamptz,deleted_at timestamptz);`);
  await db.query("INSERT INTO lab_memberships VALUES($1,$2,'customer',true,'ledger')",[lab,owner]);let storage=null,statError=null,signs=0,audits=0,heads=0;
- const context={pool:{query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release(){}})},crypto,console:{warn(){}},a:{userId:owner},labId:lab,MAX_UPLOAD_BYTES:200*1024*1024,uploadAvailable:true,storageConfigured:true,storageKey:key=>key,localStorageObjectKey:key=>'local/'+key,storagePresign:async()=>{signs++;return 'https://object.invalid/fresh-signed-url'},storageStat:async()=>{throw Error('legacy_storageStat_drops_S3_http_status')},HeadObjectCommand:class {constructor(input){this.input=input}},S3_BUCKET:'fixture-bucket',s3:{send:async command=>{heads++;assert.equal(command.input.Bucket,'fixture-bucket');assert(command.input.Key);if(statError)throw statError;if(storage===null)throw Object.assign(Error('UnknownError'),{name:'NotFound',$metadata:{httpStatusCode:404}});return {ContentLength:storage}}},safeFileName:n=>n,labCanUsePrintSize:async()=>true,pb1779Snapshot:async()=>({frame:{id:'model',unitPrice:1200}}),bodyJson:async()=>context.body,audit:async()=>audits++,sendJson:(res,status,data)=>({status,data}),req:{method:'POST',headers:{}},res:{}};
+ const context={pool:{query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release(){}})},crypto,console:{warn(){}},a:{userId:owner},labId:lab,MAX_UPLOAD_BYTES:200*1024*1024,uploadAvailable:true,storageConfigured:true,storageKey:key=>key,localStorageObjectKey:key=>'local/'+key,storagePresign:async()=>{signs++;return 'https://object.invalid/fresh-signed-url'},storageStat:async()=>{throw Error('legacy_storageStat_drops_S3_http_status')},HeadObjectCommand:class {constructor(input){this.input=input}},S3_BUCKET:'fixture-bucket',s3:{send:async command=>{heads++;assert.equal(command.input.Bucket,'fixture-bucket');assert(command.input.Key);if(statError)throw statError;if(storage===null)throw Object.assign(Error('UnknownError'),{name:'NotFound',$metadata:{httpStatusCode:404}});return {ContentLength:storage}}},safeFileName:n=>n,labCanUsePrintSize:async()=>true,pb1779Snapshot:async()=>({frame:{id:'model',unitPrice:1200}}),bodyJson:async()=>context.body,audit:async()=>audits++,deleteStoredKeyBestEffort:async()=>true,sendJson:(res,status,data)=>({status,data}),req:{method:'POST',headers:{}},res:{}};
  // Tariff calculation is tested separately from upload recovery.
  context.snapshotPhotoTariff=async()=>({});
  const run=async(code,path,body={})=>{context.req={method:'POST',headers:{}};context.url={pathname:path};context.body=body;return vm.runInNewContext('(async()=>{'+helpers+'\n'+naming+copyNaming+'\n'+code+'})()',context)};
@@ -79,5 +79,17 @@ test('fresh local upload URL is scoped to the selected lab',async()=>{
   const response=await f.run(presign,'/api/customer/uploads/recovery-presign',f.payload);
   assert.equal(response.status,201);assert.equal(response.data.fresh,true);
   assert.equal(response.data.uploadUrl,'/api/customer/uploads/local/'+file+'?_lab='+lab);
+ }finally{await f.close()}
+});
+
+test('cancelled native draft cannot be recreated after lost response or restart',async()=>{
+ const f=await fixture();try{
+  const body={mode:'print',delivery:'pickup',priority:'normal',recoveryId:order};
+  assert.equal((await f.run(create,'/api/customer/recovery-orders',body)).status,201);
+  const cancelled=await f.run(create,'/api/customer/orders/'+order+'/recovery-cancel',{});
+  assert.equal(cancelled.data.cancelled,true);
+  const replay=await f.run(create,'/api/customer/recovery-orders',body);
+  assert.equal(replay.status,409);assert.equal(replay.data.error,'recovery_cancelled');
+  assert.equal((await f.db.query('SELECT status FROM orders WHERE id=$1',[order])).rows[0].status,'cancelled');
  }finally{await f.close()}
 });

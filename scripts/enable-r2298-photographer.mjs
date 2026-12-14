@@ -132,7 +132,6 @@ w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;f
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w=one(w,'function ej({d:t,onDone:a,','function ej({d:t,onDone:a,onNativeQueued,')
 w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("flow");Fe("orders");history.replaceState(null,"",Au("orders","flow")+(new URLSearchParams(location.search).get("workspace")==="print"?"?workspace=print":""));window.dispatchEvent(new PopStateEvent("popstate"))},onDone:()=>{ae(1),Ze("flow"),De(_e)}')
-w=one(w,'id:"photographerRoleHeaderV710",ref:c,','id:"photographerRoleHeaderV710",ref:c,')
 w=one(w,'children:[e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"','children:[window.photoBridgeQueue?.desktopInfo&&e.jsx(PB2306DesktopStatus,{}),e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"')
 w+='\n;'+PB2306DesktopStatus.toString()+'\n'
 function PB2306DesktopStatus(){
@@ -169,7 +168,7 @@ function profile(){
   const data=await Me(endpoint)
   if(!data||document.getElementById('pbOptionalProfile'))return
   const editing=location.search.includes('completeProfile=1')
-  if(!editing&&(data.studio_name!=='عکاس'||data.province&&data.city&&data.birth_jalali||sessionStorage.pbProfileLater))return
+  if(!editing&&(data.studio_name!=='عکاس'||data.province||sessionStorage.pbProfileLater))return
   const card=document.createElement('aside');card.id='pbOptionalProfile';card.dir='rtl'
   const close=()=>{sessionStorage.pbProfileLater='1';card.remove();if(location.search.includes('completeProfile=1')){const url=new URL(location.href);url.searchParams.delete('completeProfile');history.replaceState(history.state,'',url)}}
   function openForm(){

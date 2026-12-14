@@ -5,7 +5,7 @@ test('real PostgreSQL: concurrent recovery submissions claim once; pending files
  const url=process.env.PB_TEST_DATABASE_URL;if(!url)return t.skip('Disposable PostgreSQL required');const parsed=new URL(url);assert.equal(parsed.pathname,'/photobridge_test');assert(['127.0.0.1','localhost'].includes(parsed.hostname)||parsed.searchParams.get('host')==='/workspace/photobridge-env/run');
  const schema='r1854_'+crypto.randomBytes(8).toString('hex'),admin=new Pool({connectionString:url});await admin.query('CREATE SCHEMA '+schema);const pool=new Pool({connectionString:url,options:'-c search_path='+schema,max:4});
  try{
-  await pool.query('CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,customer_id uuid,status text);CREATE TABLE order_files(id uuid PRIMARY KEY,order_id uuid,lab_id uuid,customer_id uuid,original_state text);CREATE TABLE simulated_billing_work(id serial PRIMARY KEY,order_id uuid);');
+  await pool.query('CREATE TABLE audit_log(actor_id uuid,lab_id uuid,action text,entity_type text,entity_id uuid,data jsonb);CREATE TABLE orders(id uuid PRIMARY KEY,lab_id uuid,customer_id uuid,status text);CREATE TABLE order_files(id uuid PRIMARY KEY,order_id uuid,lab_id uuid,customer_id uuid,original_state text);CREATE TABLE simulated_billing_work(id serial PRIMARY KEY,order_id uuid);');
   await pool.query("INSERT INTO orders VALUES($1,$2,$3,'uploading')",[order,lab,owner]);for(let i=0;i<5;i++)await pool.query("INSERT INTO order_files VALUES($1,$2,$3,$4,'active')",[crypto.randomUUID(),order,lab,owner]);
   const submit=async expected=>{const c=await pool.connect();try{await c.query('BEGIN');return await vm.runInNewContext('(async()=>{'+guard+`await c.query("SELECT pg_sleep(0.03)");await c.query("UPDATE orders SET status='sent' WHERE id=$1",[submitCustomerOrder[1]]);await c.query('INSERT INTO simulated_billing_work(order_id) VALUES($1)',[submitCustomerOrder[1]]);await c.query('COMMIT');return {status:200}})()`,{c,req:{headers:{'x-photobridge-upload-count':String(expected)}},a:{userId:owner},labId:lab,submitCustomerOrder:[null,order],res:{},sendJson:(res,status,data)=>({status,data})})}finally{await c.query('ROLLBACK').catch(()=>{});c.release()}};
   const results=await Promise.all([submit(5),submit(5)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal((await pool.query('SELECT count(*)::int n FROM simulated_billing_work')).rows[0].n,1);
@@ -14,5 +14,10 @@ test('real PostgreSQL: concurrent recovery submissions claim once; pending files
   const activation=vm.runInNewContext('(async()=>{'+source.slice(activationStart,activationEnd)+'return {status:200}})()',{pool,b:{fileId:pending},labId:lab,a:{userId:owner},res:{},sendJson:(res,status,data)=>({status,data})});
   await held.query('COMMIT');held.release();assert.equal((await activation).status,409);assert.equal((await pool.query('SELECT original_state FROM order_files WHERE id=$1',[pending])).rows[0].original_state,'deleted');
   await pool.query("UPDATE order_files SET original_state='deleted' WHERE original_state='pending'");r=await submit(4);assert.equal(r.status,200);assert.equal((await pool.query('SELECT count(*)::int n FROM simulated_billing_work')).rows[0].n,2);
+  await pool.query("UPDATE orders SET status='uploading'");
+  await pool.query("INSERT INTO audit_log(actor_id,lab_id,action,entity_type,entity_id) VALUES($1,$2,'order.native_cancel_draft','order',$3)",[owner,lab,order]);
+  r=await submit(4);assert.equal(r.status,409);assert.equal(r.data.error,'recovery_cancelled');
+  assert.equal((await pool.query('SELECT count(*)::int n FROM simulated_billing_work')).rows[0].n,2);
+
  }finally{await pool.end();await admin.query('DROP SCHEMA '+schema+' CASCADE');await admin.end()}
 });

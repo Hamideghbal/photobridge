@@ -44,10 +44,10 @@ function render(data){
   get('items').replaceChildren(frag);get('items').hidden=!get('items').children.length;measure()
 }
 let confirmId=null
-function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').hidden=true}
-function confirmCancel(id){const job=(latest?.pending||[]).find(x=>x.id===id&&!x.cancelling);if(!job)return;confirmId=id;document.getElementById('confirmLab').textContent=job.labName||'این سفارش';document.getElementById('confirmCancel').hidden=false;document.getElementById('keep').focus()}
+function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').hidden=true;measure()}
+function confirmCancel(id){const job=(latest?.pending||[]).find(x=>x.id===id&&!x.cancelling);if(!job)return;confirmId=id;document.getElementById('confirmLab').textContent=job.labName||'این سفارش';document.getElementById('confirmCancel').hidden=false;measure();document.getElementById('keep').focus()}
 let lastHeight=0
-function measure(){const height=Math.max(100,Math.ceil(document.getElementById('content').getBoundingClientRect().height+document.querySelector('header').getBoundingClientRect().height));if(height!==lastHeight){lastHeight=height;ipcRenderer.send('notice:action','size',height)}}
+function measure(){const modal=document.querySelector('#confirmCancel .modal');const height=Math.max(100,confirmId?Math.ceil(modal.getBoundingClientRect().height+26):0,Math.ceil(document.getElementById('content').getBoundingClientRect().height+document.querySelector('header').getBoundingClientRect().height));if(height!==lastHeight){lastHeight=height;ipcRenderer.send('notice:action','size',height)}}
 ipcRenderer.on('notice:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['close'])document.getElementById(id).addEventListener('click',()=>ipcRenderer.send('notice:action','close'))

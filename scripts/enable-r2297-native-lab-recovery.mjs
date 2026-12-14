@@ -18,7 +18,7 @@ write(native+'/'+bundle,patch(read(native+'/'+bundle)));
 let html=read(native+'/index.html');
 const links=[...html.matchAll(/assets\/index-UIRefine-v655-r84\.js(?:\?[^"'\s>]+)?/g)];
 if(links.length!==1)throw Error('R2297 native bundle references '+links.length);
-if(!links[0][0].includes('nativeRecovery=r2297'))html=one(html,links[0][0],links[0][0]+(links[0][0].includes('?')?'&':'?')+'nativeRecovery=r2297');
+if(!links[0][0].includes('nativeRecovery=r2297&rates=r2299'))html=one(html,links[0][0],links[0][0]+(links[0][0].includes('?')?'&':'?')+'nativeRecovery=r2297&rates=r2299');
 write(native+'/index.html',html);
 const mp=native+'/manifest.json',manifest=JSON.parse(read(mp));
 if(manifest.channel!=='lab')throw Error('R2297 invalid Lab manifest');

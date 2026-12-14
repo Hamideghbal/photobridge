@@ -1,0 +1,72 @@
+function mountSitePricing(panel,api){
+ const apiPath='/api/admin/subscriptions/site-rates'
+ const section=document.createElement('section')
+ section.dir='rtl'
+ section.className='pbSiteRates'
+ section.innerHTML=`<style>
+ .pbSiteRates{border-top:1px solid #dce5ef;margin-top:20px;padding-top:16px}
+ .pbSiteRates .feeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+ .pbSiteRates fieldset{border:1px solid #dce5ef;border-radius:14px;padding:14px;min-width:0;display:grid;gap:12px}
+ .pbSiteRates legend{font-weight:800;padding-inline:6px}
+ .pbSiteRates label{display:grid;gap:5px;font-size:13px}
+ .pbSiteRates input{min-width:0;width:100%;box-sizing:border-box;font:inherit;direction:ltr;text-align:left;padding:10px;border:1px solid #ccd8e6;border-radius:9px}
+ .pbSiteRates p{line-height:1.9;color:#536579;font-size:13px}
+ .pbSiteRates footer{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:14px}
+ </style><h3>راه‌اندازی و نگهداری سایت</h3>
+ <p>مبالغ به تومان و جدا از اشتراک برنامه هستند. تخفیف اشتراک روی هزینه سایت اعمال نمی‌شود. برای سایت فعال، هزینه نگهداری در تعداد ماه‌های تمدید ضرب می‌شود. سایت‌های فعال پیش از اضافه شدن این تعرفه از هزینه راه‌اندازی معاف‌اند.</p>
+ <div class="feeGrid"></div><footer><button type="button" class="primary" disabled>ذخیره تعرفه سایت</button><output role="status">دریافت تعرفه…</output></footer>`
+ panel.append(section)
+ const fields={},button=section.querySelector('button'),status=section.querySelector('output')
+ const latin=s=>s.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/[,٬]/g,'').trim()
+ const format=n=>Number(n).toLocaleString('fa-IR')
+ for(const [kind,title] of [['lab','سایت لابراتوار'],['shop','سایت فروشگاه']]){
+  const group=document.createElement('fieldset')
+  group.innerHTML='<legend>'+title+'</legend>'
+  for(const [suffix,caption] of [['Setup','راه‌اندازی یک‌باره'],['Monthly','نگهداری ماهانه']]){
+   const label=document.createElement('label'),input=document.createElement('input')
+   input.inputMode='numeric'
+   input.name=kind+suffix
+   input.disabled=true
+   fields[input.name]=input
+   input.onfocus=()=>{input.value=latin(input.value);input.select()}
+   input.onblur=()=>{const raw=latin(input.value);if(/^\d{1,12}$/.test(raw))input.value=format(raw)}
+   label.append(caption+' (تومان)',input)
+   group.append(label)
+  }
+  section.querySelector('.feeGrid').append(group)
+ }
+ let previous
+ function display(rates){
+  previous=rates
+  for(const [key,input] of Object.entries(fields)){
+   input.value=format(rates[key]);input.disabled=false
+  }
+  button.disabled=false
+ }
+ async function load(){
+  try{display((await api(apiPath)).rates);status.textContent='برای حذف هر هزینه، مبلغ آن را صفر کنید.'}
+  catch{status.textContent='تعرفه دریافت نشد. صفحه را دوباره باز کنید.'}
+ }
+ button.onclick=async()=>{
+  const rates={}
+  for(const [key,input] of Object.entries(fields)){
+   const raw=latin(input.value)
+   if(!/^\d+$/.test(raw)||Number(raw)>100000000000){
+    status.textContent='مبلغ را به تومان و به صورت عدد صحیح از صفر تا ۱۰۰ میلیارد وارد کنید.'
+    input.focus();return
+   }
+   rates[key]=Number(raw)
+  }
+  button.disabled=true
+  for(const input of Object.values(fields))input.disabled=true
+  status.textContent='در حال ذخیره…'
+  try{
+   const saved=await api(apiPath,{method:'PUT',body:JSON.stringify({rates,previous})})
+   display(saved.rates)
+   status.textContent='تعرفه سایت ذخیره شد و در تمدیدهای بعدی اعمال می‌شود.'
+  }catch(error){
+   status.textContent=error.message==='site_rates_changed'?'تعرفه هم‌زمان تغییر کرده است. صفحه را دوباره باز کنید.':'ذخیره انجام نشد. دوباره تلاش کنید.'
+  }finally{button.disabled=false;for(const input of Object.values(fields))input.disabled=false}
+ }
+ void load()
+}

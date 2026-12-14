@@ -59,3 +59,6 @@ installer. Run Sign-Installer.cmd, select your PEM file locally, then upload onl
 the matching EXE and JSON from dist. It works without npm or a network connection.
 The source Builder includes npm and requires internet for dependency downloads.
 Build-Signed.cmd opens the same file picker after compilation.
+
+## R2303 / 1.0.4 recovery candidate
+Based on the R2300 (1.0.1) native transport and startup behavior; retains the signed installer channel and compatible encrypted queue files. Notification center is a local single-load window using the bundled project Vazirmatn font, open/close actions and verified-file progress (not byte progress). The worker runs independently of the notice window. No offline page/profile changes. Real Windows and live lab upload verification is still required. Install over the previous app without clearing its data. The native alert is suppressed only when the matching R2303 web change is deployed. Run Build-Signed.cmd as administrator if winCodeSign extraction requires symbolic link privilege.

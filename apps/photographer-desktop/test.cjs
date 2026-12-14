@@ -238,3 +238,53 @@ test('safe API error stage and HTTP code persist in native queue',async t=>{
  assert.equal(job.errorStage,'create_order')
  assert.ok(job.next>Date.now())
 })
+
+test('notice progress cannot interrupt baseline transfer or duplicate finalization',async t=>{
+ let submitted=0
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading'}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  submitted++;return {order:{id:job.id,status:'sent'}}
+ },put:async()=>{}})
+ const {queue,batch,one,two,add}=await setup(t,transport)
+ queue.progress=()=>{throw Error('notice closed')}
+ await add(one);await add(two);await queue.commit(batch)
+ assert.equal((await queue.tick()).done,1)
+ assert.equal(submitted,1)
+})
+test('restart reports verified and total pending files from the saved queue',async t=>{
+ const transport=()=>({api:async()=>{throw Error('offline')}})
+ const {queue,batch,one,two,add,root,file}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ const job=await queue.read(file);job.files[0].done=true
+ await fs.writeFile(file,vault.encryptString(JSON.stringify(job)))
+ const summary=await new Queue(root,vault,transport).tick()
+ assert.equal(summary.verified,1);assert.equal(summary.total,2);assert.equal(summary.waiting,1)
+})
+test('notification page uses packaged project font and has explicit open and close actions',()=>{
+ const fs=require('node:fs'),html=fs.readFileSync(path.join(__dirname,'notice.html'),'utf8')
+ assert.match(html,/Vazirmatn/);assert.match(html,/notice-font\.woff2/)
+ assert.ok(fs.statSync(path.join(__dirname,'notice-font.woff2')).size>1000)
+ assert.match(html,/id="open"/);assert.match(html,/id="close"/)
+})
+test('server notification history is collected without duplicating rows or announcing old read items',()=>{
+ const state={sources:{},items:[]}
+ const rows=[{id:'a',title:'a',message:'a',read_at:'yes'},{id:'b',title:'b',message:'b'}]
+ collect(state,'notifications',rows,'اعلان');collect(state,'notifications',rows,'اعلان')
+ assert.equal(state.items.length,2);assert.ok(state.items.every(x=>!x.fresh))
+})
+
+test('native handoff lookup is scoped and matches exact originals and print payload',async t=>{
+ const {queue,batch,one,two,add,meta,root,file}=await setup(t,()=>assert.fail())
+ await add(one);await add(two);await queue.commit(batch)
+ const job=await queue.read(file)
+ const identity={id:meta.id,owner:meta.owner,lab:meta.lab,settings:meta.settings,files:job.files.map(f=>({id:f.id,checksum:f.checksum,payload:f.payload}))}
+ const restarted=new Queue(root,vault,()=>assert.fail())
+ assert.equal(await restarted.hasCommitted(identity),true)
+ assert.equal(await restarted.hasCommitted({...identity,owner:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,lab:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,id:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],payload:{bytes:123}},identity.files[1]]}),false)
+ assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],checksum:'wrong'},identity.files[1]]}),false)
+})

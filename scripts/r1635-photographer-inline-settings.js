@@ -7,7 +7,6 @@
  // These are existing photographer routes with their own React data and handlers.
  const options=[
   {key:'prices',label:'تعرفه‌های لابراتوار',path:'/photographer/settings/prices'},
-  {key:'location',label:'موقعیت عکاسی',path:'/photographer/settings/location'},
   {key:'invites',label:'دعوت همکار',path:'/photographer/invites'}
  ];
  let panel=null,selected='',scheduled=false,renderWatch=null,loadTimeout=null;

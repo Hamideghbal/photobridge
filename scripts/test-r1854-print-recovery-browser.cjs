@@ -63,6 +63,29 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.waitForFunction(()=>__print?.ready&&__print.rows[0]?.files?.length===5);
   await page.waitForFunction(()=>{const photos=[...document.querySelectorAll('.simplePrintThumb img')];return photos.length===5&&photos.every(img=>img.complete&&img.naturalWidth>0)});
   assert.equal(await page.evaluate(()=>__print.snapshot.id),unsentId);
+  if(process.env.PB_PHOTOGRAPHER_QUEUE==='1'){
+   const events=[];
+   await page.exposeFunction('recordQueue',(...args)=>events.push(args));
+   await page.evaluate(()=>{
+    window.photoBridgeQueue={
+     begin:async meta=>{await recordQueue('begin',meta);return 'test'},
+     add:async (batch,id,payload,data)=>recordQueue('add',id,payload,data.length),
+     commit:()=>recordQueue('commit')
+    };
+    window.__send=__print.send();
+   });
+   await page.waitForURL('**/photographer/orders');
+   assert.equal(events.length,7);
+   assert.equal(events[0][1].id,unsentId);
+   assert.equal(events[0][1].owner,signedUser);
+   assert.equal(events[0][1].lab,'11111111-1111-4111-8111-111111111111');
+   assert.equal(new Set(events.slice(1,6).map(event=>event[1])).size,5);
+   for(const [kind,id,payload,n] of events.slice(1,6)){
+    assert.equal(kind,'add');assert.equal(payload.bytes,n);assert.equal(n,original.length);
+   }
+   assert.equal(events[6][0],'commit');assert.equal(orders.size,0);assert.deepEqual(errors,[]);
+   await context.close();console.log('PASS photographer native queue handoff '+width);continue;
+  }
   assert.equal(orders.size,0);assert.equal(submits,0);
   if(width===390){assert.equal(await page.locator('.pb2044NativePhotoHeader .pb2044NativeCancel').count(),1);assert.equal(await page.locator('.pb2044NativePhotoActions > .pb2044NativeCancel').count(),0)}
   await page.evaluate(()=>__changeLab('77777777-7777-4777-8777-777777777777'));await page.waitForFunction(()=>__print.ready&&__print.rows.length===0);

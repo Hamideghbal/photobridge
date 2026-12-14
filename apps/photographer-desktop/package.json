@@ -1,0 +1,14 @@
+{
+  "name":"photobridge-photographer","productName":"PhotoBridge Photographer","version":"1.0.0",
+  "description":"PhotoBridge Photographer for Windows","author":"PhotoBridge",
+  "private":true,"main":"main.cjs",
+  "scripts":{"test":"node --test test.cjs","build":"electron-builder --win nsis --x64 --publish never"},
+  "dependencies":{"electron-updater":"6.6.2"},
+  "devDependencies":{"electron":"42.2.0","electron-builder":"26.0.12"},
+  "build":{
+    "appId":"ir.photobridge.photographer","files":["*.cjs","!test.cjs","icon.png"],
+    "win":{"icon":"icon.png","target":"nsis"},
+    "nsis":{"oneClick":false,"perMachine":false,"createDesktopShortcut":true},
+    "publish":{"provider":"generic","url":"https://photobridge.ir/photographer-desktop/releases/"}
+  }
+}

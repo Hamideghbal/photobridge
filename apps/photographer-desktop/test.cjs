@@ -434,3 +434,11 @@ test('compact notification height is shorter than history',()=>{
  const {placement}=require('./desktop.cjs'),area={x:0,y:0,width:1600,height:900},bounds={x:1500,y:890,width:20,height:10}
  assert.ok(placement(bounds,area,true).height<placement(bounds,area).height)
 })
+
+test('R2308 compact upload CSS disables scrolling and uses one confirmation row',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'notice.html'),'utf8')
+ assert.match(html,/body\.compact #upload\{[^}]*overflow:hidden/)
+ assert.match(html,/body\.compact #uploadControls,body\.compact #confirmCancel\{/)
+ const pre=require('node:fs').readFileSync(require('node:path').join(__dirname,'notice-preload.cjs'),'utf8')
+ assert.match(pre,/get\('uploadControls'\)\.hidden=true/)
+})

@@ -59,6 +59,7 @@ class Queue {
     }
     // Only release staging after the encrypted durable job is committed.
     this.staging.delete(batch)
+    return {id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:0}
   }
   // Only answer whether the exact renderer draft has already been durably handed off.
   async hasCommitted({id,owner,lab,settings,files}={}) {
@@ -117,7 +118,7 @@ class Queue {
     check(result.ok===true)
     f.done=true
   }
-  reportProgress(done,total,partial=0,phase='sending',job) { try { this.progress(done,total,partial,phase,job&&{id:job.id,lab:job.lab,labName:job.labName}) } catch {} }
+  reportProgress(done,total,partial=0,phase='sending',job) { try { this.progress(done,total,partial,phase,job&&{id:job.id,owner:job.owner,lab:job.lab,labName:job.labName,count:job.count,verified:done}) } catch {} }
   async process(job,checkpoint) {
     this.reportProgress(job.files.filter(f=>f.done).length,job.count,0,'connecting',job)
     const transport=this.transport(job)

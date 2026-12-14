@@ -2,14 +2,16 @@ const fs=require('node:fs/promises')
 const path=require('node:path')
 const {createHash}=require('node:crypto')
 const labels={received:'دریافت شد',downloaded:'دانلود شد',printing:'در حال چاپ',printed:'چاپ شد',ready:'آماده',completed:'تکمیل شد',cancelled:'لغو شد',approved:'تأیید شد',rejected:'رد شد',confirmed:'تأیید شد',pending:'در انتظار',payment_pending:'در انتظار پرداخت',paid:'پرداخت شد',returned:'بازگردانده شد',delivered:'تحویل شد',needs_fix:'نیاز به اصلاح',reviewing:'در حال بررسی',ready_print:'آماده چاپ',sent:'ارسال شد'}
-function collect(state,source,rows,title) {
+function collect(state,source,rows,title,labs={}) {
   const old=state.sources[source], next={}
   for(const row of rows.slice().reverse()){
     const current={status:row.status,receipt:row.receipt_status,download:!!row.downloaded_at}
     next[row.id]=current
     const prev=old?.[row.id]
-    const prefix=(row.shop_name||title)+' • '+(row.number||String(row.id).slice(0,8))
-    const add=(body,fresh=!!old)=>state.items.unshift({title:prefix,body,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
+    const meta=row.metadata||{},labId=meta.labId||meta.lab_id||row.lab_id
+    const labName=row.lab_name||meta.labName||meta.lab_name||labs[labId]||(source.startsWith('orders?_lab=')?title:'')
+    const prefix=(row.shop_name||labName||title)+' • '+(row.number||String(row.id).slice(0,8))
+    const add=(body,fresh=!!old)=>state.items.unshift({title:prefix,labName,body,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
     if(!prev) {
       if(source==='notifications' && !state.items.some(item=>item.eventId===String(row.id))) add(row.title+' • '+row.message,!!old&&!row.read_at)
       else if(old && current.download) add('دریافت عکس‌ها در لابراتوار تکمیل شد')
@@ -47,6 +49,7 @@ function monitor({session,origin,vault,root,notify,render}) {
       try{state=JSON.parse(vault.decryptString(await fs.readFile(file)))}catch{}
       if(epoch===generation)render(state.items)
       const labs=await get('labs')
+      const names=Object.fromEntries(labs.memberships.map(m=>[m.id,m.name]))
       let failures=0
       for(const [route,key,title] of [
         ['notifications','notifications','اعلان'],
@@ -57,7 +60,7 @@ function monitor({session,origin,vault,root,notify,render}) {
         try{
           const result=await get(route)
           if(route.startsWith('orders?') && route!=='orders?_lab='+result.labId)continue
-          collect(state,route,result[key],title)
+          collect(state,route,result[key],title,names)
         }catch(e){if(e.status===401||generation!==epoch)throw e
           if(++failures>=2)break}
       }

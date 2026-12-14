@@ -2,8 +2,8 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {monitor}=require('./alerts.cjs')
 function startup(app,platform=process.platform) {
-  const args=['--tray'], marker=path.join(app.getPath('userData'),'startup-configured')
-  const set=openAtLogin=>app.setLoginItemSettings({openAtLogin,args})
+  const args=['--tray'], marker=path.join(app.getPath('userData'),'startup-tray-v2')
+  const set=openAtLogin=>app.setLoginItemSettings({openAtLogin,args,...(app.isPackaged&&platform==='win32'&&process.versions.electron?{path:process.execPath}:{})})
   if(app.isPackaged&&platform==='win32'&&!fs.existsSync(marker)){
     try{set(true);if(app.getLoginItemSettings({args}).openAtLogin)fs.writeFileSync(marker,'1')}catch{}
   }
@@ -16,17 +16,20 @@ function placement(bounds,area){
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
 }
-function install(win,tray){
+function install(win,tray,cancelJob){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
   let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
   const seenCompleted=new Set()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
-  let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0}
+  let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
+  let quietStartup=process.argv.includes('--tray')
+  const labLabel=job=>job.labName||(job.lab?'لابراتوار '+job.lab.slice(0,8):'')
+  function upsert(job){if(!job?.id)return;const i=pending.findIndex(x=>x.id===job.id);if(i<0)pending.push(job);else pending[i]={...pending[i],...job}}
   app.on('before-quit',()=>{quitting=true})
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{panel.webContents.send('notice:data',{items,status})}catch{}
+      try{panel.webContents.send('notice:data',{items,status,pending:pending.map(({id,lab,labName,count,verified,cancelling})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling}))})}catch{}
     }
   }
   function openMain(){
@@ -40,7 +43,8 @@ function install(win,tray){
     else if(!panel.isVisible())panel.showInactive()
   }
   function show(auto=false){
-    if(auto&&panel?.isVisible())return
+    if(auto&&(quietStartup||panel?.isVisible()))return
+    if(!auto)quietStartup=false
     wanted=auto?'auto':'manual'
     const bounds=tray.getBounds()
     const display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
@@ -62,10 +66,17 @@ function install(win,tray){
     panel.setBounds(rect);reveal()
     if(!auto)void poll()
   }
-  ipcMain.on('notice:action',(event,action)=>{
+  ipcMain.on('notice:action',async(event,action,id)=>{
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
     if(action==='close')hide()
-    if(action==='open'){hide();openMain()}
+    if(action==='open'){quietStartup=false;hide();openMain()}
+    if(action==='cancel'){
+      const job=pending.find(x=>x.id===id&&!x.cancelling)
+      if(!job)return
+      const answer=await dialog.showMessageBox(panel,{type:'warning',message:'ارسال این سفارش به '+labLabel(job)+' لغو شود؟',buttons:['لغو ارسال','انصراف'],defaultId:1,cancelId:1})
+      if(answer.response!==0)return
+      try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'queued',partial:0};paint()}else if(result.alreadySubmitted)void dialog.showMessageBox(panel,{message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void dialog.showMessageBox(panel,{message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
+    }
   })
   const notify=()=>show(true)
   ses.cookies.on('changed',(_,cookie)=>{
@@ -124,15 +135,16 @@ function install(win,tray){
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
     {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
   function completion(job){
-    return {title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.',time:job.time||Date.now()}
+    return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.',time:job.time||Date.now()}
   }
   return {
-    queued(){status={mode:'queued',verified:0,total:0,waiting:Math.max(1,status.waiting),errors:0,partial:0};paint();show(true)},
-    progress(verified,total,partial,phase){status={...status,mode:phase||'sending',verified,total,partial:partial||0};paint()},
+    queued(job){upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{})};paint();show(true)},
+    progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{})};paint()},
     summary(state){
+      pending=state.pending||[]
       const issue=state.issues?.[0]
       const mode=!state.online&&state.waiting?'offline':state.waiting&&(issue?.status===401||issue?.code==='queue_owner_changed')?'auth':state.errors?'retry':state.waiting?'queued':'idle'
-      status={mode,verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code}
+      status={mode,verified:state.verified,total:state.total,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code,labName:pending.filter(x=>!x.cancelling).length===1?labLabel(pending.find(x=>!x.cancelling)):''}
       // Restore successful local sends from the encrypted durable queue on every launch.
       local=(state.recent||[]).map(completion)
       rebuild();paint()

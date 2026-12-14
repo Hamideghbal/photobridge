@@ -53,7 +53,7 @@ function start() {
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)
-    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued');void poll(true)}
+    if(action==='commit'){await session.defaultSession.cookies.flushStore().catch(()=>{});display('queued',result);void poll(true)}
     if(action==='cancel'){void poll(true)}
     return result
   })

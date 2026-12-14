@@ -48,7 +48,7 @@ function install(win,tray,cancelJob,pauseJob){
   function show(auto=false,upload=false){
     if(auto&&!upload&&(quietStartup||compact||panel?.isVisible()))return
     if(upload&&auto&&closedForJob===status.jobId)return
-    if(compact!==upload)contentHeight=undefined;compact=upload;resize();paint()
+    compact=upload;resize();paint()
     if(!auto)quietStartup=false
     wanted=auto?'auto':'manual'
     const bounds=tray.getBounds()
@@ -76,7 +76,7 @@ function install(win,tray,cancelJob,pauseJob){
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
     if(action==='size'){if(Number.isFinite(id)&&id>=100&&id<=100000&&contentHeight!==Math.ceil(id)){contentHeight=Math.ceil(id);resize()}return}
-    if(action==='history'){compact=!compact;contentHeight=undefined;resize();paint();return}
+    if(action==='history'){compact=!compact;resize();paint();return}
     if(action==='pause'||action==='resume'){
       const job=pending.find(x=>x.id===id&&!x.cancelling);if(!job)return
       try{const result=await pauseJob({id:job.id,owner:job.owner,lab:job.lab,paused:action==='pause'});if(result.changed){upsert({...job,paused:result.paused});if(status.jobId===id)status={...status,mode:result.paused?'paused':'queued',partial:0};paint()}}catch{void dialog.showMessageBox(panel,{message:'تغییر وضعیت انجام نشد. دوباره تلاش کنید.'})}

@@ -1904,3 +1904,7 @@ runR1314(process.execPath,['--test','scripts/test-r2293-frame-finance-cooperatio
 
 // R2294: slow desktop tab loading and outer portal HTML regression.
 runR1314(process.execPath,['--test','scripts/test-r2294-continuous-loader.mjs'],{stdio:'inherit'});
+
+// R2296: final shared SMS recovery, live collaboration and frame invoice controls.
+runR1314(process.execPath,['scripts/enable-r2295-password-invite-frame-toolbar.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2296-password-invite-frame-toolbar.mjs'],{stdio:'inherit'});

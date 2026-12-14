@@ -35,7 +35,7 @@ export function patchBook(s){
  const runtime=`/* R2295 live store chooser */
 let pb2295ChooserBusy=false;
 async function pb2295RefreshChooser(){
- if(pb2295ChooserBusy||document.hidden||!document.body.classList.contains('pbR96ChoosingStore')||$('#app')?.style.display==='none')return;
+ if(pb2295ChooserBusy||document.hidden||!document.body.classList.contains('pbR96ChoosingStore')||$('#app')?.style.display==='none'||(window.frameElement&&!window.frameElement.getClientRects().length))return;
  pb2295ChooserBusy=true;
  try{
   const d=await api('/api/customer/equipment-rental/shops');
@@ -61,9 +61,18 @@ export function patchInvoice(s){
  s=one(s,"Object.entries(types).map(([v,l])=>","Object.entries(frameShop()?{sale:'فروش قاب و شاسی',service:'خدمات',other:'سایر'}:types).map(([v,l])=>");
  return s;
 }
+export function patchReceiptPicker(s){
+ const old="!frameCategory(data?.shop)&&String(invoice.photographer_id)===f.person.value";
+ const next="(!frameCategory(data?.shop)||invoice.manual_invoice===true)&&String(invoice.photographer_id)===f.person.value";
+ if(s.includes(next))return s;
+ return one(s,old,next);
+}
 export function patchPortal(s){
  if(s.includes('id="pb2295FrameInvoiceToolbar"'))return s;
  s=one(s,"portal:'rental',mobile","portal:'account',mobile");
+ const finance=/<script id="pb2187EquipmentFinanceRuntime">([\s\S]*?)<\/script>/g;
+ if([...s.matchAll(finance)].length!==1)throw Error('R2295 inline receipts runtime missing');
+ s=s.replace(finance,(_,inner)=>'<script id="pb2187EquipmentFinanceRuntime">'+patchReceiptPicker(inner)+'</script>');
  s=one(s,"rentalResetState.challengeId=out.challengeId;","if(typeof out?.challengeId!=='string'||!out.challengeId)throw {error:'sms_send_failed'};rentalResetState.challengeId=out.challengeId;");
  s=one(s,"rentalResetState.resetToken=out.resetToken;","if(typeof out?.resetToken!=='string'||!out.resetToken)throw {error:'invalid_otp'};rentalResetState.resetToken=out.resetToken;");
  const a=s.indexOf('async function pb904r22SendInvite('),b=s.indexOf('async function pb2215AskResendDocuments(',a);
@@ -73,17 +82,19 @@ export function patchPortal(s){
  s=s.slice(0,a)+part+s.slice(b);
  s=s.replaceAll('photobridge-r2180-equipment-invoice.js?v=r2180&r2181&r2213','photobridge-r2180-equipment-invoice.js?v=r2180&r2181&r2213&r2295');
  const css=`html body.frameProductionShop.rentalAppReady #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]:not([hidden]){display:flex!important;flex-direction:row!important;direction:rtl!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}
-html body.frameProductionShop.rentalAppReady #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]>*{flex:0 0 auto!important;margin-inline:0!important}
+html:root body.frameProductionShop.rentalAppReady.pb2180EquipmentFinance #app #accounting #pb1442StoreBar [data-pb1442-mode="invoices"]>*{flex:0 0 auto!important;margin-inline:0!important;order:0!important}
+html:root body.frameProductionShop.rentalAppReady.pb2180EquipmentFinance #app #accounting #pb1442StoreBar [data-pb2180-invoice-picker],html:root body.frameProductionShop.rentalAppReady.pb2180EquipmentFinance #app #accounting #pb1442StoreBar #pb855FinanceInvoicePhotographer{order:0!important}
+html:root body.frameProductionShop.rentalAppReady.pb2180EquipmentFinance #app #accounting #pb1442StoreBar #pb890InvoiceRange{order:1!important}
 html body.frameProductionShop.rentalAppReady #accounting #pb1442StoreBar #pb855FinanceInvoiceCount{display:none!important}
 html body.frameProductionShop.rentalAppReady #accounting #pb1442StoreBar #pb890InvoiceRange{display:flex!important;flex-direction:row!important;direction:rtl!important;justify-content:flex-start!important;width:auto!important;margin-inline:0!important;gap:6px!important}
-html body.frameProductionShop.rentalAppReady #accounting #pb1442StoreBar #pb2180ManualOpen{margin-inline-start:auto!important;margin-inline-end:0!important;background:#315efb!important;color:#fff!important;flex:0 0 auto!important}
+html:root body.frameProductionShop.rentalAppReady.pb2180EquipmentFinance #app #accounting #pb1442StoreBar #pb2180ManualOpen{order:10!important;margin-inline-start:auto!important;margin-inline-end:0!important;background:#315efb!important;color:#fff!important;flex:0 0 auto!important}
 `;
  const at=s.lastIndexOf('</body>');if(at<0)throw Error('R2295 outer body missing');
  return s.slice(0,at)+'<style id="pb2295FrameInvoiceToolbar">'+css+'</style>'+s.slice(at);
 }
 function write(file,s){const b=Buffer.from(s);fs.writeFileSync(file,b);if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',gzipSync(b));if(fs.existsSync(file+'.br'))fs.writeFileSync(file+'.br',brotliCompressSync(b))}
 export function run(){
- for(const [file,fn] of [['dist/api/server.js',patchServer],['dist/api/equipment-rental-book.html',patchBook],['dist/api/equipment-rental-portal.html',patchPortal],['dist/web/photobridge-r2180-equipment-invoice.js',patchInvoice]]){
+ for(const [file,fn] of [['dist/api/server.js',patchServer],['dist/api/equipment-rental-book.html',patchBook],['dist/api/equipment-rental-portal.html',patchPortal],['dist/web/photobridge-r2180-equipment-invoice.js',patchInvoice],['dist/web/photobridge-r2186-equipment-finance.js',patchReceiptPicker]]){
   const next=fn(fs.readFileSync(file,'utf8'));write(file,next);if(file.endsWith('.js'))execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
  }
  execFileSync(process.execPath,['scripts/prepare-store-desktop-ui.mjs'],{stdio:'inherit'});

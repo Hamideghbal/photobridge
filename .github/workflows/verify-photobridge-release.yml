@@ -158,6 +158,7 @@ jobs:
           export NODE_PATH=/tmp/photobridge-frame-browser/node_modules
           export PB_BROWSER_EXECUTABLE="$(node -p "require('playwright').chromium.executablePath()")"
           node --test scripts/test-r1549-lab-entry-browser.cjs scripts/test-r1550-order-storage-browser.cjs scripts/test-r1551-walkin-album-binding.cjs scripts/test-r1563-intake-discount.cjs scripts/test-r1564-browser.cjs scripts/test-r1567-native-browser.cjs
+          PB_PGLITE_PATH=/tmp/photobridge-frame-browser/node_modules/@electric-sql/pglite node --test scripts/test-r2299-site-billing.mjs scripts/test-r2299-pricing-browser.cjs
           PB_PGLITE_PATH=/tmp/photobridge-frame-browser/node_modules/@electric-sql/pglite node --test scripts/test-r1564-sms-db.cjs scripts/test-r2210-store-preregistration.cjs
           node --test scripts/test-r1134-photographer-mobile-bottom-nav.cjs scripts/test-r1106-mobile-store-panel.cjs scripts/test-r1284-mobile-identity.cjs
           # R1946: Playwright is installed above; verify actual 360/390/430px Lab sticky search and pager geometry.
@@ -333,12 +334,17 @@ jobs:
             const first = await db.query('SELECT subscription_discount_percent FROM equipment_rental_shops WHERE id=1');
             if (Number(first.rows[0].subscription_discount_percent) !== 0) throw new Error('Incorrect default discount');
             await db.query('UPDATE equipment_rental_shops SET subscription_discount_percent=20 WHERE id=1');
+            const upgrade=fs.readFileSync('migrations/2299a_store_discount.sql','utf8');
+            await db.query(upgrade);
+            await db.query('UPDATE equipment_rental_shops SET subscription_discount_percent=37.25 WHERE id=1');
+            await db.query(upgrade);
+            if(Number((await db.query('SELECT subscription_discount_percent FROM equipment_rental_shops WHERE id=1')).rows[0].subscription_discount_percent)!==37.25) throw Error('Discount lost');
+            await db.query('UPDATE equipment_rental_shops SET subscription_discount_percent=100 WHERE id=1');
             let rejected = false;
-            try { await db.query('UPDATE equipment_rental_shops SET subscription_discount_percent=20.01 WHERE id=1'); }
+            try { await db.query('UPDATE equipment_rental_shops SET subscription_discount_percent=100.01 WHERE id=1'); }
             catch (error) { rejected = error.code === '23514'; }
             if (!rejected) throw new Error('Out-of-range discount should fail');
-            await db.query(fs.readFileSync('migrations/174_admin_entity_subscription_discount_percent.sql', 'utf8'));
-            console.log('Store discount migration passed: default, 20% limit and idempotence.');
+            console.log('Store discount migration passed with the 100% limit.');
           } finally { await db.end(); }
           NODE
 

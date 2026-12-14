@@ -9,6 +9,7 @@
   {key:'prices',label:'تعرفه‌های لابراتوار',path:'/photographer/settings/prices'},
   {key:'invites',label:'دعوت همکار',path:'/photographer/invites'}
  ];
+ const globalProfile={key:'profile',label:'تنظیمات پروفایل عکاسی',path:'/photographer/settings/profile'};
  let panel=null,selected='',scheduled=false,renderWatch=null,loadTimeout=null;
 
  function stopWatching(){
@@ -23,7 +24,7 @@
   sync();
  }
  function open(key){
-  const item=options.find(option=>option.key===key);
+  const item=[globalProfile,...options].find(option=>option.key===key);
   if(!item)return;
   if(selected===key&&panel?.isConnected)return;
   stopWatching();panel?.remove();selected=key;
@@ -69,7 +70,7 @@
    stopWatching();
    const ready=()=>{
     if(!panel?.isConnected||selected!==key)return;
-    const target=key==='location'?doc.querySelector('.photographerLocationSettings'):
+    const target=key==='profile'?doc.querySelector('.photographerLocationSettings'):
      key==='prices'?doc.querySelector('.photographerPricingSettings'):
      doc.querySelector('.photographerInviteWorkspace');
     if(target){status.hidden=true;stopWatching();}
@@ -92,6 +93,13 @@
   const row=header?.querySelector('.pb1126Secondary');
   if(!row)return;
   header.querySelectorAll('.pb1163-settings,.settingsIconBtn,.photographerSettingsHeaderBtn,button[title="تنظیمات"],button[aria-label="تنظیمات"]').forEach(el=>el.remove());
+  const actions=header.querySelector('.pb1124PrimaryActions');
+  if(actions&&!actions.querySelector('.pb2309GlobalProfile')){
+   const button=document.createElement('button');button.type='button';button.className='pb2309GlobalProfile';button.textContent='تنظیمات';button.title=globalProfile.label;
+   button.addEventListener('click',()=>open('profile'));actions.prepend(button);
+  }
+  const profileButton=actions?.querySelector('.pb2309GlobalProfile');
+  if(profileButton)profileButton.classList.toggle('active',selected==='profile');
   let nav=row.querySelector('.pb1635SettingsNav');
   if(!nav){
    nav=document.createElement('nav');nav.className='pb1635SettingsNav';
@@ -117,6 +125,7 @@
  document.addEventListener('click',event=>{
   if(panel&&event.target.closest('#pb1126DesktopHeader button')&&!event.target.closest('.pb1635SettingsNav'))close();
  },true);
+ window.pb2309CloseProfile=close;
  window.addEventListener('popstate',close);
  const observer=new MutationObserver(()=>{
   if(!scheduled){scheduled=true;requestAnimationFrame(sync);}

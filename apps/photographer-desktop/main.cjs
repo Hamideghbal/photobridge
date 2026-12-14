@@ -49,7 +49,7 @@ function start() {
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
   win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==origin)e.preventDefault()})
   win.webContents.setWindowOpenHandler(({url})=>new URL(url).origin===origin?{action:'allow'}:{action:'deny'})
-  for(const action of ['begin','add','commit']) ipcMain.handle('queue:'+action,async(e,...args)=>{
+  for(const action of ['begin','add','commit','hasCommitted']) ipcMain.handle('queue:'+action,async(e,...args)=>{
     if(e.senderFrame!==win.webContents.mainFrame || new URL(e.senderFrame.url).origin!==origin ||
        !safeStorage.isEncryptionAvailable()) throw Error('queue_unavailable')
     const result=await queue[action](...args)

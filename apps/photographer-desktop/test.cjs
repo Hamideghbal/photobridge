@@ -274,3 +274,17 @@ test('server notification history is collected without duplicating rows or annou
  collect(state,'notifications',rows,'اعلان');collect(state,'notifications',rows,'اعلان')
  assert.equal(state.items.length,2);assert.ok(state.items.every(x=>!x.fresh))
 })
+
+test('native handoff lookup is scoped and matches exact originals and print payload',async t=>{
+ const {queue,batch,one,two,add,meta,root,file}=await setup(t,()=>assert.fail())
+ await add(one);await add(two);await queue.commit(batch)
+ const job=await queue.read(file)
+ const identity={id:meta.id,owner:meta.owner,lab:meta.lab,settings:meta.settings,files:job.files.map(f=>({id:f.id,checksum:f.checksum,payload:f.payload}))}
+ const restarted=new Queue(root,vault,()=>assert.fail())
+ assert.equal(await restarted.hasCommitted(identity),true)
+ assert.equal(await restarted.hasCommitted({...identity,owner:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,lab:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,id:randomUUID()}),false)
+ assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],payload:{bytes:123}},identity.files[1]]}),false)
+ assert.equal(await restarted.hasCommitted({...identity,files:[{...identity.files[0],checksum:'wrong'},identity.files[1]]}),false)
+})

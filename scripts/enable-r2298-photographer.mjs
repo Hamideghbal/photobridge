@@ -85,12 +85,23 @@ w=one(w,'!J&&!window.pbSignupExisting?.(l.mobile)','!quickLab&&!J&&!window.pbSig
 w=one(w,'"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."','quickLab?"شماره موبایل را تأیید کنید. تکمیل اطلاعات عکاسی بعد از ورود اختیاری است.":"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."')
 w=section(w,'!w&&e.jsxs(e.Fragment,{children:[e.jsxs("label",{children:["نام عکاسی / آتلیه"','e.jsxs("label",{children:["شماره موبایل"',part=>part.replace('children:[','children:[...(quickLab?[]:[')+']),')
 w=one(w,'e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword','!quickLab&&e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword')
-w=one(w,'manager.contextLab=lab;PB1854manager','manager.contextOwner=String(owner);manager.contextLab=lab;PB1854manager')
+w=one(w,'const PB1863progress=x.useRef',`const PB2303descriptor=(snapshot,owner,lab)=>({id:snapshot.id,owner:String(owner),lab,settings:snapshot.settings,files:snapshot.groups.flatMap(group=>group.files.map(file=>({id:file.serverId,checksum:file.checksum,payload:PB1854payload(group,file)})))});const PB1863progress=x.useRef`)
+w=one(w,'manager.contextLab=lab;PB1854manager',`manager.contextOwner=String(owner);manager.contextLab=lab;
+  const native=window.photoBridgeQueue,current=manager.snapshot();
+  if(native?.hasCommitted&&current&&!current.orderId&&current.groups.some(g=>g.files.length)&&await native.hasCommitted(PB2303descriptor(current,owner,lab))){
+   try{await manager.discard();manager.reset()}catch{
+    if(mounted)PB1854setInitError('این سفارش قبلاً در صف ویندوز ذخیره شده است. وضعیت را در اعلان‌ها ببینید؛ برای بازیابی صفحه دوباره تلاش کنید.');
+    return
+   }
+  }
+  if(!mounted)return;PB1854manager`)
 w=one(w,'const result=await manager.run(PB1854payload',`
   if(window.photoBridgeQueue && !manager.snapshot()?.orderId && !ids && !yg()){
     const queue=window.photoBridgeQueue;
     await manager.selection(E.current,{delivery:Z,priority:Se},{claim:true});
     const snapshot=manager.snapshot(), files=snapshot.groups.flatMap(group=>group.files.map(file=>({group,file})));
+    const descriptor=PB2303descriptor(snapshot,manager.contextOwner,manager.contextLab);
+    if(!queue.hasCommitted||!await queue.hasCommitted(descriptor)){
     const batch=await queue.begin({id:snapshot.id,owner:manager.contextOwner,lab:manager.contextLab,count:files.length,settings:snapshot.settings});
     const selected=new Map(E.current.flatMap(g=>g.files.map(f=>[f.id,f.file])));
     for(const {group,file} of files){
@@ -99,9 +110,14 @@ w=one(w,'const result=await manager.run(PB1854payload',`
       await queue.add(batch,file.serverId,PB1854payload(group,file),new Uint8Array(await blob.arrayBuffer()));
     }
     if(controller.signal.aborted||PB1854manager.current!==manager)throw Error('upload_paused');
-    await queue.commit(batch);
-    await manager.discard();
-    manager.reset();
+    try{await queue.commit(batch)}catch(error){
+      if(!queue.hasCommitted||!await queue.hasCommitted(descriptor))throw error;
+    }
+    }
+    // Native originals are durable. A stale browser checkpoint is not a failed upload.
+    try{await manager.discard();manager.reset()}catch(error){
+      if(!queue.hasCommitted||!await queue.hasCommitted(descriptor))throw error;
+    }
     if(!queue.noticeCenter)window.alert('فایل‌ها روی این دستگاه ذخیره شدند. ارسال در پس‌زمینه ادامه دارد. وضعیت ثبت نهایی را در سفارش‌ها بررسی کنید.');
     location.assign('/photographer/orders');
     return;

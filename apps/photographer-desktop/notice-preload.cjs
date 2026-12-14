@@ -8,8 +8,9 @@ function render(data){
   document.body.classList.toggle('compact',!!data.compact)
   get('upload').hidden=s.mode==='idle'&&!data.compact
   get('items').hidden=!!data.compact;get('history').hidden=!data.compact
+  get('retryNow').hidden=!['retry','offline','connecting','sending','queued','finalizing'].includes(s.mode)
   get('order').textContent=s.orderNumber?'شماره سفارش: '+s.orderNumber:'';get('order').hidden=!s.orderNumber
-  const titles={starting:'در حال بررسی صف ارسال',idle:'صف ارسال خالی است',connecting:'در حال اتصال به لابراتوار',sending:'در حال ارسال عکس‌ها',finalizing:'در حال تأیید و ثبت نهایی',retry:'در انتظار تلاش مجدد',offline:'منتظر اتصال اینترنت',auth:'برای ادامه ارسال وارد حساب شوید',queued:'در صف ارسال خودکار',paused:'ارسال موقتاً متوقف است',cancelling:'ارسال متوقف شد',completed:'ارسال با موفقیت انجام شد',cancelled:'سفارش لغو شد'}
+  const titles={starting:'در حال بررسی صف ارسال',idle:'صف ارسال خالی است',connecting:'در حال اتصال به لابراتوار',sending:'در حال ارسال عکس‌ها',finalizing:'در حال تأیید و ثبت نهایی',retry:'در انتظار تلاش مجدد',offline:'منتظر اتصال اینترنت',auth:'برای ادامه ارسال وارد حساب شوید',queued:'در صف ارسال خودکار',paused:'ارسال موقتاً متوقف است',cancelling:'ارسال متوقف شد',completed:'ارسال با موفقیت انجام شد',cancelled:'سفارش حذف شد'}
   get('state').textContent=titles[s.mode]||titles.starting
   get('lab').textContent=s.labName||'';get('lab').title=s.labName||'';get('lab').hidden=!s.labName
   const total=Number(s.total)||0,verified=Number(s.verified)||0,bar=get('bar')
@@ -19,37 +20,42 @@ function render(data){
   if(s.mode==='completed')bar.value=100
   else if(total){bar.value=Math.max(0,Math.min(99,100*(verified+partial)/total))}
   else if(active||s.mode==='starting')bar.removeAttribute('value');else bar.value=0
-  const details={idle:'پس از انتخاب عکس و ثبت سفارش، پیشرفت اینجا نمایش داده می‌شود.',starting:'در حال خواندن سفارش‌های ذخیره‌شده',offline:'به محض اتصال، ارسال خودکار ادامه پیدا می‌کند.',auth:'فایل‌ها محفوظ‌اند. ورود به همان حساب لازم است.',retry:'فایل‌ها محفوظ‌اند؛ تلاش مجدد خودکار انجام می‌شود.',finalizing:'در انتظار تأیید ثبت سفارش در سرور',connecting:'در حال بررسی وضعیت سفارش در سرور',sending:'در حال انتقال و تأیید عکس‌ها',queued:fa(s.waiting)+' سفارش در انتظار ارسال',paused:'با دکمه ادامه، ارسال همین سفارش از سر گرفته می‌شود.',cancelling:s.cancelIssue==='server_version'?'ارسال محلی لغو شده؛ نسخه سرور هنوز لغو را تأیید نمی‌کند.':s.cancelIssue==='auth'?'ارسال محلی لغو شده؛ برای تأیید سرور وارد حساب شوید.':s.cancelIssue==='offline'?'ارسال محلی لغو شده؛ تأیید سرور بعد از اتصال.':'ارسال محلی متوقف شده؛ تلاش برای ثبت لغو در سرور.',completed:'همه عکس‌ها تأیید و سفارش ثبت شد.',cancelled:'ارسال متوقف و لغو در سرور تأیید شد.'}
+  const details={idle:'پس از انتخاب عکس و ثبت سفارش، پیشرفت اینجا نمایش داده می‌شود.',starting:'در حال خواندن سفارش‌های ذخیره‌شده',offline:'به محض اتصال، ارسال خودکار ادامه پیدا می‌کند.',auth:'فایل‌ها محفوظ‌اند. ورود به همان حساب لازم است.',retry:'فایل‌ها محفوظ‌اند؛ تلاش مجدد خودکار انجام می‌شود.',finalizing:'در انتظار تأیید ثبت سفارش در سرور',connecting:'در حال بررسی وضعیت سفارش در سرور',sending:'در حال انتقال و تأیید عکس‌ها',queued:fa(s.waiting)+' سفارش در انتظار ارسال',paused:'با دکمه ادامه، ارسال همین سفارش از سر گرفته می‌شود.',cancelling:s.cancelIssue==='server_version'?'ارسال محلی لغو شده؛ نسخه سرور هنوز لغو را تأیید نمی‌کند.':s.cancelIssue==='auth'?'ارسال محلی لغو شده؛ برای تأیید سرور وارد حساب شوید.':s.cancelIssue==='offline'?'ارسال محلی لغو شده؛ تأیید سرور بعد از اتصال.':'ارسال محلی متوقف شده؛ تلاش برای ثبت لغو در سرور.',completed:'همه عکس‌ها تأیید و سفارش ثبت شد.',cancelled:'سفارش با موفقیت لغو شد و از صف ارسال خارج شد.'}
   get('detail').textContent=(total&&!['completed','cancelled','cancelling'].includes(s.mode)?fa(verified)+' از '+fa(total)+' عکس تأیید شده • '+fa(Math.min(99,Math.floor(100*(verified+partial)/total)))+'٪ • ':'')+(details[s.mode]||'')+(s.mode==='retry'&&s.issue?' ('+s.issue+')':'')
   const selected=(data.pending||[]).find(job=>job.id===s.jobId)
   const controls=get('uploadControls');controls.hidden=!selected||!!selected.cancelling||!!confirmId
-  get('pauseIcon').textContent=selected?.paused?'▶':'Ⅱ';get('pauseLabel').textContent=selected?.paused?'ادامه':'توقف';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
+  get('pause').textContent=selected?.paused?'ادامه':'توقف';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
   get('cancel').onclick=()=>selected&&confirmCancel(selected.id)
   if(confirmId&&!(data.pending||[]).some(job=>job.id===confirmId&&!job.cancelling))clearConfirm()
   const key=JSON.stringify([list,data.pending,s.jobId,data.compact])
   if(key===lastItems)return
   lastItems=key
   const frag=document.createDocumentFragment()
-  for(const job of (data.compact?[]:data.pending||[]).filter(job=>job.id!==s.jobId)){
+  const other=(data.pending||[]).filter(job=>job.id!==s.jobId)
+  const limit=data.compact?Math.max(0,Math.floor((window.innerHeight-225)/112)):other.length
+  for(const job of other.slice(0,limit)){
     const card=document.createElement('article'),name=document.createElement('strong'),body=document.createElement('p'),button=document.createElement('button')
     name.className='labName';name.textContent=job.labName||'لابراتوار';body.textContent=job.cancelling?'ارسال متوقف شد؛ در انتظار تأیید لغو از سرور':(job.paused?'متوقف • ':'')+fa(job.verified)+' از '+fa(job.count)+' عکس تأیید شده'
-    button.textContent='لغو ارسال';button.hidden=!!job.cancelling;button.className='cancel';button.addEventListener('click',()=>confirmCancel(job.id));const pause=document.createElement('button');pause.className='pause';pause.textContent=job.paused?'▶ ادامه':'Ⅱ توقف موقت';pause.hidden=!!job.cancelling;pause.onclick=()=>ipcRenderer.send('notice:action',job.paused?'resume':'pause',job.id);const bar=document.createElement('progress');bar.max=100;bar.value=Math.min(99,100*job.verified/Math.max(1,job.count));card.append(name,body,bar,pause,button);frag.append(card)
+    button.textContent='لغو ارسال';button.hidden=!!job.cancelling;button.className='cancel';button.addEventListener('click',()=>confirmCancel(job.id));const pause=document.createElement('button');pause.className='pause';pause.textContent=job.paused?'ادامه':'توقف';pause.hidden=!!job.cancelling;pause.onclick=()=>ipcRenderer.send('notice:action',job.paused?'resume':'pause',job.id);const bar=document.createElement('progress');bar.max=100;bar.value=Math.min(99,100*job.verified/Math.max(1,job.count));const head=document.createElement('div'),actions=document.createElement('div');head.className='jobHead';actions.className='jobActions';actions.append(pause,button);head.append(name,actions);card.append(head,body,bar);frag.append(card)
   }
+  if(data.compact&&other.length>limit){const extra=document.createElement('p');extra.className='moreJobs';extra.textContent=fa(other.length-limit)+' ارسال دیگر در صف • مشاهده در اعلان‌ها';frag.append(extra)}
   for(const item of list){
     const card=document.createElement('article'),time=document.createElement('small'),title=document.createElement('strong'),body=document.createElement('p')
     const date=new Date(item.time);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('fa-IR')
     title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body);frag.append(card)
   }
   if(!list.length&&!data.pending?.length){const p=document.createElement('p');p.textContent='هنوز اعلانی برای نمایش نیست.';frag.append(p)}
-  get('items').replaceChildren(frag)
+  get('items').hidden=!!data.compact&&!other.length;get('items').replaceChildren(frag)
 }
 let confirmId=null
 function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').hidden=true;const selected=latest?.pending?.find(job=>job.id===latest?.status?.jobId);document.getElementById('uploadControls').hidden=!selected||!!selected.cancelling}
-function confirmCancel(id){confirmId=id;document.getElementById('uploadControls').hidden=true;document.getElementById('confirmCancel').hidden=false}
+function confirmCancel(id){confirmId=id;const job=latest?.pending?.find(x=>x.id===id);document.getElementById('confirmText').textContent='ارسال به '+(job?.labName||'لابراتوار')+' لغو شود؟';document.getElementById('uploadControls').hidden=true;document.getElementById('confirmCancel').hidden=false}
 ipcRenderer.on('notice:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['close','dismiss'])document.getElementById(id).addEventListener('click',()=>ipcRenderer.send('notice:action','close'))
   document.getElementById('open').addEventListener('click',()=>ipcRenderer.send('notice:action','open'))
+  window.addEventListener('resize',()=>{lastItems=null;if(latest)render(latest)})
+  document.getElementById('retryNow').onclick=()=>ipcRenderer.send('notice:action','retry')
   document.getElementById('history').onclick=()=>ipcRenderer.send('notice:action','history')
   document.getElementById('keep').onclick=clearConfirm
   document.getElementById('yesCancel').onclick=()=>{const id=confirmId;clearConfirm();if(id)ipcRenderer.send('notice:action','cancel',id)}

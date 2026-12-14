@@ -10,17 +10,17 @@ function startup(app,platform=process.platform) {
   return {label:'اجرا هنگام ورود به ویندوز',type:'checkbox',checked:app.getLoginItemSettings({args}).openAtLogin,
     click:item=>{set(item.checked);fs.writeFileSync(marker,'1')}}
 }
-function placement(bounds,area,compact=false){
-  const width=Math.min(390,area.width-20),height=Math.min(compact?265:430,area.height-20)
+function placement(bounds,area,compact=false,cards=1){
+  const width=Math.min(390,area.width-20),height=Math.min(compact?225+112*Math.max(0,cards-1):430,area.height-20)
   const left=bounds.width&&bounds.x<area.x+area.width/2
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
 }
-function install(win,tray,cancelJob,pauseJob){
+function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
   let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
-  const seenCompleted=new Set(),shownCompletions=new Set()
+  const seenCompleted=new Set(),shownCompletions=new Set(),shownCancelled=new Set(),deletedNotices=new Map()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
   let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
   let quietStartup=process.argv.includes('--tray'),compact=false,closedForJob=null,terminal=null
@@ -28,10 +28,11 @@ function install(win,tray,cancelJob,pauseJob){
   const labLabel=job=>job.labName||(job.lab?'لابراتوار '+job.lab.slice(0,8):'')
   function upsert(job){if(!job?.id)return;const i=pending.findIndex(x=>x.id===job.id);if(i<0)pending.push(job);else pending[i]={...pending[i],...job}}
   app.on('before-quit',()=>{quitting=true})
-  function resize(){if(!panel||panel.isDestroyed())return;const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay();panel.setBounds(placement(bounds,display.workArea,compact))}
+  const cardCount=()=>Math.max(1,pending.length+(status.jobId&&!pending.some(job=>job.id===status.jobId)?1:0))
+  function resize(){if(!panel||panel.isDestroyed())return;const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay();panel.setBounds(placement(bounds,display.workArea,compact,cardCount()))}
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{panel.webContents.send('notice:data',{items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
+      try{if(compact)resize();panel.webContents.send('notice:data',{items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
     }
   }
   function openMain(){
@@ -46,13 +47,13 @@ function install(win,tray,cancelJob,pauseJob){
   }
   function show(auto=false,upload=false){
     if(auto&&!upload&&(quietStartup||compact||panel?.isVisible()))return
-    if(upload&&auto&&closedForJob===status.jobId&&status.mode!=='completed')return
+    if(upload&&auto&&closedForJob===status.jobId&&!['completed','cancelled'].includes(status.mode))return
     compact=upload;resize();paint()
     if(!auto)quietStartup=false
     wanted=auto?'auto':'manual'
     const bounds=tray.getBounds()
     const display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
-    const rect=placement(bounds,display.workArea,compact)
+    const rect=placement(bounds,display.workArea,compact,cardCount())
     if(!panel||panel.isDestroyed()){
       panelReady=false
       const instance=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
@@ -74,6 +75,7 @@ function install(win,tray,cancelJob,pauseJob){
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
+    if(action==='retry'){retryJobs();return}
     if(action==='history'){compact=false;resize();paint();return}
     if(action==='pause'||action==='resume'){
       const job=pending.find(x=>x.id===id&&!x.cancelling);if(!job)return
@@ -140,9 +142,15 @@ function install(win,tray,cancelJob,pauseJob){
     {label:'به‌روزرسانی برنامه ('+app.getVersion()+')',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
-    {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
+    {label:'تلاش مجدد ارسال‌ها',click:()=>retryJobs()}, {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
   function completion(job){
     return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.'+(job.orderNumber?' شماره سفارش: '+job.orderNumber:''),time:job.time||Date.now()}
+  }
+  function announceDeleted(job){
+    if(shownCancelled.has(job.id))return
+    shownCancelled.add(job.id);closedForJob=null
+    terminal={mode:'cancelled',jobId:job.id,labName:labLabel(job),orderNumber:job.orderNumber,total:job.count||0,verified:0};status=terminal
+    deletedNotices.set(job.id,{labName:labLabel(job),title:'سفارش حذف شد',body:(job.orderNumber?'شماره سفارش: '+job.orderNumber+' • ':'')+'لغو سفارش در سرور تأیید شد.',time:job.time||Date.now()});local=[...local,...deletedNotices.values()];rebuild();paint();show(true,true)
   }
   function announceCompletion(job){
     if(shownCompletions.has(job.id))return
@@ -151,23 +159,24 @@ function install(win,tray,cancelJob,pauseJob){
     paint();show(true,true)
   }
   return {
+    deleted(job){announceDeleted(job)},
     queued(job){terminal=null;closedForJob=null;upsert(job);status={mode:'queued',verified:0,total:job?.count||0,waiting:Math.max(1,pending.length),errors:0,partial:0,labName:labLabel(job||{}),jobId:job?.id};paint();show(true,true)},
     progress(verified,total,partial,phase,job){upsert(job);if(pending.find(x=>x.id===job?.id)?.cancelling||pending.find(x=>x.id===job?.id)?.paused)return;status={...status,mode:phase||'sending',verified,total,partial:partial||0,labName:labLabel(job||{}),jobId:job?.id};paint();if(job?.id&&!openedJobs.has(job.id)){openedJobs.add(job.id);terminal=null;show(true,true)}},
     summary(state){
       pending=state.pending||[]
-      const cancelled=(state.cancelResults||[]).find(job=>job.id===status.jobId)
-      if(cancelled)terminal={mode:'cancelled',jobId:cancelled.id,labName:labLabel(cancelled),orderNumber:cancelled.orderNumber,total:cancelled.count,verified:0}
+      const cancelled=(state.cancelResults||[]).filter(job=>job.time&&Date.now()-job.time<120000&&!shownCancelled.has(job.id))
       const finished=(state.uploads||[]).at(-1)
       if(finished)terminal={mode:'completed',jobId:finished.id,labName:labLabel(finished),orderNumber:finished.orderNumber,total:finished.count,verified:finished.count}
       const issue=state.issues?.[0]
       const mode=!state.online&&state.waiting?'offline':state.waiting&&(issue?.status===401||issue?.code==='queue_owner_changed')?'auth':state.errors?'retry':state.waiting?'queued':'idle'
       const focus=pending.find(x=>!x.paused&&!x.cancelling)||pending[0]
       status={mode:focus?.cancelling?'cancelling':focus?.paused?'paused':mode,verified:focus?.verified||0,total:focus?.count||0,waiting:state.waiting,errors:state.errors,partial:0,issue:issue?.code,labName:focus?labLabel(focus):'',jobId:focus?.id}
-      if(!focus&&terminal)status=terminal
+      if(terminal&&['cancelled','completed'].includes(terminal.mode)&&!focus)status=terminal
       if(focus){status.cancelIssue=focus.cancelIssue;if(!openedJobs.has(focus.id)&&!focus.paused&&!focus.cancelling){openedJobs.add(focus.id);show(true,true)}}
       // Restore successful local sends from the encrypted durable queue on every launch.
-      local=(state.recent||[]).map(completion)
+      local=[...(state.recent||[]).map(completion),...deletedNotices.values()]
       rebuild();paint()
+      for(const job of cancelled)announceDeleted(job)
       for(const job of state.recent||[]){
         if(seenCompleted.has(job.id))continue
         seenCompleted.add(job.id)

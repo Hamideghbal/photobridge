@@ -409,3 +409,28 @@ test('manual pause survives restart and explicit resume continues same order',as
  await restarted.setPaused({...meta,paused:false})
  assert.equal((await restarted.tick({wake:true})).done,1);assert.equal(transfers,2)
 })
+
+test('confirmed server order number survives restart in completion history',async t=>{
+ const transport=job=>({api:async(route,b)=>{
+  if(route==='/recovery-orders')return {order:{id:job.id,status:'uploading',number:1234}}
+  if(route.endsWith('presign'))return {fileId:b.clientFileId,fresh:true,uploadUrl:b.clientFileId}
+  if(route.endsWith('complete'))return {ok:true}
+  return {order:{id:job.id,status:'sent',number:1234}}
+ },put:async()=>{}})
+ const {queue,batch,one,two,add,root}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch)
+ assert.equal((await queue.tick()).uploads[0].orderNumber,'1234')
+ assert.equal((await new Queue(root,vault,transport).tick()).recent[0].orderNumber,'1234')
+})
+test('offline or unsupported cancellation remains stopped and exposes reason until confirmed',async t=>{
+ let supported=false
+ const transport=()=>({api:async()=>assert.fail(),cancelDraft:async()=>{if(!supported)throw Object.assign(Error('not_found'),{status:404});return {cancelled:true}}})
+ const {queue,batch,one,two,add,meta}=await setup(t,transport)
+ await add(one);await add(two);await queue.commit(batch);await queue.cancel(meta)
+ assert.equal((await queue.tick({wake:true})).pending[0].cancelIssue,'server_version')
+ supported=true;const state=await queue.tick({wake:true});assert.equal(state.cancelResults[0].id,meta.id);assert.equal(state.pending.length,0)
+})
+test('compact notification height is shorter than history',()=>{
+ const {placement}=require('./desktop.cjs'),area={x:0,y:0,width:1600,height:900},bounds={x:1500,y:890,width:20,height:10}
+ assert.ok(placement(bounds,area,true).height<placement(bounds,area).height)
+})

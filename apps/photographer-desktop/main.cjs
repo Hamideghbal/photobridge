@@ -13,7 +13,21 @@ function transport(job) {
   const send=(url,options)=>request(net,session.defaultSession,url,{authenticated:true,...options})
   return {
     labName:async()=>{const data=await send(origin+'/api/customer/labs?_lab='+job.lab,{headers});return data?.memberships?.find(x=>x.id===job.lab)?.name||''},
-    cancelDraft:()=>send(origin+'/api/customer/orders/'+job.id+'/recovery-cancel?_lab='+job.lab,{method:'POST',headers:{...headers,'content-type':'application/json'},body:Buffer.from('{}')}),
+    cancelDraft:async()=>{
+      const base=origin+'/api/customer/orders/'+job.id,scope='?_lab='+job.lab;
+      try{return await send(base+'/recovery-cancel'+scope,{method:'POST',headers:{...headers,'content-type':'application/json'},body:Buffer.from('{}')})}
+      catch(error){
+        if(![404,405].includes(error.status))throw error;
+        // Compatibility with the previous deployed API. Never report confirmed cancellation on a failed request.
+        const current=await send(base+scope,{headers});
+        if(current?.order?.status==='cancelled')return {cancelled:true};
+        if(current?.order?.status&&current.order.status!=='uploading')return {alreadySubmitted:true,orderNumber:current.order.number};
+        if(current?.order?.status!=='uploading')throw error;
+        const result=await send(base+'/draft'+scope,{method:'DELETE',headers});
+        if(result?.ok!==true)throw error;
+        return {cancelled:true};
+      }
+    },
     api:async(route,body,extra)=>{
       const stage=route==='/recovery-orders'?'create_order':route==='/uploads/recovery-presign'?'register_file':route.endsWith('/retry')?'probe_file':route==='/uploads/complete'?'verify_file':'submit_order'
       try{return await send(origin+'/api/customer'+route+'?_lab='+job.lab,{method:'POST',headers:{...headers,...extra,'content-type':'application/json'},body:Buffer.from(JSON.stringify(body))})}
@@ -46,6 +60,8 @@ function start() {
   })
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+  function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}
+  win.on('page-title-updated',event=>{event.preventDefault();title()});title();setInterval(title,4000)
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
   win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==origin)e.preventDefault()})
   win.webContents.setWindowOpenHandler(({url})=>new URL(url).origin===origin?{action:'allow'}:{action:'deny'})

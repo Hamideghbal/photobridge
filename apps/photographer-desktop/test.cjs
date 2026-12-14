@@ -505,3 +505,22 @@ test('confirmed deletion notice opens after a hidden transfer and does not repea
  ipcMain.emit('notice:action',{sender:panel.webContents,senderFrame:panel.webContents.mainFrame},'close')
  notices.summary(state);assert.equal(panel.visible,false);assert.equal(shows,2)
 })
+
+test('lab cancellation reaches the photographer during uploads, even after web read and order removal',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'pb-lab-cancel-'))
+ t.after(()=>fs.rm(root,{force:true,recursive:true}))
+ const alerts=[],notifications=[]
+ const session={cookies:{get:async()=>[{value:'session'}],on(){}},fetch:async url=>{
+   assert.ok(url.endsWith('/notifications'))
+   return {ok:true,json:async()=>({notifications})}
+ }}
+ const poll=monitor({session,root,origin:'https://photobridge.ir',vault:{...vault,isEncryptionAvailable:()=>true},
+   render(){},notify:(body,rows)=>alerts.push(rows)})
+ await poll(true)
+ notifications.push({id:'c',event_key:'order_status',read_at:new Date().toISOString(),metadata:{number:1345,status:'cancelled',labName:'پلاس'}})
+ await poll(true);await poll(true)
+ assert.equal(alerts.length,1)
+ assert.equal(alerts[0][0].labName,'پلاس')
+ assert.match(alerts[0][0].body,/1345/)
+ assert.match(alerts[0][0].title,/لابراتوار/)
+})

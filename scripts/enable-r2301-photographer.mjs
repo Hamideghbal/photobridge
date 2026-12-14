@@ -29,6 +29,10 @@ let n=read(nav).replace(/note.textContent='عضویت عکاس فقط[^']+';/,`
  note.innerHTML='<details><summary style="cursor:pointer;font-size:13px;font-weight:bold">ثبت‌نام سریع عکاس با کد دعوت</summary><label>کد دعوت لابراتوار<input dir="ltr" maxlength="80" placeholder="PB-XXXXXXXXXX" autocomplete="off"></label><button type="button">ادامه ثبت‌نام</button><small role="alert"></small></details>';
  const field=note.querySelector('input'),go=note.querySelector('button'),msg=note.querySelector('small');
  note.querySelector('details').open=true;
+ note.style.fontFamily='inherit';
+ field.style.cssText='box-sizing:border-box;width:100%;margin:6px 0 10px;padding:10px 12px;border:1px solid #cddbf1;border-radius:11px;background:white;color:#17375f;font:inherit;text-align:center';
+ go.style.cssText='display:block;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(110deg,#2265eb,#5046df);color:white;font:inherit;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 4px 12px #2456cf26';
+ msg.style.cssText='display:block;color:#a42b24;font:inherit;font-size:13px;margin-top:6px';
  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go.click()}};
  go.onclick=async()=>{
   const code=field.value.trim().toUpperCase().replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));

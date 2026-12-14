@@ -10,10 +10,12 @@ function collect(state,source,rows,title,labs={}) {
     const prev=old?.[row.id]
     const meta=row.metadata||{},labId=meta.labId||meta.lab_id||row.lab_id
     const labName=row.lab_name||meta.labName||meta.lab_name||labs[labId]||(source.startsWith('orders?_lab=')?title:'')
+    const cancelled=source==='notifications'&&row.event_key==='order_status'&&meta.status==='cancelled'
     const prefix=(row.shop_name||labName||title)+' • '+(row.number||String(row.id).slice(0,8))
-    const add=(body,fresh=!!old)=>state.items.unshift({title:prefix,labName,body,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
+    const add=(body,fresh=!!old)=>state.items.unshift({title:cancelled?'سفارش توسط لابراتوار لغو شد':prefix,labName,body,cancelled,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
     if(!prev) {
-      if(source==='notifications' && !state.items.some(item=>item.eventId===String(row.id))) add(row.title+' • '+row.message,!!old&&!row.read_at)
+      if(source==='notifications' && !state.items.some(item=>item.eventId===String(row.id))) add(cancelled?(meta.number?'سفارش شمارهٔ '+meta.number+' از صف لابراتوار خارج شد.':row.message):row.title+' • '+row.message,
+        cancelled?!!old||(!row.read_at&&Date.now()-Date.parse(row.created_at)<86400000):!!old&&!row.read_at)
       else if(old && current.download) add('دریافت عکس‌ها در لابراتوار تکمیل شد')
       continue
     }
@@ -30,7 +32,7 @@ function monitor({session,origin,vault,root,notify,render}) {
   session.cookies.on('changed',(_,cookie)=>{
     if(cookie.name===name){epoch++;render([]);clearTimeout(timer);timer=setTimeout(poll,1500)}
   })
-  async function poll(){
+  async function poll(eventsOnly=false){
     if(busy||!vault.isEncryptionAvailable())return
     busy=true
     const generation=epoch
@@ -48,11 +50,18 @@ function monitor({session,origin,vault,root,notify,render}) {
       let state={sources:{},items:[]}
       try{state=JSON.parse(vault.decryptString(await fs.readFile(file)))}catch{}
       if(epoch===generation)render(state.items)
-      const labs=await get('labs')
+      // Orders disappear from active lists after cancellation. Read the persisted event independently.
+      const events=await get('notifications').catch(error=>{
+        if(error.status===401||eventsOnly)throw error
+        return null
+      })
+      const labs=eventsOnly?{memberships:[]}:await get('labs').catch(error=>{
+        if(error.status===401)throw error
+        return {memberships:[]}
+      })
       const names=Object.fromEntries(labs.memberships.map(m=>[m.id,m.name]))
-      let failures=0
-      for(const [route,key,title] of [
-        ['notifications','notifications','اعلان'],
+      if(events)collect(state,'notifications',events.notifications,'اعلان',names)
+      if(!eventsOnly)for(const [route,key,title] of [
         ['equipment-rental/bookings','bookings','اجاره'],
         ['equipment-rental/sale-orders','orders','خرید'],
         ...labs.memberships.filter(m=>m.active&&!m.service_only).map(m=>['orders?_lab='+encodeURIComponent(m.id),'orders',m.name])
@@ -62,7 +71,7 @@ function monitor({session,origin,vault,root,notify,render}) {
           if(route.startsWith('orders?') && route!=='orders?_lab='+result.labId)continue
           collect(state,route,result[key],title,names)
         }catch(e){if(e.status===401||generation!==epoch)throw e
-          if(++failures>=2)break}
+          continue}
       }
       if(epoch!==generation)return
       state.items=state.items.slice(0,80)
@@ -72,7 +81,7 @@ function monitor({session,origin,vault,root,notify,render}) {
       await fs.rename(file+'.tmp',file)
       if(epoch!==generation)return
       render(state.items)
-      if(fresh.length)notify(fresh.length===1?fresh[0].body:fresh.length+' اعلان تازه برای سفارش‌ها')
+      if(fresh.length)notify(fresh.length===1?fresh[0].body:fresh.length+' اعلان تازه برای سفارش‌ها',fresh.filter(item=>item.cancelled))
     }catch(e){if(e.status===401||e.status===403)render([])}
     finally{busy=false}
   }

@@ -1390,6 +1390,7 @@ await deployStep("./enable-r1854-print-recovery.mjs");
 await deployStep("./enable-storage-browser-host.mjs");
 runR1314(process.execPath,["--test","scripts/test-storage-browser-host.mjs"],{stdio:"inherit"});
 runR1314(process.execPath,["--test","scripts/test-r1854-print-recovery.cjs"],{stdio:"inherit"});
+runR1314(process.execPath,["--test","scripts/test-r2309-offline-print.cjs"],{stdio:"inherit"});
 await deployStep("./enable-r1845-labs-prefetch.mjs");
 await deployStep("./enable-r1845-html-compression.mjs");
 // CRM HTML must never be pinned in a browser cache; apply after all old tab writers.

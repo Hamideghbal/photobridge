@@ -71,3 +71,6 @@ Retains the 1.0.6 fetch transport. Durable local cancellation markers and scoped
 
 ## R2306 / 1.0.8
 Native handoff uses a scoped browser checkpoint acknowledgement, SPA return instead of location.assign, one progress/control card per job, persistent manual pause, centered version and connectivity in photographer header, and a styled optional-profile modal. Requires the matching server/web deployment. Profile fields are existing supported fields only; no new identity-document schema. Real Windows and production verification remain required.
+
+## R2307 / 1.0.9
+Native title version/network, compact transfer panel, server order number, inline cancellation with local/server distinction, restart transfer popup and combined profile/map modal. Matching web/API deployment and Windows validation required.

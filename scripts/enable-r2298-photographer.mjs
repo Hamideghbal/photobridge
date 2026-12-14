@@ -132,63 +132,31 @@ w=one(w,"try{await manager.discard();if(PB1854manager.current!==manager)return;f
 w=one(w,"session=session||{id:uuid(),state:'queued'","session=(session?.state==='empty'?null:session)||{id:uuid(),state:'queued'")
 w=one(w,'function ej({d:t,onDone:a,','function ej({d:t,onDone:a,onNativeQueued,')
 w=one(w,'onDone:()=>{ae(1),Ze("flow"),De(_e)}','onNativeQueued:()=>{ae(1);Ze("flow");Fe("orders");history.replaceState(null,"",Au("orders","flow")+(new URLSearchParams(location.search).get("workspace")==="print"?"?workspace=print":""));window.dispatchEvent(new PopStateEvent("popstate"))},onDone:()=>{ae(1),Ze("flow"),De(_e)}')
-w=one(w,'children:[e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"','children:[window.photoBridgeQueue?.desktopInfo&&e.jsx(PB2306DesktopStatus,{}),e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"')
-w+='\n;'+PB2306DesktopStatus.toString()+'\n'
-function PB2306DesktopStatus(){
- const [info,setInfo]=x.useState(null)
- x.useEffect(()=>{let alive=true;const refresh=()=>window.photoBridgeQueue.desktopInfo().then(value=>{if(alive)setInfo(value)}).catch(()=>{});void refresh();const timer=setInterval(refresh,5000);return()=>{alive=false;clearInterval(timer)}},[])
- if(!info)return null
- return e.jsxs('div',{className:'pb2306DesktopStatus',style:{position:'absolute',top:2,left:'50%',transform:'translateX(-50%)',display:'flex',alignItems:'center',gap:7,fontFamily:'Vazirmatn, sans-serif',fontSize:10,fontWeight:600,color:'#536582',whiteSpace:'nowrap',pointerEvents:'none',zIndex:2},children:[e.jsx('span',{dir:'ltr',children:'V '+info.version}),e.jsx('span',{style:{color:info.online?'#16804a':'#b45309'},children:info.online?'● آنلاین':'● آفلاین'})]})
+w=one(w,'children:[e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"','children:[e.jsx(PB2307Profile,{route:Se,profile:p.profile,labId:_e}),e.jsxs("div",{className:"workspaceIdentity photographerHeaderIdentity"')
+w+='\n;'+PB2307Profile.toString()+'\n'
+function PB2307Profile({route,profile,labId}){
+ const [data,setData]=x.useState(null),[open,setOpen]=x.useState(false),[later,setLater]=x.useState(false),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[point,setPoint]=x.useState(null),[address,setAddress]=x.useState('')
+ const eligible=!!window.photoBridgeQueue&&['orders','labs'].includes(route),endpoint='/api/photographer/optional-profile'
+ x.useEffect(()=>{if(!eligible)return;let alive=true;Me(endpoint).then(v=>{if(alive&&v){setData(v);setLater(sessionStorage.pbProfileLater==='1')}}).catch(()=>{});return()=>{alive=false}},[eligible,labId])
+ x.useEffect(()=>{if(!eligible)setOpen(false)},[eligible])
+ x.useEffect(()=>{if(!open)return;const key=ev=>{if(ev.key==='Escape'&&!busy)setOpen(false)};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[open,busy])
+ if(!eligible||!data)return null
+ const valid=profile?.location_lat!=null&&profile?.location_lng!=null&&Ra(profile.location_lat,profile.location_lng)
+ const missing=!data.studio_name||!data.province||!data.city||!data.birth_jalali||!valid
+ const start=()=>{setPoint(valid?{lat:Number(profile.location_lat),lng:Number(profile.location_lng)}:null);setAddress(profile?.location_address||'');setMessage('');setOpen(true)}
+ const close=()=>{if(!busy){setOpen(false);setLater(true);sessionStorage.pbProfileLater='1'}}
+ const btn=(label,fn,primary=false)=>e.jsx('button',{type:'button',disabled:busy,onClick:fn,style:{font:'inherit',fontWeight:700,border:0,borderRadius:10,padding:'8px 14px',minHeight:38,background:primary?'#285ed3':'#eaf1fa',color:primary?'white':'#284469',cursor:'pointer'},children:label})
+ const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:5,fontWeight:600},children:[label,e.jsx('input',{name,placeholder,value:data[name]||'',onChange:ev=>setData(old=>({...old,[name]:ev.target.value})),style:{font:'inherit',width:'100%',minHeight:42,border:'1px solid #d5dfed',background:'#f8faff',borderRadius:10,padding:'8px 10px'}})]})
+ const submit=async ev=>{ev.preventDefault();if(busy)return;setBusy(true);setMessage('');try{
+ await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})})
+ if(point?.lat!=null&&point?.lng!=null&&Ra(point.lat,point.lng))await Me('/api/customer/location?_lab='+encodeURIComponent(labId),{method:'PUT',body:JSON.stringify({locationLat:point.lat,locationLng:point.lng,locationAddress:address})})
+ setOpen(false);setLater(true);sessionStorage.pbProfileLater='1'
+ }catch{setMessage('ذخیره کامل نشد؛ اطلاعات و اتصال را بررسی کنید.')}finally{setBusy(false)}}
+ const actions={display:'flex',gap:8,justifyContent:'flex-end',marginTop:12}
+ const prompt=!later&&missing&&!open?e.jsxs('div',{style:{position:'fixed',bottom:18,left:18,zIndex:1000,width:'min(350px,calc(100vw - 36px))',padding:14,background:'#fff',border:'1px solid #dce6f5',borderRadius:16,boxShadow:'0 10px 32px #173b6326',fontFamily:'Vazirmatn,sans-serif',direction:'rtl',color:'#1d3557'},children:[e.jsx('b',{children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0',fontSize:12},children:'اطلاعات و موقعیت عکاسی را در یک پنجره تکمیل کنید.'}),e.jsxs('div',{style:actions,children:[btn('بعداً',close),btn('تکمیل اطلاعات',start,true)]})]}):null
+ const modal=open?e.jsx('div',{role:'dialog','aria-modal':true,'aria-label':'اطلاعات و موقعیت عکاسی',style:{position:'fixed',inset:0,zIndex:20000,display:'grid',placeItems:'center',padding:16,background:'#172b4d66',direction:'rtl',fontFamily:'Vazirmatn,sans-serif'},children:e.jsxs('section',{style:{background:'#fff',borderRadius:18,width:'min(740px,100%)',maxHeight:'90vh',overflow:'auto',boxShadow:'0 20px 65px #173b6340',color:'#1d3557'},children:[e.jsxs('header',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 18px',background:'linear-gradient(120deg,#2454bb,#3779db)',color:'#fff'},children:[e.jsx('strong',{children:'اطلاعات و موقعیت عکاسی'}),btn('×',close)]}),e.jsxs('form',{onSubmit:submit,style:{padding:18},children:[e.jsx('p',{children:'تکمیل موارد اختیاری مانع استفاده از برنامه نیست.'}),e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:16},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان'),field('شهر','city','شهر')]}),e.jsx(Nr,{compact:true,lat:point?.lat??undefined,lng:point?.lng??undefined,onChange:setPoint,onAddressChange:setAddress,province:data.province||'',city:data.city||'',title:'موقعیت عکاسی (اختیاری)'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message}),e.jsxs('div',{style:actions,children:[btn('بعداً تکمیل می‌کنم',close),e.jsx('button',{type:'submit',disabled:busy,className:'primary',style:{font:'inherit',fontWeight:700,border:0,borderRadius:10,padding:'10px 16px',background:'#285ed3',color:'white'},children:busy?'در حال ذخیره…':'ذخیره اطلاعات'})]})]})]})}):null
+ return e.jsxs(e.Fragment,{children:[prompt,modal]})
 }
-w+='\n;('+profile.toString()+')();\n'
-function profile(){
- if(!location.pathname.startsWith('/photographer')||location.pathname.includes('/signup'))return
- const endpoint='/api/photographer/optional-profile'
- const style=document.createElement('style');style.textContent=`
- #pbOptionalProfile,#pbOptionalProfile *{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}
- #pbOptionalProfile{position:fixed;z-index:1200;direction:rtl;color:#1d3557;font-size:13px;line-height:1.9}
- #pbOptionalProfile.pbProfilePrompt{left:24px;bottom:70px;width:min(390px,calc(100vw - 40px));background:white;border:1px solid #dce6f5;border-radius:18px;box-shadow:0 12px 40px #173b6326;overflow:hidden}
- #pbOptionalProfile.pbProfileModal{inset:0;background:#16304a66;display:grid;place-items:center;padding:18px}
- #pbOptionalProfile .pbProfileSheet{width:min(620px,100%);max-height:90vh;overflow:auto;background:white;border:1px solid #dce6f5;border-radius:20px;box-shadow:0 20px 65px #173b6333}
- #pbOptionalProfile header{background:linear-gradient(120deg,#2454bb,#3779db);color:white;padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
- #pbOptionalProfile h3{font-size:16px;margin:0;color:inherit}#pbOptionalProfile p{margin:0}
- #pbOptionalProfile .pbProfileContent{padding:20px}
- #pbOptionalProfile .pbProfileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
- #pbOptionalProfile label{display:grid;gap:5px;font-weight:600;color:#233f65}
- #pbOptionalProfile input{width:100%;min-height:44px;border:1px solid #d5dfed;background:#f8faff;border-radius:11px;padding:8px 12px;color:#172b4d;outline:none}
- #pbOptionalProfile input:focus{border-color:#3275db;box-shadow:0 0 0 3px #3275db18}
- #pbOptionalProfile .pbProfileActions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
- #pbOptionalProfile button{min-height:40px;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:700}
- #pbOptionalProfile .pbProfilePrimary{background:#285ed3;color:white}#pbOptionalProfile .pbProfileSecondary{background:#eef3fa;color:#284469}
- #pbOptionalProfile .pbProfileClose{background:#ffffff24;color:white;min-height:32px;padding:3px 12px}
- #pbOptionalProfile output{display:block;color:#a33b27;font-size:12px}
- @media(max-width:520px){#pbOptionalProfile .pbProfileGrid{grid-template-columns:1fr}#pbOptionalProfile.pbProfilePrompt{left:12px;bottom:86px;width:calc(100vw - 24px)}}
- `;document.head.append(style)
- async function show(){
-  const data=await Me(endpoint)
-  if(!data||document.getElementById('pbOptionalProfile'))return
-  const editing=location.search.includes('completeProfile=1')
-  if(!editing&&(data.studio_name!=='عکاس'||data.province||sessionStorage.pbProfileLater))return
-  const card=document.createElement('aside');card.id='pbOptionalProfile';card.dir='rtl'
-  const close=()=>{sessionStorage.pbProfileLater='1';card.remove();if(location.search.includes('completeProfile=1')){const url=new URL(location.href);url.searchParams.delete('completeProfile');history.replaceState(history.state,'',url)}}
-  function openForm(){
-   card.className='pbProfileModal';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true')
-   card.innerHTML='<section class="pbProfileSheet"><header><h3>تکمیل اطلاعات عکاسی</h3><button type="button" class="pbProfileClose" aria-label="بستن">×</button></header><form class="pbProfileContent"><p>اطلاعات خود را به‌مرور تکمیل کنید. تکمیل نکردن موارد اختیاری مانع استفاده از برنامه نیست.</p><div class="pbProfileGrid"><label style="grid-column:1/-1">نام عکاسی / آتلیه<input required name="studio" maxlength="140" autocomplete="organization"></label><label>استان<input name="province" placeholder="استان محل فعالیت"></label><label>شهر<input name="city" placeholder="شهر محل فعالیت"></label><label style="grid-column:1/-1">تاریخ تولد شمسی (اختیاری)<input name="birth" placeholder="۱۳۷۰/۰۱/۰۱" dir="ltr"></label></div><output role="status"></output><div class="pbProfileActions"><button type="button" class="pbProfileSecondary">بعداً تکمیل می‌کنم</button><button class="pbProfilePrimary" type="submit">ذخیره اطلاعات</button></div></form></section>'
-   const form=card.querySelector('form')
-   for(const [key,value] of Object.entries({studio:data.studio_name,province:data.province,city:data.city,birth:data.birth_jalali}))form.elements[key].value=value||''
-   card.querySelector('.pbProfileClose').onclick=close;card.querySelector('.pbProfileSecondary').onclick=close
-   form.onsubmit=async event=>{
-    event.preventDefault();const btn=form.querySelector('[type=submit]'),out=form.querySelector('output');btn.disabled=true;btn.textContent='در حال ذخیره…';out.textContent=''
-    const {studio,province,city,birth}=Object.fromEntries(new FormData(form))
-    try{await Me(endpoint,{method:'PUT',body:JSON.stringify({name:studio,province,city,birth})});close()}
-    catch{out.textContent='ذخیره انجام نشد؛ استان و شهر، تاریخ تولد یا ارتباط اینترنت را بررسی کنید.';btn.disabled=false;btn.textContent='ذخیره اطلاعات'}
-   }
-  }
-  if(editing)openForm()
-  else{card.className='pbProfilePrompt';card.innerHTML='<header><h3>اطلاعات حساب عکاسی</h3><button class="pbProfileClose" aria-label="بستن">×</button></header><div class="pbProfileContent"><p>برای تکمیل حساب عکاسی، اطلاعات خود را در فرصت مناسب وارد کنید.</p><div class="pbProfileActions"><button class="pbProfileSecondary">بعداً</button><button class="pbProfilePrimary">تکمیل اطلاعات</button></div></div>';card.querySelector('.pbProfileClose').onclick=close;card.querySelector('.pbProfileSecondary').onclick=close;card.querySelector('.pbProfilePrimary').onclick=openForm}
-  document.body.append(card)
- }
- show().catch(()=>{})
-}
+
 save(server,s)
 save(web,w)

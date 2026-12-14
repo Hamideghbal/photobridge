@@ -24,7 +24,7 @@ function render(data){
   const controls=get('uploadControls');controls.hidden=!selected||!!selected.cancelling
   get('pause').textContent=selected?.paused?'▶ ادامه':'Ⅱ توقف موقت';get('pause').onclick=()=>selected&&ipcRenderer.send('notice:action',selected.paused?'resume':'pause',selected.id)
   get('cancel').onclick=()=>selected&&confirmCancel(selected.id)
-  if(confirmId&&confirmId!==selected?.id)clearConfirm()
+  if(confirmId&&!(data.pending||[]).some(job=>job.id===confirmId&&!job.cancelling))clearConfirm()
   const key=JSON.stringify([list,data.pending,s.jobId,data.compact])
   if(key===lastItems)return
   lastItems=key

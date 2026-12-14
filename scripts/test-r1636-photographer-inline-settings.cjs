@@ -7,10 +7,10 @@ const crypto=require('node:crypto');
 const source=fs.readFileSync('scripts/r1635-photographer-inline-settings.js','utf8');
 const css=fs.readFileSync('scripts/r1635-photographer-inline-settings.css','utf8');
 
-test('R1636 mounts real lab, location and invite pages in the main window',()=>{
+test('R2309 mounts global profile, lab tariffs and invite pages in the main window',()=>{
  for(const [key,route] of [
   ['prices','/photographer/settings/prices'],
-  ['location','/photographer/settings/location'],
+  ['profile','/photographer/settings/profile'],
   ['invites','/photographer/invites']
  ]){
   assert.ok(source.includes("key:'"+key+"'"),key+' missing key');
@@ -59,9 +59,16 @@ test('the hosted site and native Windows bundle include versioned R1637 assets',
  assert.equal(manifest.build,hash(JSON.stringify(manifest.files)));
 });
 
-test('R1637 replaces lab management with tariff settings and removes redundant inner navigation',()=>{
+test('R2309 separates global photographer profile from lab tariff and invite navigation',()=>{
  assert.match(source,/key:'prices',label:'تعرفه‌های لابراتوار',path:'\/photographer\/settings\/prices'/);
- assert.match(source,/key:'location',label:'موقعیت عکاسی',path:'\/photographer\/settings\/location'/);
+ assert.match(source,/const globalProfile=\{key:'profile',label:'تنظیمات پروفایل عکاسی',path:'\/photographer\/settings\/profile'/);
+ const options=source.slice(source.indexOf('const options=['),source.indexOf('const globalProfile='));
+ assert.doesNotMatch(options,/key:'(?:location|profile)'/);
+ assert.doesNotMatch(source,/path:'\/photographer\/settings\/location'/);
+ assert.match(source,/actions=header\.querySelector\('\.pb1124PrimaryActions'\)/);
+ assert.match(source,/actions\.prepend\(button\)/);
+ assert.match(source,/button\.addEventListener\('click',\(\)=>open\('profile'\)\)/);
+ assert.match(source,/key==='profile'\?doc\.querySelector\('\.photographerLocationSettings'\)/);
  assert.match(source,/key:'invites',label:'دعوت همکار',path:'\/photographer\/invites'/);
  assert.doesNotMatch(source,/key:'labs',label:'تعریف لابراتوار'/);
  assert.match(source,/\.photographerSettingsTabs,.settingsNav\.photographerSettingsTabs\{display:none!important\}/);

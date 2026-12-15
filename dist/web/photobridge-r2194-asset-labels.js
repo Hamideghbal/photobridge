@@ -33,9 +33,9 @@ function matrix(code){
 function qr(code){const m=matrix(code);let d='';m.forEach((row,y)=>row.forEach((v,x)=>{if(v)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z'}));return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges" aria-label="QR '+esc(code)+'"><rect width="29" height="29" fill="white"/><path d="'+d+'" fill="black"/></svg>'}
 function collect(assets,items=[]){
  if(!Array.isArray(assets))throw Error('asset_list_invalid');
- const titles=new Map(items.map(i=>[String(i.id),i.title||i.model||'تجهیز']));
+ const titles=new Map(items.map(i=>[String(i.id),String(i.model||i.item_label_name||'').trim()]));
  const rows=[],seen=new Set();let skipped=0,inactive=0;
- for(const a of assets){if(a.deleted_at)continue;const code=String(a.system_code??'').trim();if(!code){skipped++;continue}if(seen.has(code))throw Error('duplicate_asset_code');matrix(code);seen.add(code);if(a.active===false)inactive++;rows.push({code,name:String(a.item_title||titles.get(String(a.item_id))||'تجهیز'),serial:String(a.serial_number||'')})}
+ for(const a of assets){if(a.deleted_at)continue;const code=String(a.system_code??'').trim();if(!code){skipped++;continue}if(seen.has(code))throw Error('duplicate_asset_code');matrix(code);seen.add(code);if(a.active===false)inactive++;rows.push({code,name:String(a.item_label_name||titles.get(String(a.item_id))||'تجهیز').trim(),serial:String(a.serial_number||'')})}
  return {rows,skipped,inactive};
 }
 const sheetCSS='@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif}.pb2194Sheet{width:194mm;display:grid;grid-template-columns:repeat(5,38mm);grid-auto-rows:23mm;gap:.5mm 1mm;align-content:start;margin:0 auto;break-after:page;page-break-after:always}.pb2194Sheet:last-child{break-after:auto;page-break-after:auto}.pb2194Label{width:38mm;height:23mm;display:grid;grid-template-columns:18mm minmax(0,1fr);align-items:center;gap:1mm;padding:1mm;border:.15mm dashed #aaa;break-inside:avoid;overflow:hidden;background:white;color:black}.pb2194Sticker{width:18mm;align-self:center;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}.pb2194Sticker svg{display:block;width:15.5mm;height:15.5mm;flex:none}.pb2194Info{min-width:0;text-align:center;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}.pb2194Sticker b{display:block;direction:ltr;font:700 7.5pt/1.05 Arial,sans-serif}.pb2194Info span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:6.5pt;margin:1mm 0}.pb2194Sticker small{max-width:100%;line-height:1;display:block;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:5.5pt}';
@@ -43,12 +43,13 @@ function pages(rows){let html='';for(let i=0;i<rows.length;i+=60){html+='<sectio
 
 /* Raster PDF: each complete label is a single lossless 1-bit image, including
    the text. PDF viewers cannot reflow, substitute fonts or reorder digits. */
-const mm=72/25.4, labelW=38,labelH=23;
+const mm=72/25.4, labelH=23;
+const labelWidth=mode=>mode==='roll'?30:38;
 function layout(count,mode){
  if(!Number.isSafeInteger(count)||count<1)throw Error('empty_label_list');
  const roll=mode==='roll';
  if(!roll&&mode!=='a4')throw Error('unknown_label_format');
- const cols=roll?2:5, width=roll?100:210, gapX=1,gapY=.5, marginY=7;
+ const cols=roll?3:5, width=roll?100:210, gapX=1,gapY=.5, marginY=7,labelW=labelWidth(mode);
  // Standard PDF page length is bounded; continue on another roll page only
  // beyond 5 metres, without splitting any physical label.
  const rowsPerPage=roll?Math.floor((5000-2*marginY+gapY)/(labelH+gapY)):12;
@@ -57,35 +58,43 @@ function layout(count,mode){
   const n=Math.min(perPage,count-i),rows=Math.ceil(n/cols);
   const height=roll?2*marginY+rows*labelH+(rows-1)*gapY:297;
   const left=(width-cols*labelW-(cols-1)*gapX)/2;
-  pages.push({width,height,labels:Array.from({length:n},(_,j)=>({index:i+j,x:left+(j%cols)*(labelW+gapX),y:marginY+Math.floor(j/cols)*(labelH+gapY)}))});
+  pages.push({width,height,labelW,labelH,labels:Array.from({length:n},(_,j)=>({index:i+j,x:left+(j%cols)*(labelW+gapX),y:marginY+Math.floor(j/cols)*(labelH+gapY)}))});
  }
  return pages;
 }
-function fitText(ctx,text,x,y,max,size,min,dir){
+function fitText(ctx,text,x,y,max,size,min,dir,weight=400){
  ctx.direction=dir;ctx.textAlign='center';ctx.textBaseline='middle';
- for(let n=size;n>=min;n--){ctx.font='700 '+n+'px Tahoma,Arial,sans-serif';if(ctx.measureText(text).width<=max)break}
+ for(let n=size;n>=min;n--){ctx.font=weight+' '+n+'px Tahoma,Arial,sans-serif';if(ctx.measureText(text).width<=max)break}
  ctx.fillText(text,x,y,max);
 }
-function rasterLabel(row){
- const c=document.createElement('canvas'),px=600/25.4;
- c.width=Math.round(labelW*px);c.height=Math.round(labelH*px);
+function nameLines(ctx,text,max){
+ const words=String(text||'تجهیز').trim().split(/\s+/);
+ const lines=[];let line='';
+ for(const word of words){
+  const next=line?line+' '+word:word;
+  if(line&&ctx.measureText(next).width>max){lines.push(line);line=word}else line=next;
+ }
+ if(line)lines.push(line);
+ // Never discard the name; compress the remaining words into the second line.
+ return lines.length>2?[lines[0],lines.slice(1).join(' ')]:lines;
+}
+function rasterLabel(row,mode='a4',doc=document){
+ const c=doc.createElement('canvas'),px=600/25.4,w=labelWidth(mode);
+ c.width=Math.round(w*px);c.height=Math.round(labelH*px);
  const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('canvas_unavailable');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';
+ // Keep the existing QR module size (12 pixels at 600 dpi) and its full
+ // four-module quiet zone; only the surrounding text layout is compacted.
  const m=matrix(row.code),unit=Math.floor(15.5*px/29),qrSize=unit*29;
- const cx=9.8*px,left=Math.round(cx-qrSize/2),top=Math.round(0.7*px);
+ const cx=c.width/2,left=Math.round(cx-qrSize/2),top=Math.round(.3*px);
  for(let y=0;y<21;y++)for(let x=0;x<21;x++)if(m[y][x])ctx.fillRect(left+(x+4)*unit,top+(y+4)*unit,unit,unit);
- fitText(ctx,row.code,cx,18.5*px,17*px,Math.round(3.2*px),Math.round(1.7*px),'ltr');
- if(row.serial)fitText(ctx,row.serial,cx,21*px,17*px,Math.round(2.2*px),Math.round(1.2*px),'ltr');
- const name=String(row.name||'تجهیز'), max=16*px, chunks=[];
- ctx.font='700 '+Math.round(2.8*px)+'px Tahoma,Arial,sans-serif';
- let line='';
- for(const ch of Array.from(name)){
-  if(line&&ctx.measureText(line+ch).width>max){chunks.push(line);line=''}
-  line+=ch;
- }
- if(line)chunks.push(line);
- const step=Math.min(3.5*px,19*px/Math.max(1,chunks.length));
- chunks.forEach((v,i)=>fitText(ctx,v,28*px,c.height/2+(i-(chunks.length-1)/2)*step,max,Math.round(Math.min(2.8*px,step*.82)),1,'rtl'));
+ const bottom=top+qrSize;
+ fitText(ctx,row.code,cx,bottom+1.15*px,qrSize,Math.round(2.2*px),Math.round(1.45*px),'ltr',700);
+ if(row.serial)fitText(ctx,row.serial,cx,bottom+3.1*px,qrSize,Math.round(1.75*px),Math.round(1.15*px),'ltr');
+ const max=(w-2)*px;
+ ctx.font='400 '+Math.round(1.65*px)+'px Tahoma,Arial,sans-serif';
+ const lines=nameLines(ctx,row.name,max);
+ lines.forEach((v,i)=>fitText(ctx,v,cx,bottom+(lines.length===1?6.0:5.1+i*1.65)*px,max,Math.round(1.65*px),Math.round(1.25*px),'inherit'));
  const rgba=ctx.getImageData(0,0,c.width,c.height).data,stride=Math.ceil(c.width/8),bits=new Uint8Array(stride*c.height).fill(255);
  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(rgba[(y*c.width+x)*4]<128)bits[y*stride+(x>>3)]&=~(128>>(x&7));
  return {width:c.width,height:c.height,bits};
@@ -110,10 +119,10 @@ function makePDF(rows,mode,raster=rasterLabel){
  for(const page of plan){
   const resources=[],ops=[];
   for(const a of page.labels){
-   const image=raster(rows[a.index]);
+   const image=raster(rows[a.index],mode);
    const id=add(stream('/Type /XObject /Subtype /Image /Width '+image.width+' /Height '+image.height+' /ColorSpace /DeviceGray /BitsPerComponent 1 /Interpolate false /Filter [/ASCIIHexDecode /RunLengthDecode]',encoded(image.bits)));
    const key='Im'+a.index;resources.push('/'+key+' '+id+' 0 R');
-   ops.push('q '+num(labelW)+' 0 0 '+num(labelH)+' '+num(a.x)+' '+num(page.height-a.y-labelH)+' cm /'+key+' Do Q');
+   ops.push('q '+num(page.labelW)+' 0 0 '+num(page.labelH)+' '+num(a.x)+' '+num(page.height-a.y-page.labelH)+' cm /'+key+' Do Q');
   }
   const contents=add(stream('',ops.join('\n')));
   pageIds.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+num(page.width)+' '+num(page.height)+'] /Resources << /XObject << '+resources.join(' ')+' >> >> /Contents '+contents+' 0 R >>'));
@@ -125,7 +134,7 @@ function makePDF(rows,mode,raster=rasterLabel){
  const xref=pdf.length;
  return pdf+'xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
 }
-globalThis.pb2194AssetLabels={matrix,collect,pages,sheetCSS,layout,makePDF,encoded};
+globalThis.pb2194AssetLabels={matrix,collect,pages,sheetCSS,layout,makePDF,encoded,rasterLabel};
 if(typeof document==='undefined')return;
 const button=document.getElementById('pb2194AllAssetLabels'),roll=document.getElementById('pb2194RollAssetLabels');
 if(!button||!roll)return;

@@ -28,8 +28,9 @@ test('R2319 Store chooser keeps its shell on network failure and retries on reco
  assert.match(html,/pb-photo-offline\.js\?v=2319/);
  const i=html.indexOf('const pb2319StoreRecovery'),j=html.indexOf('\nfunction rentalDaysV809',i);
  const block=html.slice(i,j);
- assert.match(block,/pb2319StoreRecovery\.failed=Boolean\(d\.pb2319Offline\)\|\|!navigator\.onLine/,'generated production boot must clear recovery after a live response');
- assert.match(block,/const d=await api\('\/api\/customer\/equipment-rental\/shops'\);/,'exercise the R1837-generated production boot');
+ assert.match(block,/function pb2319AcceptStoreList\(d\)/);
+ assert.match(block,/if\(pb2319NativeStore\(\)\)return pb2322NativeBoot\(\);/,'native boot must be independent of earlier generated code');
+ assert.match(html,/if\(pb2319NativeStore\(\)\)\{pb2319AcceptStoreList\(d\);/,'live poll shares the recovery state');
  const run=new Function('window','location','navigator','sessionStorage','document','$','api','loadPhotographerIdentity','enterStoreChooserR96','setDefaultDates','renderShops','renderStoreChooserR96','setTimeout','clearTimeout','history',"let shops=[],shopId='',requestedStorePanelR96='',pendingWalletPaymentR96='',storeDiscoveryScopedV904=false;const STORE_CHOOSER_CACHE_KEY='old';"+block+";return {boot,state:pb2319StoreRecovery,shops:()=>shops}");
  let online=true,fail=true,cached=false,writes=0,rendered=0;
  const timers=[],events={},nodes={};
@@ -38,12 +39,12 @@ test('R2319 Store chooser keeps its shell on network failure and retries on reco
  await env.boot();
  assert.equal(env.state.failed,true);assert.equal(timers.at(-1).ms,2000);assert.equal(nodes['#app'].style.display,'block');
  online=false;await timers.at(-1).fn();online=true;fail=false;events.online();await timers.at(-1).fn();
- assert.equal(env.state.failed,false);assert.equal(env.shops().length,1);assert.equal(writes,0);assert.equal(rendered,2);
+ assert.equal(env.state.failed,false,env.state.lastError);assert.equal(env.shops().length,1);assert.equal(writes,0);assert.equal(rendered,2);
  // A successful encrypted offline read is not a successful live refresh.
  online=false;cached=true;await env.boot();
  assert.equal(env.state.failed,true);assert.equal(env.shops().length,1);
  online=true;cached=false;events.online();await timers.at(-1).fn();
- assert.equal(env.state.failed,false);assert.equal(env.state.attempt,0);assert.equal(env.shops().length,1);assert.equal(writes,0);
+ assert.equal(env.state.failed,false,env.state.lastError);assert.equal(env.state.attempt,0);assert.equal(env.shops().length,1);assert.equal(writes,0);
 });
 test('R2319 native menu and refresh UI are packaged together; actual tariff numbers enlarge',()=>{
  const pkg=JSON.parse(fs.readFileSync('apps/photographer-desktop/package.json','utf8'));
@@ -55,4 +56,16 @@ test('R2319 native menu and refresh UI are packaged together; actual tariff numb
  assert.match(native,/function refresh\(\)\{showTrayMenu\('refresh'\)\}/);
  const prices=fs.readFileSync('dist/web/photobridge-r1178-photographer-prices.js','utf8');
  assert.match(prices,/cell\.style\.setProperty\("font-size",cell\.tagName==="TD"\?"22px":"18px","important"\)/);
+});
+
+test('R2321 Store recovery insertion ignores request spelling and unrelated live polling',()=>{
+ const fixture=(request)=>'<html><head></head><body><script>const api=async()=>{if(!r.ok)throw {status:r.status,...(d||{})};return d};\nasync function boot(){\ntry{const cached=JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||\'null\');}catch{}\ntry{\n'+request+'\nstoreDiscoveryScopedV904=Boolean(d.scoped);shops=d.shops;\ntry{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,JSON.stringify(shops))}catch{}\n    renderShops();renderStoreChooserR96();\n    if(/x/.test(\'\'))return;\n}catch(e){\n    $(\'#app\').style.display=\'none\';document.body.classList.remove(\'pbR96ChoosingStore\');\n  }\n}\nasync function pb2295RefreshChooser(){\nconst d=await api(\'/api/customer/equipment-rental/shops\');\nif(!Array.isArray(d?.shops)||!document.body.classList.contains(\'pbR96ChoosingStore\'))return;\ntry{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,JSON.stringify(d.shops))}catch{}\n}\n</script></body></html>';
+ for(const request of ["const d=await api('/api/customer/equipment-rental/shops');","const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);","const d = await api( '/api/customer/equipment-rental/shops' );","const d = await anEarlierBuildSpecificHelper();"]){
+  const out=patchStoreOffline(fixture(request));
+  assert.equal(patchStoreOffline(out),out);
+  assert.match(out,/if\(pb2319NativeStore\(\)\)return pb2322NativeBoot\(\);/);
+  assert.match(out,/if\(pb2319NativeStore\(\)\)\{pb2319AcceptStoreList\(d\);/);
+  assert.equal(out.split('if(!pb2319NativeStore())sessionStorage.setItem').length,2);
+  new Function(out.match(/<script>([\s\S]*?)<\/script>/)[1]);
+ }
 });

@@ -12,10 +12,15 @@ function collect(state,source,rows,title,labs={}) {
     const labName=row.lab_name||meta.labName||meta.lab_name||labs[labId]||(source.startsWith('orders?_lab=')?title:'')
     const cancelled=source==='notifications'&&row.event_key==='order_status'&&meta.status==='cancelled'
     const prefix=(row.shop_name||labName||title)+' • '+(row.number||String(row.id).slice(0,8))
-    const add=(body,fresh=!!old)=>state.items.unshift({title:cancelled?'سفارش توسط لابراتوار لغو شد':prefix,labName,body,cancelled,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
+    const add=(body,fresh=!!old)=>state.items.unshift({title:cancelled?'سفارش توسط لابراتوار لغو شد':source==='notifications'?(row.title?.replace(labName+" | ","")||'اعلان'):prefix,labName,body,cancelled,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
     if(!prev) {
-      if(source==='notifications' && !state.items.some(item=>item.eventId===String(row.id))) add(cancelled?(meta.number?'سفارش شمارهٔ '+meta.number+' از صف لابراتوار خارج شد.':row.message):row.title+' • '+row.message,
-        cancelled?!!old||(!row.read_at&&Date.now()-Date.parse(row.created_at)<86400000):!!old&&!row.read_at)
+      if(source==='notifications'){
+        if(state.items.some(item=>item.eventId===String(row.id)))continue
+        // Web read state does not acknowledge delivery to this Windows installation.
+        const recent=Date.now()-Date.parse(row.created_at)<86400000
+        const fresh=!!old||(!row.read_at&&recent)
+        add(cancelled&&meta.number?'سفارش شمارهٔ '+meta.number+' از صف لابراتوار خارج شد.':row.message||row.title,fresh)
+      }
       else if(old && current.download) add('دریافت عکس‌ها در لابراتوار تکمیل شد')
       continue
     }
@@ -81,7 +86,7 @@ function monitor({session,origin,vault,root,notify,render}) {
       await fs.rename(file+'.tmp',file)
       if(epoch!==generation)return
       render(state.items)
-      if(fresh.length)notify(fresh.length===1?fresh[0].body:fresh.length+' اعلان تازه برای سفارش‌ها',fresh.filter(item=>item.cancelled))
+      if(fresh.length)notify(fresh.length===1?fresh[0].body:fresh.length+' اعلان تازه',fresh)
     }catch(e){if(e.status===401||e.status===403)render([])}
     finally{busy=false}
   }

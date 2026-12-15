@@ -524,3 +524,22 @@ test('lab cancellation reaches the photographer during uploads, even after web r
  assert.match(alerts[0][0].body,/1345/)
  assert.match(alerts[0][0].title,/لابراتوار/)
 })
+
+test('tariffs, invoices and other new events reach the compact panel exactly once across restart',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'pb-notice-test-'))
+ t.after(()=>fs.rm(root,{force:true,recursive:true}))
+ const alerts=[],notifications=[]
+ const opts={session:{cookies:{get:async()=>[{value:'session'}],on(){}},
+   fetch:async()=>({ok:true,json:async()=>({notifications})})},root,origin:'https://photobridge.ir',
+   vault:{...vault,isEncryptionAvailable:()=>true},render(){},notify:(body,rows)=>alerts.push(rows)}
+ const poll=monitor(opts)
+ const now=new Date().toISOString()
+ notifications.push({id:'1',event_key:'lab_tariff_updated',created_at:now,title:'تعرفه',message:'تعرفه تغییر کرد',metadata:{labName:'پلاس'}})
+ await poll(true)
+ notifications.unshift({id:'2',event_key:'invoice_ready',read_at:now,created_at:now,title:'فاکتور',message:'فاکتور ۱۲۳'},
+   {id:'3',event_key:'courier_update',created_at:now,title:'پیک',message:'ارسال شد'})
+ await poll(true)
+ await monitor(opts)(true)
+ assert.deepEqual(alerts.map(rows=>rows.map(r=>r.title)),[['تعرفه'],['فاکتور','پیک']])
+ assert.equal(alerts[0][0].labName,'پلاس')
+})

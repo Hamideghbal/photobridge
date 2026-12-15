@@ -106,10 +106,10 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
       try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'cancelling',jobId:job.id,labName:labLabel(job),partial:0};paint()}else if(result.alreadySubmitted)void dialog.showMessageBox(panel,{message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void dialog.showMessageBox(panel,{message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
     }
   })
-  const notify=(_message,cancellations=[])=>{
-    if(!cancellations.length)return show(true)
+  const notify=(_message,newNotices=[])=>{
+    if(!newNotices.length)return show(true)
     quietStartup=false;closedForJob=null
-    priority=[...cancellations,...priority].slice(0,80)
+    priority=[...newNotices,...priority].slice(0,80)
     show(true,true)
   }
   ses.cookies.on('changed',(_,cookie)=>{

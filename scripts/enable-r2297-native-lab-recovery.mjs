@@ -1,3 +1,4 @@
+import {photographerNoticePatch} from './r2313-photographer-notices.mjs';
 // R2297: update only recovery in the frozen Lab UI and final fingerprinted web asset.
 import {patchLabDelete} from './r2313-lab-delete.mjs';
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ const mp=native+'/manifest.json',manifest=JSON.parse(read(mp));
 if(manifest.channel!=='lab')throw Error('R2297 invalid Lab manifest');
 for(const name of [bundle,'index.html']){const entry=manifest.files.find(f=>f.name===name);if(!entry||entry.url!=='/lab-desktop-ui/'+name)throw Error('R2297 missing '+name);entry.sha256=sha(fs.readFileSync(native+'/'+name))}
 manifest.build=sha(JSON.stringify(manifest.files));manifest.generatedAt=new Date().toISOString();write(mp,JSON.stringify(manifest));
-const sf='dist/api/server.js',server=read(sf);
+const sf='dist/api/server.js',server=photographerNoticePatch(read(sf));
 // The normal invoice view may reconcile discounts. Background reads must never change them.
 const invoiceStart=server.indexOf("if (req.method === 'GET' && url.pathname === '/api/customer/invoices')")
 const invoiceEnd=server.indexOf("if (req.method === 'GET' && url.pathname === '/api/customer/accounting-export/history')",invoiceStart)

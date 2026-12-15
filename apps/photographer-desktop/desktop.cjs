@@ -223,6 +223,12 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     setInterval(()=>{const online=net.isOnline();if(online&&!lastOnline)checkUi();lastOnline=online},5000)
   }
   function refresh(){showTrayMenu('refresh')}
+  ipcMain.on('tray:measure',(event,height)=>{
+    if(!trayMenu||trayMenu.isDestroyed()||event.sender!==trayMenu.webContents||event.senderFrame!==trayMenu.webContents.mainFrame||!Number.isInteger(height)||height<100||height>1200)return
+    const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
+    const area=display.workArea,rect=trayMenu.getBounds(),h=Math.min(height,area.height-20)
+    if(rect.height!==h)trayMenu.setBounds({...rect,height:h,y:Math.max(area.y+10,Math.min(bounds.y-h-6,area.y+area.height-h-10))})
+  })
   ipcMain.on('tray:action',(event,action,value)=>{
     if(!trayMenu||trayMenu.isDestroyed()||event.sender!==trayMenu.webContents||event.senderFrame!==trayMenu.webContents.mainFrame||trayBusy)return
     if(action==='startup'&&typeof value==='boolean'){startupItem.checked=value;try{startupItem.click(startupItem)}catch{startupItem.checked=!value}sendTray();return}

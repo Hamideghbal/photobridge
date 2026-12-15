@@ -1,5 +1,7 @@
 """Run from repository root with Playwright and Chromium. No live accounts or orders."""
 import json
+from hashlib import sha256
+from base64 import b64encode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -18,6 +20,9 @@ class Handler(BaseHTTPRequestHandler):
             mime = 'image/png'
         elif path.startswith('/api/'):
             rows = {
+                '/api/customer/archive': {'orders': [{'number': 1352}]},
+                '/api/customer/invoices': {'invoices': ['readonly' if '_offlineCopy=1' in self.path else 'manual']},
+                '/api/customer/finance/summary': {'summary': {'balance': 17}},
                 '/api/customer/labs': {'memberships': [{'id': 'A', 'active': True}, {'id': 'B', 'active': True}]},
                 '/api/customer/home': {'lab': {'id': 'A'}},
                 '/api/customer/client-galleries': {'galleries': [{'id': 'sample'}]},
@@ -28,9 +33,11 @@ class Handler(BaseHTTPRequestHandler):
             if 'denied' in self.path:
                 status = 403
         else:
-            data = b'<script src="/pb-photo-offline.js?v=2312"></script><main>PhotoBridge</main>'
+            data = b'<script src="/pb-photo-offline.js?v=2313"></script><main>PhotoBridge</main>'
             mime = 'text/html'
         self.send_response(status)
+        if '_lab=A' in self.path:
+            self.send_header('X-PhotoBridge-Lab', 'A')
         self.send_header('Content-Type', mime)
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
@@ -47,16 +54,18 @@ with sync_playwright() as pw:
     page = ctx.new_page()
     page.goto(base + '/photographer')
     page.evaluate('navigator.serviceWorker.ready')
-    page.wait_for_function("async()=>!!await caches.match('/pb-photo-offline.js?v=2312')")
+    page.wait_for_function("async()=>!!await caches.match('/pb-photo-offline.js?v=2313')")
     get = """path=>fetch('/api/customer/'+path).then(r=>r.json()).catch(()=>null)"""
-    assert page.evaluate(get, 'home?_lab=A&_ctx=1')['lab']['id'] == 'A'
+    with page.expect_response(lambda r: '/api/customer/finance/statement?' in r.url):
+        assert page.evaluate(get, 'home?_lab=A&_ctx=1')['lab']['id'] == 'A'
     assert page.evaluate(get, 'labs')['memberships']
     assert page.evaluate(get, 'client-galleries')['galleries']
     show = '''async()=>{const r=await fetch('/api/customer/client-galleries/sample')
       const img=document.createElement('img');document.body.append(img)
       img.src=(await r.json()).media[0].url}'''
     page.evaluate(show)
-    page.wait_for_function("async()=> (await (await caches.open('pb-photo-data-v1')).keys()).length>=5")
+    preview_key = sha256(b64encode(b'a'*32) + (' '+base+'/preview/photo').encode()).hexdigest()
+    page.wait_for_function("async key=>!!await caches.match('/offline-data/'+key)", arg=preview_key)
     ctx.set_offline(True)
     page.close()
     page = ctx.new_page()
@@ -67,6 +76,10 @@ with sync_playwright() as pw:
     assert page.evaluate(select, 'B') is None
     assert page.evaluate(select, 'A')['offline']
     assert page.evaluate(get, 'home')['lab']['id'] == 'A'
+    assert page.evaluate(get, 'archive')['orders'][0]['number'] == 1352
+    assert page.evaluate(get, 'finance/summary')['summary']['balance'] == 17
+    assert page.evaluate(get, 'finance/summary?_lab=B') is None
+    assert page.evaluate(get, 'invoices')['invoices'] == ['readonly']
     assert page.evaluate(get, 'labs')['activeLabId'] == 'A'
     assert page.evaluate(get, 'client-galleries')['galleries'][0]['id'] == 'sample'
     page.evaluate(show)
@@ -74,6 +87,7 @@ with sync_playwright() as pw:
     assert page.evaluate("fetch('/api/customer/home?_lab=A',{method:'DELETE'}).then(()=>false,()=>true)")
     page.evaluate("window.user='b'")
     assert page.evaluate(get, 'home?_lab=A') is None
+    assert page.evaluate(get, 'archive?_lab=A') is None
     ctx.set_offline(False)
     assert page.evaluate("fetch('/api/customer/home?denied').then(r=>r.status)") == 403
     source = Path('scripts/enable-r2298-photographer.mjs').read_text()

@@ -8,6 +8,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const u=new URL(req.url,'http://localhost')
   if(u.pathname.startsWith('/api/')){
     let data={ok:true,items:[],models:[],types:[],orders:[],tabs:{ai:false,album:true,instagram:false,customers:false,calendar:false,store:true}};if(u.pathname==='/api/auth/me')data=req.headers['x-photobridge-portal']==='photographer'?{user:{userId:'33333333-3333-4333-8333-333333333333',labRole:'customer',platformRole:'platform_admin',name:'Fixture',photographerName:'Fixture',mobile:'09121111111'},lab:{id:selected}}:null;if(u.pathname==='/api/customer/entry-context')data={destination:'none',connectedCount:0};if(u.pathname==='/api/photographer/navigation-tabs')data={tabs:{album:true},connectedLab:true};if(u.pathname==='/api/customer/client-galleries')data={billing:{enabled:true,unlimited:true,maxPhotos:500},galleries:[{id:'33333333-3333-4333-8333-333333333333',title:'Saved Gallery',media_count:1,customer_name:'Test',status:'active'}],printSizes:[],uploadAvailable:true};if(u.pathname==='/api/customer/labs')data={memberships:labs.map(x=>({...x,selected:x.id===selected})),labs:[],activeLabId:selected};if(u.pathname.endsWith('/select'))selected=u.pathname.split('/').at(-2);if(u.pathname==='/api/customer/album-config')data={settings:{enabled:true,coverCatalogEnabled:false,sizes:[{id:'44444444-4444-4444-8444-444444444444',label:'20×30',widthCm:20,heightCm:30,width_cm:20,height_cm:30,luster:1000}],covers:[],extras:[],packages:[],bindingModels:[]}};if(u.pathname==='/api/customer/home')data={lab:{id:selected,name:'Lab fixture',active:true,canOrder:true,album_enabled:true},prices:[{id:'44444444-4444-4444-8444-444444444444',label:'10×15',width_cm:10,height_cm:15,luster:1000}],status:{open:true},papers:[],orders:[],membership:{active:true},customer:{id:'33333333-3333-4333-8333-333333333333'},labOptions:labs};
+    const lab=u.searchParams.get('_lab')||selected
+    res.setHeader('X-PhotoBridge-Lab',lab)
+    if(['/api/customer/archive','/api/customer/invoices','/api/customer/finance/summary'].includes(u.pathname)){
+      data={sourceLab:lab,copy:u.searchParams.get('_offlineCopy')}
+    }
     res.setHeader('content-type','application/json');return res.end(JSON.stringify(data))
   }
   const f=path.join(root,u.pathname)
@@ -52,6 +57,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  })
  const page=await context.newPage()
  page.setDefaultTimeout(15000)
+ const copied=page.waitForResponse(r=>r.url().includes('/api/customer/finance/payments?_lab='+labs[0].id),{timeout:50000})
  await page.goto(base+'/photographer',{waitUntil:'domcontentloaded',timeout:30000})
  await page.locator('#pbR99LabChooser [data-select]').first().click()
  await page.waitForTimeout(1800)
@@ -61,13 +67,18 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  }
  await gallery()
  await page.evaluate('navigator.serviceWorker.ready')
- await page.waitForTimeout(2500)
+ await copied
  await context.setOffline(true)
  await page.goto(base+'/photographer',{waitUntil:'domcontentloaded',timeout:20000})
  await page.waitForTimeout(3000)
  await page.locator('[data-pb1126-kind=print]').first().click()
  await page.locator('#pbR99LabChooser [data-select]').first().click()
  await page.waitForTimeout(1400)
+ for(const path of ['archive','finance/summary','invoices']){
+  const saved=await page.evaluate(path=>fetch('/api/customer/'+path).then(r=>r.json()),path)
+  assert.equal(saved.sourceLab,labs[0].id)
+  if(path==='invoices')assert.equal(saved.copy,'1')
+ }
  await page.getByText('چاپ عکس جدید',{exact:false}).first().click()
  await page.locator('.simplePrintPilotPrimaryAdd:visible').first().click()
  const file=page.waitForEvent('filechooser')

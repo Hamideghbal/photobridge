@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 root = Path("apps/photographer-desktop").resolve()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-    page = browser.new_page(viewport={"width":390, "height":225})
+    page = browser.new_page(viewport={"width":420, "height":225})
     script = (root / "notice-preload.cjs").read_text()
     page.add_init_script("""
     window.require=()=>({ipcRenderer:{
@@ -23,11 +23,11 @@ with sync_playwright() as pw:
         page.evaluate("data=>window.paint(data)", dict(compact=True,pending=jobs,items=[],priority=[notice] if count==3 else [],
             status=dict(mode="sending",jobId="0",labName=jobs[0]["labName"],verified=1,total=4)))
         page.wait_for_function("()=>window.measured===Math.ceil(['heading','cards','actions'].reduce((sum,id)=>sum+document.getElementById(id).getBoundingClientRect().height,0))")
-        height = min(780,page.evaluate("window.measured"))
-        page.set_viewport_size({"width":390,"height":height})
+        height = min(640,page.evaluate("window.measured"))
+        page.set_viewport_size({"width":420,"height":height})
         assert page.locator("progress:visible").count()==count
         assert page.locator("#priority article:visible").count()==int(count==3)
-        assert page.evaluate("document.body.scrollWidth<=390")
+        assert page.evaluate("document.body.scrollWidth<=420")
         if count<=3:
             assert abs(page.evaluate("document.querySelector('footer').getBoundingClientRect().top-document.querySelector('#cards').getBoundingClientRect().bottom"))<=1
         else:

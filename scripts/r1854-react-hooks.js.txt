@@ -4,7 +4,7 @@ const PB2182mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const PB2182notice=PB2182mobile&&e.jsx('p',{className:'pb2182UploadNotice',
  children:'تا پایان ارسال عکس‌ها، این صفحه را باز نگه دارید و به برنامهٔ دیگری نروید.'});
-const PB1855actionRef=x.useRef(null),[PB1855action,PB1855setAction]=x.useState(''),PB1854context=x.useRef(''),PB1854manager=x.useRef(null),PB1854persist=x.useRef(Promise.resolve()),[PB1854snapshot,PB1854setSnapshot]=x.useState(null),[PB1854ready,PB1854setReady]=x.useState(false),[PB1854initError,PB1854setInitError]=x.useState(''),[PB1854initVersion,PB1854setInitVersion]=x.useState(0);PB1854context.current=String(t?.lab?.id||'')+':'+PB1854initVersion;
+const PB2312restored=x.useRef(null),PB1855actionRef=x.useRef(null),[PB1855action,PB1855setAction]=x.useState(''),PB1854context=x.useRef(''),PB1854manager=x.useRef(null),PB1854persist=x.useRef(Promise.resolve()),[PB1854snapshot,PB1854setSnapshot]=x.useState(null),[PB1854ready,PB1854setReady]=x.useState(false),[PB1854initError,PB1854setInitError]=x.useState(''),[PB1854initVersion,PB1854setInitVersion]=x.useState(0);PB1854context.current=String(t?.lab?.id||'')+':'+PB1854initVersion;
 x.useEffect(()=>{
  let mounted=true,unsubscribe=()=>{};PB1854setReady(false);PB1854manager.current=null;PB1854setSnapshot(null);for(const group of E.current)for(const file of group.files)zs(file);k([]);Ce('pickup');Fe('normal');window.__PB1854PrintActive=true;
  (async()=>{
@@ -16,7 +16,7 @@ x.useEffect(()=>{
   let manager=window.__PB1854Managers.get(scope);
   if(!manager){manager=lib.createManager({store:lib.browserStore(scope),makeThumbnail:async file=>(await Hc(file,420)).thumbUrl,request:(path,options)=>pb1714UploadRequest(request,path,options),recordFailure:event=>pb1714UploadRequest(request,'/api/customer/uploads/health-events',{method:'POST',body:JSON.stringify({events:[event]})}),transfer:(url,file,progress,signal)=>lib.transferFile(url,file,progress,signal,Sr()),verify:(id,file,signal)=>pb1714AwaitUploadReady(request,id,signal,file)});window.__PB1854Managers.set(scope,manager);manager.initialized=manager.restore().catch(error=>{window.__PB1854Managers.delete(scope);throw error})}await manager.initialized;
   if(!mounted)return;manager.contextLab=lab;PB1854manager.current=manager;unsubscribe=manager.subscribe(snapshot=>{if(mounted)PB1854setSnapshot(snapshot)});
-  const snapshot=manager.snapshot();if(snapshot?.state!=='submitted'){const groups=await manager.restoredGroups();if(mounted&&groups.length){k(groups);Ce(snapshot.settings?.delivery||'pickup');Fe(snapshot.settings?.priority||'normal')}}
+  const snapshot=manager.snapshot();if(snapshot?.state!=='submitted'){const groups=await manager.restoredGroups();if(mounted&&groups.length){PB2312restored.current=groups;k(groups);Ce(snapshot.settings?.delivery||'pickup');Fe(snapshot.settings?.priority||'normal')}}
   else manager.reset();
   if(mounted){PB1854setReady(true);PB1854setInitError('')}
  })().catch(error=>{if(mounted)PB1854setInitError(window.PB1854PrintRecovery.failure(error).reason)});
@@ -28,7 +28,21 @@ x.useEffect(()=>{
 },[]);
 x.useEffect(()=>{
  const manager=PB1854manager.current;if(!PB1854ready||!manager||PB2306handoff.current||manager.snapshot()?.orderId||!T.length&&!manager.snapshot())return;
- PB1854persist.current=manager.selection(T,{delivery:Z,priority:Se});PB1854persist.current.catch(error=>{if(!PB2306handoff.current)Ze(window.PB1854PrintRecovery.failure(error).reason)});
+ // Restoring an existing draft in another print frame is a read, not an edit.
+ const restored=PB2312restored.current,prior=manager.snapshot();
+ if(restored===T&&(prior?.settings?.delivery||'pickup')===Z&&(prior?.settings?.priority||'normal')===Se)return;
+ if(!T.length&&!prior?.groups?.length)return;
+ PB2312restored.current=null;
+ const pending=manager.selection(T,{delivery:Z,priority:Se});
+ PB1854persist.current=pending;
+ pending.catch(error=>{
+  if(PB1854persist.current!==pending||PB1854manager.current!==manager||PB2306handoff.current)return;
+  if(error.message==='session_changed_in_another_tab'){
+   PB1854setSnapshot({...manager.snapshot(),warning:'این انتخاب فقط در همین پنجره است. پیش از بستن، آن را به صف ارسال اضافه کنید.'});
+   return;
+  }
+  Ze(window.PB1854PrintRecovery.failure(error).reason)
+ });
 },[T,Z,Se,PB1854ready]);
 x.useEffect(()=>{
  const warn=event=>{if(ie||PB1854manager.current?.hasUnsavedAccess()){event.preventDefault();event.returnValue=''}};

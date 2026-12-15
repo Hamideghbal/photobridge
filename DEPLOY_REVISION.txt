@@ -1,1 +1,1 @@
-2026-12-15-r2316-three-column-qr-labels
+2026-12-15-r2317-photographer-shell-store-alert

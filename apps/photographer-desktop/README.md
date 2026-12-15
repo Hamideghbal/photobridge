@@ -117,3 +117,6 @@ Native update polling on startup, focus, resume and reconnect; keyboard shortcut
 
 ## R2318 / 1.0.18 update verification candidate
 Keep the previous installed executable open on a safe chooser screen while deploying the R2318 web release. The success notice confirms the actually loaded revision. The Store collaboration response uses the Lab-style nonblocking message. For the separate native update test build/sign 1.0.18, upload the matching EXE and JSON in the photographer Windows admin upload section, then check for updates from the older app tray menu. The native notification header displays its actual executable version. Never replace the public signing key merely to make a test pass.
+
+## R2319 / 1.0.19
+Native Windows tray context uses a local sandboxed RTL menu and a themed UI refresh confirmation. The server Store chooser uses encrypted account-scoped offline snapshots and retries transient failures. Reopen each Store chooser online once after deploying to warm its new service worker. Old executable 1.0.16 cannot acquire new native tray code until a matching signed installer is installed. On an older cached web revision, a one-time manual refresh may be necessary before testing subsequent automatic updates. Verify online to offline to online transitions and the 22px tariff prices on a real Windows device.

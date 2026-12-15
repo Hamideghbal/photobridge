@@ -194,9 +194,15 @@
   let response
   try{
    if(secret&&!navigator.onLine)throw new TypeError('offline')
-   response=await network(input,init)
+   // Bound Store read time below the portal's own timeout so encrypted fallback
+   // remains available even when Wi-Fi is connected but the server is unreachable.
+   if(secret&&method==='GET'&&u.pathname.startsWith('/api/customer/equipment-rental/')){
+    const limited=AbortSignal.timeout(4500);
+    response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
+    if(response.status>=500)throw new TypeError('store_temporarily_unavailable');
+   }else response=await network(input,init)
   }catch(error){
-   if(!secret||signal?.aborted||error.name==='AbortError')throw error
+   if(!secret||signal?.aborted||(error.name==='AbortError'&&!u.pathname.startsWith('/api/customer/equipment-rental/')))throw error
    if(select){
     const selected=await selectLab(select[1],secret)
     if(!selected)throw error

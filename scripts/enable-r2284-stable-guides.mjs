@@ -27,16 +27,31 @@ function workspaceReady(doc,key,expectChooser) {
   return true;
 }
 function desktopLoadWatch(frame,loading) {
-  // A slow read is not an error. Preserve the running logo and keep polling
-  // readiness in revealWorkspace rather than replacing it with a retry button.
+  let timer=null,target='',attempt=0,done=false;
+  const store=()=>frame.parentElement?.dataset?.panel==='store'&&typeof window!=='undefined'&&!!window.photoBridgeQueue;
+  const stop=()=>{done=true;if(timer!==null)clearTimeout(timer);timer=null;if(store())window.removeEventListener('online',reconnect)};
+  const retry=()=>{
+    if(!store()||done||!frame.isConnected)return stop();
+    if(!navigator.onLine){timer=null;return}
+    if(timer!==null)clearTimeout(timer);
+    timer=setTimeout(()=>{
+      timer=null;
+      if(!frame.isConnected||done)return stop();
+      // Once the document has booted, its own scoped API retry owns recovery.
+      try{if(frame.contentDocument?.querySelector('#storeChooserListR96'))return stop()}catch{}
+      if(!navigator.onLine)return;
+      frame.src=target;retry();
+    },Math.min(30000,8000*2**Math.min(attempt++,2)));
+  };
+  const reconnect=()=>{if(!done&&frame.isConnected){try{if(frame.contentDocument?.querySelector('#storeChooserListR96'))return stop()}catch{}frame.src=target;retry()}};
   const start=url=>{
     const panel=frame.parentElement;
     if(panel){panel.pb2289Phase='waiting';panel.pb2289Document=null;panel.pb2289Started=performance.now();}
-    loading.textContent='در حال دریافت…';
-    loading.hidden=false;
-    frame.src=url;
+    loading.textContent='در حال دریافت…';loading.hidden=false;
+    target=url;done=false;attempt=0;frame.src=url;
+    if(store()){window.addEventListener('online',reconnect);retry()}
   };
-  return {start,finish:()=>{}};
+  return {start,finish:stop};
 }
 function revealWorkspace(panel, frame, loading, watch) {
   const doc = frame.contentDocument;

@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const read=p=>fs.readFileSync(p,'utf8'),store='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',admin='33333333-3333-4333-8333-333333333333',manager='44444444-4444-4444-8444-444444444444';
 const route=read('scripts/r2079-store-admin-route.txt');
 async function call(opts={}){
- const sql=[],audits=[];
+ const sql=[],audits=[],alerts=[];
  const c={query:async(q,p=[])=>{sql.push({q,p});
   if(q.startsWith('SELECT id,name,mobile_verified_at'))return {rows:opts.users??[{id:manager,name:'new manager',mobile_verified_at:'2026-11-27',platform_role:'user'}]};
   if(q.startsWith('SELECT id,name,manager_mobile'))return {rows:opts.shops??[{id:store,name:'target',manager_mobile:'09120000000',deleted_at:null,private_admin_only:false}]};
@@ -15,9 +15,9 @@ async function call(opts={}){
   return {rows:[]};
  },release(){}};
  const pool={connect:async()=>c,query:async(q,p)=>{sql.push({q,p});return {rows:opts.previewShop??[{id:store,name:'target',suspended:false}]}}};
- const run=new Function('req','url','a','requireRole','sendJson','pool','audit','normalizeMobile','bodyJson','res','return (async()=>{'+route+'})()');
- const result=await run({method:'POST'},{pathname:'/api/admin/equipment-rental/shops/'+store+'/'+(opts.action||'transfer-manager')},{userId:admin},()=>opts.authorized!==false,(_r,status,payload)=>({status,payload}),pool,async(...a)=>audits.push(a),String,async()=>opts.body??{mobile:'09123456789',confirm:true},null);
- return {result,sql,audits};
+ const run=new Function('req','url','a','requireRole','sendJson','pool','audit','normalizeMobile','bodyJson','res','notifyStoreLoginSecurity','return (async()=>{'+route+'})()');
+ const result=await run({method:'POST'},{pathname:'/api/admin/equipment-rental/shops/'+store+'/'+(opts.action||'transfer-manager')},{userId:admin},()=>opts.authorized!==false,(_r,status,payload)=>({status,payload}),pool,async(...a)=>audits.push(a),String,async()=>opts.body??{mobile:'09123456789',confirm:true},null,(...args)=>alerts.push(args));
+ return {result,sql,audits,alerts};
 }
 test('R2079 manager transfer is atomic and changes only selected shop memberships, never users/sessions/finances',async()=>{
  const {result,sql,audits}=await call();
@@ -41,10 +41,10 @@ test('R2079 deny ambiguous, absent, unverified, admin, private and cross-store a
  await assert.rejects(call({writeError:true}),/simulated/);
 });
 test('R2079 admin preview is explicit, authorized, audited and does not issue any new session',async()=>{
- const ok=await call({action:'preview'});assert.equal(ok.result.status,200);assert.equal(ok.result.payload.url,'/rental?pbAdminShop='+store);assert.equal(ok.sql.length,1);assert.equal(ok.audits.length,1);
- assert.equal((await call({action:'preview',authorized:false})).result.status,403);
- assert.equal((await call({action:'preview',previewShop:[]})).result.status,404);
- assert.equal((await call({action:'preview',previewShop:[{id:store,suspended:true}]})).result.status,409);
+ const ok=await call({action:'preview'});assert.equal(ok.result.status,200);assert.equal(ok.result.payload.url,'/rental?pbAdminShop='+store);assert.equal(ok.sql.length,1);assert.equal(ok.audits.length,1);assert.deepEqual(ok.alerts,[[store,admin,'admin']]);
+ const denied=await call({action:'preview',authorized:false});assert.equal(denied.result.status,403);assert.equal(denied.alerts.length,0);
+ const absent=await call({action:'preview',previewShop:[]});assert.equal(absent.result.status,404);assert.equal(absent.alerts.length,0);
+ const suspended=await call({action:'preview',previewShop:[{id:store,suspended:true}]});assert.equal(suspended.result.status,409);assert.equal(suspended.alerts.length,0);
  const source=read('scripts/r2079-store-preview-auth.txt'),queries=[];
  const pool={query:async(q,p)=>{queries.push({q,p});return {rows:p[0]==='admin-cookie'?[{id:admin,name:'Admin',mobile:'09120000000',shop_id:p[1]}]:[]}}};
  const {scope,auth}=new Function('requestPortal','cookie','sessionCookieName','pool','tokenHash',source+'return {scope:pb2079PreviewScope,auth:pb2079PreviewAuth};')(

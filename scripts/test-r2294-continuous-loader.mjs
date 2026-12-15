@@ -45,3 +45,18 @@ test('finance style is appended only to the outer portal body after embedded pri
   assert.equal(patchPortal(out),out);
  }
 });
+
+test('R2317 embedded store readiness follows visible list or actual error, not the covered blue guide',()=>{
+ const s=fs.readFileSync('dist/web/photobridge-r1126-desktop-navigation.js','utf8');
+ const start=s.indexOf('function workspaceReady('),end=s.indexOf('\nfunction desktopLoadWatch(',start);
+ assert(start>=0&&end>start);
+ const ready=vm.runInNewContext('('+s.slice(start,end)+')');
+ const doc=(nodes,choosing=true)=>({body:{classList:{contains:()=>choosing}},querySelector:key=>nodes[key],querySelectorAll:keys=>keys.split(',').map(k=>nodes[k]).filter(Boolean),defaultView:{getComputedStyle:node=>({visibility:'visible',display:node.display||'block'})}});
+ const visible={offsetHeight:20,childElementCount:2};
+ assert(ready(doc({'#storeChooserListR96':visible,'.pbR96StoreChooserHead':{offsetHeight:0}}),'store',false));
+ assert(ready(doc({'#authNeeded':visible},false),'store',false));
+ assert(!ready(doc({'#storeChooserListR96':{offsetHeight:0,childElementCount:0}}),'store',false));
+ assert(s.includes('pb2317NativeFooter'));
+ assert(s.includes("prefix.textContent='Powered by '"));
+ assert(s.includes("brand.textContent='PhotoBridge'"));
+});

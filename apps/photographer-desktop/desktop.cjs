@@ -140,6 +140,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     const {file,manifest}=ready
     const answer=await dialog.showMessageBox({message:'نسخه '+manifest.version+' آماده است. پس از نصب، برنامه را اجرا کنید تا ارسال‌ها ادامه پیدا کنند.',buttons:['نصب','بعداً'],cancelId:1})
     if(answer.response!==0)return
+    if(pending.length){void info('ابتدا ارسال سفارش‌های در صف را کامل کنید؛ نسخه جدید آماده نصب می‌ماند.');return}
     const hash=require('node:crypto').createHash('sha256')
     for await(const chunk of fs.createReadStream(file))hash.update(chunk)
     if(hash.digest('hex')!==manifest.sha256){ready=null;throw Error('invalid_hash')}
@@ -160,8 +161,15 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     }catch{if(clicked)void info('دریافت یا تأیید امضای نسخه جدید انجام نشد.')}
     finally{checking=false}
   }
-  void check()
-  setInterval(()=>void check(),6*3600000)
+  // Check again when the installed app becomes visible or connectivity returns.
+  let lastCheck=0;
+  const autoCheck=()=>{if(!require('electron').net.isOnline()||checking||Date.now()-lastCheck<60000)return;lastCheck=Date.now();void check()};
+  autoCheck();
+  setInterval(autoCheck,15*60000);
+  win.on('show',autoCheck);win.on('focus',autoCheck);
+  require('electron').powerMonitor.on('resume',()=>{lastCheck=0;autoCheck()});
+  let previousOnline=require('electron').net.isOnline();
+  setInterval(()=>{const online=require('electron').net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
   async function refresh(){
     const answer=await dialog.showMessageBox({message:'صفحه دوباره بارگذاری می‌شود. ابتدا منتظر تأیید ذخیره عکس‌ها در صف بمانید.',buttons:['به‌روزرسانی ظاهر','انصراف'],cancelId:1})
     if(answer.response!==0)return

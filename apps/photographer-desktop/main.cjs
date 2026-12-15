@@ -85,7 +85,8 @@ function start() {
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
   try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)})}catch{tray.on('click',()=>win.show())}
-  win.removeMenu()
+  // Keep the installed menu's accelerators, without showing an extra menu bar.
+  win.setAutoHideMenuBar(true);win.setMenuBarVisibility(false)
   const newlyQueued=new Map()
   let firstScan=true,wakePending=true,running=false,lastOnline=null,observedOnline=net.isOnline()
   async function poll(wake=false) {

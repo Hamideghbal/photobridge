@@ -19,8 +19,9 @@ function workspaceReady(doc,key,expectChooser) {
     return [...doc.querySelectorAll('.clientGalleryManager,.clientGalleryListHead,.clientGalleryEmpty,.card.panel[role=status] button')].some(visible);
   }
   if (key==='store') {
+    if (visible(doc.querySelector('#authNeeded'))) return true;
     if (doc.body.classList.contains('pbR96ChoosingStore'))
-      return !!doc.querySelector('#storeChooserListR96')?.childElementCount && visible(doc.querySelector('.pbR96StoreChooserHead'));
+      return !!doc.querySelector('#storeChooserListR96')?.childElementCount && visible(doc.querySelector('#storeChooserListR96'));
     return [...doc.querySelectorAll('.pbR96StoreChooserHead,#frameCustomerNav,#pbR1123StoreDesktopNav')].some(visible);
   }
   return true;
@@ -72,6 +73,7 @@ function revealWorkspace(panel, frame, loading, watch) {
     if(!current())return;
     const now=performance.now();
     if(!panel.hidden && visibleSince===null)visibleSince=now;
+    if(key==='store'&&window.photoBridgeQueue&&now-(panel.pb2289Started??visibleSince??now)>25000)return show();
     if(workspaceReady(doc,key,expectChooser)){
       if(!stableSince)stableSince=now;
       const began=cover?.pb2289Started??visibleSince??now;
@@ -143,11 +145,12 @@ function syncSharedGuide() {
     if(card)card.hidden=true;
     document.documentElement.classList.remove('pb2291GuideActive');
   };
-  if(!defaults||!panel||panel.hidden||!chrome?.isConnected){
+  if(document.documentElement.classList.contains('pb1635SettingsOpen')||!defaults||!panel||panel.hidden||!chrome?.isConnected){
     if(card&&!defaults){card.pbRequestedKey=null;card.pbResolved=false;card.pbFade?.cancel();}
     return hide();
   }
   const ready=!!loading?.hidden;
+  if(key==='store'&&ready&&doc?.querySelector('#authNeeded')?.offsetHeight)return hide();
   if(!nativeVisible&&ready&&((key==='print'&&doc?.querySelector('.photographerPrintModeNav'))||
     (key==='store'&&doc?.querySelector('#frameCustomerNav,#pbR1123StoreDesktopNav')&&!doc.body.classList.contains('pbR96ChoosingStore'))))return hide();
   if(doc&&!doc.pb2291Scroll){
@@ -209,10 +212,11 @@ function installSharedFooter(doc) {
   if (!document.getElementById('pb2289Footer')) {
     const footer=document.createElement('footer');
     footer.id='pb2289Footer';
-    footer.textContent='Powered by PhotoBridge';
+    const prefix=document.createElement('span'),brand=document.createElement('b');prefix.textContent='Powered by ';brand.textContent='PhotoBridge';footer.append(prefix,brand);
     document.body.append(footer);
   }
   if (!doc?.body) return;
+  if(doc===document){if(window.photoBridgeQueue)for(const el of doc.querySelectorAll('#root .productFooter'))if(/^powered\\s+by\\s+photobridge[.!]?$/i.test(el.textContent.trim().replace(/\\s+/g,' ')))el.style.setProperty('display','none','important');return;}
   // Hide only the identical attribution inside an embedded workspace.
   const match=el=>/^powered\s+by\s+photobridge[.!]?$/i.test(el?.textContent?.trim().replace(/\s+/g,' '));
   for (const el of doc.querySelectorAll('footer,small,p,div,span,a')) {
@@ -577,7 +581,7 @@ function firstPaint() {
       shadow.append(el);
     }
     addBrand(shadow,saved.bottom,{width:saved.viewportWidth||saved.width,height:(saved.viewportHeight||innerHeight)-24});
-    const footer=document.createElement('div');footer.dataset.snapshot='true';footer.textContent='Powered by PhotoBridge';footer.style.cssText='position:absolute;inset:auto 0 0;height:24px;display:grid;place-items:center;background:#f7f8fc;color:#667085;font:11px Arial,sans-serif;direction:ltr';shadow.append(footer);
+    const footer=document.createElement('div');footer.dataset.snapshot='true';footer.style.cssText='position:absolute;inset:auto 0 0;height:24px;display:flex;align-items:center;justify-content:center;gap:3px;background:#f7f8fc;color:#667085;font:11px Arial,sans-serif;direction:ltr';const prefix=document.createElement('span'),brand=document.createElement('b');prefix.textContent='Powered by';prefix.style.cssText='font-size:8px;color:#98a2b3';brand.textContent='PhotoBridge';footer.append(prefix,brand);shadow.append(footer);
     // Reloading before the parser reaches body can skip beforeunload.
     // Keep this same short-lived snapshot until the live surface takes over.
     document.documentElement.append(cover);
@@ -603,7 +607,10 @@ const css = `@media(min-width:821px){
  html:has(> #pb2285Paint) .pb2287Loading{display:none!important}
  html.pb1126Desktop.pb1126PanelOpen .pb1126ContentPanel{bottom:24px!important}
  #pb2289Footer{display:none;position:fixed;inset:auto 0 0;height:24px;align-items:center;justify-content:center;z-index:2147483401;background:#f7f8fc;color:#667085;font:11px Arial,sans-serif;direction:ltr;pointer-events:none}
- html.pb1126Desktop.pb1126PanelOpen #pb2289Footer{display:flex}
+ html.pb1126Desktop.pb1126PanelOpen #pb2289Footer,html.pb1126Desktop.pb2317NativeFooter #pb2289Footer{display:flex;gap:3px}
+ #pb2289Footer>span{font-size:8px;color:#98a2b3;font-weight:400}
+ #pb2289Footer>b{font-size:11px;color:#667085;font-weight:700}
+ html.pb1635SettingsOpen #pb2291Guide{display:none!important}
  #pb2291Guide{display:none;position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 32px));height:112px;box-sizing:border-box;padding:16px 22px;z-index:2147483403;border:1px solid rgba(255,255,255,.18);border-radius:22px;background:linear-gradient(135deg,#3568fb 0%,#315be9 48%,#2748bd 100%);box-shadow:0 12px 28px rgba(49,94,251,.16);color:white;direction:rtl;text-align:right;pointer-events:none;overflow:hidden}
  html.pb1126Desktop.pb1126PanelOpen.pb2291GuideActive #pb2291Guide:not([hidden]){display:flex;align-items:center}
  #pb2291Guide .pb2291Copy{width:100%;min-width:0}
@@ -643,7 +650,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
     '\n let restoreGuide=installGuideRestore();\n function fadeWorkspace(panel)');
   // The legacy print observer also runs before iframe load; do not let an
   // empty chooser dismiss the loading layer or re-cover an unchanged list.
-  source = once(source,' function render(){',' function render(){requestAnimationFrame(()=>{syncSharedGuide();restoreGuide?.();window.pb2290SaveShell?.();});');
+  source = once(source,' function render(){'," function render(){requestAnimationFrame(()=>{if(window.photoBridgeQueue){const root=document.documentElement;const native=!!chrome?.isConnected&&/^\\/photographer(?:\\/|$)/.test(location.pathname)&&!/^\\/photographer\\/(?:login|signup|register)(?:\\/|$)/.test(location.pathname);root.classList.toggle('pb2317NativeFooter',native);if(native)installSharedFooter(document)}syncSharedGuide();restoreGuide?.();window.pb2290SaveShell?.();});");
   source = once(source,'if(loader)loader.hidden=!transitioning;',
     "if(loader && !panel.pb2289Phase && !panel.pb2280Loaded)loader.hidden=false;");
   source = once(source,"host.append(chrome);document.body.append(host);","host.append(chrome);document.body.append(host);if(!document.getElementById('pb2285Paint')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)chrome.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}).finished.then(()=>window.pb2290SaveShell?.(true),()=>{});");

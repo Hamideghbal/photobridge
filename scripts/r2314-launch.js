@@ -40,3 +40,54 @@
  update()
  window.addEventListener('online',mount)
 })()
+
+
+// Native photographer UI: compare the deployed HTML revision without touching
+// the encrypted offline snapshots, session or upload queue. Never reload an editor.
+;(()=>{
+ if(window.top!==window||!window.photoBridgeQueue)return;
+ let busy=false,available='',lastInput=Date.now();
+ const current=()=>document.querySelector('meta[name="pb-photo-ui-revision"]')?.content||'';
+ const valid=v=>/^20\d{2}-\d{2}-\d{2}-r\d+[-\w]*$/.test(v);
+ const idle=()=>Date.now()-lastInput>5000;
+ function safe(){
+  if(!idle()||document.hidden||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen')||
+    document.querySelector('dialog[open],.globalModalLayer,#pb1635SettingsPanel,#pb2313PrintLoad,input[type=file]'))return false;
+  const path=location.pathname;
+  if(/^\/photographer(?:\/login)?\/?$/.test(path)&&!document.querySelector('#pb1126DesktopHeader'))return !document.querySelector('input:focus');
+  const panel=document.querySelector('.pb1126ContentPanel:not([hidden])');
+  if(panel){
+   const doc=panel.querySelector('iframe')?.contentDocument;
+   if(!doc||panel.querySelector('.pb1126Loading:not([hidden])')||doc.querySelector('dialog[open],.globalModalLayer,input:focus'))return false;
+   if(panel.dataset.panel==='print')return !!doc.querySelector('#pbR99LabChooser[data-pb2248-ready]')?.offsetHeight;
+   if(panel.dataset.panel==='store')return doc.body.classList.contains('pbR96ChoosingStore')&&!!doc.querySelector('#storeChooserListR96')?.offsetHeight;
+   return false;
+  }
+  return !!document.querySelector('#pbR99LabChooser[data-pb2248-ready]')?.offsetHeight;
+ }
+ function apply(){
+  if(!available||!safe())return;
+  // A session marker prevents repeated reloads if the deployment is rolling out.
+  try{
+   if(sessionStorage.getItem('pb2317-ui-reload')===available)return;
+   sessionStorage.setItem('pb2317-ui-reload',available);
+  }catch{return}
+  location.reload();
+ }
+ async function check(){
+  if(busy||!navigator.onLine||!valid(current()))return;
+  busy=true;
+  try{
+   const res=await fetch('/photographer?pbUiRevisionCheck=1',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});
+   const next=res.headers.get('x-photobridge-deploy-revision')||'';
+   await res.body?.cancel();
+   if(res.ok&&!res.redirected&&valid(next)&&next!==current()){available=next;apply()}
+  }catch{}finally{busy=false}
+ }
+ for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{lastInput=Date.now()},{capture:true,passive:true});
+ window.addEventListener('online',check);
+ window.addEventListener('focus',check);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check()});
+ setInterval(check,120000);setInterval(apply,5000);
+ void check();
+})()

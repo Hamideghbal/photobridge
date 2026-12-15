@@ -84,6 +84,8 @@
   panel.append(frame,status);
   document.body.append(panel);
   document.documentElement.classList.add('pb1635SettingsOpen');
+  const adjust=()=>{if(panel?.isConnected&&selected===key){const header=document.querySelector('#pb1126DesktopHeader');if(header)panel.style.setProperty('top',Math.ceil(header.getBoundingClientRect().bottom)+'px','important')}};
+  adjust();requestAnimationFrame(adjust);
   frame.src=item.path+'?pbDesktopContent=1';
   sync();
  }
@@ -92,6 +94,7 @@
   const header=document.querySelector('#pb1126DesktopHeader');
   const row=header?.querySelector('.pb1126Secondary');
   if(!row)return;
+  if(panel?.isConnected)panel.style.setProperty('top',Math.ceil(header.getBoundingClientRect().bottom)+'px','important');
   header.querySelectorAll('.pb1163-settings,.settingsIconBtn,.photographerSettingsHeaderBtn,button[title="تنظیمات"],button[aria-label="تنظیمات"]').forEach(el=>el.remove());
   let nav=row.querySelector('.pb1635SettingsNav');
   if(!nav){

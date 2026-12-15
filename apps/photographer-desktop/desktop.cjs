@@ -161,15 +161,19 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     }catch(error){if(clicked){const messages={manifest_unavailable:'فهرست نسخه‌های سایت در دسترس نیست.',invalid_signature:'امضای نسخه جدید معتبر نیست.',invalid_size:'اندازه فایل نصب با اطلاعات نسخه مطابقت ندارد.',invalid_hash:'هش فایل نصب معتبر نیست.',installer_failed:'اجرای فایل نصب انجام نشد.'};void info(messages[error?.message]||'ارتباط با سرویس به‌روزرسانی برقرار نشد. دوباره تلاش کنید.')}}
     finally{checking=false}
   }
-  // Check again when the installed app becomes visible or connectivity returns.
-  let lastCheck=0;
-  const autoCheck=()=>{if(!require('electron').net.isOnline()||checking||Date.now()-lastCheck<60000)return;lastCheck=Date.now();void check()};
-  autoCheck();
-  setInterval(autoCheck,15*60000);
-  win.on('show',autoCheck);win.on('focus',autoCheck);
-  require('electron').powerMonitor.on('resume',()=>{lastCheck=0;autoCheck()});
-  let previousOnline=require('electron').net.isOnline();
-  setInterval(()=>{const online=require('electron').net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
+  // Native updater is only active in installed builds. In development, the
+  // manual menu still explains why installation checks are unavailable.
+  if(app.isPackaged){
+    const {net,powerMonitor}=require('electron')
+    let lastCheck=0;
+    const autoCheck=()=>{if(!net.isOnline()||checking||Date.now()-lastCheck<60000)return;lastCheck=Date.now();void check()};
+    autoCheck();
+    setInterval(autoCheck,15*60000);
+    win.on('show',autoCheck);win.on('focus',autoCheck);
+    powerMonitor.on('resume',()=>{lastCheck=0;autoCheck()});
+    let previousOnline=net.isOnline();
+    setInterval(()=>{const online=net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
+  }
   async function refresh(){
     const answer=await dialog.showMessageBox({message:'صفحه دوباره بارگذاری می‌شود. ابتدا منتظر تأیید ذخیره عکس‌ها در صف بمانید.',buttons:['به‌روزرسانی ظاهر','انصراف'],cancelId:1})
     if(answer.response!==0)return

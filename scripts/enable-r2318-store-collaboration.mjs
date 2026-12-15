@@ -34,7 +34,16 @@ export function patchStoreOffline(html){
  if(boot.split(old).length!==2)throw Error('R2319 cache read');
  boot=boot.replace(old,"try{const cached=pb2319NativeStore()?null:JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');");
  boot=boot.replace("try{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,","try{if(!pb2319NativeStore())sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,");
- boot=boot.replace("  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);","  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);\n    if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319StoreRecovery.failed=Boolean(d.pb2319Offline)||!navigator.onLine;if(!pb2319StoreRecovery.failed)pb2319StoreRecovery.attempt=0;clearTimeout(pb2319StoreRecovery.timer);\n    $('#authNeeded').style.display='none';");
+ // R1837 decouples identity from the chooser before this final build step.
+ // Match the actual generated request, and fail loudly if either variant changes.
+ const requests=[
+  "const d=await api('/api/customer/equipment-rental/shops');",
+  "const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);"
+ ];
+ const matches=requests.filter(request=>boot.includes(request));
+ if(matches.length!==1||boot.split(matches[0]).length!==2)throw Error('R2320 Store list request anchor missing or ambiguous');
+ const fetched=matches[0];
+ boot=boot.replace(fetched, fetched+"\n    if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319StoreRecovery.failed=Boolean(d.pb2319Offline)||!navigator.onLine;if(!pb2319StoreRecovery.failed)pb2319StoreRecovery.attempt=0;clearTimeout(pb2319StoreRecovery.timer);\n    $('#authNeeded').style.display='none';");
  const fail="    $('#app').style.display='none';document.body.classList.remove('pbR96ChoosingStore');";
  if(!boot.includes(fail))throw Error('R2319 store failure');
  boot=boot.replace(fail,`    if(pb2319NativeStore()&&e?.status!==401&&e?.status!==403){

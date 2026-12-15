@@ -196,6 +196,7 @@ jobs:
             apps/photographer-desktop/package-lock.json
             apps/photographer-desktop/icon.png
             apps/photographer-desktop/notice.html
+            apps/photographer-desktop/tray-menu.html
             apps/photographer-desktop/notice-font.woff2
             apps/photographer-desktop/notice-font-OFL.txt
             apps/photographer-desktop/README.md

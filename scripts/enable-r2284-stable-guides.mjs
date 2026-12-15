@@ -149,6 +149,9 @@ function syncSharedGuide() {
     if(card&&!defaults){card.pbRequestedKey=null;card.pbResolved=false;card.pbFade?.cancel();}
     return hide();
   }
+  // A gallery editor lives inside the iframe, but the shared guide is in
+  // the outer document. It must never overlay the creation modal or manager.
+  if(key==='gallery'&&doc?.querySelector('.clientGalleryCreateForm,.pb1112CreateDialog,.clientGalleryManager'))return hide();
   const ready=!!loading?.hidden;
   if(key==='store'&&ready&&doc?.querySelector('#authNeeded')?.offsetHeight)return hide();
   if(!nativeVisible&&ready&&((key==='print'&&doc?.querySelector('.photographerPrintModeNav'))||
@@ -216,7 +219,7 @@ function installSharedFooter(doc) {
     document.body.append(footer);
   }
   if (!doc?.body) return;
-  if(doc===document){if(window.photoBridgeQueue)for(const el of doc.querySelectorAll('#root .productFooter'))if(/^powered\\s+by\\s+photobridge[.!]?$/i.test(el.textContent.trim().replace(/\\s+/g,' ')))el.style.setProperty('display','none','important');return;}
+  if(doc===document){if(window.photoBridgeQueue)for(const el of doc.querySelectorAll('#root .productFooter'))if(/^powered\s+by\s+photobridge[.!]?$/i.test(el.textContent.trim().replace(/\s+/g,' ')))el.style.setProperty('display','none','important');return;}
   // Hide only the identical attribution inside an embedded workspace.
   const match=el=>/^powered\s+by\s+photobridge[.!]?$/i.test(el?.textContent?.trim().replace(/\s+/g,' '));
   for (const el of doc.querySelectorAll('footer,small,p,div,span,a')) {

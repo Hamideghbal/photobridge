@@ -15,6 +15,8 @@ function render(data){
   if(document.readyState==='loading')return
   const s=data.status||{},list=data.items||[],get=id=>document.getElementById(id)
   document.body.classList.toggle('compact',!!data.compact)
+  get('noticeVersion').textContent=data.version?'V '+data.version:'';
+  get('lab').dir='auto';
   get('upload').hidden=s.mode==='idle'||s.mode==='starting'
   const priority=data.priority||[]
   const count=(data.pending||[]).length
@@ -52,14 +54,15 @@ function render(data){
   const other=(data.pending||[]).filter(job=>job.id!==s.jobId)
   for(const job of other){
     const card=document.createElement('article'),name=document.createElement('strong'),body=document.createElement('p'),button=document.createElement('button')
-    name.className='labName';name.textContent=job.labName||'لابراتوار';body.textContent=job.cancelling?'ارسال متوقف شد؛ در انتظار تأیید لغو از سرور':(job.paused?'متوقف • ':'در صف • ')+fa(job.verified||0)+' از '+fa(job.count)+' عکس تأیید شده'
+    name.className='labName';name.dir='auto';name.textContent=job.labName||'لابراتوار';body.textContent=job.cancelling?'ارسال متوقف شد؛ در انتظار تأیید لغو از سرور':(job.paused?'متوقف • ':'در صف • ')+fa(job.verified||0)+' از '+fa(job.count)+' عکس تأیید شده'
     button.textContent='لغو ارسال';button.hidden=!!job.cancelling;button.className='cancel';button.addEventListener('click',()=>confirmCancel(job.id));const pause=document.createElement('button');pause.className='pause';pause.textContent=job.paused?'ادامه':'توقف';pause.hidden=!!job.cancelling;pause.onclick=()=>ipcRenderer.send('notice:action',job.paused?'resume':'pause',job.id);const bar=document.createElement('progress');bar.max=100;bar.value=Math.min(99,100*(job.verified||0)/Math.max(1,job.count));const head=document.createElement('div'),actions=document.createElement('div');head.className='jobHead';actions.className='jobActions';actions.append(pause,button);head.append(name,actions);card.append(head,body,bar);frag.append(card)
   }
   const alerts=document.createDocumentFragment()
   for(const item of [...priority,...list]){
     const card=document.createElement('article'),time=document.createElement('small'),title=document.createElement('strong'),body=document.createElement('p')
     const date=new Date(item.time);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('fa-IR')
-    title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body)
+    time.dir='ltr';title.dir='auto';body.dir='auto';
+    title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.dir='auto';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body)
     if(item.target){
       const button=document.createElement('button')
       button.type='button'

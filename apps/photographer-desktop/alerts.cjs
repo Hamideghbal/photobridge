@@ -2,6 +2,14 @@ const fs=require('node:fs/promises')
 const path=require('node:path')
 const {createHash}=require('node:crypto')
 const labels={received:'دریافت شد',downloaded:'دانلود شد',printing:'در حال چاپ',printed:'چاپ شد',ready:'آماده',completed:'تکمیل شد',cancelled:'لغو شد',approved:'تأیید شد',rejected:'رد شد',confirmed:'تأیید شد',pending:'در انتظار',payment_pending:'در انتظار پرداخت',paid:'پرداخت شد',returned:'بازگردانده شد',delivered:'تحویل شد',needs_fix:'نیاز به اصلاح',reviewing:'در حال بررسی',ready_print:'آماده چاپ',sent:'ارسال شد'}
+function noticeTarget(event,meta,lab){
+ const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)?v:''
+ if(!uuid(lab))return
+ const invoice=uuid(meta.invoiceId||meta.invoice?.id),order=uuid(meta.orderId)
+ if(invoice)return {lab,invoice}
+ if(event==='lab_tariff_updated')return {lab,tariff:true,changes:Array.isArray(meta.changes)?meta.changes:[]}
+ if(order&&meta.status!=='cancelled')return {lab,order}
+}
 function collect(state,source,rows,title,labs={}) {
   const old=state.sources[source], next={}
   for(const row of rows.slice().reverse()){
@@ -12,7 +20,11 @@ function collect(state,source,rows,title,labs={}) {
     const labName=row.lab_name||meta.labName||meta.lab_name||labs[labId]||(source.startsWith('orders?_lab=')?title:'')
     const cancelled=source==='notifications'&&row.event_key==='order_status'&&meta.status==='cancelled'
     const prefix=(row.shop_name||labName||title)+' • '+(row.number||String(row.id).slice(0,8))
-    const add=(body,fresh=!!old)=>state.items.unshift({title:cancelled?'سفارش توسط لابراتوار لغو شد':source==='notifications'?(row.title?.replace(labName+" | ","")||'اعلان'):prefix,labName,body,cancelled,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id)}:{})})
+    const add=(body,fresh=!!old)=>state.items.unshift({title:cancelled?'سفارش توسط لابراتوار لغو شد':source==='notifications'?(row.title?.replace(labName+" | ","")||'اعلان'):prefix,labName,body,cancelled,time:source==='notifications'?(Date.parse(row.created_at)||Date.now()):Date.now(),fresh,...(source==='notifications'?{eventId:String(row.id),target:noticeTarget(row.event_key,meta,labId)}:{})})
+    if(prev&&source==='notifications'){
+      const item=state.items.find(i=>i.eventId===String(row.id))
+      if(item&&!item.target)item.target=noticeTarget(row.event_key,meta,labId)
+    }
     if(!prev) {
       if(source==='notifications'){
         if(state.items.some(item=>item.eventId===String(row.id)))continue

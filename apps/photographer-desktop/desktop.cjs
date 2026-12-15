@@ -89,11 +89,24 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     resize();reveal()
     if(!auto)void poll()
   }
+  let pendingDetail=null
+  function deliverDetail(){
+    if(!pendingDetail||win.isDestroyed()||win.webContents.isLoading())return
+    const url=new URL(win.webContents.getURL()||'about:blank')
+    if(url.origin!=='https://photobridge.ir'||!url.pathname.startsWith('/photographer'))return
+    const item=remote.find(i=>i.eventId===pendingDetail)
+    pendingDetail=null
+    if(item?.target)win.webContents.send('notice:detail',{...item.target,notice:item.eventId})
+  }
+  win.webContents?.on?.('did-finish-load',deliverDetail)
   ipcMain.on('notice:action',async(event,action,id)=>{
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
     if(action==='height'&&Number.isInteger(id)&&id>=100&&id!==measured){measured=id;resize();return}
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
+    if(action==='detail'&&typeof id==='string'&&remote.some(i=>i.eventId===id&&i.target)){
+      pendingDetail=id;quietStartup=false;hide();openMain();deliverDetail();return
+    }
     if(action==='retry'){retryJobs();return}
     if(action==='history'){compact=false;resize();paint();return}
     if(action==='pause'||action==='resume'){

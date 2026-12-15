@@ -96,3 +96,31 @@ const admin=root+'photobridge-admin-desktop-release-v62.js'
 const original=read(admin)
 save(admin,original+'\n;'+convert(original).replaceAll('pbR62','pbR2301').replaceAll("'store'","'photographer'").replaceAll('فروشگاه تجهیزات','عکاسان').replaceAll('فروشگاه','عکاس').replace(/<p>نسخه نصب‌شونده[^<]+<[/]p>/,'<p>فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید. پس از تأیید، دانلود در صفحه ورود عکاس و به‌روزرسانی برنامه فعال می‌شود.</p>'))
 save(root+'index.html',read(root+'index.html').replaceAll('authDock=r1963','authDock=r1963&quick=r2301').replace('desktop-release-v62.js?v=r2198','desktop-release-v62.js?v=r2198&photo=r2301').replaceAll('quick=r2298','quick=r2298&signup=r2301'))
+
+// R2314 desktop profile, tariff review and verified public download.
+const prices=root+'photobridge-r1178-photographer-prices.js'
+let tariff=read(prices)
+tariff=one(tariff,' const wrap=elt("div","pb1178TariffScroll")',`
+ const changes=Array.isArray(data?.noticeChanges)?data.noticeChanges:[]
+ if(changes.length){
+  const summary=elt('section','pb2314Changes')
+  summary.append(elt('strong',null,'تغییرات این اعلان · مبلغ‌ها به تومان'))
+  for(const item of changes){
+   const label=[item.categoryLabel,item.sizeLabel,item.fieldLabel||item.label].filter(Boolean).join(' · ')
+   summary.append(elt('div',null,label+' — از '+format(item.oldValue)+' به '+format(item.newValue)))
+  }
+  modal.append(summary)
+ }
+ const wrap=elt("div","pb1178TariffScroll")`)
+tariff=one(tariff,'line.append(cell)',"if(changes.some(c=>c.field===key&&(c.sizeId?(c.sizeId===row.id||c.sizeId===row.size_id):c.sizeLabel&&c.sizeLabel===row.label)))cell.classList.add('pb2314Price');line.append(cell)")
+save(prices,tariff)
+save(admin,one(read(admin),"box.className='pbR2301DesktopRelease';",`box.className='pbR2301DesktopRelease';
+    box.id='photographer-windows-upload';
+    const head=panel.querySelector('.adminGuideHead');
+    if(head&&!head.querySelector('[data-photo-upload]')){
+      const jump=document.createElement('button');jump.type='button';jump.dataset.photoUpload='1';jump.className='primary';
+      jump.textContent='بارگذاری نسخه ویندوز عکاسان';
+      jump.onclick=()=>panel.querySelector('#photographer-windows-upload')?.scrollIntoView({block:'center',behavior:'smooth'});
+      head.append(jump)
+    }`).replace('فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید.', 'فایل نصب EXE و امضای JSON همان نسخه را انتخاب کنید. امضا را با Sign-Installer.cmd روی رایانهٔ خود بسازید. کلید خصوصی را بارگذاری نکنید.'))
+save(root+'index.html',one(read(root+'index.html'),'</head>', '<style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314').replace('photo=r2301','photo=r2301&release=r2314'))

@@ -22,7 +22,22 @@ function selectKey(){
  const result=require('node:child_process').execFileSync(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-STA','-Command',script],{encoding:'ascii'})
  return Buffer.from(result.trim(),'base64').toString('utf8')
 }
+// Optional offline enrollment. Never silently replace the key pinned by installed clients.
+function createSigningPair(folder,passphrase){
+ if(!passphrase||passphrase.length<16)throw Error('Use at least 16 characters for the new key password.')
+ const pair=crypto.generateKeyPairSync('ed25519')
+ const dir=fs.mkdtempSync(path.join(folder,'PhotoBridge-Photographer-Keys-'))
+ fs.writeFileSync(path.join(dir,'private.pem'),pair.privateKey.export({format:'pem',type:'pkcs8',cipher:'aes-256-cbc',passphrase}),{flag:'wx',mode:0o600})
+ fs.writeFileSync(path.join(dir,'public.pem'),pair.publicKey.export({format:'pem',type:'spki'}),{flag:'wx'})
+ return dir
+}
 function run(){
+ if(process.argv.includes('--new-key')){
+  const dir=createSigningPair(require('node:os').homedir(),process.env.PB_UPDATE_PASSPHRASE)
+  console.log('Encrypted signing pair saved locally in',dir)
+  console.log('Only public.pem can be shared. This key is NOT trusted until enrolled in a future release.')
+  return
+ }
  const version=require('./package.json').version
  const base=path.join(__dirname,'dist','PhotoBridge-Photographer-Setup-'+version+'-x64')
  const bytes=fs.readFileSync(base+'.exe')
@@ -43,4 +58,4 @@ function run(){
 if(require.main===module){
  try{run()}catch(e){console.error(e.message);process.exitCode=1}
 }
-module.exports={sign}
+module.exports={sign,createSigningPair}

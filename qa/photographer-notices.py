@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     page.add_init_script("""
     window.require=()=>({ipcRenderer:{
       on:(event,fn)=>window.paint=data=>fn(null,data),
-      send:(event,action,value)=>{if(action==='height')window.measured=value}
+      send:(event,action,value)=>{if(action==='height')window.measured=value;else window.action=[action,value]}
     }});
     """+script)
     page.route("https://notice.test/**", lambda route: route.fulfill(path=root / route.request.url.split("/")[-1]))
@@ -33,4 +33,9 @@ with sync_playwright() as pw:
         else:
             assert page.evaluate("document.querySelector('main').scrollHeight>document.querySelector('main').clientHeight")
         print(count,height)
+    for key,label in [('invoice','مشاهده فاکتور'),('tariff','مشاهده تعرفه‌های جدید'),('order','مشاهده سفارش')]:
+        event = dict(eventId=key,title='اعلان',body='نمونه',time=1781000000000,target={key:True})
+        page.evaluate("data=>window.paint(data)",dict(compact=True,pending=[],items=[],priority=[event],status=dict(mode='idle')))
+        page.get_by_role('button',name=label,exact=True).click()
+        assert page.evaluate('window.action') == ['detail',key]
     browser.close()

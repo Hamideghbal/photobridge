@@ -173,7 +173,7 @@ w=section(w,'function ew(','function tw(',part=>{
  part=part.replaceAll(anchor,'e.jsx(PB2309NativeBridge()?PB2308ProfilePage:og,{profile:t.profile,labId:String(t.lab?.id||"")})')
  return one(part,'Dn(`/photographer/settings/${B}`)','(window.photoBridgeQueue?PB2308NavigateSettings(B):Dn(`/photographer/settings/${B}`))')
 })
-w+='\n;'+PB2308NavigateSettings.toString()+'\n;'+PB2308ProfileReminder.toString()+'\n;'+PB2308ProfilePage.toString()+'\n'
+w+='\n;'+fs.readFileSync('scripts/r2314-profile.js.txt','utf8')+'\n;'+PB2308NavigateSettings.toString()+'\n;'+PB2308ProfileReminder.toString()+'\n;'+PB2308ProfilePage.toString()+'\n'
 function PB2308NavigateSettings(tab='location'){
  const path='/photographer/settings/'+tab
  if(location.pathname===path)return
@@ -202,7 +202,13 @@ function PB2308ProfilePage({profile,labId}){
  const endpoint='/api/photographer/optional-profile'
  x.useEffect(()=>{let alive=true;Me(endpoint).then(v=>{if(alive)setData(v||{studio_name:profile?.studio_name||'',province:'',city:'',birth_jalali:''})}).catch(()=>{if(alive)setMessage('دریافت اطلاعات انجام نشد. اتصال را بررسی کنید.')});return()=>{alive=false}},[labId])
  const back=()=>{if(window.parent!==window&&window.parent.pb1635CloseInlineSettings){window.parent.pb1635CloseInlineSettings();return}let path;try{path=sessionStorage.getItem('pb2308SettingsReturn');sessionStorage.removeItem('pb2308SettingsReturn')}catch{}if(!path||!/^[/]photographer(?:[/]|[?]|$)/.test(path)||path.startsWith('/photographer/settings'))path='/photographer/gallery';history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate'))}
- const field=(label,name,placeholder)=>e.jsxs('label',{style:{display:'grid',gap:6,minWidth:0,fontWeight:600,color:'#233f65'},children:[label,e.jsx('input',{name,placeholder,value:data?.[name]||'',onChange:ev=>{setSaved(false);setData(old=>({...old,[name]:ev.target.value}))},style:{font:'inherit',boxSizing:'border-box',width:'100%',minHeight:44,border:'1px solid #d5dfed',background:'#f8faff',borderRadius:10,padding:'9px 12px',color:'#172b4d'}})]})
+ const field=(label,name,placeholder)=>{
+  const change=v=>{setSaved(false);setData(old=>({...old,[name]:v,...(name==='province'&&old.province!==v?{city:''}:{})}))}
+  const value=data?.[name]||'',props={name,value,onChange:ev=>change(ev.target.value),'aria-label':label}
+  const choices=name==='province'?Object.keys(Zx):name==='city'?ey(data?.province):null
+  const control=choices?e.jsxs('select',{...props,disabled:name==='city'&&!data?.province,children:[e.jsx('option',{value:'',children:placeholder}),[...new Set([...choices,value].filter(Boolean))].map(item=>e.jsx('option',{value:item,children:item},item))]}):name==='birth_jalali'?e.jsx(PB2314Birthday,{value,onChange:change}):e.jsx('input',{...props,placeholder})
+  return e.jsxs('div',{className:'pb2314Field',children:[e.jsx('span',{children:label}),control]})
+ }
  const saveProfile=async ev=>{ev.preventDefault();if(!data||busy)return;setBusy(true);setMessage('');setSaved(false);try{await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})});setSaved(true);try{sessionStorage.pbProfileLater='1'}catch{}}catch{setMessage('ذخیره انجام نشد؛ نام، استان و شهر یا تاریخ تولد را بررسی کنید.')}finally{setBusy(false)}}
  return e.jsxs('div',{className:'pb2308ProfilePage',style:{display:'grid',gap:14,direction:'rtl',fontFamily:'inherit',fontSize:14,minWidth:0},children:[e.jsxs('section',{className:'card panel compactPanel',style:{padding:18},children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'مشخصات عکاسی'}),e.jsx('p',{children:'اطلاعات حساب خود را تکمیل و ذخیره کنید.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:back,children:'بازگشت'})]}),data?e.jsxs('form',{onSubmit:saveProfile,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(220px,100%),1fr))',gap:14,margin:'12px 0'},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان محل فعالیت'),field('شهر','city','شهر محل فعالیت')]}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':saved?'ذخیره شد ✓':'ذخیره مشخصات'})]}):e.jsx('p',{children:message?'':'در حال دریافت مشخصات…'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message})]}),e.jsx(og,{profile})]})
 }
@@ -266,7 +272,7 @@ settings=one(settings,'for(const item of options){','for(const item of visible){
 settings=one(settings,"doc.querySelector('.photographerLocationSettings')","doc.querySelector('.pb2308ProfilePage,.photographerLocationSettings')")
 save(settingsPath,settings)
 // Preserve legacy URL prefix assertions and append release token.
-save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1'))
+save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1&r2314=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1'))
 
 const crmPage='dist/web/customer-crm.html'
 save(crmPage,one(fs.readFileSync(crmPage,'utf8'),'<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>'))

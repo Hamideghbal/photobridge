@@ -1,0 +1,29 @@
+function PB2314Birthday({value,onChange}){
+ const ref=x.useRef(null),today=Ji(new Date)
+ const open=()=>{
+  const dialog=ref.current
+  const [year,month]=String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).split('/').map(Number)
+  setYear(year||1370);setMonth(month||1)
+  dialog.showModal()
+ }
+ const [year,setYear]=x.useState(1370),[month,setMonth]=x.useState(1)
+ const days=x.useMemo(()=>wg(year,month),[year,month])
+ const offset=['Sat','Sun','Mon','Tue','Wed','Thu','Fri'].indexOf(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tehran',weekday:'short'}).format(days[0]))
+ const choose=v=>{onChange(v);ref.current.close()}
+ const button=(label,fn)=>e.jsx('button',{type:'button',onClick:fn,className:'secondary',children:label})
+ return e.jsxs('div',{className:'pb2314Birth',children:[
+  button(value?String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]):'انتخاب تاریخ تولد  ▾',open),
+  e.jsxs('dialog',{ref,dir:'rtl','aria-label':'تاریخ تولد شمسی',children:[
+   e.jsxs('header',{children:[e.jsx('strong',{children:'تاریخ تولد شمسی'}),button('بستن',()=>ref.current.close())]}),
+   e.jsxs('section',{children:[
+    e.jsx('select',{'aria-label':'سال تولد',value:year,onChange:ev=>setYear(+ev.target.value),children:Array.from({length:today.year-1299},(_,i)=>e.jsx('option',{value:today.year-i,children:V(today.year-i)},i))}),
+    e.jsx('select',{'aria-label':'ماه تولد',value:month,onChange:ev=>setMonth(+ev.target.value),children:jg.map((label,i)=>e.jsx('option',{value:i+1,children:label},i))})]}),
+   e.jsxs('div',{className:'pb2314Days',children:[
+    ['ش','ی','د','س','چ','پ','ج'].map(label=>e.jsx('b',{children:label},label)),
+    days.map((date,i)=>{
+     const v=[year,month,i+1].map(n=>String(n).padStart(2,'0')).join('/')
+     return e.jsx('button',{type:'button',disabled:Wi(date)>Wi(new Date),style:i?{}:{gridColumnStart:offset+1},'aria-pressed':value===v,onClick:()=>choose(v),children:V(i+1)},v)
+    })]}),button('پاک کردن تاریخ',()=>choose(''))
+  ]})
+ ]})
+}

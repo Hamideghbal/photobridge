@@ -90,3 +90,24 @@ Run node --test apps/photographer-desktop/test.cjs and python qa/photographer-of
 The notice panel uses the Lab title bar and content sizing. While signed in, open each lab and gallery online so the photographer desktop can save the web shell, scoped data and displayed gallery previews. Offline lab selection only switches to a saved active membership with matching home data. The queue retains the target lab and validates it on reconnect. Restoring an unchanged print selection does not write another checkpoint. Expired sessions require a new online visit.
 
 After a production build, run node qa/photographer-offline-print.cjs with Playwright, Chromium and sharp, plus python qa/photographer-offline.py and python qa/photographer-notices.py. The print test uses a loopback server and a test vault, checks the restored draft version and reopens the native queue with a simulated transport.
+
+### Optional separate signing identity
+
+For normal releases use Sign-Installer.cmd with the matching private key.
+To prepare a future independent identity only, run the following in PowerShell
+from the offline signer directory. This creates a separate encrypted PKCS#8
+file and a public key in a new directory under the current Windows user.
+Keep the private file and password offline. Only public.pem may be shared for
+review and enrollment in the server and desktop trust configuration. Generating
+this pair does not change installed trust or authorize it to sign existing builds.
+
+```powershell
+$secret = Read-Host "New password (minimum 16 characters)" -AsSecureString
+try {
+  $env:PB_UPDATE_PASSPHRASE = [System.Net.NetworkCredential]::new('', $secret).Password
+  .\runtime\node.exe .\sign.cjs --new-key
+} finally {
+  Remove-Item Env:PB_UPDATE_PASSPHRASE -ErrorAction SilentlyContinue
+  $secret.Dispose()
+}
+```

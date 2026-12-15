@@ -571,3 +571,24 @@ test('offline key generation encrypts its private key and never rotates installe
  assert.equal(require('./trust.cjs').valid(manifest),false)
  assert.equal(require('./trust.cjs').valid(manifest,pub),true)
 })
+
+test('R2324 native UI checks actual HTML revision and confirms completed navigation for manual and auto updates',async()=>{
+ const {createUiUpdater,revisionOf}=require('./ui-update.cjs')
+ const {EventEmitter}=require('node:events')
+ const old='2026-12-15-r2323-native-store-reconnect-guard',target='2026-12-16-r2324-native-ui-store-entry'
+ const html=v=>'<meta name="pb-photo-ui-revision" content="'+v+'">'
+ assert.equal(revisionOf(html(target)),target);assert.equal(revisionOf('<html>missing</html>'),'')
+ let loaded=old,safe=true,online=true,reloads=0,notes=0,finish=true,time=100000
+ const wc=Object.assign(new EventEmitter(),{
+  getURL:()=> 'https://photobridge.ir/photographer',isLoading:()=>false,
+  executeJavaScript:async code=>{if(code.includes('showApplied')){notes++;return}return {revision:loaded,ready:true,safe}},
+  reloadIgnoringCache(){reloads++;if(finish){loaded=target;this.emit('did-finish-load')}}
+ })
+ const updater=createUiUpdater({win:{webContents:wc},ses:{fetch:async()=>({ok:true,text:async()=>html(target)}),clearCache:async()=>{}},online:()=>online,delay:async()=>{},now:()=>time})
+ safe=false;assert.equal((await updater.run()).status,'deferred');assert.equal(reloads,0)
+ safe=true;assert.equal((await updater.run()).status,'applied');assert.equal(loaded,target);assert.equal(notes,1)
+ time+=61000;assert.equal((await updater.run()).status,'current');assert.equal(reloads,1)
+ assert.equal((await updater.run(true)).status,'applied');assert.equal(notes,2)
+ finish=false;assert.equal((await updater.run(true)).status,'not_confirmed');assert.equal(notes,2)
+ online=false;assert.equal((await updater.run(true)).status,'offline');assert.equal(wc.listenerCount('did-finish-load'),0)
+})

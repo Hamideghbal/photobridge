@@ -42,67 +42,71 @@
 })()
 
 
-// Native photographer UI: compare the deployed HTML revision without touching
-// the encrypted offline snapshots, session or upload queue. Never reload an editor.
+// R2319: independent, observable server UI check. Ignore hidden file inputs
+// and wait for an idle safe chooser rather than interrupt a draft.
 ;(()=>{
  if(window.top!==window||!window.photoBridgeQueue)return;
- let busy=false,available='',lastInput=Date.now();
+ let busy=false,available='',lastInput=Date.now(),lastAttempt=0;
  const current=()=>document.querySelector('meta[name="pb-photo-ui-revision"]')?.content||'';
  const valid=v=>/^20\d{2}-\d{2}-\d{2}-r\d+[-\w]*$/.test(v);
- const idle=()=>Date.now()-lastInput>5000;
- // Confirm an automatic UI reload with the revision actually loaded, not
- // merely the one advertised by the server.
+ const visible=el=>!!el?.getClientRects().length&&el.ownerDocument.defaultView.getComputedStyle(el).visibility!=='hidden';
+ const any=(doc,selector)=>Array.from(doc.querySelectorAll(selector)).some(visible);
+ const recordKey='pb2319-ui-reload';
  function announceApplied(){
-  const revision=current();
-  if(!valid(revision))return;
+  const revision=current();if(!valid(revision))return;
   try{
-   if(sessionStorage.getItem('pb2317-ui-reload')!==revision)return;
-   sessionStorage.removeItem('pb2317-ui-reload');
+   const marker=JSON.parse(sessionStorage.getItem(recordKey)||'null');
+   if(marker?.revision!==revision&&sessionStorage.getItem('pb2317-ui-reload')!==revision)return;
+   sessionStorage.removeItem(recordKey);sessionStorage.removeItem('pb2317-ui-reload');
   }catch{return}
-  const note=document.createElement('div');
-  note.className='pb2318UiApplied';note.dir='rtl';note.setAttribute('role','status');
+  const note=document.createElement('div');note.className='pb2318UiApplied';note.dir='rtl';note.setAttribute('role','status');
   note.textContent='ظاهر برنامه به‌روز شد · '+(revision.match(/r\d+/)?.[0].toUpperCase()||revision);
-  document.body.append(note);setTimeout(()=>note.remove(),6500);
+  document.body.append(note);setTimeout(()=>note.remove(),8000);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',announceApplied,{once:true});else announceApplied();
+ const watched=new WeakSet();
+ function watch(doc){
+  if(!doc||watched.has(doc))return;watched.add(doc);
+  for(const event of ['pointerdown','keydown','input','change'])doc.addEventListener(event,()=>{lastInput=Date.now()},{capture:true,passive:true});
+ }
+ watch(document);
  function safe(){
-  if(!idle()||document.hidden||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen')||
-    document.querySelector('dialog[open],.globalModalLayer,#pb1635SettingsPanel,#pb2313PrintLoad,input[type=file]'))return false;
-  const path=location.pathname;
-  if(/^\/photographer(?:\/login)?\/?$/.test(path)&&!document.querySelector('#pb1126DesktopHeader'))return !document.querySelector('input:focus');
-  const panel=document.querySelector('.pb1126ContentPanel:not([hidden])');
+  if(Date.now()-lastInput<5000||document.hidden||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen'))return false;
+  const blocked='dialog[open],.globalModalLayer > *,#pb1635SettingsPanel,#pb2313PrintLoad,.clientGalleryCreateForm,.clientGalleryManager,[aria-modal=true]';
+  if(any(document,blocked)||any(document,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
+  const panel=Array.from(document.querySelectorAll('.pb1126ContentPanel:not([hidden])')).find(visible);
   if(panel){
-   const doc=panel.querySelector('iframe')?.contentDocument;
-   if(!doc||panel.querySelector('.pb1126Loading:not([hidden])')||doc.querySelector('dialog[open],.globalModalLayer,input:focus'))return false;
-   if(panel.dataset.panel==='print')return !!doc.querySelector('#pbR99LabChooser[data-pb2248-ready]')?.offsetHeight;
-   if(panel.dataset.panel==='store')return doc.body.classList.contains('pbR96ChoosingStore')&&!!doc.querySelector('#storeChooserListR96')?.offsetHeight;
+   const doc=panel.querySelector('iframe')?.contentDocument;watch(doc);
+   if(!doc||any(panel.ownerDocument,'.pb1126ContentPanel:not([hidden]) .pb1126Loading:not([hidden])')||any(doc,blocked)||any(doc,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
+   if(panel.dataset.panel==='print')return any(doc,'#pbR99LabChooser[data-pb2248-ready]');
+   if(panel.dataset.panel==='store')return doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96');
+   if(panel.dataset.panel==='gallery')return any(doc,'.clientGalleryListHead,.clientGalleryEmpty');
    return false;
   }
-  return !!document.querySelector('#pbR99LabChooser[data-pb2248-ready]')?.offsetHeight;
+  if(any(document,'#pbR99LabChooser[data-pb2248-ready],.clientGalleryListHead,.clientGalleryEmpty'))return true;
+  return /^\/photographer\/(?:login|signup)\/?$/.test(location.pathname);
  }
  function apply(){
-  if(!available||!safe())return;
-  // A session marker prevents repeated reloads if the deployment is rolling out.
+  if(!available||available===current()||!safe()||Date.now()-lastAttempt<60000)return;
   try{
-   if(sessionStorage.getItem('pb2317-ui-reload')===available)return;
-   sessionStorage.setItem('pb2317-ui-reload',available);
+   const marker=JSON.parse(sessionStorage.getItem(recordKey)||'null');
+   if(marker?.revision===available&&Date.now()-marker.at<120000)return;
+   sessionStorage.setItem(recordKey,JSON.stringify({revision:available,at:Date.now()}));
   }catch{return}
-  location.reload();
+  lastAttempt=Date.now();location.reload();
  }
  async function check(){
   if(busy||!navigator.onLine||!valid(current()))return;
   busy=true;
   try{
-   const res=await fetch('/photographer?pbUiRevisionCheck=1',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});
+   const res=await fetch('/photographer?pbUiRevisionCheck='+Date.now(),{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});
    const next=res.headers.get('x-photobridge-deploy-revision')||'';
    await res.body?.cancel();
-   if(res.ok&&!res.redirected&&valid(next)&&next!==current()){available=next;apply()}
+   if(res.ok&&valid(next)){available=next===current()?'':next;apply()}
   }catch{}finally{busy=false}
  }
- for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{lastInput=Date.now()},{capture:true,passive:true});
- window.addEventListener('online',check);
- window.addEventListener('focus',check);
+ window.addEventListener('online',check);window.addEventListener('focus',check);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check()});
- setInterval(check,120000);setInterval(apply,5000);
- void check();
+ setInterval(()=>{try{watch(document.querySelector('.pb1126ContentPanel:not([hidden]) iframe')?.contentDocument)}catch{}apply()},2000);
+ setInterval(check,30000);void check();
 })()

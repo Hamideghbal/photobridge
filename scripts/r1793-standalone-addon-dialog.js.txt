@@ -56,6 +56,7 @@ function PB1793AddonOnlyDialog({prices=[],catalog={},onClose,onAdd}){
  };
  return e.jsx(On,{title:"سفارش شاسی و قاب بدون چاپ",onClose:busy?()=>{}:onClose,children:e.jsxs("div",{className:"pb1793AddonDialog pb2040AddonDialog",children:[
   e.jsx("p",{className:"pb1793Hint",children:"سایز را انتخاب کنید و تعداد هر مدل را جداگانه وارد کنید. صفر یا خالی یعنی عدم سفارش آن مدل."}),
+  !prices.length&&e.jsx("p",{role:"status",className:"pb1793Hint",children:"فهرست سایزهای این لابراتوار هنوز دریافت نشده یا خالی است."}),
   e.jsxs("label",{children:["سایز محصول",e.jsxs("select",{disabled:busy,value:sizeId,onChange:ev=>{setSizeId(ev.target.value);setQuantities({});setColorIds({});setError("")},children:[e.jsx("option",{value:"",children:"انتخاب سایز"}),...prices.map(p=>e.jsx("option",{value:String(p.id),children:String(p.label||p.id)},p.id))]})]}),
   !!row&&["chassis","frame"].map(kind=>e.jsxs("section",{children:[e.jsx("strong",{children:kind==="chassis"?"مدل‌های شاسی":"مدل‌های قاب"}),models(kind).length?models(kind).map(renderModel):e.jsx("p",{className:"pb1793Hint",children:"مدلی با تعرفه فعال برای این سایز موجود نیست."})]},kind)),
   !!row&&e.jsxs("div",{className:"pb1793Total",children:[e.jsxs("span",{children:["تعداد کل: ",V(draft.count)]}),e.jsx("strong",{children:V(draft.total)+" تومان"})]}),

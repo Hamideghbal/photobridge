@@ -30,3 +30,16 @@ html body #pbCanonicalHeaderV624 .pbCanonicalAccounts a.pbWinDownload,#pbWinPost
 #pbWinPoster ul{margin:22px 36px 0;padding-right:15px}
 #pbWinPoster li::marker{color:#235be1}
 html body #pb1126ChromeHost #pb1126DesktopHeader button.pb1178LabPrices,html body #root .simplePrintPilotHeaderActions button.pb1178LabPrices{font-size:15px!important;line-height:1.75!important}
+
+/* Readable photographer tariffs and the birthday dialog, shared web / native. */
+html body dialog.pb1178TariffDialog{font-size:19px!important;width:min(1240px,96vw)!important}
+html body dialog.pb1178TariffDialog :is(td,th){font-size:19px!important;line-height:1.75!important;padding:12px 14px!important}
+html body dialog.pb1178TariffDialog h2{font-size:24px!important}
+html body dialog.pb1178TariffDialog :is(p,.pb2314Changes){font-size:17px!important}
+html body .pb2314Birth dialog button:is(.pb2315BirthClose,.pb2315BirthClear){font-family:inherit;font-size:14px;font-weight:700;line-height:1.5;min-height:40px;padding:8px 15px!important;border-radius:11px!important;cursor:pointer;transition:background .15s}
+html body .pb2314Birth dialog button.pb2315BirthClose{background:#285ed3!important;border:1px solid #285ed3!important;color:#fff!important}
+html body .pb2314Birth dialog button.pb2315BirthClear{background:#fff5f5!important;border:1px solid #f1c8cc!important;color:#a52a38!important;width:100%;margin-top:8px}
+html body .pb2314Birth dialog button.pb2315BirthClose:hover{background:#194bbd!important}
+html body .pb2314Birth dialog button.pb2315BirthClear:hover{background:#ffe5e8!important}
+html body .pb2314Birth dialog button:focus-visible{outline:2px solid #2862de;outline-offset:2px}
+html body .pb2314Birth dialog select{min-height:42px;border:1px solid #d5dfed;border-radius:10px;padding:7px 10px;font:inherit;background:#f8faff;color:#183059;flex:1;min-width:0}

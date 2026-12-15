@@ -1,6 +1,7 @@
 #pb2194AssetToolbar{display:flex;justify-content:flex-end;align-items:center;padding:5px 8px;margin:0 0 5px}
-#pb2194AllAssetLabels{min-height:36px;border:1px solid #315efb;border-radius:8px;background:#315efb;color:white;padding:6px 15px;font:800 12px/1.4 Vazirmatn,Tahoma,sans-serif;cursor:pointer}
-#pb2194AllAssetLabels:disabled{opacity:.6;cursor:wait}
+#pb2194AssetToolbar{gap:8px;flex-wrap:wrap}
+#pb2194AllAssetLabels,#pb2194RollAssetLabels{min-height:36px;border:1px solid #315efb;border-radius:8px;background:#315efb;color:white;padding:6px 15px;font:800 12px/1.4 Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+#pb2194AllAssetLabels:disabled,#pb2194RollAssetLabels:disabled{opacity:.6;cursor:wait}
 body.pbStoreFrameOwner #pb2194AssetToolbar,body.pbR100F9StaffMode #pb2194AssetToolbar{display:none!important}
 #pb2194LabelPreview{position:fixed;inset:0;z-index:2147483000;background:#10182888;display:grid;place-items:center;padding:12px;direction:rtl}
 #pb2194LabelPreview>section{width:min(960px,100%);height:94vh;background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}

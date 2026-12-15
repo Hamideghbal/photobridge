@@ -40,14 +40,99 @@ function collect(assets,items=[]){
 }
 const sheetCSS='@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif}.pb2194Sheet{width:194mm;display:grid;grid-template-columns:repeat(5,38mm);grid-auto-rows:23mm;gap:.5mm 1mm;align-content:start;margin:0 auto;break-after:page;page-break-after:always}.pb2194Sheet:last-child{break-after:auto;page-break-after:auto}.pb2194Label{width:38mm;height:23mm;display:grid;grid-template-columns:18mm minmax(0,1fr);align-items:center;gap:1mm;padding:1mm;border:.15mm dashed #aaa;break-inside:avoid;overflow:hidden;background:white;color:black}.pb2194Sticker{width:18mm;align-self:center;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}.pb2194Sticker svg{display:block;width:15.5mm;height:15.5mm;flex:none}.pb2194Info{min-width:0;text-align:center;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}.pb2194Sticker b{display:block;direction:ltr;font:700 7.5pt/1.05 Arial,sans-serif}.pb2194Info span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:6.5pt;margin:1mm 0}.pb2194Sticker small{max-width:100%;line-height:1;display:block;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:5.5pt}';
 function pages(rows){let html='';for(let i=0;i<rows.length;i+=60){html+='<section class="pb2194Sheet">'+rows.slice(i,i+60).map(a=>'<article class="pb2194Label">'+'<div class="pb2194Sticker">'+qr(a.code)+'<b>'+esc(a.code)+'</b>'+(a.serial?'<small>'+esc(a.serial)+'</small>':'')+'</div><div class="pb2194Info"><span>'+esc(a.name)+'</span></div></article>').join('')+'</section>'}return html}
-globalThis.pb2194AssetLabels={matrix,collect,pages,sheetCSS};
+
+/* Raster PDF: each complete label is a single lossless 1-bit image, including
+   the text. PDF viewers cannot reflow, substitute fonts or reorder digits. */
+const mm=72/25.4, labelW=38,labelH=23;
+function layout(count,mode){
+ if(!Number.isSafeInteger(count)||count<1)throw Error('empty_label_list');
+ const roll=mode==='roll';
+ if(!roll&&mode!=='a4')throw Error('unknown_label_format');
+ const cols=roll?2:5, width=roll?100:210, gapX=1,gapY=.5, marginY=7;
+ // Standard PDF page length is bounded; continue on another roll page only
+ // beyond 5 metres, without splitting any physical label.
+ const rowsPerPage=roll?Math.floor((5000-2*marginY+gapY)/(labelH+gapY)):12;
+ const perPage=cols*rowsPerPage,pages=[];
+ for(let i=0;i<count;i+=perPage){
+  const n=Math.min(perPage,count-i),rows=Math.ceil(n/cols);
+  const height=roll?2*marginY+rows*labelH+(rows-1)*gapY:297;
+  const left=(width-cols*labelW-(cols-1)*gapX)/2;
+  pages.push({width,height,labels:Array.from({length:n},(_,j)=>({index:i+j,x:left+(j%cols)*(labelW+gapX),y:marginY+Math.floor(j/cols)*(labelH+gapY)}))});
+ }
+ return pages;
+}
+function fitText(ctx,text,x,y,max,size,min,dir){
+ ctx.direction=dir;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let n=size;n>=min;n--){ctx.font='700 '+n+'px Tahoma,Arial,sans-serif';if(ctx.measureText(text).width<=max)break}
+ ctx.fillText(text,x,y,max);
+}
+function rasterLabel(row){
+ const c=document.createElement('canvas'),px=600/25.4;
+ c.width=Math.round(labelW*px);c.height=Math.round(labelH*px);
+ const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('canvas_unavailable');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';
+ const m=matrix(row.code),unit=Math.floor(15.5*px/29),qrSize=unit*29;
+ const cx=9.8*px,left=Math.round(cx-qrSize/2),top=Math.round(0.7*px);
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++)if(m[y][x])ctx.fillRect(left+(x+4)*unit,top+(y+4)*unit,unit,unit);
+ fitText(ctx,row.code,cx,18.5*px,17*px,Math.round(3.2*px),Math.round(1.7*px),'ltr');
+ if(row.serial)fitText(ctx,row.serial,cx,21*px,17*px,Math.round(2.2*px),Math.round(1.2*px),'ltr');
+ const name=String(row.name||'تجهیز'), max=16*px, chunks=[];
+ ctx.font='700 '+Math.round(2.8*px)+'px Tahoma,Arial,sans-serif';
+ let line='';
+ for(const ch of Array.from(name)){
+  if(line&&ctx.measureText(line+ch).width>max){chunks.push(line);line=''}
+  line+=ch;
+ }
+ if(line)chunks.push(line);
+ const step=Math.min(3.5*px,19*px/Math.max(1,chunks.length));
+ chunks.forEach((v,i)=>fitText(ctx,v,28*px,c.height/2+(i-(chunks.length-1)/2)*step,max,Math.round(Math.min(2.8*px,step*.82)),1,'rtl'));
+ const rgba=ctx.getImageData(0,0,c.width,c.height).data,stride=Math.ceil(c.width/8),bits=new Uint8Array(stride*c.height).fill(255);
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(rgba[(y*c.width+x)*4]<128)bits[y*stride+(x>>3)]&=~(128>>(x&7));
+ return {width:c.width,height:c.height,bits};
+}
+// PDF RunLengthDecode, followed by ASCII hex so byte offsets are deterministic.
+function encoded(bits){
+ const out=[];let i=0;
+ while(i<bits.length){
+  let n=1;while(n<128&&i+n<bits.length&&bits[i+n]===bits[i])n++;
+  if(n>=3){out.push(257-n,bits[i]);i+=n;continue}
+  const a=i;i+=n;
+  while(i<bits.length&&i-a<128){let k=1;while(k<3&&i+k<bits.length&&bits[i+k]===bits[i])k++;if(k>=3)break;i++}
+  out.push(i-a-1);for(let j=a;j<i;j++)out.push(bits[j]);
+ }
+ out.push(128);return out.map(b=>b.toString(16).padStart(2,'0')).join('')+'>';
+}
+function makePDF(rows,mode,raster=rasterLabel){
+ const plan=layout(rows.length,mode), objects=[null,null], pageIds=[];
+ const add=s=>{objects.push(s);return objects.length};
+ const num=n=>(n*mm).toFixed(5);
+ const stream=(dict,bytes)=>'<< '+dict+' /Length '+bytes.length+' >>\nstream\n'+bytes+'\nendstream';
+ for(const page of plan){
+  const resources=[],ops=[];
+  for(const a of page.labels){
+   const image=raster(rows[a.index]);
+   const id=add(stream('/Type /XObject /Subtype /Image /Width '+image.width+' /Height '+image.height+' /ColorSpace /DeviceGray /BitsPerComponent 1 /Interpolate false /Filter [/ASCIIHexDecode /RunLengthDecode]',encoded(image.bits)));
+   const key='Im'+a.index;resources.push('/'+key+' '+id+' 0 R');
+   ops.push('q '+num(labelW)+' 0 0 '+num(labelH)+' '+num(a.x)+' '+num(page.height-a.y-labelH)+' cm /'+key+' Do Q');
+  }
+  const contents=add(stream('',ops.join('\n')));
+  pageIds.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+num(page.width)+' '+num(page.height)+'] /Resources << /XObject << '+resources.join(' ')+' >> >> /Contents '+contents+' 0 R >>'));
+ }
+ objects[0]='<< /Type /Catalog /Pages 2 0 R >>';
+ objects[1]='<< /Type /Pages /Count '+pageIds.length+' /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] >>';
+ let pdf='%PDF-1.4\n', offsets=[0];
+ objects.forEach((obj,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'});
+ const xref=pdf.length;
+ return pdf+'xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+}
+globalThis.pb2194AssetLabels={matrix,collect,pages,sheetCSS,layout,makePDF,encoded};
 if(typeof document==='undefined')return;
-const button=document.getElementById('pb2194AllAssetLabels');if(!button)return;
-const fa=n=>Number(n).toLocaleString('fa-IR');
-let busy=false,preview=null;
-function close(){preview?.remove();preview=null;button.focus({preventScroll:true})}
-button.addEventListener('click',async()=>{
- if(busy||preview)return;busy=true;button.disabled=true;const original=button.textContent;button.textContent='در حال دریافت تمام QRها…';
+const button=document.getElementById('pb2194AllAssetLabels'),roll=document.getElementById('pb2194RollAssetLabels');
+if(!button||!roll)return;
+let busy=false;
+async function download(mode,clicked){
+ if(busy)return;busy=true;button.disabled=roll.disabled=true;
+ const original=clicked.textContent;clicked.textContent='در حال ساخت PDF…';
  try{
   const snapshot=typeof data!=='undefined'?data:null,shopId=String(snapshot?.shop?.id||'');
   if(!shopId||snapshot.staffMode)throw Error('no_shop');
@@ -55,16 +140,16 @@ button.addEventListener('click',async()=>{
   if(String((typeof data!=='undefined'?data?.shop?.id:'')||'')!==shopId)throw Error('account_changed');
   const result=collect(response.assets,snapshot.items||[]);
   if(!result.rows.length){window.storeNotice?.('هیچ واحد دارای QR برای چاپ وجود ندارد.','چاپ QR');return}
-  const doc='<!doctype html><html lang="fa" dir="ltr"><head><meta charset="utf-8"><title>QR تجهیزات</title><style>'+sheetCSS+'@media screen{body{padding:7mm;background:#eef2f6}.pb2194Sheet{background:#fff;margin:0 auto 7mm;padding:0;min-height:282mm;box-shadow:0 2px 8px #0002}}</style></head><body>'+pages(result.rows)+'</body></html>';
-  const overlay=document.createElement('div');overlay.id='pb2194LabelPreview';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
-  overlay.innerHTML='<section><header><div><b>چاپ دسته‌جمعی QR تجهیزات</b><small>'+fa(result.rows.length)+' لیبل · '+fa(Math.ceil(result.rows.length/60))+' صفحه A4'+(result.skipped?' · '+fa(result.skipped)+' بدون کد':'')+(result.inactive?' · '+fa(result.inactive)+' واحد غیرفعال (قابل اسکن در تحویل نیست)':'')+'</small><small>کاغذ A4، مقیاس ۱۰۰٪، بدون سربرگ و پابرگ</small></div><button type="button" data-print disabled>چاپ / ذخیره PDF</button><button type="button" data-close>بستن</button></header><iframe title="پیش‌نمایش لیبل‌های A4"></iframe></section>';
-  preview=overlay;const frame=overlay.querySelector('iframe'),print=overlay.querySelector('[data-print]');
-  frame.addEventListener('load',()=>{if(preview===overlay)print.disabled=false},{once:true});
-  frame.srcdoc=doc;overlay.querySelector('[data-close]').onclick=close;
-  print.onclick=()=>{try{if(String(data?.shop?.id||'')!==shopId){close();throw Error('account_changed')}frame.contentWindow.focus();frame.contentWindow.print()}catch{window.storeNotice?.('چاپ باز نشد. دوباره تلاش کنید.','چاپ QR')}};
-  document.body.append(overlay);overlay.querySelector('[data-close]').focus();
- }catch(e){window.storeNotice?.(e?.message==='duplicate_asset_code'?'کد تکراری در واحدهای فروشگاه وجود دارد؛ خروجی ناقص چاپ نشد.':e?.message==='unsupported_asset_code'?'یک کد خارج از قالب استاندارد وجود دارد؛ ابتدا کد را بررسی کنید.':'فهرست کامل QR دریافت نشد؛ دوباره تلاش کنید.','چاپ QR')}
- finally{busy=false;button.disabled=false;button.textContent=original}
-});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&preview)close()});
+  if(result.skipped)window.storeNotice?.(result.skipped+' واحد بدون کد QR در فایل قرار نگرفت.','چاپ QR');
+  if(document.fonts?.ready)await document.fonts.ready;
+  if(String(data?.shop?.id||'')!==shopId)throw Error('account_changed');
+  const pdf=makePDF(result.rows,mode);
+  const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+  const link=document.createElement('a');link.href=url;link.download='PhotoBridge-QR-'+(mode==='roll'?'Roll-100mm':'A4')+'.pdf';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){window.storeNotice?.(e?.message==='duplicate_asset_code'?'کد تکراری در واحدهای فروشگاه وجود دارد؛ خروجی ناقص چاپ نشد.':e?.message==='unsupported_asset_code'?'یک کد خارج از قالب استاندارد وجود دارد؛ ابتدا کد را بررسی کنید.':'ساخت فایل کامل QR انجام نشد؛ دوباره تلاش کنید.','چاپ QR')}
+ finally{busy=false;button.disabled=roll.disabled=false;clicked.textContent=original}
+}
+button.addEventListener('click',()=>download('a4',button));
+roll.addEventListener('click',()=>download('roll',roll));
 })();

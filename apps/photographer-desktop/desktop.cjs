@@ -174,24 +174,62 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     let previousOnline=net.isOnline();
     setInterval(()=>{const online=net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
   }
-  async function refresh(){
-    const answer=await dialog.showMessageBox({message:'صفحه دوباره بارگذاری می‌شود. ابتدا منتظر تأیید ذخیره عکس‌ها در صف بمانید.',buttons:['به‌روزرسانی ظاهر','انصراف'],cancelId:1})
-    if(answer.response!==0)return
+  // A local, sandboxed menu is used instead of the OS context menu on Windows.
+  // This permits true RTL labels and LTR version/shortcut fields.
+  const startupItem=startup(app)
+  let trayMenu=null,trayMode='menu',trayStatus='',trayBusy=false,trayError=false
+  const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError})}
+  function showTrayMenu(mode='menu'){
+    trayMode=mode;trayStatus='';trayError=false
+    const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
+    const area=display.workArea,width=Math.min(355,area.width-20),height=Math.min(mode==='refresh'?265:435,area.height-20)
+    const position={width,height,x:Math.max(area.x+10,Math.min(bounds.x+bounds.width-width,area.x+area.width-width-10)),y:Math.max(area.y+10,Math.min(bounds.y-height-6,area.y+area.height-height-10))}
+    if(trayMenu&&!trayMenu.isDestroyed()){trayMenu.setBounds(position);sendTray();trayMenu.show();trayMenu.focus();return}
+    const instance=new BrowserWindow({...position,show:false,frame:false,resizable:false,skipTaskbar:true,alwaysOnTop:true,backgroundColor:'#ffffff',webPreferences:{preload:path.join(__dirname,'tray-menu-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+    trayMenu=instance
+    instance.webContents.on('will-navigate',event=>event.preventDefault())
+    instance.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+    instance.on('blur',()=>{if(!trayBusy&&!instance.isDestroyed())instance.hide()})
+    instance.on('closed',()=>{if(trayMenu===instance)trayMenu=null})
+    instance.loadFile(path.join(__dirname,'tray-menu.html')).then(()=>{if(trayMenu===instance&&!instance.isDestroyed()){sendTray();instance.show();instance.focus()}}).catch(()=>{if(!instance.isDestroyed())instance.destroy()})
+  }
+  function hideTrayMenu(){if(trayMenu&&!trayMenu.isDestroyed())trayMenu.hide()}
+  async function performRefresh(){
+    if(trayBusy)return
+    trayBusy=true;trayError=false;trayStatus='در حال دریافت ظاهر جدید…';sendTray()
     try{
-      const res=await ses.fetch('https://photobridge.ir/photographer',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+      const res=await ses.fetch('https://photobridge.ir/photographer?pbUiRevisionCheck='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
       if(!res.ok)throw Error('offline')
       await res.body?.cancel()
+      if(win.webContents.isLoading())throw Error('busy')
       await ses.clearCache()
-      win.show()
-      if(!win.webContents.isLoading())win.webContents.reloadIgnoringCache()
-    }catch{void info('ارتباط با سرور برقرار نشد. ظاهر برنامه تغییر نکرد.')}
+      win.show();win.webContents.reloadIgnoringCache()
+      hideTrayMenu()
+    }catch(error){trayError=true;trayStatus=error?.message==='busy'?'صفحه در حال بارگذاری است؛ دوباره تلاش کنید.':'ارتباط با سرور برقرار نشد. ظاهر برنامه تغییر نکرد.'}
+    finally{trayBusy=false;sendTray()}
   }
+  function refresh(){showTrayMenu('refresh')}
+  ipcMain.on('tray:action',(event,action,value)=>{
+    if(!trayMenu||trayMenu.isDestroyed()||event.sender!==trayMenu.webContents||event.senderFrame!==trayMenu.webContents.mainFrame||trayBusy)return
+    if(action==='startup'&&typeof value==='boolean'){startupItem.checked=value;try{startupItem.click(startupItem)}catch{startupItem.checked=!value}sendTray();return}
+    if(action==='refresh'){showTrayMenu('refresh');return}
+    if(action==='back'){hideTrayMenu();return}
+    if(action==='confirm-refresh'&&trayMode==='refresh'){void performRefresh();return}
+    if(trayMode!=='menu')return
+    hideTrayMenu()
+    if(action==='open')openMain()
+    if(action==='notices')show()
+    if(action==='update')void check(true)
+    if(action==='retry')retryJobs()
+    if(action==='quit')app.quit()
+  })
   const controls=()=>[
-    {label:'\u200fاعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:()=>show()},
-    {label:'\u200fبه‌روزرسانی ظاهر',accelerator:'Ctrl+Shift+R',click:refresh},
-    {label:'\u200fبررسی به‌روزرسانی برنامه (\u2066V '+app.getVersion()+'\u2069)',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
+    {label:'اعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:()=>show()},
+    {label:'به‌روزرسانی ظاهر',accelerator:'Ctrl+Shift+R',click:refresh},
+    {label:'بررسی به‌روزرسانی برنامه (V '+app.getVersion()+')',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
-  tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
+  if(app.isPackaged&&process.platform==='win32')tray.on('right-click',()=>showTrayMenu())
+  else tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startupItem,
     {label:'تلاش مجدد ارسال‌ها',click:()=>retryJobs()}, {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))
   function completion(job){
     return {labName:labLabel(job),title:'ارسال با موفقیت انجام شد',body:'همهٔ '+job.count.toLocaleString('fa-IR')+' عکس تأیید و سفارش در سرور ثبت شد.'+(job.orderNumber?' شماره سفارش: '+job.orderNumber:''),time:job.time||Date.now()}

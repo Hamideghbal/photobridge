@@ -9,7 +9,11 @@ function asset(u){
 async function load(request,key,html){
  const cache=await caches.open(shell)
  let response
- try{response=await fetch(request)}
+ try{
+  const controller=AbortSignal.timeout(6500);
+  response=await fetch(request,{cache:'no-store',signal:controller});
+  if(response.status>=500)throw new Error('temporarily_unavailable');
+ }
  catch(error){
   const saved=await cache.match(key,{ignoreVary:true})
   if(saved)return saved

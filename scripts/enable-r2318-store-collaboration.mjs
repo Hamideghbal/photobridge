@@ -27,7 +27,7 @@ export function patchStoreOffline(html){
  const responseAnchor="if(!r.ok)throw {status:r.status,...(d||{})};return d";
  if(html.split(responseAnchor).length!==2)throw Error('R2319 Store API response anchor');
  html=html.replace(responseAnchor,"if(!r.ok)throw {status:r.status,...(d||{})};if(r.headers.get('X-PhotoBridge-Offline')==='1'&&d&&typeof d==='object')Object.defineProperty(d,'pb2319Offline',{value:true});return d");
- const start=html.indexOf('async function boot(){'),close=html.indexOf('\n}',start),end=close<0?-1:close+2;
+ const start=html.indexOf('async function boot(){'),close=start<0?null:/\n\}[ \t]*(?=\r?\n|$)/.exec(html.slice(start)),end=close?start+close.index+close[0].length:-1;
  if(start<0||end<0)throw Error('R2319 store boot');
  let boot=html.slice(start,end);
  const old="try{const cached=JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');";

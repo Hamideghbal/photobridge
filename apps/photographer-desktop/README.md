@@ -85,3 +85,8 @@ Text-only top-row controls, confirmed deletion notice, expanding multi-job compa
 Install the matching web build and open the photographer portal online before disconnecting. A desktop-only service worker keeps the SPA and local JS, styles and fonts. The fetch wrapper encrypts JSON snapshots with a session-specific key. An expired or changed photographer session requires a fresh online visit. Snapshots are for reading only. Live actions such as deletion still require server confirmation. Photo submission uses the encrypted native queue and resumes with the same account. External media, maps and uncached data require connectivity.
 
 Run node --test apps/photographer-desktop/test.cjs and python qa/photographer-offline.py. On Windows check offline startup, selecting a lab, adding photos, restarting the application and reconnecting, then verify a single order number and its deletion notice.
+
+## R2312 / 1.0.14
+The notice panel uses the Lab title bar and content sizing. While signed in, open each lab and gallery online so the photographer desktop can save the web shell, scoped data and displayed gallery previews. Offline lab selection only switches to a saved active membership with matching home data. The queue retains the target lab and validates it on reconnect. Restoring an unchanged print selection does not write another checkpoint. Expired sessions require a new online visit.
+
+After a production build, run node qa/photographer-offline-print.cjs with Playwright, Chromium and sharp, plus python qa/photographer-offline.py and python qa/photographer-notices.py. The print test uses a loopback server and a test vault, checks the restored draft version and reopens the native queue with a simulated transport.

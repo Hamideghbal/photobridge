@@ -13,13 +13,22 @@ class Handler(BaseHTTPRequestHandler):
         if path in ['/pb-photo-shell.js', '/pb-photo-offline.js']:
             data = Path('dist/web' + path).read_bytes()
             mime = 'application/javascript'
+        elif path.startswith('/api/public-download/'):
+            data = Path('apps/photographer-desktop/icon.png').read_bytes()
+            mime = 'image/png'
         elif path.startswith('/api/'):
-            data = json.dumps({'lab': 'A'}).encode()
+            rows = {
+                '/api/customer/labs': {'memberships': [{'id': 'A', 'active': True}, {'id': 'B', 'active': True}]},
+                '/api/customer/home': {'lab': {'id': 'A'}},
+                '/api/customer/client-galleries': {'galleries': [{'id': 'sample'}]},
+                '/api/customer/client-galleries/sample': {'media': [{'id': 'photo', 'url': '/api/public-download/short'}]}
+            }
+            data = json.dumps(rows.get(path, {})).encode()
             mime = 'application/json'
             if 'denied' in self.path:
                 status = 403
         else:
-            data = b'<script src="/pb-photo-offline.js?v=2310"></script><main>PhotoBridge</main>'
+            data = b'<script src="/pb-photo-offline.js?v=2312"></script><main>PhotoBridge</main>'
             mime = 'text/html'
         self.send_response(status)
         self.send_header('Content-Type', mime)
@@ -38,16 +47,30 @@ with sync_playwright() as pw:
     page = ctx.new_page()
     page.goto(base + '/photographer')
     page.evaluate('navigator.serviceWorker.ready')
-    page.wait_for_function("async()=>!!await caches.match('/pb-photo-offline.js?v=2310')")
+    page.wait_for_function("async()=>!!await caches.match('/pb-photo-offline.js?v=2312')")
     get = """path=>fetch('/api/customer/'+path).then(r=>r.json()).catch(()=>null)"""
-    assert page.evaluate(get, 'home?_lab=A&_ctx=1')['lab'] == 'A'
-    page.wait_for_function("async()=> (await (await caches.open('pb-photo-data-v1')).keys()).length>0")
+    assert page.evaluate(get, 'home?_lab=A&_ctx=1')['lab']['id'] == 'A'
+    assert page.evaluate(get, 'labs')['memberships']
+    assert page.evaluate(get, 'client-galleries')['galleries']
+    show = '''async()=>{const r=await fetch('/api/customer/client-galleries/sample')
+      const img=document.createElement('img');document.body.append(img)
+      img.src=(await r.json()).media[0].url}'''
+    page.evaluate(show)
+    page.wait_for_function("async()=> (await (await caches.open('pb-photo-data-v1')).keys()).length>=5")
     ctx.set_offline(True)
     page.close()
     page = ctx.new_page()
     page.goto(base + '/photographer/orders/flow?workspace=print')
-    assert page.evaluate(get, 'home?_ctx=2&_lab=A') == {'lab': 'A'}
+    assert page.evaluate(get, 'home?_ctx=2&_lab=A') == {'lab': {'id': 'A'}}
     assert page.evaluate(get, 'home?_lab=B') is None
+    select = "id=>fetch('/api/customer/labs/'+id+'/select',{method:'POST'}).then(r=>r.json()).catch(()=>null)"
+    assert page.evaluate(select, 'B') is None
+    assert page.evaluate(select, 'A')['offline']
+    assert page.evaluate(get, 'home')['lab']['id'] == 'A'
+    assert page.evaluate(get, 'labs')['activeLabId'] == 'A'
+    assert page.evaluate(get, 'client-galleries')['galleries'][0]['id'] == 'sample'
+    page.evaluate(show)
+    page.wait_for_function("document.querySelector('img').naturalWidth>0", timeout=4000)
     assert page.evaluate("fetch('/api/customer/home?_lab=A',{method:'DELETE'}).then(()=>false,()=>true)")
     page.evaluate("window.user='b'")
     assert page.evaluate(get, 'home?_lab=A') is None

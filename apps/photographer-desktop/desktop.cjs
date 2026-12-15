@@ -11,7 +11,7 @@ function startup(app,platform=process.platform) {
     click:item=>{set(item.checked);fs.writeFileSync(marker,'1')}}
 }
 function placement(bounds,area,compact=false,cards=1){
-  const width=Math.min(390,area.width-20),height=Math.min(compact?225+112*Math.max(0,cards-1):430,area.height-20)
+  const width=Math.min(420,area.width-20),height=Math.min(compact?225+112*Math.max(0,cards-1):430,area.height-20)
   const left=bounds.width&&bounds.x<area.x+area.width/2
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
@@ -34,6 +34,13 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     if(!panel||panel.isDestroyed())return
     const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
     const rect=placement(bounds,display.workArea,compact,cardCount())
+    if(measured&&panel.setContentSize){
+      const area=display.workArea
+      panel.setContentSize(Math.min(420,area.width-40),Math.max(220,Math.min(640,area.height-80,measured)))
+      const {width,height}=panel.getBounds()
+      panel.setPosition(Math.max(area.x+8,area.x+area.width-width-20),Math.max(area.y+8,area.y+area.height-height-20))
+      return
+    }
     if(compact&&measured){
       const height=Math.min(display.workArea.height-20,measured)
       if(!bounds.height||bounds.y>=display.workArea.y+display.workArea.height/2)rect.y+=rect.height-height
@@ -43,7 +50,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   }
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{if(compact)resize();panel.webContents.send('notice:data',{priority:compact?priority:[],items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
+      try{panel.webContents.send('notice:data',{priority:compact?priority:[],items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
     }
   }
   function openMain(){
@@ -67,8 +74,8 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     const rect=placement(bounds,display.workArea,compact,cardCount())
     if(!panel||panel.isDestroyed()){
       panelReady=false
-      const instance=new BrowserWindow({...rect,show:false,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,
-        backgroundColor:'#ffffff',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
+      const instance=new BrowserWindow({...rect,show:false,frame:true,useContentSize:true,maximizable:false,autoHideMenuBar:true,title:"اعلان‌ها · فوتوبریج",icon:path.join(__dirname,"icon.png"),alwaysOnTop:true,skipTaskbar:true,resizable:false,
+        backgroundColor:'#ffffff',webPreferences:{preload:path.join(__dirname,'notice-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required'}})
       panel=instance
       panel.webContents.on('will-navigate',event=>event.preventDefault())
       panel.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -84,7 +91,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   }
   ipcMain.on('notice:action',async(event,action,id)=>{
     if(!panel||panel.isDestroyed()||event.sender!==panel.webContents||event.senderFrame!==panel.webContents.mainFrame)return
-    if(action==='height'&&compact&&Number.isInteger(id)&&id>=100&&id!==measured){measured=id;resize();return}
+    if(action==='height'&&Number.isInteger(id)&&id>=100&&id!==measured){measured=id;resize();return}
     if(action==='close')hide()
     if(action==='open'){quietStartup=false;hide();openMain()}
     if(action==='retry'){retryJobs();return}

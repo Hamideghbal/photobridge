@@ -188,7 +188,7 @@ test('Windows registers tray startup once and respects an opt-out',async t=>{
 test('popup stays inside the taskbar monitor including secondary and vertical displays',()=>{
  const {placement}=require('./desktop.cjs')
  const area={x:-1920,y:0,width:1920,height:1040}
- assert.deepEqual(placement({x:-60,y:1050,width:16,height:16},area),{x:-400,y:600,width:390,height:430})
+ assert.deepEqual(placement({x:-60,y:1050,width:16,height:16},area),{x:-430,y:600,width:420,height:430})
  assert.equal(placement({x:-1930,y:900,width:16,height:16},area).x,-1910)
  assert.equal(placement({x:0,y:0,width:0,height:0},area).y,600)
 })
@@ -266,7 +266,7 @@ test('notification page uses packaged project font and has explicit open and clo
  const fs=require('node:fs'),html=fs.readFileSync(path.join(__dirname,'notice.html'),'utf8')
  assert.match(html,/Vazirmatn/);assert.match(html,/notice-font\.woff2/)
  assert.ok(fs.statSync(path.join(__dirname,'notice-font.woff2')).size>1000)
- assert.match(html,/id="open"/);assert.match(html,/id="close"/)
+ assert.match(html,/id="open"/);assert.match(html,/id="dismiss"/)
 })
 test('server notification history is collected without duplicating rows or announcing old read items',()=>{
  const state={sources:{},items:[]}

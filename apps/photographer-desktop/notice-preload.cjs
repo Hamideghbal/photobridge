@@ -1,4 +1,13 @@
 const {ipcRenderer}=require('electron')
+let previousSound=''
+function chime(){
+ if(document.getElementById('sound').value!=='gentle')return
+ const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain()
+ osc.connect(gain);gain.connect(ctx.destination)
+ osc.frequency.value=740;gain.gain.setValueAtTime(.055,ctx.currentTime)
+ gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.4)
+ osc.onended=()=>ctx.close();osc.start();osc.stop(ctx.currentTime+.42)
+}
 let lastItems=null,latest=null,latestEvent=null
 const fa=n=>Number(n||0).toLocaleString('fa-IR')
 function render(data){
@@ -9,8 +18,13 @@ function render(data){
   get('upload').hidden=s.mode==='idle'||s.mode==='starting'
   const priority=data.priority||[]
   const count=(data.pending||[]).length
-  get('caption').textContent=count?fa(count)+' سفارش در صف ارسال':priority.length?fa(priority.length)+' اعلان جدید':'اعلان‌های عکاسی'
-  get('dismiss').textContent=priority.length?'دیدم':'بستن'
+  const terminal=['completed','cancelled'].includes(s.mode)
+  const totalNotices=priority.length+(terminal?1:0)
+  get('caption').textContent=count?fa(count)+' سفارش در صف ارسال':data.compact&&totalNotices?fa(totalNotices)+' اعلان جدید':'اعلان‌های عکاسی'
+  get('hint').textContent=count?'با بستن این پنجره، ارسال سفارش‌ها ادامه دارد.':'با «همه را دیدم»، تمام اعلان‌های این پنجره تأیید می‌شوند.'
+  get('dismiss').textContent=count?'بستن':'همه را دیدم'
+  const event=priority[0]?.eventId||(terminal?s.jobId+s.mode:list[0]?.eventId)
+  if(event&&event!==previousSound){previousSound=event;chime()}
   get('items').hidden=!!data.compact&&!(data.pending||[]).some(job=>job.id!==s.jobId);get('history').hidden=!data.compact
   get('retryNow').hidden=!['retry','offline','connecting','sending','queued','finalizing'].includes(s.mode)
   get('order').textContent=s.orderNumber?'شماره سفارش: '+s.orderNumber:'';get('order').hidden=!s.orderNumber
@@ -61,9 +75,12 @@ function clearConfirm(){confirmId=null;document.getElementById('confirmCancel').
 function confirmCancel(id){confirmId=id;const job=latest?.pending?.find(x=>x.id===id);document.getElementById('confirmText').textContent='ارسال به '+(job?.labName||'لابراتوار')+' لغو شود؟';document.getElementById('uploadControls').hidden=true;document.getElementById('confirmCancel').hidden=false}
 ipcRenderer.on('notice:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
-  for(const id of ['close','dismiss'])document.getElementById(id).addEventListener('click',()=>ipcRenderer.send('notice:action','close'))
+  const sound=document.getElementById('sound')
+  try{sound.value=localStorage.pbNoticeTone==='gentle'?'gentle':'silent'}catch{}
+  sound.onchange=()=>{try{localStorage.pbNoticeTone=sound.value}catch{}chime()}
+  document.getElementById('dismiss').addEventListener('click',()=>ipcRenderer.send('notice:action','close'))
   document.getElementById('open').addEventListener('click',()=>ipcRenderer.send('notice:action','open'))
-  const fit=()=>{if(latest?.compact)ipcRenderer.send('notice:action','height',Math.ceil(['heading','cards','actions'].reduce((sum,id)=>sum+document.getElementById(id).getBoundingClientRect().height,0)))}
+  const fit=()=>{if(latest)ipcRenderer.send('notice:action','height',Math.ceil(['heading','cards','actions'].reduce((sum,id)=>sum+document.getElementById(id).getBoundingClientRect().height,0)))}
   const observer=new ResizeObserver(fit)
   for(const id of ['heading','cards','actions'])observer.observe(document.getElementById(id))
   window.addEventListener('resize',fit)

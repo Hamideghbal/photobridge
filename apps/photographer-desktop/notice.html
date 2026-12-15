@@ -2,52 +2,41 @@
 <html lang="fa" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self' file:; img-src 'self' file:">
-<title>اعلان‌های فوتوبریج</title>
+<title>اعلان‌ها · فوتوبریج</title>
 <style>
-@font-face{font-family:Vazirmatn;src:url('./notice-font.woff2') format('woff2');font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:#fff;color:#192841;font:14px/1.65 Vazirmatn,Tahoma,sans-serif}
+@font-face{font-family:Vazirmatn;src:url('notice-font.woff2') format('woff2');font-style:normal;font-weight:400;font-display:block}
+*{box-sizing:border-box}html{background:#fff}body{margin:0;padding:20px 22px 14px;color:#172b43;font:13px/1.75 Vazirmatn,sans-serif}button,select,input{font:inherit}button,summary,select{cursor:pointer}header{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;width:42px;height:42px;border:1px solid #dce8fd;background:#edf4ff;color:#245fd3;border-radius:13px;flex:none}.brand{font-size:10px;color:#8390a2;letter-spacing:1.5px;line-height:1.4;font-family:Vazirmatn,sans-serif;direction:ltr;text-align:right}h1{font-size:17px;line-height:1.7;font-weight:700;margin:2px 0 0}#hint{font-size:11px;color:#7b8798;margin:10px 0 0}#items{margin:12px 0;max-height:300px;overflow:auto;overscroll-behavior:contain}.order{padding:10px 12px;background:#f7f9fc;border:1px solid #e8edf5;border-radius:10px;margin:7px 0}.order strong{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere}.order span{display:block;color:#64748b;font-size:11px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:unset;-webkit-box-orient:vertical;overflow:hidden}.actions{display:flex;gap:8px;margin-top:12px}button{border:1px solid #dce3ee;border-radius:9px;padding:9px 14px;background:white;color:#3d4e66;font-size:12px;min-height:38px;transition:background .15s}button:hover{background:#f7f9fc}button.primary{background:#245fd3;color:#fff;border-color:#245fd3;flex:1}button.primary:hover{background:#1e51b5}button:disabled{opacity:.55;cursor:wait}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #a6c6ff;outline-offset:2px}details{border-top:1px solid #e8edf4;margin-top:16px;padding-top:9px}summary{color:#68788f;font-size:11px;list-style:none;display:flex;align-items:center;gap:6px;width:fit-content;user-select:none}summary::-webkit-details-marker{display:none}summary::after{content:'⌄';font:14px sans-serif;margin-right:3px}details[open] summary::after{content:'⌃'}details[open] summary{color:#245fd3;margin-bottom:8px}.setting-fields{padding:2px 0 0}label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;color:#4e5d73;font-size:12px}select{max-width:210px;width:194px;background:#fafbfe;color:#263c59;border:1px solid #dfe6ef;border-radius:8px;padding:6px 8px;outline:none}input[type=range]{width:140px;accent-color:#245fd3;vertical-align:middle}output{font-size:11px;color:#6d7e94;display:inline-block;min-width:32px}.settings-footer{display:flex;align-items:center;gap:10px;margin-top:14px}#test{font-size:11px;padding:5px 12px;min-height:30px;background:#f6f9fe}small{font-size:10px;color:#8b96a6}#status{color:#b54838;font-size:11px;line-height:1.8;overflow-wrap:anywhere}#status:not(:empty){margin-top:9px}[hidden]{display:none!important}
 [hidden]{display:none!important}
-header,footer,.jobHead,.jobActions,#confirmCancel,#uploadControls{display:flex;align-items:center;gap:7px}
-header,footer{flex:none;padding:12px 15px}
-header{gap:12px;-webkit-app-region:drag}
-header div{flex:1}
-header small{display:block;color:#64748b;font:600 10px/1.6 Arial,sans-serif;letter-spacing:1px}
-header strong{font-size:18px}
-svg{background:#edf5ff;border-radius:14px;color:#226ed6;padding:9px}
-button{font:inherit;font-weight:600;cursor:pointer;border:1px solid #dfe5ec;color:#33435b;background:white;border-radius:10px;padding:7px 10px;-webkit-app-region:no-drag}
-button:hover{background:#eff6ff}button:focus-visible{outline:2px solid #3885f4}
-#close{border:0;font:22px Arial;color:#64748b}
-main{min-height:0;overflow-y:auto;scrollbar-width:thin}
-#cards{display:grid;gap:8px;padding:0 14px}
-#items,#priority{display:grid;gap:8px}
-article,#upload{min-width:0;padding:11px 13px;border:1px solid #e6ebf1;border-radius:15px;background:#f7f9fc;overflow-wrap:anywhere}
-article strong{display:block}
-article small,#detail,p,#confirmText,#order{color:#53657c;font-size:13px;margin:3px 0}
-article small{float:left;font-size:11px}
-article.cancelled{background:#fff8f6;border-color:#f5dedb}
-article.cancelled strong:not(.labName){color:#a73529}
-.jobHead{justify-content:space-between;margin-bottom:4px}
-.labName{color:#22599d;overflow-wrap:anywhere}
-#state{font-size:14px}
-#order{display:block}
-progress{display:block;appearance:none;width:100%;height:7px;margin:8px 0;border:none}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;padding:0}
+#heading{padding:20px 22px 0}
+#heading,#actions{flex:none}
+main{min-height:0;overflow:auto;scrollbar-width:thin}
+#cards{display:grid;gap:7px;padding:19px 22px 7px}
+#items,#priority{margin:0;max-height:none;overflow:visible;display:grid;gap:7px}
+article,#upload{min-width:0;padding:10px 12px;border:1px solid #d6e5ff;border-radius:10px;background:#f6f9ff;overflow-wrap:anywhere}
+article strong,#state{display:block;font-size:12px;font-weight:700}
+article small{float:left;font-size:10px;color:#7b8798}
+article p,#detail,#order,#confirmText{display:block;font-size:11px;color:#64748b;margin:0}
+.jobHead,.jobActions,#confirmCancel,#uploadControls{display:flex;align-items:center;gap:6px}
+.jobHead{justify-content:space-between}
+.labName{font-size:12px;color:#245fd3}
+progress{display:block;appearance:none;width:100%;height:6px;margin:6px 0;border:none}
 progress::-webkit-progress-bar{background:#dfe8f4;border-radius:8px}
-progress::-webkit-progress-value{background:#2476dc;border-radius:8px}
+progress::-webkit-progress-value{background:#245fd3;border-radius:8px}
 body.compact #upload{overflow:hidden}
 body.compact #uploadControls,body.compact #confirmCancel{flex-wrap:nowrap}
-.cancel,.pause{font-size:12px;padding:4px 9px;white-space:nowrap}
-.cancel{color:#b73530;border-color:#f0d7d4}
-#confirmCancel{margin-top:7px}
-footer{gap:6px}
-footer button{font-size:13px;padding:9px 8px;white-space:nowrap}
-#open{flex:1;background:#196bd2;color:white;border-color:#196bd2}
-#open:hover{background:#1159b4}
+.cancel,.pause{font-size:11px;padding:3px 8px;min-height:26px;white-space:nowrap}
+.cancel{color:#ae403b}
+#actions{padding:0 22px 14px}
+#actions .actions{white-space:nowrap}
+#history{float:left;padding:0;border:0;font-size:11px;color:#245fd3;min-height:18px}
 </style></head><body>
-<header id="heading"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M14 4A6 6 0 0 0 6 10c0 5-2 5-2 7h16c0-2-2-2-2-7M10 21h4"/><circle cx="18" cy="5" r="2" fill="currentColor"/></svg><div><small>PHOTOBRIDGE PHOTOGRAPHER</small><strong id="caption">اعلان‌های عکاسی</strong></div><button id="close" aria-label="بستن">×</button></header>
+<div id="heading"><header><div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="19" cy="4" r="3" fill="#245fd3" stroke="white" stroke-width="1.7"/></svg></div><div><div class="brand">PHOTOBRIDGE PHOTOGRAPHER</div><h1 id="caption">سفارش چاپ جدید</h1></div></header><p id="hint">با «همه را دیدم»، تمام اعلان‌های این پنجره تأیید می‌شوند.</p></div>
 <main><div id="cards"><div id="priority" role="status" hidden></div>
 <section id="upload" hidden aria-live="polite"><div class="jobHead"><strong id="lab" class="labName" hidden></strong><div id="uploadControls" hidden><button id="pause" class="pause">توقف</button><button id="cancel" class="cancel">لغو</button></div></div><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="confirmCancel" hidden><small id="confirmText">از لغو ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button><button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
 <div id="items" aria-label="اعلان‌ها"><p>هنوز اعلانی برای نمایش نیست.</p></div></div></main>
-<footer id="actions"><button id="open">باز کردن برنامه</button><button id="retryNow" hidden>تلاش مجدد</button><button id="history" hidden>اعلان‌ها</button><button id="dismiss">بستن</button></footer>
+<footer id="actions"><div class="actions"><button id="open" class="primary">باز کردن برنامه</button><button id="retryNow" hidden>تلاش مجدد</button><button id="dismiss">همه را دیدم</button></div>
+<details id="preferences"><summary>تنظیم صدای اعلان</summary><label>صدای اعلان<select id="sound"><option value="silent">بی‌صدا</option><option value="gentle">آرام و یک‌باره</option></select></label></details>
+<button id="history" hidden>تاریخچهٔ اعلان‌ها</button></footer>
 </body></html>

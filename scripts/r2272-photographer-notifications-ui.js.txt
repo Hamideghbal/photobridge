@@ -10,12 +10,17 @@ function pb2272OpenNotification(row){
 }
 function pb2272NotificationDetail(){
  const [view,setView]=x.useState(null),[error,setError]=x.useState(''),[retry,setRetry]=x.useState(0);
- const target=x.useMemo(()=>{
+ const linkTarget=x.useMemo(()=>{
   const q=new URLSearchParams(location.search);
   const lab=q.get('pbLab'),order=q.get('pbOrder'),invoice=q.get('pbInvoice2272'),notice=q.get('pbNotification');
   return location.pathname.startsWith('/photographer/')&&pb2272ValidId(lab)?{lab,order:pb2272ValidId(order)?order:'',invoice:pb2272ValidId(invoice)?invoice:'',notice:pb2272ValidId(notice)?notice:''}:null;
  },[]);
  const closed=x.useRef(false);
+ const [native,setNative]=x.useState(null),target=native||linkTarget;
+ x.useEffect(()=>window.photoBridgeQueue?.onNoticeDetail?.(next=>{
+  if(!pb2272ValidId(next?.lab))return;
+  closed.current=false;setView(null);setError('');setNative({...next,desktop:true});
+ }),[]);
  const close=()=>{closed.current=true;setView(null);setError('');const u=new URL(location.href);for(const key of ['pbLab','pbOrder','pbInvoice2272','pbNotification'])u.searchParams.delete(key);history.replaceState(history.state,'',u.pathname+u.search+u.hash)};
  x.useEffect(()=>{
   if(!target||closed.current)return;
@@ -25,7 +30,7 @@ function pb2272NotificationDetail(){
    try{
     const home=await Me('/api/customer/labs');
     if(!live||closed.current)return;
-    if(String(home.activeLabId||'')!==target.lab){
+    if(!target.desktop&&String(home.activeLabId||'')!==target.lab){
      await Me('/api/customer/labs/'+encodeURIComponent(target.lab)+'/select',{method:'POST',body:'{}'});
      if(!live||closed.current)return;
      // Reload once so every existing order and finance request uses the selected lab.
@@ -35,7 +40,13 @@ function pb2272NotificationDetail(){
     }
     const query='?_lab='+encodeURIComponent(target.lab);
     let value=null;
-    if(target.invoice){const d=await Me('/api/customer/invoices/'+encodeURIComponent(target.invoice)+'/notification-detail'+query);if(!d.invoice)throw Error('invoice_not_found');value={invoice:d.invoice};}
+    if(target.tariff){
+     const data=await Me('/api/customer/home'+query);
+     if(!live||closed.current)return;
+     if(data?.lab?.id!==target.lab||!window.pb1178ShowLabPrices)throw Error('tariff_unavailable');
+     window.pb1178ShowLabPrices({...data,noticeChanges:target.changes});
+    }
+    else if(target.invoice){const d=await Me('/api/customer/invoices/'+encodeURIComponent(target.invoice)+'/notification-detail'+query);if(!d.invoice)throw Error('invoice_not_found');value={invoice:d.invoice};}
     else if(target.order){const d=await Me('/api/customer/orders/'+encodeURIComponent(target.order)+query);if(!d.order)throw Error('order_not_found');value={order:d.order};}
     if(!live||closed.current)return;
     setError('');setView(value);

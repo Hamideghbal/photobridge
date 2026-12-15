@@ -1,0 +1,32 @@
+html body #pb1126ChromeHost #pb1126DesktopHeader .pb1124PrimaryActions button.pb2311Gear{position:relative!important;display:grid!important;place-items:center!important;padding:0!important;box-sizing:border-box!important;line-height:0!important}
+html body #pb1126ChromeHost #pb1126DesktopHeader button.pb2311Gear>svg{position:absolute!important;inset:0!important;margin:auto!important;display:block!important;transform:none!important;width:23px!important;height:23px!important}
+.pb2314Field{display:grid;align-content:start;gap:7px;min-width:0;font-weight:600;color:#233f65}
+.pb2314Field :is(input,select),.pb2314Birth>button{font:inherit!important;box-sizing:border-box;width:100%;min-height:45px;padding:8px 12px!important;border-radius:11px!important;border:1px solid #d5dfed!important;background:#f8faff!important;color:#172b4d!important}
+.pb2314Birth dialog{width:min(380px,92vw);margin:auto;padding:20px;border:0;border-radius:20px;color:#183059;font:inherit;box-shadow:0 20px 70px #142b5833}
+.pb2314Birth dialog::backdrop,#pbWinPoster::backdrop{background:#071d4080;backdrop-filter:blur(4px)}
+.pb2314Birth :is(header,section){display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px}
+.pb2314Days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:10px 0}
+.pb2314Days button{min-width:0;padding:5px;border:0;background:#f3f6fe;color:#173564;border-radius:8px;font:inherit;cursor:pointer}
+.pb2314Days button:is(:hover,[aria-pressed=true]){background:#245cd7;color:white}
+.pb2314Days button:disabled{opacity:.35}
+html body dialog.pb1178TariffDialog{font-size:16px!important;line-height:1.9!important;width:min(1080px,94vw)!important;overflow:auto}
+html body dialog.pb1178TariffDialog :is(td,th){font-size:16px!important;padding:12px 16px!important;font-weight:600!important}
+html body dialog.pb1178TariffDialog h2{font-size:21px!important}
+html body dialog.pb1178TariffDialog p{font-size:15px!important}
+.pb2314Changes{background:#fff7d9;color:#653d00;border-radius:14px;padding:12px 18px;margin:12px 0;max-height:28vh;overflow:auto}
+.pb2314Changes div{border-top:1px solid #ecd89a;margin-top:6px;padding-top:6px}
+html body dialog.pb1178TariffDialog td.pb2314Price{background:#ffed9c!important;color:#593900!important}
+html body .pbR2301DesktopRelease :is(label,span,p,small,.pbR2301DesktopMessage){font-size:14px!important}
+html body #pbCanonicalHeaderV624 .pbCanonicalAccounts a.pbWinDownload,#pbWinPoster a{background:#2258d7!important;color:white!important;border:0!important;border-radius:12px!important;padding:10px 15px!important;display:inline-flex!important;align-items:center;gap:9px;font:700 14px/1.7 Vazirmatn,Tahoma,sans-serif!important;box-shadow:0 5px 16px #1042a834;text-decoration:none}
+#pbWinPoster{margin:auto;padding:0;border:0;width:min(650px,92vw);max-height:90vh;overflow:auto;border-radius:26px;background:white;color:#112950;text-align:right;font:16px/1.9 Vazirmatn,Tahoma,sans-serif;box-shadow:0 30px 90px #071d4060}
+#pbWinPoster section{position:relative;overflow:hidden;padding:38px 34px 32px;background:radial-gradient(circle at 8% 115%,#42d3ec,transparent 46%),linear-gradient(125deg,#2254d8,#102b71);color:white}
+#pbWinPoster h2{font:bold 27px/1.6 Vazirmatn,Tahoma,sans-serif;color:white;margin:22px 0 6px}
+#pbWinPoster p{margin:0;color:inherit;font:inherit}
+#pbWinPoster section p{width:66%}
+#pbWinPoster img{position:absolute;left:8%;bottom:22%;width:21%;padding:10px;box-sizing:border-box;background:white;border-radius:24%;box-shadow:0 15px 44px #08236166;transform:rotate(-9deg)}
+#pbWinPoster button{background:transparent;border:none;cursor:pointer;font:inherit;color:inherit}
+#pbWinPoster section button{position:absolute;left:18px;top:10px;font-size:26px!important;width:40px;height:40px;line-height:1!important;border-radius:12px;background:#ffffff20}
+#pbWinPoster footer{display:flex;align-items:center;gap:20px;padding:20px 32px;flex-wrap:wrap}
+#pbWinPoster ul{margin:22px 36px 0;padding-right:15px}
+#pbWinPoster li::marker{color:#235be1}
+html body #pb1126ChromeHost #pb1126DesktopHeader button.pb1178LabPrices,html body #root .simplePrintPilotHeaderActions button.pb1178LabPrices{font-size:15px!important;line-height:1.75!important}

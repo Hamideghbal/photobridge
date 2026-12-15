@@ -543,3 +543,31 @@ test('tariffs, invoices and other new events reach the compact panel exactly onc
  assert.deepEqual(alerts.map(rows=>rows.map(r=>r.title)),[['تعرفه'],['فاکتور','پیک']])
  assert.equal(alerts[0][0].labName,'پلاس')
 })
+
+test('desktop notification actions bind to scoped IDs, never a supplied URL',()=>{
+ const state={items:[],sources:{}}
+ const labId='11111111-1111-4111-8111-111111111111',invoiceId='22222222-2222-4222-8222-222222222222'
+ const changes=[{field:'silk',newValue:2000}]
+ collect(state,'notifications',[
+  {id:'1',event_key:'lab_tariff_updated',metadata:{labId,changes}},
+  {id:'2',event_key:'order_status',metadata:{labId,invoice:{id:invoiceId},targetUrl:'https://example.org'}},
+  {id:'3',event_key:'invoice_created',metadata:{labId,invoiceId}},
+  {id:'4',event_key:'invoice_ready',metadata:{labId,invoiceId:'../wrong'}}
+ ],'اعلان')
+ assert.deepEqual(state.items.map(x=>x.target),[{lab:labId,tariff:true,changes},{lab:labId,invoice:invoiceId},{lab:labId,invoice:invoiceId},undefined])
+})
+
+test('offline key generation encrypts its private key and never rotates installed trust',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'pb-key-'))
+ t.after(()=>fs.rm(root,{force:true,recursive:true}))
+ const {createSigningPair,sign}=require('./sign.cjs')
+ const crypto=require('node:crypto'),password=crypto.randomBytes(24).toString('hex')
+ const dir=createSigningPair(root,password)
+ const priv=await fs.readFile(path.join(dir,'private.pem'),'utf8')
+ const pub=await fs.readFile(path.join(dir,'public.pem'),'utf8')
+ assert.match(priv,/BEGIN ENCRYPTED PRIVATE KEY/)
+ const privateKey=crypto.createPrivateKey({key:priv,passphrase:password})
+ const manifest=sign(Buffer.from('fixture'),'1.0.16',privateKey,pub)
+ assert.equal(require('./trust.cjs').valid(manifest),false)
+ assert.equal(require('./trust.cjs').valid(manifest,pub),true)
+})

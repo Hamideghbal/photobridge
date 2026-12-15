@@ -60,6 +60,14 @@ function render(data){
     const card=document.createElement('article'),time=document.createElement('small'),title=document.createElement('strong'),body=document.createElement('p')
     const date=new Date(item.time);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('fa-IR')
     title.textContent=String(item.title||'اعلان');body.textContent=String(item.body||'');const lab=document.createElement('strong');lab.className='labName';lab.textContent=item.labName||'';if(item.labName)card.append(lab);card.append(time,title,body)
+    if(item.target){
+      const button=document.createElement('button')
+      button.type='button'
+      button.style.cssText='font:inherit;font-weight:700;color:#194dc5;background:#fff;border:1px solid #c8dafe;padding:6px 12px;border-radius:9px;margin-top:8px;cursor:pointer'
+      button.textContent=item.target.invoice?'مشاهده فاکتور':item.target.tariff?'مشاهده تعرفه‌های جدید':'مشاهده سفارش'
+      button.onclick=()=>ipcRenderer.send('notice:action','detail',item.eventId)
+      card.append(button)
+    }
     if(item.cancelled)card.className='cancelled'
     if(priority.includes(item))alerts.append(card);else frag.append(card)
   }

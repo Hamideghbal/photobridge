@@ -11,6 +11,7 @@ function render(data){
  get('confirm').disabled=!!data.busy
  get('status').textContent=data.status||''
  get('status').dataset.error=String(!!data.error)
+ get('status').dataset.success=String(!!data.success)
 }
 ipcRenderer.on('tray:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{

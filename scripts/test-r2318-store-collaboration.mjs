@@ -25,7 +25,7 @@ test('store feedback matches lab and reports server outcomes without native aler
 test('R2319 Store chooser keeps its shell on network failure and retries on reconnect',async()=>{
  const html=fs.readFileSync('dist/api/equipment-rental-book.html','utf8');
  assert.equal(patchStoreOffline(html),html);
- assert.match(html,/pb-photo-offline\.js\?v=2319/);
+ assert.match(html,/pb-photo-offline\.js\?v=2324/);
  const i=html.indexOf('const pb2319StoreRecovery'),j=html.indexOf('\nfunction rentalDaysV809',i);
  const block=html.slice(i,j);
  assert.match(block,/function pb2319AcceptStoreList\(d\)/);
@@ -48,7 +48,7 @@ test('R2319 Store chooser keeps its shell on network failure and retries on reco
 });
 test('R2319 native menu and refresh UI are packaged together; actual tariff numbers enlarge',()=>{
  const pkg=JSON.parse(fs.readFileSync('apps/photographer-desktop/package.json','utf8'));
- assert.equal(pkg.version,'1.0.19');assert(pkg.build.files.includes('tray-menu.html'));
+ assert.equal(pkg.version,'1.0.20');assert(pkg.build.files.includes('tray-menu.html'));
  const menu=fs.readFileSync('apps/photographer-desktop/tray-menu.html','utf8');
  assert.match(menu,/lang="fa" dir="rtl"/);assert.match(menu,/id="version" dir="ltr"/);assert.match(menu,/data-action="confirm-refresh"/);
  const native=fs.readFileSync('apps/photographer-desktop/desktop.cjs','utf8');
@@ -68,4 +68,33 @@ test('R2321 Store recovery insertion ignores request spelling and unrelated live
   assert.equal(out.split('if(!pb2319NativeStore())sessionStorage.setItem').length,2);
   new Function(out.match(/<script>([\s\S]*?)<\/script>/)[1]);
  }
+});
+
+test('R2324 online-selected Store can reopen offline using encrypted per-account grant',async()=>{
+ const vm=await import('node:vm'),{webcrypto}=await import('node:crypto');
+ const origin='https://photobridge.ir',base='/api/customer/equipment-rental/',calls=[],buckets=new Map();
+ const secretA=Buffer.alloc(32,1).toString('base64'),secretB=Buffer.alloc(32,2).toString('base64');
+ let secret=secretA,online=true,revoked=false;
+ const events={};
+ const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+ const win={top:{photoBridgeQueue:{offlineKey:async()=>secret}},addEventListener:(n,fn)=>events[n]=fn,fetch:async(input,init)=>{
+  if(!online)throw new TypeError('offline');
+  const url=new URL(input,origin),method=init?.method||'GET';calls.push([method,url.pathname]);
+  if(url.pathname===base+'shops')return response({shops:[{id:'A',connected:true},{id:'B',connected:true}]});
+  if(url.pathname===base+'shops/A/select')return revoked?response({error:'denied'},403):response({ok:true});
+  if(url.pathname===base+'items')return response({items:[{id:'lens-A'}]});
+  return response({ok:true});
+ }};
+ const caches={open:async name=>{if(!buckets.has(name))buckets.set(name,new Map());const bucket=buckets.get(name);return {put:async(k,v)=>bucket.set(k,v.clone()),match:async k=>bucket.get(k)?.clone(),delete:async k=>bucket.delete(k)}},delete:async name=>buckets.delete(name)};
+ const context={window:win,location:{origin,pathname:'/equipment-rental/book',search:'?pbDesktopFrameStore=1',href:origin+'/equipment-rental/book?pbDesktopFrameStore=1'},navigator:{get onLine(){return online}},performance:{setResourceTimingBufferSize(){}},document:{addEventListener(){}},crypto:webcrypto,caches,URL,URLSearchParams,Headers,Response,Blob,TextEncoder,TextDecoder,Uint8Array,atob,AbortSignal,TypeError,setTimeout,clearTimeout};
+ vm.runInNewContext(fs.readFileSync('dist/web/pb-photo-offline.js','utf8'),context);
+ const pick=id=>win.fetch(base+'shops/'+id+'/select',{method:'POST',body:'{}'});
+ await win.fetch(base+'shops');await pick('A');await win.fetch(base+'items?shopId=A');
+ online=false;const count=calls.length;
+ const offline=await pick('A');assert.equal(offline.headers.get('X-PhotoBridge-Offline'),'1');assert.equal((await offline.json()).shopId,'A');
+ assert.equal((await (await win.fetch(base+'items?shopId=A')).json()).items[0].id,'lens-A');
+ await assert.rejects(pick('B'));await assert.rejects(win.fetch(base+'bookings',{method:'POST'}));assert.equal(calls.length,count);
+ secret=secretB;await assert.rejects(pick('A'));secret=secretA;
+ online=true;await win.fetch(base+'bookings',{method:'POST'});assert.deepEqual(calls.slice(-2),[['POST',base+'shops/A/select'],['POST',base+'bookings']]);
+ revoked=true;assert.equal((await pick('A')).status,403);online=false;await assert.rejects(pick('A'));
 });

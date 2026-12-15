@@ -23,7 +23,7 @@ export function patchStoreOffline(html){
  if(html.includes('pb2319StoreRecovery'))return html;
  const h=html.indexOf('<head>');
  if(h<0||h>1000)throw Error('R2319 store head');
- if(!html.includes('/pb-photo-offline.js'))html=html.slice(0,h+6)+'<script src="/pb-photo-offline.js?v=2319"></script>'+html.slice(h+6);
+ if(!html.includes('/pb-photo-offline.js'))html=html.slice(0,h+6)+'<script src="/pb-photo-offline.js?v=2324"></script>'+html.slice(h+6);
  const responseAnchor="if(!r.ok)throw {status:r.status,...(d||{})};return d";
  if(html.split(responseAnchor).length!==2)throw Error('R2319 Store API response anchor');
  html=html.replace(responseAnchor,"if(!r.ok)throw {status:r.status,...(d||{})};if(r.headers.get('X-PhotoBridge-Offline')==='1'&&d&&typeof d==='object')Object.defineProperty(d,'pb2319Offline',{value:true});return d");

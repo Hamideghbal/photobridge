@@ -123,4 +123,4 @@ save(admin,one(read(admin),"box.className='pbR2301DesktopRelease';",`box.classNa
       jump.onclick=()=>panel.querySelector('#photographer-windows-upload')?.scrollIntoView({block:'center',behavior:'smooth'});
       head.append(jump)
     }`).replace('فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید.', 'فایل نصب EXE و امضای JSON همان نسخه را انتخاب کنید. امضا را با Sign-Installer.cmd روی رایانهٔ خود بسازید. کلید خصوصی را بارگذاری نکنید.'))
-save(root+'index.html',one(read(root+'index.html'),'</head>', '<style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314').replace('photo=r2301','photo=r2301&release=r2314'))
+save(root+'index.html',one(read(root+'index.html'),'</head>', '<style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314&photoUi=r2315').replace('photo=r2301','photo=r2301&release=r2314&photoUi=r2315'))

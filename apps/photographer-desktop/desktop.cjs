@@ -177,12 +177,13 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   // A local, sandboxed menu is used instead of the OS context menu on Windows.
   // This permits true RTL labels and LTR version/shortcut fields.
   const startupItem=startup(app)
-  let trayMenu=null,trayMode='menu',trayStatus='',trayBusy=false,trayError=false
-  const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError})}
+  let trayMenu=null,trayMode='menu',trayStatus='',trayBusy=false,trayError=false,traySuccess=false
+  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline()}):null
+  const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError,success:traySuccess})}
   function showTrayMenu(mode='menu'){
-    trayMode=mode;trayStatus='';trayError=false
+    trayMode=mode;trayStatus='';trayError=false;traySuccess=false
     const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()
-    const area=display.workArea,width=Math.min(355,area.width-20),height=Math.min(mode==='refresh'?265:435,area.height-20)
+    const area=display.workArea,width=Math.min(355,area.width-20),height=Math.min(mode==='refresh'?270:355,area.height-20)
     const position={width,height,x:Math.max(area.x+10,Math.min(bounds.x+bounds.width-width,area.x+area.width-width-10)),y:Math.max(area.y+10,Math.min(bounds.y-height-6,area.y+area.height-height-10))}
     if(trayMenu&&!trayMenu.isDestroyed()){trayMenu.setBounds(position);sendTray();trayMenu.show();trayMenu.focus();return}
     const instance=new BrowserWindow({...position,show:false,frame:false,resizable:false,skipTaskbar:true,alwaysOnTop:true,backgroundColor:'#ffffff',webPreferences:{preload:path.join(__dirname,'tray-menu-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
@@ -196,17 +197,30 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   function hideTrayMenu(){if(trayMenu&&!trayMenu.isDestroyed())trayMenu.hide()}
   async function performRefresh(){
     if(trayBusy)return
-    trayBusy=true;trayError=false;trayStatus='در حال دریافت ظاهر جدید…';sendTray()
+    trayBusy=true;trayError=false;traySuccess=false;trayStatus='در حال بررسی نسخه سرور…';sendTray()
     try{
-      const res=await ses.fetch('https://photobridge.ir/photographer?pbUiRevisionCheck='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
-      if(!res.ok)throw Error('offline')
-      await res.body?.cancel()
-      if(win.webContents.isLoading())throw Error('busy')
-      await ses.clearCache()
-      win.show();win.webContents.reloadIgnoringCache()
-      hideTrayMenu()
-    }catch(error){trayError=true;trayStatus=error?.message==='busy'?'صفحه در حال بارگذاری است؛ دوباره تلاش کنید.':'ارتباط با سرور برقرار نشد. ظاهر برنامه تغییر نکرد.'}
+      if(!uiUpdater)throw Error('not_packaged')
+      win.show()
+      const result=await uiUpdater.run(true,()=>{trayStatus='در حال بارگذاری و تأیید ظاهر جدید…';sendTray()})
+      if(result.status==='applied'){
+        traySuccess=true
+        trayStatus='ظاهر برنامه با موفقیت به‌روز شد · '+(result.revision.match(/r\d+/)?.[0].toUpperCase()||result.revision)
+        sendTray()
+        setTimeout(()=>{if(traySuccess&&trayMode==='refresh'&&!trayBusy)hideTrayMenu()},6000)
+      }else{
+        trayError=true
+        trayStatus=result.status==='busy'||result.status==='deferred'?'صفحه در حال بارگذاری است؛ دوباره تلاش کنید.':result.status==='not_confirmed'?'بارگذاری انجام شد، اما نسخه جدید هنوز تأیید نشده است. دوباره تلاش کنید.':'ارتباط با سرور یا دریافت نسخه جدید تأیید نشد.'
+      }
+    }catch{trayError=true;trayStatus='به‌روزرسانی ظاهر تأیید نشد. دوباره تلاش کنید.'}
     finally{trayBusy=false;sendTray()}
+  }
+  if(uiUpdater){
+    const {net,powerMonitor}=require('electron')
+    const checkUi=()=>{if(!win.isDestroyed()&&win.isVisible()&&net.isOnline()&&!trayBusy)void uiUpdater.run(false)}
+    setInterval(checkUi,30000);win.on('focus',checkUi);win.on('show',checkUi)
+    powerMonitor.on('resume',checkUi)
+    let lastOnline=net.isOnline()
+    setInterval(()=>{const online=net.isOnline();if(online&&!lastOnline)checkUi();lastOnline=online},5000)
   }
   function refresh(){showTrayMenu('refresh')}
   ipcMain.on('tray:action',(event,action,value)=>{

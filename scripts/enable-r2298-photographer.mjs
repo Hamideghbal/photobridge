@@ -210,7 +210,40 @@ function PB2308ProfilePage({profile,labId}){
 const navFile='dist/web/photobridge-r1126-desktop-navigation.js'
 let nav=fs.readFileSync(navFile,'utf8')
 nav=one(nav,"  const page=utilityPages[kind];if(!page)return false;","  const page=utilityPages[kind];if(!page)return false;\n  if(kind==='settings'&&window.photoBridgeQueue){if(window.pb2311Profile){window.pb2311Profile();return true}const u=new URL(location.href);if(!u.pathname.startsWith('/photographer/settings')){try{sessionStorage.setItem('pb2308SettingsReturn',u.pathname+u.search+u.hash)}catch{}u.pathname='/photographer/settings/location';for(const key of ['pbDesktopPanel','pbLabChooser','pbEntryDone','workspace','completeProfile','pbCrmTab','pbStorePanel'])u.searchParams.delete(key);history.pushState(history.state,'',u.pathname+u.search);window.dispatchEvent(new PopStateEvent('popstate'));}return true;}")
-nav=one(nav,"  if(key==='crm'||key==='calendar'){open(key);return;}","  if(key==='print'&&window.photoBridgeQueue){closePanels();const u=new URL('/photographer/orders/flow?workspace=print&pbLabChooser=1',location.origin);if(location.pathname+location.search!==u.pathname+u.search)location.assign(u.href);return;}\n  if(key==='crm'||key==='calendar'){open(key);return;}")
+// Keep the native queue in the top document. Cover the route change before hiding the current panel.
+const crmNavigation="  if(key==='crm'||key==='calendar'){open(key);return;}"
+nav=one(nav,crmNavigation,`  if(key==='print'&&window.photoBridgeQueue){
+   if(document.getElementById('pb2313PrintLoad'))return;
+   const overlay=document.createElement('div');
+   overlay.id='pb2313PrintLoad';
+   overlay.setAttribute('role','status');
+   overlay.setAttribute('aria-label','در حال آماده‌سازی چاپ');
+   overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#eff4ff';
+   const position=()=>overlay.style.top=Math.ceil(chrome?.getBoundingClientRect().bottom||90)+'px';
+   position();
+   window.pb2287Brand?.(overlay.attachShadow({mode:'open'}),0);
+   document.body.append(overlay);
+   closePanels();
+   const target='/photographer/orders/flow?workspace=print&pbLabChooser=1';
+   if(location.pathname+location.search!==target){
+    history.pushState(null,'',target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+   }
+   schedule();
+   const start=performance.now();
+   function check(){
+    position();
+    const chooser=document.querySelector('#pbR99LabChooser[data-pb2248-ready]');
+    if(selected||!chrome?.isConnected||location.pathname!=='/photographer/orders/flow'||performance.now()-start>12000||
+      (chooser?.offsetWidth&&performance.now()-start>550)){
+     overlay.remove();return;
+    }
+    requestAnimationFrame(check);
+   }
+   requestAnimationFrame(check);
+   return;
+  }
+`+crmNavigation)
 save(navFile,nav)
 const settingsPath='dist/web/photobridge-r1635-photographer-inline-settings.js'
 let settings=fs.readFileSync(settingsPath,'utf8')
@@ -233,9 +266,13 @@ settings=one(settings,'for(const item of options){','for(const item of visible){
 settings=one(settings,"doc.querySelector('.photographerLocationSettings')","doc.querySelector('.pb2308ProfilePage,.photographerLocationSettings')")
 save(settingsPath,settings)
 // Preserve legacy URL prefix assertions and append release token.
-save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2312"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1'))
+save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1'))
 
 const crmPage='dist/web/customer-crm.html'
-save(crmPage,one(fs.readFileSync(crmPage,'utf8'),'<head>','<head><script src="/pb-photo-offline.js?v=2312"></script>'))
+save(crmPage,one(fs.readFileSync(crmPage,'utf8'),'<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>'))
 save(server,s)
+// The Windows photographer application has its own entry point. Keep web portal links intact.
+w=one(w,'e.jsxs("a",{className:"unifiedLoginBrand",href:"/"','e.jsxs("a",{className:"unifiedLoginBrand",href:k||E||!window.photoBridgeQueue?"/":undefined')
+const footer='e.jsxs("div",{className:"authFooterLinks",children:[!k&&!E&&e.jsx("a",{href:"/photographer/signup"'
+w=one(w,footer,'(k||E||!window.photoBridgeQueue)&&'+footer)
 save(web,w)

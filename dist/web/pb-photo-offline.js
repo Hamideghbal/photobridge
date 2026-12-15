@@ -99,6 +99,82 @@
   }
  }
  for(const type of ['load','error'])document.addEventListener(type,event=>void imageEvent(event).catch(()=>{}),true)
+ const sections=['archive','finance/summary','invoices','finance/payments','finance/statement','orders','album-config']
+ const scoped=new Set(sections.map(name=>'/api/customer/'+name))
+ const touched=new Map(), warmed=new Map(), jobs=[]
+ let owner, timer, busy=false, lastInput=0
+ function stop(){
+  owner=null
+  jobs.length=0
+  warmed.clear()
+  clearTimeout(timer)
+  timer=null
+ }
+ function schedule(){
+  if(!timer&&!busy&&jobs.length&&navigator.onLine){
+   timer=setTimeout(()=>{
+    const run=()=>{timer=null;void drain().catch(()=>{}).finally(schedule)}
+    if(window.requestIdleCallback)requestIdleCallback(run,{timeout:10000})
+    else run()
+   },2500)
+  }
+ }
+ function enqueue(id,secret){
+  if(window!==window.top||!id||!navigator.onLine)return
+  if(owner!==secret){stop();owner=secret}
+  if(Date.now()-(warmed.get(id)||0)<1800000)return
+  warmed.set(id,Date.now())
+  const paths=sections.map(name=>forLab(location.origin+'/api/customer/'+name,id))
+  if(warmed.size===1)paths.push(labsURL,location.origin+'/api/customer/client-galleries')
+  jobs.unshift(...paths)
+  schedule()
+ }
+ async function drain(){
+  if(!jobs.length||busy||!navigator.onLine||navigator.connection?.saveData||
+     Date.now()-lastInput<3500||navigator.scheduling?.isInputPending?.()||
+     document.querySelector('[aria-busy="true"],progress:not([value="100"])'))return
+  const secret=owner,key=jobs.shift(),version=touched.get(key)
+  busy=true
+  try{
+   const valid=async()=>!sessionStorage.lablink_test_session&&!sessionStorage.photobridge_admin_impersonation&&
+    secret===await bridge.offlineKey()&&secret===owner
+   if(!await valid())return
+   const url=new URL(key)
+   const id=url.searchParams.get('_lab')
+   if(url.pathname==='/api/customer/invoices')url.searchParams.set('_offlineCopy','1')
+   const res=await network(url,{credentials:'include',headers:{'x-photobridge-portal':'photographer'},
+    cache:'no-store',priority:'low',signal:AbortSignal.timeout(15000)})
+   if(!await valid()||version!==touched.get(key))return
+   if(res.status===401||res.status===403){
+    await store(key,secret,null)
+    if(res.status===401){stop();await caches.delete(cacheName)}
+    return
+   }
+   if(res.status!==200||res.redirected||!/application\/json/i.test(res.headers.get('content-type'))||
+      (id&&res.headers.get('x-photobridge-lab')!==id)||Number(res.headers.get('content-length'))>8388608)return
+   const bytes=await res.arrayBuffer()
+   if(bytes.byteLength>8388608)return
+   const data=JSON.parse(new TextDecoder().decode(bytes))
+   if(!data||data.error||!await valid()||version!==touched.get(key))return
+   if(Array.isArray(data.galleries)){
+    for(const g of data.galleries.slice(0,12)){
+     if(/^[\w-]+$/.test(g.id))jobs.push(key+'/'+encodeURIComponent(g.id))
+    }
+   }
+   await store(key,secret,new Response(bytes))
+  }catch{if(!navigator.onLine&&secret===owner)jobs.unshift(key)}
+  finally{busy=false}
+ }
+ if(window===window.top){
+  for(const name of ['keydown','pointerdown','wheel'])window.addEventListener(name,()=>{lastInput=Date.now()},{passive:true})
+  const resume=async()=>{
+   const secret=await bridge.offlineKey()
+   if(secret&&navigator.onLine)enqueue(await localLab(secret),secret)
+   schedule()
+  }
+  window.addEventListener('online',()=>void resume().catch(()=>{}))
+  setInterval(()=>void resume().catch(()=>{}),1800000)
+ }
  window.fetch=async(input,init)=>{
   const u=new URL(input.url||input,location.href)
   const headers=new Headers(init?.headers||input.headers)
@@ -106,7 +182,7 @@
   // Generic portal probes can return null while the photographer is signed in.
   if(u.pathname==='/api/auth/me'&&headers.get('x-photobridge-portal')!=='photographer')return network(input,init)
   const method=(init?.method||input.method||'GET').toUpperCase()
-  if(u.pathname==='/api/auth/logout'){previews.clear();await caches.delete(cacheName).catch(()=>{})}
+  if(u.pathname==='/api/auth/logout'){stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
   const select=method==='POST'&&u.pathname.match(/^\/api\/customer\/labs\/([\w-]+)\/select$/)
   if(!select&&(method!=='GET'||!/^\/api\/(?:crm\/[\w/-]+$|auth\/me$|photographer\/(?:navigation-tabs|optional-profile)$|public\/(?:appearance|video-guides)$|customer\/(?!events|uploads|order-files)[\w/-]+$)/.test(u.pathname)))return network(input,init)
   for(const name of ['_seq','_ctx','_labSwitch','_ts','_prefetch','_'])u.searchParams.delete(name)
@@ -127,6 +203,11 @@
     return selected
    }
    const id=await localLab(secret)
+   if(scoped.has(u.pathname)&&!u.searchParams.has('_lab')){
+    if(!id)throw error
+    u.searchParams.set('_lab',id)
+    u.searchParams.sort()
+   }
    let key=u.href
    if(id&&[homeURL,location.origin+'/api/customer/orders'].includes(base)&&!u.search)key=forLab(base,id)
    let saved=await read(key,secret)
@@ -143,8 +224,15 @@
    if(gallery)registerGallery(await saved.clone().json(),secret)
    return saved
   }
+  if(secret&&scoped.has(u.pathname)){
+   const id=response.headers.get('x-photobridge-lab')||u.searchParams.get('_lab')
+   if(!id)return response
+   u.searchParams.set('_lab',id)
+   u.searchParams.sort()
+  }
+  if(secret&&(scoped.has(u.pathname)||gallery||base===labsURL))touched.set(u.href,Date.now())
   if(response.status===401||response.status===403){
-   if(u.pathname==='/api/auth/me'){previews.clear();await caches.delete(cacheName).catch(()=>{})}
+   if(u.pathname==='/api/auth/me'){stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
    else if(secret){
     await store(u.href,secret,null)
     if(select)await store(forLab(homeURL,select[1]),secret,null)
@@ -161,14 +249,15 @@
    }
    if(u.pathname==='/api/auth/me'){
     const identity=await response.clone().json()
-    if(!identity?.user){previews.clear();await caches.delete(cacheName);return response}
+    if(!identity?.user){stop();previews.clear();await caches.delete(cacheName);return response}
    }
    const keys=new Set([u.href])
    if(base===homeURL||base===labsURL||gallery){
     const data=await response.clone().json()
     if(base===homeURL&&data?.lab?.id){
+     enqueue(data.lab.id,secret)
      keys.add(forLab(homeURL,data.lab.id))
-     if(!u.search)await store(choice,secret,offline({id:data.lab.id}))
+     if(!u.search||!await localLab(secret))await store(choice,secret,offline({id:data.lab.id}))
     }
     if(base===labsURL&&Array.isArray(data?.memberships))keys.add(labsURL)
     if(base===homeURL&&u.searchParams.has('_lab')&&data?.lab?.id!==u.searchParams.get('_lab'))keys.delete(u.href)

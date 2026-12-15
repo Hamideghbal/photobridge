@@ -26,5 +26,17 @@ test('A4 code and serial share the detachable QR column',()=>{
 });
 test('R2194 output is wired once into shared portal and desktop manifest build',()=>{
  const html=fs.readFileSync('dist/api/equipment-rental-portal.html','utf8'),js=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.js','utf8'),css=fs.readFileSync('dist/web/photobridge-r2194-asset-labels.css','utf8');
- const patched=patch2194(html,js,css);assert.equal(patch2194(patched,js,css),patched);assert(patched.includes('id="pb2194AllAssetLabels"'));assert(js.includes("api('/api/rental/assets')"));assert(!js.includes('api.qrserver.com'));assert(js.includes('contentWindow.print()'));
+ const patched=patch2194(html,js,css);assert.equal(patch2194(patched,js,css),patched);assert(patched.includes('id="pb2194AllAssetLabels"'));assert(js.includes("api('/api/rental/assets')"));assert(!js.includes('api.qrserver.com'));assert(patched.includes('id="pb2194RollAssetLabels"'));assert(js.includes('application/pdf'));assert(!js.includes('contentWindow.print()'));
+});
+
+test('image-only PDF uses exact physical media sizes and never splits labels',()=>{
+ const {layout,makePDF}=globalThis.pb2194AssetLabels;
+ const a=layout(121,'a4'),r=layout(121,'roll');
+ assert.deepEqual(a.map(p=>p.labels.length),[60,60,1]);
+ assert.equal(r.length,1);assert.equal(r[0].width,100);assert.equal(r[0].height,14+61*23+60*.5);
+ assert.equal(layout(1000,'roll').flatMap(p=>p.labels).length,1000);
+ assert(layout(1000,'roll').every(p=>p.height<=5000));
+ const pdf=makePDF([{code:'00123456'}],'roll',()=>({width:8,height:1,bits:Uint8Array.of(255)}));
+ assert(pdf.startsWith('%PDF-1.4'));assert(pdf.includes('/Subtype /Image'));assert(pdf.includes('/BitsPerComponent 1'));assert(pdf.includes('/MediaBox [0 0 283.46457'));assert(!pdf.includes('/Font'));assert(!pdf.includes('00123456'));
+ const start=Number(pdf.match(/startxref\n(\d+)/)[1]);assert.equal(pdf.slice(start,start+4),'xref');
 });

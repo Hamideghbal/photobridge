@@ -114,3 +114,6 @@ try {
 
 ## R2317 / 1.0.17
 Native update polling on startup, focus, resume and reconnect; keyboard shortcuts remain active with the menu bar hidden. Signed installer must be built and uploaded with its matching manifest; existing queue and offline data are retained. The web revision checker applies changes on a safe chooser/login screen and defers while editing or uploading. Real Windows verification is required.
+
+## R2318 / 1.0.18 update verification candidate
+Keep the previous installed executable open on a safe chooser screen while deploying the R2318 web release. The success notice confirms the actually loaded revision. The Store collaboration response uses the Lab-style nonblocking message. For the separate native update test build/sign 1.0.18, upload the matching EXE and JSON in the photographer Windows admin upload section, then check for updates from the older app tray menu. The native notification header displays its actual executable version. Never replace the public signing key merely to make a test pass.

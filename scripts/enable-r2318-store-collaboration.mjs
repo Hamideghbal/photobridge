@@ -52,7 +52,7 @@ function pb2319RetryStore(immediate=false){
   try{await boot()}finally{state.running=false;if(state.failed)pb2319RetryStore()}
  },delay)
 }
-window.addEventListener('online',()=>pb2319RetryStore(true));
+if(pb2319NativeStore())window.addEventListener('online',()=>pb2319RetryStore(true));
 async function pb2322NativeBoot(){
  const state=pb2319StoreRecovery;
  if(state.booting)return;

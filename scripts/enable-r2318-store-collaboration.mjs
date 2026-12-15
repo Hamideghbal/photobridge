@@ -18,9 +18,37 @@ export function patchStoreCollaboration(html,labRuntime){
  if(head<0||head>html.indexOf('<body'))throw Error('R2318 outer head');
  return html.slice(0,head)+'<style '+marker+'>'+css+'</style>'+html.slice(head);
 }
+
+export function patchStoreOffline(html){
+ if(html.includes('pb2319StoreRecovery'))return html;
+ const h=html.indexOf('<head>');
+ if(h<0||h>1000)throw Error('R2319 store head');
+ if(!html.includes('/pb-photo-offline.js'))html=html.slice(0,h+6)+'<script src="/pb-photo-offline.js?v=2319"></script>'+html.slice(h+6);
+ const start=html.indexOf('async function boot(){'),end=html.indexOf('\nfunction rentalDaysV809',start);
+ if(start<0||end<0)throw Error('R2319 store boot');
+ let boot=html.slice(start,end);
+ const old="try{const cached=JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');";
+ if(boot.split(old).length!==2)throw Error('R2319 cache read');
+ boot=boot.replace(old,"try{const cached=pb2319NativeStore()?null:JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');");
+ boot=boot.replace("try{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,","try{if(!pb2319NativeStore())sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,");
+ boot=boot.replace("  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);","  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);\n    if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319StoreRecovery.attempt=0;pb2319StoreRecovery.failed=false;clearTimeout(pb2319StoreRecovery.timer);\n    $('#authNeeded').style.display='none';");
+ const fail="    $('#app').style.display='none';document.body.classList.remove('pbR96ChoosingStore');";
+ if(!boot.includes(fail))throw Error('R2319 store failure');
+ boot=boot.replace(fail,`    if(pb2319NativeStore()&&e?.status!==401&&e?.status!==403){
+      pb2319StoreRecovery.failed=true;
+      $('#app').style.display='block';$('#authNeeded').style.display='none';
+      if(!shops.length){const root=$('#storeChooserListR96');if(root){root.replaceChildren();const note=document.createElement('div');note.className='pbR96StoreEmpty';note.textContent=navigator.onLine?'ارتباط با فروشگاه برقرار نشد؛ اتصال به‌صورت خودکار دوباره بررسی می‌شود.':'در حالت آفلاین هنوز فهرستی برای این حساب ذخیره نشده است.';root.append(note)}}
+      pb2319RetryStore();return;
+    }
+`+fail);
+ const helper="const pb2319StoreRecovery={attempt:0,failed:false,timer:null,running:false};\nfunction pb2319NativeStore(){try{return !!window.top.photoBridgeQueue?.offlineKey&&new URLSearchParams(location.search).get('pbDesktopFrameStore')==='1'}catch{return false}}\nfunction pb2319RetryStore(immediate=false){if(!pb2319NativeStore()||!pb2319StoreRecovery.failed||!navigator.onLine||shopId||pb2319StoreRecovery.running)return;clearTimeout(pb2319StoreRecovery.timer);const delay=immediate?0:Math.min(30000,2000*2**Math.min(pb2319StoreRecovery.attempt++,4));pb2319StoreRecovery.timer=setTimeout(async()=>{if(shopId||!navigator.onLine||pb2319StoreRecovery.running)return;pb2319StoreRecovery.running=true;try{await boot()}finally{pb2319StoreRecovery.running=false;if(pb2319StoreRecovery.failed)pb2319RetryStore()}},delay)}\nwindow.addEventListener('online',()=>pb2319RetryStore(true));\n";
+ html=html.slice(0,start)+helper+boot+html.slice(end);
+ return html;
+}
+
 if(process.argv[1]?.endsWith('enable-r2318-store-collaboration.mjs')){
  const file='dist/api/equipment-rental-book.html';
- const html=patchStoreCollaboration(fs.readFileSync(file,'utf8'),fs.readFileSync('dist/web/photobridge-v904r99-lab-chooser.js','utf8'));
+ const html=patchStoreOffline(patchStoreCollaboration(fs.readFileSync(file,'utf8'),fs.readFileSync('dist/web/photobridge-v904r99-lab-chooser.js','utf8')));
  for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))if(match[1].trim())new Function(match[1]);
  const bytes=Buffer.from(html);fs.writeFileSync(file,bytes);
  if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',zlib.gzipSync(bytes));

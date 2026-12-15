@@ -215,7 +215,8 @@ function installSharedFooter(doc) {
     const prefix=document.createElement('span'),brand=document.createElement('b');prefix.textContent='Powered by ';brand.textContent='PhotoBridge';footer.append(prefix,brand);
     document.body.append(footer);
   }
-  if (!doc?.body||doc===document) return;
+  if (!doc?.body) return;
+  if(doc===document){if(window.photoBridgeQueue)for(const el of doc.querySelectorAll('#root .productFooter'))if(/^powered\\s+by\\s+photobridge[.!]?$/i.test(el.textContent.trim().replace(/\\s+/g,' ')))el.style.setProperty('display','none','important');return;}
   // Hide only the identical attribution inside an embedded workspace.
   const match=el=>/^powered\s+by\s+photobridge[.!]?$/i.test(el?.textContent?.trim().replace(/\s+/g,' '));
   for (const el of doc.querySelectorAll('footer,small,p,div,span,a')) {
@@ -649,7 +650,7 @@ update('photobridge-r1126-desktop-navigation.js', source => {
     '\n let restoreGuide=installGuideRestore();\n function fadeWorkspace(panel)');
   // The legacy print observer also runs before iframe load; do not let an
   // empty chooser dismiss the loading layer or re-cover an unchanged list.
-  source = once(source,' function render(){',' function render(){requestAnimationFrame(()=>{syncSharedGuide();restoreGuide?.();window.pb2290SaveShell?.();});');
+  source = once(source,' function render(){',' function render(){requestAnimationFrame(()=>{if(window.photoBridgeQueue){const root=document.documentElement;const native=!!chrome?.isConnected&&/^\\/photographer(?:\\/|$)/.test(location.pathname)&&!/^\\/photographer\\/(?:login|signup|register)(?:\\/|$)/.test(location.pathname);root.classList.toggle('pb2317NativeFooter',native);if(native)installSharedFooter(document)}syncSharedGuide();restoreGuide?.();window.pb2290SaveShell?.();});');
   source = once(source,'if(loader)loader.hidden=!transitioning;',
     "if(loader && !panel.pb2289Phase && !panel.pb2280Loaded)loader.hidden=false;");
   source = once(source,"host.append(chrome);document.body.append(host);","host.append(chrome);document.body.append(host);if(!document.getElementById('pb2285Paint')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)chrome.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}).finished.then(()=>window.pb2290SaveShell?.(true),()=>{});");

@@ -214,6 +214,7 @@
   if(u.pathname==='/api/auth/logout'){localStoreChoice=null;stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
   const select=method==='POST'&&u.pathname.match(/^\/api\/customer\/labs\/([\w-]+)\/select$/)
   const storeSelect=storeFrame&&method==='POST'&&u.pathname.match(/^\/api\/customer\/equipment-rental\/shops\/([\w-]+)\/select$/)
+  if(storeSelect&&storeSync)await storeSync.catch(()=>null)
   if(storeFrame&&localStoreChoice&&method!=='GET'&&!storeSelect&&u.pathname.startsWith('/api/customer/equipment-rental/')){
    if(!navigator.onLine)throw new TypeError('offline')
    const blocked=await reconcileStore()
@@ -287,16 +288,18 @@
    }
    return response
   }
-  if(!secret||response.status!==200||response.redirected||!/application\/json/i.test(response.headers.get('content-type')))return response
-  try{
-   if(storeSelect){
-    const selected=await response.clone().json()
-    if(selected&&!selected.error&&selected.ok!==false&&secret===await bridge.offlineKey()){
+  if(secret&&storeSelect&&response.ok&&!response.redirected){
+   try{
+    const selected=await response.clone().json().catch(()=>null)
+    if(!selected?.error&&selected?.ok!==false&&secret===await bridge.offlineKey()){
      localStoreChoice=null;
      await store(storeGrant(storeSelect[1]),secret,offline({id:storeSelect[1]}))
     }
-    return response
-   }
+   }catch{}
+   return response
+  }
+  if(!secret||response.status!==200||response.redirected||!/application\/json/i.test(response.headers.get('content-type')))return response
+  try{
    if(select){
     const selected=await response.clone().json()
     if(selected?.ok&&selected.lab?.id===select[1])await store(choice,secret,offline({id:select[1]}))

@@ -272,10 +272,10 @@ settings=one(settings,'for(const item of options){','for(const item of visible){
 settings=one(settings,"doc.querySelector('.photographerLocationSettings')","doc.querySelector('.pb2308ProfilePage,.photographerLocationSettings')")
 save(settingsPath,settings)
 // Preserve legacy URL prefix assertions and append release token.
-save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1&r2314=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1'))
+save(index,fs.readFileSync(index,'utf8').replace(/(photobridge-(?:r1635-photographer-inline-settings|public-nav-v625)\.js\?[^"]+)/g,'$1&r2311=1&r2314=1').replace('<head>','<head><script src="/pb-photo-offline.js?v=2319"></script>').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1').replace(/(index-UIRefine-v655-r84\.js\?[^"]+)/g,'$1&r2309=1&r2311=1&r2312=1&r2313=1&r2314=1'))
 
 const crmPage='dist/web/customer-crm.html'
-save(crmPage,one(fs.readFileSync(crmPage,'utf8'),'<head>','<head><script src="/pb-photo-offline.js?v=2313"></script>'))
+save(crmPage,one(fs.readFileSync(crmPage,'utf8'),'<head>','<head><script src="/pb-photo-offline.js?v=2319"></script>'))
 save(server,s)
 // The Windows photographer application has its own entry point. Keep web portal links intact.
 w=one(w,'e.jsxs("a",{className:"unifiedLoginBrand",href:"/"','e.jsxs("a",{className:"unifiedLoginBrand",href:k||E||!window.photoBridgeQueue?"/":undefined')

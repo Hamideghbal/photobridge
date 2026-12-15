@@ -80,6 +80,7 @@
    if(!doc||any(panel.ownerDocument,'.pb1126ContentPanel:not([hidden]) .pb1126Loading:not([hidden])')||any(doc,blocked)||any(doc,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
    if(panel.dataset.panel==='print')return any(doc,'#pbR99LabChooser[data-pb2248-ready]');
    if(panel.dataset.panel==='store')return doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96');
+   if(['archive','finance'].includes(panel.dataset.panel))return !any(doc,'form :is(input,textarea,select):focus');
    if(panel.dataset.panel==='gallery')return any(doc,'.clientGalleryListHead,.clientGalleryEmpty');
    return false;
   }
@@ -87,7 +88,10 @@
   return /^\/photographer(?:\/(?:login|signup))?\/?$/.test(location.pathname)&&!any(document,'#pb1126DesktopHeader');
  }
  window.pb2324UiSafe=()=>{try{return safe()}catch{return false}};
- if(window.photoBridgeQueue.nativeUiUpdater)return;
+ if(window.photoBridgeQueue.nativeUiUpdater){
+  setInterval(()=>{try{watch(document.querySelector('.pb1126ContentPanel:not([hidden]) iframe')?.contentDocument)}catch{}},1000);
+  return;
+ }
  function apply(){
   if(!available||available===current()||!safe()||Date.now()-lastAttempt<60000)return;
   try{

@@ -48,16 +48,21 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
    lastAttempt=now();onStatus('loading')
    await ses.clearCache()
    if(!allowed()||wc.isLoading()||(!manual&&!(await read())?.safe))return {status:'deferred'}
+   let finished=false
+   const didFinish=()=>{finished=true}
+   wc.on('did-finish-load',didFinish)
+   try{
    wc.reloadIgnoringCache()
    for(let attempt=0;attempt<40;attempt++){
     await delay(750)
-    if(!allowed()||wc.isLoading())continue
+    if(!finished||!allowed()||wc.isLoading())continue
     const loaded=await read().catch(()=>null)
     if(!loaded?.ready||loaded.revision!==target)continue
     await wc.executeJavaScript('('+showApplied.toString()+')('+JSON.stringify(target)+')',true)
     return {status:'applied',revision:target}
    }
    return {status:'not_confirmed',revision:target}
+   }finally{wc.removeListener('did-finish-load',didFinish)}
   }catch(error){return {status:'error',reason:error?.message||'unknown'}}
   finally{running=false}
  }

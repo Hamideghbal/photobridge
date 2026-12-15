@@ -52,12 +52,14 @@
  const choice=labsURL+'#offline-selection'
  const shopsURL=location.origin+'/api/customer/equipment-rental/shops'
  const storeGrant=id=>shopsURL+'/'+encodeURIComponent(id)+'/select#offline-grant'
+ let localStoreChoice=null,storeSync=null
  async function selectStoreOffline(id,secret){
   const list=await (await read(shopsURL,secret))?.json()
   const member=list?.shops?.find(s=>String(s.id)===id&&s.connected===true)
   const grant=await (await read(storeGrant(id),secret))?.json()
   if(!member||grant?.id!==id||secret!==await bridge.offlineKey())return null
   // Only the local view changes. Never fabricate an order, reservation or payment.
+  localStoreChoice={id,secret}
   return offline({ok:true,offline:true,shopId:id})
  }
  const forLab=(url,id)=>url+'?_lab='+encodeURIComponent(id)
@@ -73,6 +75,23 @@
   await snapshot(choice,secret,offline({id}))
   return offline({ok:true,lab:home.lab,offline:true})
  }
+ // Revalidate the local selection before any later Store mutation. The
+ // reconnect path never replays a user's order, reservation or payment.
+ async function reconcileStore(){
+  const choice=localStoreChoice
+  if(!choice)return null
+  if(storeSync)return storeSync
+  const task=(async()=>{
+   if(choice.secret!==await bridge.offlineKey()){localStoreChoice=null;return new Response(JSON.stringify({error:'photographer_auth_required'}),{status:401,headers:{'content-type':'application/json'}})}
+   const res=await network(shopsURL+'/'+encodeURIComponent(choice.id)+'/select',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(4500)})
+   if(res.ok){if(localStoreChoice===choice)localStoreChoice=null;return null}
+   if([401,403,404].includes(res.status))await store(storeGrant(choice.id),choice.secret,null)
+   return res
+  })()
+  storeSync=task
+  try{return await task}finally{if(storeSync===task)storeSync=null}
+ }
+ if(storeFrame)window.addEventListener('online',()=>{if(localStoreChoice)void reconcileStore().catch(()=>{})})
  // The gallery API issues short-lived download URLs. Associate only its preview URLs
  // with stable media IDs and keep the bytes encrypted with the same session key.
  const previews=new Map(),saving=new Set()
@@ -192,9 +211,14 @@
   // Generic portal probes can return null while the photographer is signed in.
   if(u.pathname==='/api/auth/me'&&headers.get('x-photobridge-portal')!=='photographer')return network(input,init)
   const method=(init?.method||input.method||'GET').toUpperCase()
-  if(u.pathname==='/api/auth/logout'){stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
+  if(u.pathname==='/api/auth/logout'){localStoreChoice=null;stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
   const select=method==='POST'&&u.pathname.match(/^\/api\/customer\/labs\/([\w-]+)\/select$/)
   const storeSelect=storeFrame&&method==='POST'&&u.pathname.match(/^\/api\/customer\/equipment-rental\/shops\/([\w-]+)\/select$/)
+  if(storeFrame&&localStoreChoice&&method!=='GET'&&!storeSelect&&u.pathname.startsWith('/api/customer/equipment-rental/')){
+   if(!navigator.onLine)throw new TypeError('offline')
+   const blocked=await reconcileStore()
+   if(blocked)return blocked
+  }
   if(!select&&!storeSelect&&(method!=='GET'||!/^\/api\/(?:crm\/[\w/-]+$|auth\/me$|photographer\/(?:navigation-tabs|optional-profile)$|public\/(?:appearance|video-guides)$|customer\/(?!events|uploads|order-files)[\w/-]+$)/.test(u.pathname)))return network(input,init)
   for(const name of ['_seq','_ctx','_labSwitch','_ts','_prefetch','_'])u.searchParams.delete(name)
   u.searchParams.sort()
@@ -207,7 +231,7 @@
    if(secret&&!navigator.onLine)throw new TypeError('offline')
    // Bound Store read time below the portal's own timeout so encrypted fallback
    // remains available even when Wi-Fi is connected but the server is unreachable.
-   if(secret&&method==='GET'&&u.pathname.startsWith('/api/customer/equipment-rental/')){
+   if(secret&&(method==='GET'||storeSelect)&&u.pathname.startsWith('/api/customer/equipment-rental/')){
     const limited=AbortSignal.timeout(4500);
     response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
     if(response.status>=500)throw new TypeError('store_temporarily_unavailable');
@@ -268,6 +292,7 @@
    if(storeSelect){
     const selected=await response.clone().json()
     if(selected&&!selected.error&&selected.ok!==false&&secret===await bridge.offlineKey()){
+     localStoreChoice=null;
      await store(storeGrant(storeSelect[1]),secret,offline({id:storeSelect[1]}))
     }
     return response

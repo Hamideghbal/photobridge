@@ -27,31 +27,63 @@ export function patchStoreOffline(html){
  const responseAnchor="if(!r.ok)throw {status:r.status,...(d||{})};return d";
  if(html.split(responseAnchor).length!==2)throw Error('R2319 Store API response anchor');
  html=html.replace(responseAnchor,"if(!r.ok)throw {status:r.status,...(d||{})};if(r.headers.get('X-PhotoBridge-Offline')==='1'&&d&&typeof d==='object')Object.defineProperty(d,'pb2319Offline',{value:true});return d");
- const start=html.indexOf('async function boot(){'),close=start<0?null:/\n\}[ \t]*(?=\r?\n|$)/.exec(html.slice(start)),end=close?start+close.index+close[0].length:-1;
- if(start<0||end<0)throw Error('R2319 store boot');
- let boot=html.slice(start,end);
- const old="try{const cached=JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');";
- if(boot.split(old).length!==2)throw Error('R2319 cache read');
- boot=boot.replace(old,"try{const cached=pb2319NativeStore()?null:JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');");
- boot=boot.replace("try{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,","try{if(!pb2319NativeStore())sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,");
- // Hook the common commit point of the fetched list, not the expression
- // that obtains it (several earlier build stages rewrite that expression).
- const commit=/\bstoreDiscoveryScopedV904\s*=\s*Boolean\(\s*d\.scoped\s*\)\s*;\s*shops\s*=/g;
- const commits=[...boot.matchAll(commit)];
- if(commits.length!==1)throw Error('R2321 Store list commit missing or ambiguous: '+commits.length+'; '+boot.split('\n').filter(l=>/d\.shops|d\.scoped|await api|await Promise/.test(l)).map(l=>l.trim().slice(0,240)).join(' | '));
- boot=boot.replace(commit,match=>"if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319AcceptStoreList(d);\n    $('#authNeeded').style.display='none';\n    "+match);
- const fail="    $('#app').style.display='none';document.body.classList.remove('pbR96ChoosingStore');";
- if(!boot.includes(fail))throw Error('R2319 store failure');
- boot=boot.replace(fail,`    if(pb2319NativeStore()&&e?.status!==401&&e?.status!==403){
-      pb2319StoreRecovery.failed=true;
-      $('#app').style.display='block';$('#authNeeded').style.display='none';
-      if(!shops.length){const root=$('#storeChooserListR96');if(root){root.replaceChildren();const note=document.createElement('div');note.className='pbR96StoreEmpty';note.textContent=navigator.onLine?'ارتباط با فروشگاه برقرار نشد؛ اتصال به‌صورت خودکار دوباره بررسی می‌شود.':'در حالت آفلاین هنوز فهرستی برای این حساب ذخیره نشده است.';root.append(note)}}
-      pb2319RetryStore();return;
-    }
-`+fail);
- boot=boot.replace("    renderShops();renderStoreChooserR96();\n    if(/","    renderShops();renderStoreChooserR96();\n    if(pb2319StoreRecovery.failed)pb2319RetryStore();\n    if(/");
- const helper="const pb2319StoreRecovery={attempt:0,failed:false,timer:null,running:false};\nfunction pb2319AcceptStoreList(d){pb2319StoreRecovery.failed=Boolean(d.pb2319Offline)||!navigator.onLine;if(!pb2319StoreRecovery.failed)pb2319StoreRecovery.attempt=0;clearTimeout(pb2319StoreRecovery.timer);if(pb2319StoreRecovery.failed)pb2319RetryStore()}\nfunction pb2319NativeStore(){try{return !!window.top.photoBridgeQueue?.offlineKey&&new URLSearchParams(location.search).get('pbDesktopFrameStore')==='1'}catch{return false}}\nfunction pb2319RetryStore(immediate=false){if(!pb2319NativeStore()||!pb2319StoreRecovery.failed||!navigator.onLine||shopId||pb2319StoreRecovery.running)return;clearTimeout(pb2319StoreRecovery.timer);const delay=immediate?0:Math.min(30000,2000*2**Math.min(pb2319StoreRecovery.attempt++,4));pb2319StoreRecovery.timer=setTimeout(async()=>{if(shopId||!navigator.onLine||pb2319StoreRecovery.running)return;pb2319StoreRecovery.running=true;try{await boot()}finally{pb2319StoreRecovery.running=false;if(pb2319StoreRecovery.failed)pb2319RetryStore()}},delay)}\nwindow.addEventListener('online',()=>pb2319RetryStore(true));\n";
- html=html.slice(0,start)+helper+boot+html.slice(end);
+ const bootAnchor='async function boot(){';
+ if(html.split(bootAnchor).length!==2)throw Error('R2322 Store boot anchor');
+ // Native initialization is independent of legacy build-time transformations.
+ // The existing web flow is untouched. Only the native, account-scoped
+ // fetch wrapper may supply cached data; no plaintext chooser cache is read.
+ const helper=String.raw`
+const pb2319StoreRecovery={attempt:0,failed:false,timer:null,running:false,booting:false,lastError:''};
+function pb2319NativeStore(){try{return !!window.top.photoBridgeQueue?.offlineKey&&new URLSearchParams(location.search).get('pbDesktopFrameStore')==='1'}catch{return false}}
+function pb2319AcceptStoreList(d){
+ pb2319StoreRecovery.failed=Boolean(d.pb2319Offline)||!navigator.onLine;
+ if(!pb2319StoreRecovery.failed){pb2319StoreRecovery.attempt=0;pb2319StoreRecovery.lastError=''}
+ clearTimeout(pb2319StoreRecovery.timer);pb2319StoreRecovery.timer=null;
+}
+function pb2319RetryStore(immediate=false){
+ const state=pb2319StoreRecovery;
+ if(!pb2319NativeStore()||!state.failed||!navigator.onLine||shopId||state.running||state.booting)return;
+ clearTimeout(state.timer);
+ const delay=immediate?0:Math.min(30000,2000*2**Math.min(state.attempt++,4));
+ state.timer=setTimeout(async()=>{
+  state.timer=null;
+  if(shopId||!navigator.onLine||state.running||state.booting)return;
+  state.running=true;
+  try{await boot()}finally{state.running=false;if(state.failed)pb2319RetryStore()}
+ },delay)
+}
+window.addEventListener('online',()=>pb2319RetryStore(true));
+async function pb2322NativeBoot(){
+ const state=pb2319StoreRecovery;
+ if(state.booting)return;
+ state.booting=true;
+ try{
+  const params=new URLSearchParams(location.search),requestedPanel=String(params.get('panel')||''),walletPayment=String(params.get('walletPayment')||''),directShop=String(params.get('pbDirectShop')||'');
+  requestedStorePanelR96=requestedPanel||(walletPayment?'sales':'store');pendingWalletPaymentR96=walletPayment;
+  shopId='';setDefaultDates();
+  enterStoreChooserR96(requestedStorePanelR96);
+  $('#app').style.display='block';$('#authNeeded').style.display='none';
+  void loadPhotographerIdentity().catch(()=>null);
+  const d=await api('/api/customer/equipment-rental/shops');
+  if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};
+  storeDiscoveryScopedV904=Boolean(d.scoped);
+  shops=[...new Map(d.shops.filter(x=>x&&x.id).map(x=>[String(x.id),x])).values()].sort((a,b)=>Number(Boolean(b.is_primary))-Number(Boolean(a.is_primary)));
+  renderShops();renderStoreChooserR96();
+  pb2319AcceptStoreList(d);
+  if(!state.failed&&/^[0-9a-f-]{36}$/i.test(directShop)&&shops.some(s=>String(s.id)===directShop))await selectShop(directShop,true);
+  if(!state.failed&&walletPayment){params.delete('walletPayment');const qs=params.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:''))}
+ }catch(e){
+  state.lastError=String(e?.message||e?.error||e?.status||e||'unknown');
+  if(e?.status===401||e?.status===403){
+   state.failed=false;state.attempt=0;clearTimeout(state.timer);state.timer=null;
+   shops=[];$('#app').style.display='none';document.body.classList.remove('pbR96ChoosingStore');$('#authNeeded').style.display='block';return;
+  }
+  state.failed=true;$('#app').style.display='block';$('#authNeeded').style.display='none';
+  if(!shops.length){const root=$('#storeChooserListR96');if(root){root.replaceChildren();root.__pb1837Markup=null;const note=document.createElement('div');note.className='pbR96StoreEmpty';note.textContent=navigator.onLine?'ارتباط با فروشگاه برقرار نشد؛ اتصال به‌صورت خودکار دوباره بررسی می‌شود.':'در حالت آفلاین هنوز فهرستی برای این حساب ذخیره نشده است.';root.append(note)}}
+ }finally{state.booting=false;if(state.failed)pb2319RetryStore()}
+}
+`;
+ html=html.replace(bootAnchor,()=>helper+'\n'+bootAnchor+'\n if(pb2319NativeStore())return pb2322NativeBoot();');
  // The later live-invite poll reads the same data. Prevent unscoped writes
  // and let a successful live poll reset recovery even if the list is unchanged.
  const liveStart=html.indexOf('async function pb2295RefreshChooser(){');
@@ -59,9 +91,10 @@ export function patchStoreOffline(html){
   const liveEnd=html.indexOf('\n}',liveStart)+2;
   if(liveEnd<liveStart)throw Error('R2321 live chooser boundary');
   let live=html.slice(liveStart,liveEnd);
+  live=live.replace('if(pb2295ChooserBusy||','if((pb2319NativeStore()&&(pb2319StoreRecovery.booting||pb2319StoreRecovery.running))||pb2295ChooserBusy||');
   const liveAnchor="if(!Array.isArray(d?.shops)||!document.body.classList.contains('pbR96ChoosingStore'))return;";
   if(live.split(liveAnchor).length!==2)throw Error('R2321 live chooser response anchor');
-  live=live.replace(liveAnchor,liveAnchor+'\n  if(pb2319NativeStore())pb2319AcceptStoreList(d);');
+  live=live.replace(liveAnchor,liveAnchor+'\n  if(pb2319NativeStore()){pb2319AcceptStoreList(d);if(pb2319StoreRecovery.failed)pb2319RetryStore();}');
   live=live.replace("try{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,","try{if(!pb2319NativeStore())sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,");
   html=html.slice(0,liveStart)+live+html.slice(liveEnd);
  }

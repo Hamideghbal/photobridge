@@ -114,6 +114,7 @@ tariff=one(tariff,' const wrap=elt("div","pb1178TariffScroll")',`
  const wrap=elt("div","pb1178TariffScroll")`)
 tariff=one(tariff,'line.append(cell)',"if(changes.some(c=>c.field===key&&(c.sizeId?(c.sizeId===row.id||c.sizeId===row.size_id):c.sizeLabel&&c.sizeLabel===row.label)))cell.classList.add('pb2314Price');line.append(cell)")
 save(prices,tariff)
+// R2319: make the changed tariff runtime URL distinct for existing desktop caches.
 save(admin,one(read(admin),"box.className='pbR2301DesktopRelease';",`box.className='pbR2301DesktopRelease';
     box.id='photographer-windows-upload';
     const head=panel.querySelector('.adminGuideHead');
@@ -123,4 +124,4 @@ save(admin,one(read(admin),"box.className='pbR2301DesktopRelease';",`box.classNa
       jump.onclick=()=>panel.querySelector('#photographer-windows-upload')?.scrollIntoView({block:'center',behavior:'smooth'});
       head.append(jump)
     }`).replace('فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید.', 'فایل نصب EXE و امضای JSON همان نسخه را انتخاب کنید. امضا را با Sign-Installer.cmd روی رایانهٔ خود بسازید. کلید خصوصی را بارگذاری نکنید.'))
-save(root+'index.html',one(read(root+'index.html'),'</head>', '<meta name="pb-photo-ui-revision" content="'+read('DEPLOY_REVISION.txt').trim()+'"><style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314&photoUi=r2315').replace('photo=r2301','photo=r2301&release=r2314&photoUi=r2315').replace(/(index-UIRefine-v655-r84\.js\?[^\"]+)/,m=>m.includes('photoUi=r2315')?m:m+'&photoUi=r2315').replace(/(photobridge-(?:r1126-desktop-navigation|r1635-photographer-inline-settings)\.js\?[^\"]+)/g,m=>m+'&photoShell=r2317'))
+save(root+'index.html',one(read(root+'index.html'),'</head>', '<meta name="pb-photo-ui-revision" content="'+read('DEPLOY_REVISION.txt').trim()+'"><style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314&photoUi=r2319').replace('photo=r2301','photo=r2301&release=r2314&photoUi=r2319').replace(/(index-UIRefine-v655-r84\.js\?[^\"]+)/,m=>m.includes('photoUi=r2319')?m:m+'&photoUi=r2319').replace(/(photobridge-(?:r1126-desktop-navigation|r1635-photographer-inline-settings)\.js\?[^\"]+)/g,m=>m+'&photoShell=r2319'))

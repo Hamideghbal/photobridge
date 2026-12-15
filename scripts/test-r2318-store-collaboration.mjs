@@ -28,15 +28,22 @@ test('R2319 Store chooser keeps its shell on network failure and retries on reco
  assert.match(html,/pb-photo-offline\.js\?v=2319/);
  const i=html.indexOf('const pb2319StoreRecovery'),j=html.indexOf('\nfunction rentalDaysV809',i);
  const block=html.slice(i,j);
+ assert.match(block,/pb2319StoreRecovery\.failed=Boolean\(d\.pb2319Offline\)\|\|!navigator\.onLine/,'generated production boot must clear recovery after a live response');
+ assert.match(block,/const d=await api\('\/api\/customer\/equipment-rental\/shops'\);/,'exercise the R1837-generated production boot');
  const run=new Function('window','location','navigator','sessionStorage','document','$','api','loadPhotographerIdentity','enterStoreChooserR96','setDefaultDates','renderShops','renderStoreChooserR96','setTimeout','clearTimeout','history',"let shops=[],shopId='',requestedStorePanelR96='',pendingWalletPaymentR96='',storeDiscoveryScopedV904=false;const STORE_CHOOSER_CACHE_KEY='old';"+block+";return {boot,state:pb2319StoreRecovery,shops:()=>shops}");
- let online=true,fail=true,writes=0,rendered=0;
+ let online=true,fail=true,cached=false,writes=0,rendered=0;
  const timers=[],events={},nodes={};
  const $=key=>nodes[key]??={style:{},replaceChildren(){this.children=[]},append(n){this.children??=[];this.children.push(n)}};
- const env=run({top:{photoBridgeQueue:{offlineKey(){}}},addEventListener:(k,fn)=>events[k]=fn},{search:'?pbDesktopFrameStore=1',pathname:'/equipment-rental/book'},{get onLine(){return online}},{getItem(){throw Error('unscoped cache')},setItem(){writes++}},{body:{classList:{remove(){}}},createElement:()=>({})},$,async()=>{if(fail)throw {status:0};return {shops:[{id:'one'}]}},async()=>({}),()=>{},()=>{},()=>rendered++,()=>rendered++,(fn,ms)=>{timers.push({fn,ms});return timers.length},()=>{},{});
+ const env=run({top:{photoBridgeQueue:{offlineKey(){}}},addEventListener:(k,fn)=>events[k]=fn},{search:'?pbDesktopFrameStore=1',pathname:'/equipment-rental/book'},{get onLine(){return online}},{getItem(){throw Error('unscoped cache')},setItem(){writes++}},{body:{classList:{remove(){}}},createElement:()=>({})},$,async()=>{if(fail)throw {status:0};return {shops:[{id:'one'}],pb2319Offline:cached}},async()=>({}),()=>{},()=>{},()=>rendered++,()=>rendered++,(fn,ms)=>{timers.push({fn,ms});return timers.length},()=>{},{});
  await env.boot();
  assert.equal(env.state.failed,true);assert.equal(timers.at(-1).ms,2000);assert.equal(nodes['#app'].style.display,'block');
  online=false;await timers.at(-1).fn();online=true;fail=false;events.online();await timers.at(-1).fn();
  assert.equal(env.state.failed,false);assert.equal(env.shops().length,1);assert.equal(writes,0);assert.equal(rendered,2);
+ // A successful encrypted offline read is not a successful live refresh.
+ online=false;cached=true;await env.boot();
+ assert.equal(env.state.failed,true);assert.equal(env.shops().length,1);
+ online=true;cached=false;events.online();await timers.at(-1).fn();
+ assert.equal(env.state.failed,false);assert.equal(env.state.attempt,0);assert.equal(env.shops().length,1);assert.equal(writes,0);
 });
 test('R2319 native menu and refresh UI are packaged together; actual tariff numbers enlarge',()=>{
  const pkg=JSON.parse(fs.readFileSync('apps/photographer-desktop/package.json','utf8'));

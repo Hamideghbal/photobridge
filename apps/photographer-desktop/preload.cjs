@@ -2,6 +2,7 @@ const {contextBridge,ipcRenderer}=require('electron')
 if(window.top===window && location.origin==='https://photobridge.ir') {
   contextBridge.exposeInMainWorld('photoBridgeQueue',{
     noticeCenter:true,
+    nativeUiUpdater:true,
     onNoticeDetail:callback=>{
       const receive=(_,target)=>callback(target)
       ipcRenderer.on('notice:detail',receive)

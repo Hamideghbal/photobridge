@@ -1,5 +1,11 @@
 const {ipcRenderer}=require('electron')
-let latest=null
+let latest=null,lastHeight=0
+function measure(){
+ if(!latest||document.readyState==='loading')return
+ const section=document.getElementById(latest.mode==='refresh'?'refresh':'menu')
+ const height=Math.ceil(section.getBoundingClientRect().bottom+10)
+ if(height>0&&height!==lastHeight){lastHeight=height;ipcRenderer.send('tray:measure',height)}
+}
 function render(data){
  latest=data
  if(document.readyState==='loading')return
@@ -12,10 +18,13 @@ function render(data){
  get('status').textContent=data.status||''
  get('status').dataset.error=String(!!data.error)
  get('status').dataset.success=String(!!data.success)
+ requestAnimationFrame(measure)
 }
 ipcRenderer.on('tray:data',(_,data)=>render(data))
 window.addEventListener('DOMContentLoaded',()=>{
  for(const button of document.querySelectorAll('button[data-action]'))button.onclick=()=>ipcRenderer.send('tray:action',button.dataset.action)
  document.getElementById('startup').onchange=e=>ipcRenderer.send('tray:action','startup',e.target.checked)
- if(latest)render(latest)
+ const observer=new ResizeObserver(measure)
+ for(const el of document.querySelectorAll('header,#menu,#refresh'))observer.observe(el)
+ if(latest)render(latest);document.fonts?.ready.then(measure)
 })

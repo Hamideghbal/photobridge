@@ -50,6 +50,16 @@
  const labsURL=location.origin+'/api/customer/labs'
  const homeURL=location.origin+'/api/customer/home'
  const choice=labsURL+'#offline-selection'
+ const shopsURL=location.origin+'/api/customer/equipment-rental/shops'
+ const storeGrant=id=>shopsURL+'/'+encodeURIComponent(id)+'/select#offline-grant'
+ async function selectStoreOffline(id,secret){
+  const list=await (await read(shopsURL,secret))?.json()
+  const member=list?.shops?.find(s=>String(s.id)===id&&s.connected===true)
+  const grant=await (await read(storeGrant(id),secret))?.json()
+  if(!member||grant?.id!==id||secret!==await bridge.offlineKey())return null
+  // Only the local view changes. Never fabricate an order, reservation or payment.
+  return offline({ok:true,offline:true,shopId:id})
+ }
  const forLab=(url,id)=>url+'?_lab='+encodeURIComponent(id)
  async function localLab(secret){
   return (await (await read(choice,secret))?.json())?.id
@@ -184,7 +194,8 @@
   const method=(init?.method||input.method||'GET').toUpperCase()
   if(u.pathname==='/api/auth/logout'){stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
   const select=method==='POST'&&u.pathname.match(/^\/api\/customer\/labs\/([\w-]+)\/select$/)
-  if(!select&&(method!=='GET'||!/^\/api\/(?:crm\/[\w/-]+$|auth\/me$|photographer\/(?:navigation-tabs|optional-profile)$|public\/(?:appearance|video-guides)$|customer\/(?!events|uploads|order-files)[\w/-]+$)/.test(u.pathname)))return network(input,init)
+  const storeSelect=storeFrame&&method==='POST'&&u.pathname.match(/^\/api\/customer\/equipment-rental\/shops\/([\w-]+)\/select$/)
+  if(!select&&!storeSelect&&(method!=='GET'||!/^\/api\/(?:crm\/[\w/-]+$|auth\/me$|photographer\/(?:navigation-tabs|optional-profile)$|public\/(?:appearance|video-guides)$|customer\/(?!events|uploads|order-files)[\w/-]+$)/.test(u.pathname)))return network(input,init)
   for(const name of ['_seq','_ctx','_labSwitch','_ts','_prefetch','_'])u.searchParams.delete(name)
   u.searchParams.sort()
   const secret=await bridge.offlineKey().catch(()=>null)
@@ -203,6 +214,11 @@
    }else response=await network(input,init)
   }catch(error){
    if(!secret||signal?.aborted||(error.name==='AbortError'&&!u.pathname.startsWith('/api/customer/equipment-rental/')))throw error
+   if(storeSelect){
+    const selected=await selectStoreOffline(storeSelect[1],secret)
+    if(!selected)throw error
+    return selected
+   }
    if(select){
     const selected=await selectLab(select[1],secret)
     if(!selected)throw error
@@ -237,17 +253,25 @@
    u.searchParams.sort()
   }
   if(secret&&(scoped.has(u.pathname)||gallery||base===labsURL))touched.set(u.href,Date.now())
-  if(response.status===401||response.status===403){
+  if(response.status===401||response.status===403||(storeSelect&&response.status===404)){
    if(u.pathname==='/api/auth/me'){stop();previews.clear();await caches.delete(cacheName).catch(()=>{})}
    else if(secret){
     await store(u.href,secret,null)
     if(select)await store(forLab(homeURL,select[1]),secret,null)
+    if(storeSelect)await store(storeGrant(storeSelect[1]),secret,null)
     if(base===labsURL)await store(labsURL,secret,null)
    }
    return response
   }
   if(!secret||response.status!==200||response.redirected||!/application\/json/i.test(response.headers.get('content-type')))return response
   try{
+   if(storeSelect){
+    const selected=await response.clone().json()
+    if(selected&&!selected.error&&selected.ok!==false&&secret===await bridge.offlineKey()){
+     await store(storeGrant(storeSelect[1]),secret,offline({id:storeSelect[1]}))
+    }
+    return response
+   }
    if(select){
     const selected=await response.clone().json()
     if(selected?.ok&&selected.lab?.id===select[1])await store(choice,secret,offline({id:select[1]}))

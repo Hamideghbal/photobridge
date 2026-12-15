@@ -50,6 +50,21 @@
  const current=()=>document.querySelector('meta[name="pb-photo-ui-revision"]')?.content||'';
  const valid=v=>/^20\d{2}-\d{2}-\d{2}-r\d+[-\w]*$/.test(v);
  const idle=()=>Date.now()-lastInput>5000;
+ // Confirm an automatic UI reload with the revision actually loaded, not
+ // merely the one advertised by the server.
+ function announceApplied(){
+  const revision=current();
+  if(!valid(revision))return;
+  try{
+   if(sessionStorage.getItem('pb2317-ui-reload')!==revision)return;
+   sessionStorage.removeItem('pb2317-ui-reload');
+  }catch{return}
+  const note=document.createElement('div');
+  note.className='pb2318UiApplied';note.dir='rtl';note.setAttribute('role','status');
+  note.textContent='ظاهر برنامه به‌روز شد · '+(revision.match(/r\d+/)?.[0].toUpperCase()||revision);
+  document.body.append(note);setTimeout(()=>note.remove(),6500);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',announceApplied,{once:true});else announceApplied();
  function safe(){
   if(!idle()||document.hidden||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen')||
     document.querySelector('dialog[open],.globalModalLayer,#pb1635SettingsPanel,#pb2313PrintLoad,input[type=file]'))return false;

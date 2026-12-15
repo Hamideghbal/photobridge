@@ -19,7 +19,7 @@ function placement(bounds,area,compact=false,cards=1){
 function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
-  let panel,items=[],remote=[],local=[],ready,checking=false,panelReady=false,wanted=null,quitting=false
+  let panel,items=[],remote=[],local=[],ready,promptedVersion='',checking=false,panelReady=false,wanted=null,quitting=false
   const seenCompleted=new Set(),shownCompletions=new Set(),shownCancelled=new Set(),deletedNotices=new Map()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
   let status={mode:'starting',verified:0,total:0,waiting:0,errors:0,partial:0},pending=[]
@@ -50,7 +50,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   }
   function paint(){
     if(panelReady&&panel&&!panel.isDestroyed()){
-      try{panel.webContents.send('notice:data',{priority:compact?priority:[],items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
+      try{panel.webContents.send('notice:data',{version:app.getVersion(),priority:compact?priority:[],items:compact?[]:items,status,compact,pending:pending.map(({id,lab,labName,count,verified,cancelling,paused,cancelIssue})=>({id,lab,labName:labLabel({lab,labName}),count,verified,cancelling,paused,cancelIssue}))})}catch{}
     }
   }
   function openMain(){
@@ -155,21 +155,25 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     try{
       if(!ready)ready=await require('./signed.cjs').download(app.getPath('temp'),app.getVersion())
       if(ready){
-        if(clicked||win.isVisible())await upgrade()
-        else win.once('show',()=>void check(true))
+        if(clicked||(win.isVisible()&&promptedVersion!==ready.manifest.version)){promptedVersion=ready.manifest.version;await upgrade()}
+        else if(!win.isVisible()&&promptedVersion!==ready.manifest.version)win.once('show',()=>void check())
       }else if(clicked)void info('برنامه به‌روز است. نسخه '+app.getVersion())
-    }catch{if(clicked)void info('دریافت یا تأیید امضای نسخه جدید انجام نشد.')}
+    }catch(error){if(clicked){const messages={manifest_unavailable:'فهرست نسخه‌های سایت در دسترس نیست.',invalid_signature:'امضای نسخه جدید معتبر نیست.',invalid_size:'اندازه فایل نصب با اطلاعات نسخه مطابقت ندارد.',invalid_hash:'هش فایل نصب معتبر نیست.',installer_failed:'اجرای فایل نصب انجام نشد.'};void info(messages[error?.message]||'ارتباط با سرویس به‌روزرسانی برقرار نشد. دوباره تلاش کنید.')}}
     finally{checking=false}
   }
-  // Check again when the installed app becomes visible or connectivity returns.
-  let lastCheck=0;
-  const autoCheck=()=>{if(!require('electron').net.isOnline()||checking||Date.now()-lastCheck<60000)return;lastCheck=Date.now();void check()};
-  autoCheck();
-  setInterval(autoCheck,15*60000);
-  win.on('show',autoCheck);win.on('focus',autoCheck);
-  require('electron').powerMonitor.on('resume',()=>{lastCheck=0;autoCheck()});
-  let previousOnline=require('electron').net.isOnline();
-  setInterval(()=>{const online=require('electron').net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
+  // Native updater is only active in installed builds. In development, the
+  // manual menu still explains why installation checks are unavailable.
+  if(app.isPackaged){
+    const {net,powerMonitor}=require('electron')
+    let lastCheck=0;
+    const autoCheck=()=>{if(!net.isOnline()||checking||Date.now()-lastCheck<60000)return;lastCheck=Date.now();void check()};
+    autoCheck();
+    setInterval(autoCheck,15*60000);
+    win.on('show',autoCheck);win.on('focus',autoCheck);
+    powerMonitor.on('resume',()=>{lastCheck=0;autoCheck()});
+    let previousOnline=net.isOnline();
+    setInterval(()=>{const online=net.isOnline();if(online&&!previousOnline){lastCheck=0;autoCheck()}previousOnline=online},15000)
+  }
   async function refresh(){
     const answer=await dialog.showMessageBox({message:'صفحه دوباره بارگذاری می‌شود. ابتدا منتظر تأیید ذخیره عکس‌ها در صف بمانید.',buttons:['به‌روزرسانی ظاهر','انصراف'],cancelId:1})
     if(answer.response!==0)return
@@ -183,9 +187,9 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     }catch{void info('ارتباط با سرور برقرار نشد. ظاهر برنامه تغییر نکرد.')}
   }
   const controls=()=>[
-    {label:'اعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:()=>show()},
-    {label:'به‌روزرسانی ظاهر',accelerator:'Ctrl+Shift+R',click:refresh},
-    {label:'به‌روزرسانی برنامه ('+app.getVersion()+')',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
+    {label:'\u200fاعلان‌های سفارش‌ها',accelerator:'Ctrl+Shift+N',click:()=>show()},
+    {label:'\u200fبه‌روزرسانی ظاهر',accelerator:'Ctrl+Shift+R',click:refresh},
+    {label:'\u200fبررسی به‌روزرسانی برنامه (\u2066V '+app.getVersion()+'\u2069)',accelerator:'Ctrl+Shift+U',click:()=>check(true)}]
   win.setMenu(Menu.buildFromTemplate([...controls(),{role:'editMenu',label:'ویرایش'}]))
   tray.setContextMenu(Menu.buildFromTemplate([{label:'نمایش پنل عکاس',click:()=>win.show()},...controls(),startup(app),
     {label:'تلاش مجدد ارسال‌ها',click:()=>retryJobs()}, {label:'خروج و توقف موقت ارسال',click:()=>app.quit()}]))

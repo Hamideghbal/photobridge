@@ -1914,3 +1914,7 @@ runR1314(process.execPath,["scripts/enable-r2299-site-billing.mjs"],{stdio:"inhe
 runR1314(process.execPath,["scripts/enable-r2301-photographer.mjs"],{stdio:"inherit"});
 // R2297: update final Lab web and frozen native recovery, after all UI writers.
 runR1314(process.execPath,['scripts/enable-r2297-native-lab-recovery.mjs'],{stdio:'inherit'});
+
+// R2318: final photographer Store feedback, after all portal writers.
+runR1314(process.execPath,['scripts/enable-r2318-store-collaboration.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2318-store-collaboration.mjs'],{stdio:'inherit'});

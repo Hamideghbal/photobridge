@@ -31,8 +31,20 @@ body.compact #uploadControls,body.compact #confirmCancel{flex-wrap:nowrap}
 #actions{padding:0 22px 14px}
 #actions .actions{white-space:nowrap}
 #history{float:left;padding:0;border:0;font-size:11px;color:#245fd3;min-height:18px}
+
+/* R2318: explicit Persian and Latin directions, with isolated dates. */
+body{direction:rtl;text-align:right}
+header>div:last-child{flex:1;min-width:0}
+.brand,.noticeVersion{direction:ltr;text-align:left;unicode-bidi:isolate}
+.noticeVersion{font:10px/1.5 Arial,sans-serif;color:#64748b;margin-top:3px}
+article :is(strong,p)[dir=auto],.labName[dir=auto]{text-align:start;unicode-bidi:plaintext}
+article small{float:left;direction:ltr;text-align:left;unicode-bidi:isolate;margin-right:8px}
+#caption,#hint,#detail,#confirmText,#state,summary,label,#history{direction:rtl;text-align:right}
+#order{direction:rtl;unicode-bidi:plaintext;text-align:right}
+#history{float:right}
+#actions .actions{direction:rtl}
 </style></head><body>
-<div id="heading"><header><div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="19" cy="4" r="3" fill="#245fd3" stroke="white" stroke-width="1.7"/></svg></div><div><div class="brand">PHOTOBRIDGE PHOTOGRAPHER</div><h1 id="caption">سفارش چاپ جدید</h1></div></header><p id="hint">با «همه را دیدم»، تمام اعلان‌های این پنجره تأیید می‌شوند.</p></div>
+<div id="heading"><header><div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="19" cy="4" r="3" fill="#245fd3" stroke="white" stroke-width="1.7"/></svg></div><div><div class="brand" dir="ltr">PHOTOBRIDGE PHOTOGRAPHER</div><div class="noticeVersion" dir="ltr" id="noticeVersion"></div><h1 id="caption">سفارش چاپ جدید</h1></div></header><p id="hint">با «همه را دیدم»، تمام اعلان‌های این پنجره تأیید می‌شوند.</p></div>
 <main><div id="cards"><div id="priority" role="status" hidden></div>
 <section id="upload" hidden aria-live="polite"><div class="jobHead"><strong id="lab" class="labName" hidden></strong><div id="uploadControls" hidden><button id="pause" class="pause">توقف</button><button id="cancel" class="cancel">لغو</button></div></div><strong id="state"></strong><small id="order" hidden></small><progress id="bar" max="100"></progress><div id="detail"></div><div id="confirmCancel" hidden><small id="confirmText">از لغو ارسال مطمئن هستید؟</small><button id="keep" class="pause">انصراف</button><button id="yesCancel" class="cancel">تأیید لغو</button></div></section>
 <div id="items" aria-label="اعلان‌ها"><p>هنوز اعلانی برای نمایش نیست.</p></div></div></main>

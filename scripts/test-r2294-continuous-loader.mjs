@@ -60,3 +60,18 @@ test('R2317 embedded store readiness follows visible list or actual error, not t
  assert(s.includes("prefix.textContent='Powered by '"));
  assert(s.includes("brand.textContent='PhotoBridge'"));
 });
+
+test('R2318 shared gallery guide hides over create form and manager and returns to list',()=>{
+ const s=fs.readFileSync('dist/web/photobridge-r1126-desktop-navigation.js','utf8');
+ const start=s.indexOf('function syncSharedGuide()'),end=s.indexOf('function installSharedFooter(',start);
+ assert(start>=0&&end>start);
+ for(const editing of [true,false]){
+  const classes=new Set(['pb2291GuideActive']),card={hidden:false,pbResolved:true,pbRequestedKey:'gallery',firstElementChild:{querySelector:()=>({})}};
+  const doc={querySelector:s=>editing&&s.includes('.clientGalleryCreateForm')?{}:null,addEventListener(){}};
+  const panel={hidden:false,querySelector:s=>s==='iframe'?{contentDocument:doc}:{hidden:true}};
+  const document={getElementById:()=>card,documentElement:{classList:{contains:()=>false,remove:c=>classes.delete(c),add:c=>classes.add(c)}}};
+  const run=new Function('selected','guideDefaults','document','panels','chrome','schedule','guideCopyCache','setGuideCopy',s.slice(start,end)+';syncSharedGuide()');
+  run('gallery',()=>['title','detail'],document,new Map([['gallery',panel]]),{isConnected:true},()=>{},()=>null,()=>{});
+  assert.equal(card.hidden,editing);assert.equal(classes.has('pb2291GuideActive'),!editing);
+ }
+});

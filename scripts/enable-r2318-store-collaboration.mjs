@@ -24,6 +24,9 @@ export function patchStoreOffline(html){
  const h=html.indexOf('<head>');
  if(h<0||h>1000)throw Error('R2319 store head');
  if(!html.includes('/pb-photo-offline.js'))html=html.slice(0,h+6)+'<script src="/pb-photo-offline.js?v=2319"></script>'+html.slice(h+6);
+ const responseAnchor="if(!r.ok)throw {status:r.status,...(d||{})};return d";
+ if(html.split(responseAnchor).length!==2)throw Error('R2319 Store API response anchor');
+ html=html.replace(responseAnchor,"if(!r.ok)throw {status:r.status,...(d||{})};if(r.headers.get('X-PhotoBridge-Offline')==='1'&&d&&typeof d==='object')Object.defineProperty(d,'pb2319Offline',{value:true});return d");
  const start=html.indexOf('async function boot(){'),end=html.indexOf('\nfunction rentalDaysV809',start);
  if(start<0||end<0)throw Error('R2319 store boot');
  let boot=html.slice(start,end);
@@ -31,7 +34,7 @@ export function patchStoreOffline(html){
  if(boot.split(old).length!==2)throw Error('R2319 cache read');
  boot=boot.replace(old,"try{const cached=pb2319NativeStore()?null:JSON.parse(sessionStorage.getItem(STORE_CHOOSER_CACHE_KEY)||'null');");
  boot=boot.replace("try{sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,","try{if(!pb2319NativeStore())sessionStorage.setItem(STORE_CHOOSER_CACHE_KEY,");
- boot=boot.replace("  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);","  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);\n    if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319StoreRecovery.attempt=0;pb2319StoreRecovery.failed=false;clearTimeout(pb2319StoreRecovery.timer);\n    $('#authNeeded').style.display='none';");
+ boot=boot.replace("  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);","  try{\n    const [_,d]=await Promise.all([loadPhotographerIdentity(),api('/api/customer/equipment-rental/shops')]);\n    if(!d||!Array.isArray(d.shops))throw {status:0,error:'invalid_store_list'};\n    pb2319StoreRecovery.failed=Boolean(d.pb2319Offline)||!navigator.onLine;if(!pb2319StoreRecovery.failed)pb2319StoreRecovery.attempt=0;clearTimeout(pb2319StoreRecovery.timer);\n    $('#authNeeded').style.display='none';");
  const fail="    $('#app').style.display='none';document.body.classList.remove('pbR96ChoosingStore');";
  if(!boot.includes(fail))throw Error('R2319 store failure');
  boot=boot.replace(fail,`    if(pb2319NativeStore()&&e?.status!==401&&e?.status!==403){
@@ -41,6 +44,7 @@ export function patchStoreOffline(html){
       pb2319RetryStore();return;
     }
 `+fail);
+ boot=boot.replace("    renderShops();renderStoreChooserR96();\n    if(/","    renderShops();renderStoreChooserR96();\n    if(pb2319StoreRecovery.failed)pb2319RetryStore();\n    if(/");
  const helper="const pb2319StoreRecovery={attempt:0,failed:false,timer:null,running:false};\nfunction pb2319NativeStore(){try{return !!window.top.photoBridgeQueue?.offlineKey&&new URLSearchParams(location.search).get('pbDesktopFrameStore')==='1'}catch{return false}}\nfunction pb2319RetryStore(immediate=false){if(!pb2319NativeStore()||!pb2319StoreRecovery.failed||!navigator.onLine||shopId||pb2319StoreRecovery.running)return;clearTimeout(pb2319StoreRecovery.timer);const delay=immediate?0:Math.min(30000,2000*2**Math.min(pb2319StoreRecovery.attempt++,4));pb2319StoreRecovery.timer=setTimeout(async()=>{if(shopId||!navigator.onLine||pb2319StoreRecovery.running)return;pb2319StoreRecovery.running=true;try{await boot()}finally{pb2319StoreRecovery.running=false;if(pb2319StoreRecovery.failed)pb2319RetryStore()}},delay)}\nwindow.addEventListener('online',()=>pb2319RetryStore(true));\n";
  html=html.slice(0,start)+helper+boot+html.slice(end);
  return html;

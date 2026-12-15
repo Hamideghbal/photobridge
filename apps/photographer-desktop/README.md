@@ -41,7 +41,7 @@ For the next release increment the package version and lockfile together before
 building. Upload the EXE and its matching JSON from dist in the platform admin
 guide panel under «برنامه ویندوز عکاسان». The public download appears at
 /photographer after a verified upload. The app checks the signed site feed at
-startup, every six hours, or with Ctrl+Shift+U. This signature verifies the
+startup, every fifteen minutes, on return to the window or restored connectivity, or with Ctrl+Shift+U. This signature verifies the
 PhotoBridge update manifest. Windows Authenticode requires a separate certificate.
 The manual GitHub candidate is unsigned. Install the first site build manually
 over the old GitHub-feed version to switch channels.
@@ -111,3 +111,6 @@ try {
   $secret.Dispose()
 }
 ```
+
+## R2317 / 1.0.17
+Native update polling on startup, focus, resume and reconnect; keyboard shortcuts remain active with the menu bar hidden. Signed installer must be built and uploaded with its matching manifest; existing queue and offline data are retained. The web revision checker applies changes on a safe chooser/login screen and defers while editing or uploading. Real Windows verification is required.

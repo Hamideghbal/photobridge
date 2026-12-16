@@ -106,11 +106,11 @@ test('R2325 connected but weak network falls back to the last authorized encrypt
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  let mode='good',attempts=0,online=true,orderWrites=0;
  const lab={id:'A',active:true,name:'Lab A'},identity={user:{id:'photo-A',labRole:'customer'},lab};
- const data={'/api/auth/me':identity,'/api/customer/home':{lab,profile:{studio_name:'Studio'}},'/api/customer/labs':{memberships:[lab],activeLabId:'A'},'/api/customer/orders':{orders:[{id:'one'}]},'/api/customer/client-galleries':{galleries:[{id:'g-one'}]}};
+ const data={'/api/auth/me':identity,'/api/customer/home':{lab,profile:{studio_name:'Studio'}},'/api/customer/labs':{memberships:[{...lab,selected:true}],activeLabId:'A'},'/api/customer/orders':{orders:[{id:'one'}]},'/api/customer/client-galleries':{galleries:[{id:'g-one'}]}};
  const win={top:{photoBridgeQueue:{offlineKey:async()=>secret}},addEventListener(){},fetch:async(input,init)=>{
   const path=new URL(input,origin).pathname;attempts++;
   if(init?.method==='POST'){orderWrites++;throw new TypeError('write must use real server')}
-  if(mode==='slow')return new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true}));
+  if(mode==='slow')return new Promise((resolve,reject)=>{const keep=setTimeout(()=>reject(new Error('deadline missing')),1000);init.signal.addEventListener('abort',()=>{clearTimeout(keep);reject(init.signal.reason)},{once:true})});
   if(mode==='gateway')return json({error:'upstream'},503);
   if(mode==='partial')return new Response('{"lab":',{headers});
   if(mode==='empty')return json({});
@@ -120,7 +120,7 @@ test('R2325 connected but weak network falls back to the last authorized encrypt
   return json(data[path]||{ok:true});
  }};
  const caches={open:async name=>{if(!buckets.has(name))buckets.set(name,new Map());const bucket=buckets.get(name);return {put:async(k,v)=>bucket.set(k,v.clone()),match:async k=>bucket.get(k)?.clone(),delete:async k=>bucket.delete(k)}},delete:async name=>buckets.delete(name)};
- const FastSignal={timeout:()=>AbortSignal.timeout(35),any:signals=>AbortSignal.any(signals)};
+ const FastSignal={timeout:()=>AbortSignal.timeout(mode==='slow'?40:4500),any:signals=>AbortSignal.any(signals)};
  const context={window:win,location:{origin,pathname:'/photographer/orders/flow',search:'?workspace=print',href:origin+'/photographer/orders/flow?workspace=print'},navigator:{get onLine(){return online}},performance:{setResourceTimingBufferSize(){}},document:{addEventListener(){}},crypto:webcrypto,caches,URL,URLSearchParams,Headers,Response,Blob,TextEncoder,TextDecoder,Uint8Array,atob,AbortSignal:FastSignal,TypeError,setTimeout,clearTimeout};
  vm.runInNewContext(fs.readFileSync('dist/web/pb-photo-offline.js','utf8'),context);
  const get=path=>win.fetch(path,{headers:{'x-photobridge-portal':'photographer'}});

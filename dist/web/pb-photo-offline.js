@@ -230,15 +230,28 @@
   let response
   try{
    if(secret&&!navigator.onLine)throw new TypeError('offline')
-   // Bound Store read time below the portal's own timeout so encrypted fallback
-   // remains available even when Wi-Fi is connected but the server is unreachable.
-   if(secret&&(method==='GET'||storeSelect)&&u.pathname.startsWith('/api/customer/equipment-rental/')){
-    const limited=AbortSignal.timeout(4500);
-    response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
-    if(response.status>=500)throw new TypeError('store_temporarily_unavailable');
+   // A connected network is not necessarily usable. Apply the same deadline
+   // to every eligible photographer read and to the two view-only selectors.
+   // Fetch resolves at headers, so validate the body within the deadline too.
+   if(secret){
+    const limited=AbortSignal.timeout(4500)
+    const combined=signal?AbortSignal.any([signal,limited]):limited
+    response=await network(input,{...init,signal:combined})
+    if(response.status>=500||[408,425,429].includes(response.status))throw new TypeError('photographer_temporarily_unavailable')
+    if(response.ok&&method==='GET'){
+     if(response.redirected||!/application\/json/i.test(response.headers.get('content-type')||''))throw new TypeError('photographer_invalid_response')
+     const data=await response.clone().json()
+     if(!data||typeof data!=='object')throw new TypeError('photographer_invalid_response')
+     // An incomplete 200 is not an authoritative empty account or lab list.
+     if(base===homeURL&&!data.lab?.id&&!Object.hasOwn(data,'lab'))throw new TypeError('photographer_incomplete_home')
+     if(base===labsURL&&!Array.isArray(data.memberships))throw new TypeError('photographer_incomplete_labs')
+     if(base===shopsURL&&!Array.isArray(data.shops))throw new TypeError('photographer_incomplete_shops')
+     if(u.pathname==='/api/auth/me'&&!Object.hasOwn(data,'user'))throw new TypeError('photographer_incomplete_identity')
+    }
+    if(combined.aborted)throw combined.reason||new TypeError('photographer_timeout')
    }else response=await network(input,init)
   }catch(error){
-   if(!secret||signal?.aborted||(error.name==='AbortError'&&!u.pathname.startsWith('/api/customer/equipment-rental/')))throw error
+   if(!secret||signal?.aborted)throw error
    if(storeSelect){
     const selected=await selectStoreOffline(storeSelect[1],secret)
     if(!selected)throw error

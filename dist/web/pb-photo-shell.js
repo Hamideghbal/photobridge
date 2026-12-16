@@ -9,11 +9,11 @@ function asset(u){
 async function load(request,key,html){
  const cache=await caches.open(shell)
  const saved=await cache.match(key,{ignoreVary:true})
- // Versioned static assets are immutable for this URL. Avoid waiting for
- // dozens of slow network requests when the matching asset is already local.
- if(!html&&saved&&new URL(typeof request==='string'?request:request.url,location.origin).search)return saved
+ // Asset URLs can be reused by older deployment steps. Always try the
+ // server, but allow a shorter deadline when the exact cached URL exists.
+ // This keeps the cache usable on weak networks without pinning old UI forever.
  try{
-  const controller=AbortSignal.timeout(saved?3500:12000)
+  const controller=AbortSignal.timeout(saved?(html?3500:1800):12000)
   const response=await fetch(request,{cache:'no-store',signal:controller})
   if(response.status>=500||[408,425,429].includes(response.status))throw new Error('temporarily_unavailable')
   const type=response.headers.get('content-type')||''

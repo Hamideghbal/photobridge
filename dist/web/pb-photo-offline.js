@@ -228,17 +228,31 @@
   const gallery=u.pathname.startsWith('/api/customer/client-galleries/')
   const base=u.origin+u.pathname
   let response
+  const activeLab=secret?await localLab(secret):null
+  // Preserve the selected lab across transport fallback; never substitute another lab.
+  const labBound=method==='GET'&&(scoped.has(u.pathname)||base===homeURL)
+  let request=input
+  if(activeLab&&labBound&&!u.searchParams.has('_lab')){
+   u.searchParams.set('_lab',activeLab);u.searchParams.sort()
+   const actual=new URL(input.url||input,location.href);actual.searchParams.set('_lab',activeLab)
+   request=typeof input==='string'||input instanceof URL?actual.href:new Request(actual.href,input)
+  }
   try{
    if(secret&&!navigator.onLine)throw new TypeError('offline')
    // Bound the full read, including the response body, before the UI's
    // own timeout. A slow connection is treated like a temporary outage.
    if(secret&&(method==='GET'||select||storeSelect)){
     const limited=AbortSignal.timeout(3500);
-    response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
+    response=await network(request,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
     if(response.status>=500||[408,429].includes(response.status))throw new TypeError('temporarily_unavailable');
     if(response.ok&&(response.redirected||!/application\/json/i.test(response.headers.get('content-type')))&&response.status!==204)throw new TypeError('invalid_response');
     if(response.ok&&response.status!==204){
      const data=await response.arrayBuffer();
+     // A captive portal, truncated JSON, or mismatched lab is not a valid refresh.
+     const parsed=JSON.parse(new TextDecoder().decode(data));
+     if(!parsed||typeof parsed!=='object')throw new TypeError('invalid_response');
+     if(base===homeURL&&u.searchParams.has('_lab')&&String(parsed.lab?.id||'')!==u.searchParams.get('_lab'))throw new TypeError('lab_context_mismatch');
+     if(labBound&&response.headers.get('x-photobridge-lab')&&u.searchParams.has('_lab')&&response.headers.get('x-photobridge-lab')!==u.searchParams.get('_lab'))throw new TypeError('lab_context_mismatch');
      response=new Response(data,{status:response.status,statusText:response.statusText,headers:response.headers});
     }
    }else response=await network(input,init)
@@ -320,7 +334,7 @@
     if(base===homeURL&&data?.lab?.id){
      enqueue(data.lab.id,secret)
      keys.add(forLab(homeURL,data.lab.id))
-     if(!u.search||!await localLab(secret))await store(choice,secret,offline({id:data.lab.id}))
+     if(!activeLab||activeLab===data.lab.id)await store(choice,secret,offline({id:data.lab.id}))
     }
     if(base===labsURL&&Array.isArray(data?.memberships))keys.add(labsURL)
     if(base===homeURL&&u.searchParams.has('_lab')&&data?.lab?.id!==u.searchParams.get('_lab'))keys.delete(u.href)

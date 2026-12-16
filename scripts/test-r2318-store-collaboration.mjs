@@ -25,7 +25,7 @@ test('store feedback matches lab and reports server outcomes without native aler
 test('R2319 Store chooser keeps its shell on network failure and retries on reconnect',async()=>{
  const html=fs.readFileSync('dist/api/equipment-rental-book.html','utf8');
  assert.equal(patchStoreOffline(html),html);
- assert.match(html,/pb-photo-offline\.js\?v=2324/);
+ assert.match(html,/pb-photo-offline\.js\?v=2325/);
  const i=html.indexOf('const pb2319StoreRecovery'),j=html.indexOf('\nfunction rentalDaysV809',i);
  const block=html.slice(i,j);
  assert.match(block,/function pb2319AcceptStoreList\(d\)/);

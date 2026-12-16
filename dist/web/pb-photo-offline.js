@@ -230,15 +230,20 @@
   let response
   try{
    if(secret&&!navigator.onLine)throw new TypeError('offline')
-   // Bound Store read time below the portal's own timeout so encrypted fallback
-   // remains available even when Wi-Fi is connected but the server is unreachable.
-   if(secret&&(method==='GET'||storeSelect)&&u.pathname.startsWith('/api/customer/equipment-rental/')){
-    const limited=AbortSignal.timeout(4500);
+   // Bound the full read, including the response body, before the UI's
+   // own timeout. A slow connection is treated like a temporary outage.
+   if(secret&&(method==='GET'||select||storeSelect)){
+    const limited=AbortSignal.timeout(3500);
     response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
-    if(response.status>=500)throw new TypeError('store_temporarily_unavailable');
+    if(response.status>=500||[408,429].includes(response.status))throw new TypeError('temporarily_unavailable');
+    if(response.ok&&(response.redirected||!/application\/json/i.test(response.headers.get('content-type')))&&response.status!==204)throw new TypeError('invalid_response');
+    if(response.ok&&response.status!==204){
+     const data=await response.arrayBuffer();
+     response=new Response(data,{status:response.status,statusText:response.statusText,headers:response.headers});
+    }
    }else response=await network(input,init)
   }catch(error){
-   if(!secret||signal?.aborted||(error.name==='AbortError'&&!u.pathname.startsWith('/api/customer/equipment-rental/')))throw error
+   if(!secret||signal?.aborted)throw error
    if(storeSelect){
     const selected=await selectStoreOffline(storeSelect[1],secret)
     if(!selected)throw error

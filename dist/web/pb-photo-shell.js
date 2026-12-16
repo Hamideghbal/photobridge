@@ -8,22 +8,27 @@ function asset(u){
 }
 async function load(request,key,html){
  const cache=await caches.open(shell)
- let response
+ const saved=await cache.match(key,{ignoreVary:true})
+ // Versioned static assets are immutable for this URL. Avoid waiting for
+ // dozens of slow network requests when the matching asset is already local.
+ if(!html&&saved&&new URL(typeof request==='string'?request:request.url,location.origin).search)return saved
  try{
-  const controller=AbortSignal.timeout(6500);
-  response=await fetch(request,{cache:'no-store',signal:controller});
-  if(response.status>=500)throw new Error('temporarily_unavailable');
- }
- catch(error){
-  const saved=await cache.match(key,{ignoreVary:true})
+  const controller=AbortSignal.timeout(saved?3500:12000)
+  const response=await fetch(request,{cache:'no-store',signal:controller})
+  if(response.status>=500||[408,425,429].includes(response.status))throw new Error('temporarily_unavailable')
+  const type=response.headers.get('content-type')||''
+  if(response.status===200&&!response.redirected&&(html?/text\/html/i:/javascript|text\/css|font|woff/i).test(type)){
+   // Complete the body before replacing a good snapshot. A response whose
+   // headers arrived but body stalled must not poison the public shell cache.
+   const bytes=await response.clone().arrayBuffer()
+   if(!bytes.byteLength||controller.aborted)throw new Error('incomplete_shell')
+   await cache.put(key,response.clone()).catch(()=>{})
+  }else if(response.ok&&!response.redirected)throw new Error('invalid_shell')
+  return response
+ }catch(error){
   if(saved)return saved
   throw error
  }
- const type=response.headers.get('content-type')||''
- if(response.status===200&&!response.redirected&&(html?/text\/html/i:/javascript|text\/css|font|woff/i).test(type)){
-  await cache.put(key,response.clone()).catch(()=>{})
- }
- return response
 }
 self.addEventListener('install',event=>event.waitUntil(load(entry,entry,true).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))

@@ -8,20 +8,24 @@ function asset(u){
 }
 async function load(request,key,html){
  const cache=await caches.open(shell)
+ const saved=await cache.match(key,{ignoreVary:true})
+ // Immutable versioned code is safe to use immediately. Navigation uses a
+ // bounded network-first request, including the body, to preserve revision checks.
+ if(!html&&saved&&new URL(typeof request==='string'?request:request.url,location.origin).search)return saved
  let response
  try{
-  const controller=AbortSignal.timeout(6500);
+  const controller=AbortSignal.timeout(saved?3500:15000);
   response=await fetch(request,{cache:'no-store',signal:controller});
-  if(response.status>=500)throw new Error('temporarily_unavailable');
- }
- catch(error){
-  const saved=await cache.match(key,{ignoreVary:true})
+  if(response.status>=500||[408,429].includes(response.status))throw new Error('temporarily_unavailable');
+  const type=response.headers.get('content-type')||''
+  if(response.status===200&&!response.redirected&&(html?/text\/html/i:/javascript|text\/css|font|woff/i).test(type)){
+   const bytes=await response.arrayBuffer()
+   response=new Response(bytes,{status:response.status,statusText:response.statusText,headers:response.headers})
+   await cache.put(key,response.clone()).catch(()=>{})
+  }
+ }catch(error){
   if(saved)return saved
   throw error
- }
- const type=response.headers.get('content-type')||''
- if(response.status===200&&!response.redirected&&(html?/text\/html/i:/javascript|text\/css|font|woff/i).test(type)){
-  await cache.put(key,response.clone()).catch(()=>{})
  }
  return response
 }

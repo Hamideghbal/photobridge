@@ -1918,3 +1918,6 @@ runR1314(process.execPath,['scripts/enable-r2297-native-lab-recovery.mjs'],{stdi
 // R2318: final photographer Store feedback, after all portal writers.
 runR1314(process.execPath,['scripts/enable-r2318-store-collaboration.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2318-store-collaboration.mjs'],{stdio:'inherit'});
+
+// R2325: protect the final photographer session and initial home on weak connections.
+runR1314(process.execPath,['scripts/enable-r2325-weak-network.mjs'],{stdio:'inherit'});

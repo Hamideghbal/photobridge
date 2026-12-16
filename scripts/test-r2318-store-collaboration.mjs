@@ -25,7 +25,7 @@ test('store feedback matches lab and reports server outcomes without native aler
 test('R2319 Store chooser keeps its shell on network failure and retries on reconnect',async()=>{
  const html=fs.readFileSync('dist/api/equipment-rental-book.html','utf8');
  assert.equal(patchStoreOffline(html),html);
- assert.match(html,/pb-photo-offline\.js\?v=2324/);
+ assert.match(html,/pb-photo-offline\.js\?v=2325/);
  const i=html.indexOf('const pb2319StoreRecovery'),j=html.indexOf('\nfunction rentalDaysV809',i);
  const block=html.slice(i,j);
  assert.match(block,/function pb2319AcceptStoreList\(d\)/);
@@ -97,4 +97,48 @@ test('R2324 online-selected Store can reopen offline using encrypted per-account
  secret=secretB;await assert.rejects(pick('A'));secret=secretA;
  online=true;await win.fetch(base+'bookings',{method:'POST'});assert.deepEqual(calls.slice(-2),[['POST',base+'shops/A/select'],['POST',base+'bookings']]);
  revoked=true;assert.equal((await pick('A')).status,403);online=false;await assert.rejects(pick('A'));
+});
+
+test('R2325 connected but weak network falls back to the last authorized encrypted lab and tab data',async()=>{
+ const vm=await import('node:vm'),{webcrypto}=await import('node:crypto');
+ const origin='https://photobridge.ir',buckets=new Map(),secret=Buffer.alloc(32,7).toString('base64');
+ const headers={'content-type':'application/json','x-photobridge-lab':'A'};
+ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
+ let mode='good',attempts=0,online=true,orderWrites=0;
+ const lab={id:'A',active:true,name:'Lab A'},identity={user:{id:'photo-A',labRole:'customer'},lab};
+ const data={'/api/auth/me':identity,'/api/customer/home':{lab,profile:{studio_name:'Studio'}},'/api/customer/labs':{memberships:[{...lab,selected:true}],activeLabId:'A'},'/api/customer/orders':{orders:[{id:'one'}]},'/api/customer/client-galleries':{galleries:[{id:'g-one'}]}};
+ const win={top:{photoBridgeQueue:{offlineKey:async()=>secret}},addEventListener(){},fetch:async(input,init)=>{
+  const path=new URL(input,origin).pathname;attempts++;
+  if(init?.method==='POST'){orderWrites++;throw new TypeError('write must use real server')}
+  if(mode==='slow')return new Promise((resolve,reject)=>{const keep=setTimeout(()=>reject(new Error('deadline missing')),1000);init.signal.addEventListener('abort',()=>{clearTimeout(keep);reject(init.signal.reason)},{once:true})});
+  if(mode==='gateway')return json({error:'upstream'},503);
+  if(mode==='partial')return new Response('{"lab":',{headers});
+  if(mode==='empty')return json({});
+  if(mode==='wrong')return json({lab:{id:'B'}});
+  if(mode==='revoked')return json({error:'denied'},403);
+  if(mode==='signed-out')return json(null);
+  return json(data[path]||{ok:true});
+ }};
+ const caches={open:async name=>{if(!buckets.has(name))buckets.set(name,new Map());const bucket=buckets.get(name);return {put:async(k,v)=>bucket.set(k,v.clone()),match:async k=>bucket.get(k)?.clone(),delete:async k=>bucket.delete(k)}},delete:async name=>buckets.delete(name)};
+ const FastSignal={timeout:()=>AbortSignal.timeout(mode==='slow'?40:4500),any:signals=>AbortSignal.any(signals)};
+ const context={window:win,location:{origin,pathname:'/photographer/orders/flow',search:'?workspace=print',href:origin+'/photographer/orders/flow?workspace=print'},navigator:{get onLine(){return online}},performance:{setResourceTimingBufferSize(){}},document:{addEventListener(){}},crypto:webcrypto,caches,URL,URLSearchParams,Headers,Response,Blob,TextEncoder,TextDecoder,Uint8Array,atob,AbortSignal:FastSignal,TypeError,setTimeout,clearTimeout};
+ vm.runInNewContext(fs.readFileSync('dist/web/pb-photo-offline.js','utf8'),context);
+ const get=path=>win.fetch(path,{headers:{'x-photobridge-portal':'photographer'}});
+ const paths=['/api/auth/me','/api/customer/home?_lab=A','/api/customer/labs','/api/customer/orders?_lab=A','/api/customer/client-galleries'];
+ for(const path of paths)assert.equal((await get(path)).status,200);
+ for(const weak of ['slow','gateway','partial']){
+  mode=weak;const before=attempts;
+  for(const path of paths){const res=await get(path);assert.equal(res.headers.get('X-PhotoBridge-Offline'),'1');assert.deepEqual(await res.json(),data[new URL(path,origin).pathname])}
+  assert.equal(online,true);assert.equal(attempts-before,paths.length);
+ }
+ mode='empty';assert.equal((await (await get(paths[1])).json()).lab.id,'A');assert.equal((await (await get(paths[0])).json()).user.id,'photo-A');
+ mode='wrong';assert.equal((await (await get(paths[1])).json()).lab.id,'A');
+ mode='gateway';await assert.rejects(get('/api/customer/home?_lab=B'));
+ await assert.rejects(win.fetch('/api/customer/orders',{method:'POST'}));assert.equal(orderWrites,1);
+ mode='good';data['/api/customer/orders']={orders:[{id:'new'}]};
+ const latest=await get(paths[3]);assert.equal(latest.headers.get('X-PhotoBridge-Offline'),null);assert.equal((await latest.json()).orders[0].id,'new');
+ mode='revoked';assert.equal((await get(paths[1])).status,403);
+ mode='gateway';await assert.rejects(get(paths[1]));
+ mode='signed-out';assert.equal(await (await get(paths[0])).json(),null);
+ mode='gateway';await assert.rejects(get(paths[0]));
 });

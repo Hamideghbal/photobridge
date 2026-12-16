@@ -230,15 +230,31 @@
   let response
   try{
    if(secret&&!navigator.onLine)throw new TypeError('offline')
-   // Bound Store read time below the portal's own timeout so encrypted fallback
-   // remains available even when Wi-Fi is connected but the server is unreachable.
-   if(secret&&(method==='GET'||storeSelect)&&u.pathname.startsWith('/api/customer/equipment-rental/')){
-    const limited=AbortSignal.timeout(4500);
-    response=await network(input,{...init,signal:signal?AbortSignal.any([signal,limited]):limited});
-    if(response.status>=500)throw new TypeError('store_temporarily_unavailable');
+   // A connected network is not necessarily usable. Apply the same deadline
+   // to every eligible photographer read and to the two view-only selectors.
+   // Fetch resolves at headers, so validate the body within the deadline too.
+   if(secret){
+    const limited=AbortSignal.timeout(4500)
+    const combined=signal?AbortSignal.any([signal,limited]):limited
+    response=await network(input,{...init,signal:combined})
+    if(response.status>=500||[408,425,429].includes(response.status))throw new TypeError('photographer_temporarily_unavailable')
+    if(response.ok&&method==='GET'){
+     if(response.redirected||!/application\/json/i.test(response.headers.get('content-type')||''))throw new TypeError('photographer_invalid_response')
+     const data=await response.clone().json()
+     // The real auth endpoint uses JSON null for a confirmed signed-out session.
+     // Do not mistake a genuine logout for a transient connection problem.
+     const signedOut=u.pathname==='/api/auth/me'&&data===null
+     if(!signedOut&&(!data||typeof data!=='object'||data.error))throw new TypeError('photographer_invalid_response')
+     // An incomplete 200 is not an authoritative empty account or lab list.
+     if(base===homeURL&&(!data.lab?.id||(u.searchParams.has('_lab')&&String(data.lab.id)!==u.searchParams.get('_lab'))))throw new TypeError('photographer_incomplete_home')
+     if(base===labsURL&&!Array.isArray(data.memberships))throw new TypeError('photographer_incomplete_labs')
+     if(base===shopsURL&&!Array.isArray(data.shops))throw new TypeError('photographer_incomplete_shops')
+     if(u.pathname==='/api/auth/me'&&!signedOut&&(!Object.hasOwn(data,'user')||data.user&&!data.user.labRole))throw new TypeError('photographer_incomplete_identity')
+    }
+    if(combined.aborted)throw combined.reason||new TypeError('photographer_timeout')
    }else response=await network(input,init)
   }catch(error){
-   if(!secret||signal?.aborted||(error.name==='AbortError'&&!u.pathname.startsWith('/api/customer/equipment-rental/')))throw error
+   if(!secret||signal?.aborted)throw error
    if(storeSelect){
     const selected=await selectStoreOffline(storeSelect[1],secret)
     if(!selected)throw error
@@ -259,6 +275,8 @@
    if(id&&[homeURL,location.origin+'/api/customer/orders'].includes(base)&&!u.search)key=forLab(base,id)
    let saved=await read(key,secret)
    if(base===labsURL&&!saved)saved=await read(labsURL,secret)
+   // A lightweight account probe can safely use the full saved identity, not vice versa.
+   if(!saved&&u.pathname==='/api/auth/me'&&u.searchParams.get('pb2108Probe')==='1')saved=await read(base,secret)
    if(!saved&&base===homeURL&&u.searchParams.get('_lab')){
     const candidate=await read(homeURL,secret)
     if(candidate&&(await candidate.clone().json())?.lab?.id===u.searchParams.get('_lab'))saved=candidate

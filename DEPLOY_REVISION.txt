@@ -1,1 +1,1 @@
-2026-12-17-r2329-store-auto-ui
+2026-12-17-r2330-rental-calendar-dialog

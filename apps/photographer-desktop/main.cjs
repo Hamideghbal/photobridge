@@ -61,6 +61,7 @@ function start() {
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
   win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/'+app.getVersion())
+  require('./portal-recovery.cjs').install(win)
   // Display the actual loaded document revision, not the latest advertised server revision.
   let loadedUi='',titleProbe=0
   function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  UI '+(loadedUi||'—')+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}

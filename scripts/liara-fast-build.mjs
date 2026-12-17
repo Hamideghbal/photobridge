@@ -1956,3 +1956,6 @@ runR1314(process.execPath,['--test','scripts/test-r2330-rental-calendar-dialog.m
 // R2331: final photographer Store finance and Jalali header.
 runR1314(process.execPath,['scripts/enable-r2331-photographer-finance.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2331-photographer-finance.mjs'],{stdio:'inherit'});
+
+// R2332: final photographer chooser and project font recovery.
+runR1314(process.execPath,['scripts/enable-r2332-portal-recovery.mjs'],{stdio:'inherit'});

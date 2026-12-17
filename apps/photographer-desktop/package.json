@@ -1,5 +1,5 @@
 {
-  "name":"photobridge-photographer","productName":"PhotoBridge Photographer","version":"1.0.23",
+  "name":"photobridge-photographer","productName":"PhotoBridge Photographer","version":"1.0.24",
   "description":"PhotoBridge Photographer for Windows","author":"PhotoBridge",
   "private":true,"main":"main.cjs",
   "scripts":{"build:signed":"npm run build && node sign.cjs","test":"node --test test.cjs","build":"electron-builder --win nsis --x64 --publish never"},

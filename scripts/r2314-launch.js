@@ -70,8 +70,8 @@
   for(const event of ['pointerdown','keydown','input','change'])doc.addEventListener(event,()=>{lastInput=Date.now()},{capture:true,passive:true});
  }
  watch(document);
- function safe(){
-  if(Date.now()-lastInput<5000||document.hidden||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen'))return false;
+ function safe(allowHidden=false){
+  if(Date.now()-lastInput<5000||(!allowHidden&&document.hidden)||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen'))return false;
   const blocked='dialog[open],.globalModalLayer > *,#pb1635SettingsPanel,#pb2313PrintLoad,.clientGalleryCreateForm,.clientGalleryManager,[aria-modal=true]';
   if(any(document,blocked)||any(document,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
   const panel=Array.from(document.querySelectorAll('.pb1126ContentPanel:not([hidden])')).find(visible);
@@ -89,9 +89,10 @@
    return false;
   }
   if(any(document,'#pbR99LabChooser[data-pb2248-ready],.clientGalleryListHead,.clientGalleryEmpty'))return true;
+  if(/^\/photographer\/?$/.test(location.pathname)&&!any(document,'form,input:not([type=hidden]),textarea,[contenteditable=true],.simplePrintPilot,.clientGalleryCreateForm,.clientGalleryManager'))return true;
   return /^\/photographer(?:\/(?:login|signup))?\/?$/.test(location.pathname)&&!any(document,'#pb1126DesktopHeader');
  }
- window.pb2324UiSafe=()=>{try{return safe()}catch{return false}};
+ window.pb2324UiSafe=(allowHidden=false)=>{try{return safe(allowHidden===true)}catch{return false}};
  if(window.photoBridgeQueue.nativeUiUpdater){
   setInterval(()=>{try{watch(document.querySelector('.pb1126ContentPanel:not([hidden]) iframe')?.contentDocument)}catch{}},1000);
   return;

@@ -1944,3 +1944,7 @@ runR1314(process.execPath,['--test','scripts/test-r2328-walkin-tariff-scroll.mjs
 
 // R2328: connected domain does not override account publication gates.
 runR1314(process.execPath,['--test','scripts/test-r2328-lab-site-publication.mjs'],{stdio:'inherit'});
+
+// R2329: repair shared store controls after legacy UI patches.
+runR1314(process.execPath,['scripts/enable-r2329-store-controls.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2329-store-controls.mjs'],{stdio:'inherit'});

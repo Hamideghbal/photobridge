@@ -17,7 +17,7 @@ html body dialog.pb1178TariffDialog p{font-size:15px!important}
 .pb2314Changes div{border-top:1px solid #ecd89a;margin-top:6px;padding-top:6px}
 html body dialog.pb1178TariffDialog td.pb2314Price{background:#ffed9c!important;color:#593900!important}
 html body .pbR2301DesktopRelease :is(label,span,p,small,.pbR2301DesktopMessage){font-size:14px!important}
-html body #pbCanonicalHeaderV624 .pbCanonicalAccounts a.pbWinDownload,#pbWinPoster a{background:#2258d7!important;color:white!important;border:0!important;border-radius:12px!important;padding:10px 15px!important;display:inline-flex!important;align-items:center;gap:9px;font:700 14px/1.7 Vazirmatn,Tahoma,sans-serif!important;box-shadow:0 5px 16px #1042a834;text-decoration:none}
+html body #pb1126DesktopHeader .pb1124PrimaryActions a.pbWinDownload,html body #photographerRoleHeaderV710 .roleHeaderToolButtons a.pbWinDownload,#pbWinPoster a{background:#2258d7!important;color:white!important;border:0!important;border-radius:12px!important;padding:10px 15px!important;display:inline-flex!important;align-items:center;gap:9px;font:700 14px/1.7 Vazirmatn,Tahoma,sans-serif!important;box-shadow:0 5px 16px #1042a834;text-decoration:none}
 #pbWinPoster{margin:auto;padding:0;border:0;width:min(650px,92vw);max-height:90vh;overflow:auto;border-radius:26px;background:white;color:#112950;text-align:right;font:16px/1.9 Vazirmatn,Tahoma,sans-serif;box-shadow:0 30px 90px #071d4060}
 #pbWinPoster section{position:relative;overflow:hidden;padding:38px 34px 32px;background:radial-gradient(circle at 8% 115%,#42d3ec,transparent 46%),linear-gradient(125deg,#2254d8,#102b71);color:white}
 #pbWinPoster h2{font:bold 27px/1.6 Vazirmatn,Tahoma,sans-serif;color:white;margin:22px 0 6px}
@@ -49,3 +49,5 @@ html body .pb2314Birth dialog select{min-height:42px;border:1px solid #d5dfed;bo
 html body dialog.pb1178TariffDialog table.pb1178TariffTable tbody td{font-size:22px!important;font-weight:700!important;line-height:1.65!important}
 html body dialog.pb1178TariffDialog table.pb1178TariffTable th{font-size:18px!important}
 @media(max-width:820px){html body dialog.pb1178TariffDialog table.pb1178TariffTable tbody td{font-size:18px!important}}
+
+html body #pb1126DesktopHeader .pb1124PrimaryActions a.pbWinDownload,html body #photographerRoleHeaderV710 .roleHeaderToolButtons a.pbWinDownload{white-space:nowrap;flex:none;font-size:12px!important;padding:7px 10px!important;min-height:36px;box-sizing:border-box}

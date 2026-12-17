@@ -234,7 +234,10 @@
    // to every eligible photographer read and to the two view-only selectors.
    // Fetch resolves at headers, so validate the body within the deadline too.
    if(secret){
-    const limited=AbortSignal.timeout(4500)
+    // A cold rental catalog has no local fallback. Give its first read a
+    // bounded longer budget; warmed catalog reads still fall back promptly.
+    const coldCatalog=storeFrame&&method==='GET'&&u.pathname==='/api/customer/equipment-rental/items'&&!(await read(u.href,secret))
+    const limited=AbortSignal.timeout(coldCatalog?12000:4500)
     const combined=signal?AbortSignal.any([signal,limited]):limited
     response=await network(input,{...init,signal:combined})
     if(response.status>=500||[408,425,429].includes(response.status))throw new TypeError('photographer_temporarily_unavailable')

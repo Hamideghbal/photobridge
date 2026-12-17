@@ -10,6 +10,7 @@ export function imageList(value){
   const u=String(typeof x==='string'?x:x?.url||'').trim();
   if(/^https?:\/\//i.test(u))return typeof x==='string'?u:{...x,url:u};
   if(safeLocal(u))return {objectKey:'public:'+u};
+  if(u.startsWith('public:')&&safeLocal(u.slice(7)))return {objectKey:u};
   if(!x||typeof x!=='object')return null;
   const key=String(x.objectKey||x.imageObjectKey||x.image_object_key||'');
   if(key)return {...x,objectKey:key,name:x.name||x.imageName||x.image_name,contentType:x.contentType||x.imageContentType||x.image_content_type,thumbnailObjectKey:x.thumbnailObjectKey||x.thumbObjectKey||x.thumbnail_object_key};
@@ -67,7 +68,7 @@ export const style=[
  'html body.rentalPhotographerMode:not(.frameCustomerStore) #storePanel .storeHomeActionV671.rental svg [stroke-width]{stroke-width:2.3!important}',
  'html body.rentalPhotographerMode:not(.frameCustomerStore):not(.pbR96ChoosingStore) #storeSectionNavV673>button[data-store-panel="equipmentPanel"]{font-size:16px!important;font-weight:900!important}',
  'html body.rentalPhotographerMode:not(.frameCustomerStore):not(.pbR96ChoosingStore) #equipmentPanel .rentalFilterDockV809{position:sticky!important;top:0!important;z-index:45!important;background:#fff!important;padding:0 1px 5px!important;margin:0 -1px 7px!important;isolation:isolate}',
- 'html body.rentalPhotographerMode:not(.frameCustomerStore):not(.pbR96ChoosingStore) #equipmentPanel #rentalFilterBarR68{margin-top:0!important;background:#fff!important}',
+ 'html body.rentalPhotographerMode:not(.frameCustomerStore):not(.pbR96ChoosingStore) #equipmentPanel #rentalFilterBarR68.pbR68FilterBar{margin-top:0!important;background:#fff!important}',
  'html body.rentalPhotographerMode:not(.frameCustomerStore):not(.pbR96ChoosingStore).pb2327RentalAligned #storePhotographerWorkspace>.shell{top:var(--pb2327RentalTop)!important;padding-top:0!important}',
  '}',
  '#items .pb2327ImageUnavailable{opacity:.65;object-fit:contain}'
@@ -107,8 +108,8 @@ export function mobileRuntime(){
 export function pb2327List(v){if(typeof v==='string'){try{v=JSON.parse(v)}catch{v=[]}}return Array.isArray(v)?v:[]}
 export function pb2327Url(v){const s=String(typeof v==='string'?v:v?.url||'').trim();return /^(https?:\/\/|\/(?!\/))/i.test(s)?s:''}
 export function pb2327Unique(v){return [...new Set(v.map(pb2327Url).filter(Boolean))]}
-export function pb834ShopUrls(i){return pb2327Unique([...pb2327List(i?.image_urls),i?.image_url,...pb2327List(i?.thumbnail_urls),i?.thumbnail_url]).slice(0,8)}
-export function pb2327PhotoCandidates(i){return pb2327Unique([i?.thumbnail_url,...pb2327List(i?.thumbnail_urls),i?.image_url,...pb834ShopUrls(i)])}
+export function pb834ShopUrls(i){const full=pb2327Unique([...pb2327List(i?.image_urls),i?.image_url]);return (full.length?full:pb2327Unique([...pb2327List(i?.thumbnail_urls),i?.thumbnail_url])).slice(0,8)}
+export function pb2327PhotoCandidates(i){const full=pb834ShopUrls(i),thumbs=pb2327List(i?.thumbnail_urls);return pb2327Unique([i?.thumbnail_url,thumbs[0],i?.image_url,full[0],...thumbs,...full])}
 export function patchBook(s){
  if(s.includes('id="pb2327MobileRentalStyle"'))return s;
  const a=s.indexOf('function pb834ShopUrls(i){'),b=s.indexOf('function pb853ShopThumbForFull',a);

@@ -8,7 +8,38 @@ function revisionOf(html){
 }
 function readPage(allowHidden=false){
  const revision=document.querySelector('meta[name="pb-photo-ui-revision"]')?.content||''
- return {revision,ready:document.readyState==='complete',safe:typeof window.pb2324UiSafe==='function'&&window.pb2324UiSafe(allowHidden)}
+ // Older UI payloads deny every mounted finance/bookings screen, even when idle.
+ // Independently observe genuine read-only pages; never bypass active editors.
+ const state=window.__pb2331NativeIdle||(window.__pb2331NativeIdle={last:Date.now(),docs:new WeakSet()})
+ const watch=doc=>{
+  if(!doc||state.docs.has(doc))return
+  state.docs.add(doc);state.last=Date.now()
+  for(const event of ['pointerdown','keydown','input','change','submit'])doc.addEventListener(event,()=>{state.last=Date.now()},{capture:true,passive:true})
+ }
+ const visible=el=>!!el?.getClientRects().length&&el.ownerDocument.defaultView.getComputedStyle(el).visibility!=='hidden'
+ const any=(doc,selector)=>Array.from(doc.querySelectorAll(selector)).some(visible)
+ const blocked='dialog[open],.globalModalLayer > *,#pb1635SettingsPanel,[aria-modal=true],.clientGalleryCreateForm,.clientGalleryManager,.simplePrintPilot,#rentalRequestModalV809.open,#rentalDateConfirmModalV811.open,#jalaliCalendarPopover.open,#pbR68FilterSheet.open,#saleCartDrawer.open,.pb1126Loading:not([hidden])'
+ function editing(doc){
+  if(any(doc,blocked)||any(doc,'textarea:focus,[contenteditable=true]:focus,input:focus:not([readonly])'))return true
+  if(Array.from(doc.querySelectorAll('input[type=file]')).some(el=>el.files?.length))return true
+  if(doc.querySelector('.pick:checked,.pbR63Day.inRange,.pbR63Day.edge'))return true
+  const count=doc.querySelector('#saleCartCount')?.textContent?.trim()||'0'
+  return Number(count.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))!==0
+ }
+ watch(document)
+ let fallback=false
+ try{
+  const panel=Array.from(document.querySelectorAll('.pb1126ContentPanel:not([hidden])')).find(visible)
+  const doc=panel?panel.querySelector('iframe')?.contentDocument:document;watch(doc)
+  if(doc&&!editing(document)&&!editing(doc)&&!document.documentElement.classList.contains('pb1635SettingsOpen')&&navigator.onLine&&(allowHidden||!document.hidden)&&Date.now()-state.last>=8000){
+   const active=doc.querySelector('.rentalPanel.mobileActive')
+   fallback=!!(active&&visible(active)&&['financePanel','bookingsPanel','storePanel'].includes(active.id))||
+    any(doc,'.financeWorkspace,.clientGalleryListHead,.clientGalleryEmpty,#pbR99LabChooser[data-pb2248-ready]')||
+    (doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96'))
+  }
+ }catch{}
+ let rendererSafe=false;try{rendererSafe=typeof window.pb2324UiSafe==='function'&&window.pb2324UiSafe(allowHidden)}catch{}
+ return {revision,ready:document.readyState==='complete',safe:rendererSafe||fallback}
 }
 function showApplied(revision){
  const paint=()=>{
@@ -28,7 +59,7 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
  async function server(){
   const response=await ses.fetch(origin+'/photographer?pbUiRevisionCheck='+now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
   if(!response.ok)throw Error('offline')
-  const revision=revisionOf(await response.text())
+  const html=await response.text();const header=response.headers?.get?.('x-photobridge-deploy-revision');const revision=revisionOf(html)||(valid(header)?header:'')
   if(!revision)throw Error('revision_missing')
   return revision
  }

@@ -36,5 +36,5 @@ const runtime='('+recovery.renderer.toString()+')("")';new Function(runtime);
 save('dist/web/photobridge-r2332-portal-recovery.js',runtime);
 const page=fs.readFileSync(html,'utf8').replace(/(photobridge-r1126-desktop-navigation\.js\?[^"'<> \t\r\n]+)/g,u=>u.includes('r2332=1')?u:u+'&r2332=1');
 if(!page.includes('</body>'))throw Error('R2332 missing body');
-save(html,page.replace('</body>','<script src="/photobridge-r2332-portal-recovery.js?v=2332"></script></body>'));
+const end=page.lastIndexOf('</body>');save(html,page.slice(0,end)+'<script src="/photobridge-r2332-portal-recovery.js?v=2332"></script>'+page.slice(end));
 console.log('[R2332] Store chooser readiness and persistent project font');

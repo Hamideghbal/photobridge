@@ -1,6 +1,6 @@
 /* R1766: CRM matches the PhotoBridge panels, RTL typography, controls and mobile spacing.
    Isolated from the main app, orders, finance and lab/photographer dock. */
-@font-face{font-family:"PB CRM Vazirmatn";src:url("/assets/photobridge-handover-vazirmatn.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"PB CRM Vazirmatn";src:url("/assets/photobridge-handover-vazirmatn.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
 :root{font-family:"PB CRM Vazirmatn",Vazirmatn,Tahoma,sans-serif!important;font-size:13px;color:#263a56;background:#f5f7fb}
 body{font-family:inherit;line-height:1.65;min-height:100vh;color:#263a56;background:#f5f7fb}
 header{background:#fff;border-bottom:1px solid #e1e8f2;padding:12px max(18px,calc((100vw - 1180px)/2));box-shadow:0 1px 4px rgba(21,40,76,.035)}

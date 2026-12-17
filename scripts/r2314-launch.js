@@ -13,7 +13,7 @@
   if(!photographerRoute()){if(wasInside){wasInside=false;invalidate()}return}
   wasInside=true;
   const header=target();if(!header||busy)return;
-  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000)return;
+  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000){const key='pb:photographer:windows-intro:portal:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
   if(!account&&checkedAt&&Date.now()-checkedAt<5000)return;
   busy=true;const token=generation;
   try{

@@ -124,7 +124,7 @@ export function patchIndex(s){
  if(!window.photoBridgeQueue||window!==window.top)return;
  const revision=()=>document.querySelector('meta[name="pb-photo-ui-revision"]')?.content?.match(/r\d+/i)?.[0]?.toUpperCase()||'';
  const paint=()=>{const v=revision();if(!v||!/^\/photographer(?:\/|$)/.test(location.pathname)||/^\/photographer\/(login|signup|register)/.test(location.pathname))return;
- let el=document.getElementById('pb2326LoadedRevisionLabel');if(!el){el=document.createElement('span');el.id='pb2326LoadedRevisionLabel';el.dir='ltr';el.style.cssText='position:fixed;left:8px;bottom:5px;z-index:100;pointer-events:none;color:#788594;font:10px Arial,sans-serif;';document.body.append(el)}el.textContent='UI '+v;el.title='Loaded UI revision'};
+ let el=document.getElementById('pb2326LoadedRevisionLabel');if(!el){el=document.createElement('span');el.id='pb2326LoadedRevisionLabel';el.dir='ltr';el.style.cssText='position:fixed;left:8px;bottom:5px;z-index:100;pointer-events:none;color:#788594;font:10px Vazirmatn,Tahoma,Arial,sans-serif;';document.body.append(el)}el.textContent='UI '+v;el.title='Loaded UI revision'};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint,{once:true});else paint();
  window.addEventListener('popstate',paint);
 })();`;

@@ -11,7 +11,7 @@ test('explicit native store navigation calls live chooser instead of detached bu
  assert.equal(patchNav(source),source);
 });
 test('Store filters are scoped to chooser and rental image source can come from saved gallery',()=>{
- const s=patchBook('<html><head></head><body><script>function renderItems(){return i.image_url?1:0}\nfunction selected(){}</script></body></html>');
+ const s=patchBook('<html><head></head><body><script>function renderItems(){return i.image_url?1:0}\nfunction selected(){}\nconst itemTask=(pbProductionStore(target)?x:y);void Promise.allSettled([itemTask,loadBookings(),loadFinance(),loadSales()])</script></body></html>');
  assert.match(s,/body:not\(\.pbR96ChoosingStore\) #storeChooserFiltersR1231/);
  assert.match(s,/pb853ShopPrimaryThumb\(i\)\?/);
  assert.equal(patchBook(s),s);new Function(runtime);
@@ -23,7 +23,7 @@ test('native Store retains rendered cards for same snapshot, falls back from bro
  const root={get childElementCount(){return children},replaceChildren(){children=0}};
  const panel={classList:{contains:()=>false}};
  const document={body:{classList:{contains:x=>set.has(x)}},getElementById:id=>id==='items'?root:panel,addEventListener:(event,handler)=>handlers[event]=handler};
- const env={window:{enterStoreChooserR96(){},top:{photoBridgeQueue:{}}},location:{search:'?pbDesktopFrameStore=1'},URLSearchParams,document,HTMLImageElement:function(){},MutationObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),shopSelectionEpoch:0,shopLoadToken:0,shopId:'one',items:[item],enterStoreChooserR96(){returns++;set.add('pbR96ChoosingStore')},pb2319RetryStore(){retries++},pb834ShopUrls:r=>r.image_urls||[],pb853ShopPrimaryThumb:()=>'',renderItems(){renders++;children=1}};
+ const env={window:{enterStoreChooserR96(){},top:{photoBridgeQueue:{}},addEventListener(){}},location:{search:'?pbDesktopFrameStore=1'},URLSearchParams,document,HTMLImageElement:function(){},MutationObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),shopSelectionEpoch:0,shopLoadToken:0,shopId:'one',items:[item],enterStoreChooserR96(){returns++;set.add('pbR96ChoosingStore')},pb2319RetryStore(){retries++},pb834ShopUrls:r=>r.image_urls||[],pb853ShopPrimaryThumb:()=>'',renderItems(){renders++;children=1}};
  Object.setPrototypeOf(img,env.HTMLImageElement.prototype);
  vm.createContext(env);vm.runInContext(runtime,env);
  assert.equal(env.pb853ShopPrimaryThumb(item),'/thumb.jpg');assert.equal(env.pb853ShopPrimaryThumb({image_urls:['/gallery.jpg']}),'/gallery.jpg');

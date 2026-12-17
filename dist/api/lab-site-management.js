@@ -5,6 +5,20 @@ import {normalizeTextStyles} from './site-text-style.js';
 import {defaultLabSite,mergeLabSite,SITE_FIELDS,SITE_IMAGES,SITE_SECTIONS} from './lab-site-content.js';
 import {labSiteContactColumns,labSiteContactJoin} from './business-site-contact.js';
 const fail=(error,status=400)=>{throw Object.assign(new Error(error),{status});};
+ // Website publication status uses exactly the same account gates as the public route.
+ export function labSitePublication(lab){
+  if(!lab)return {available:false,reason:'lab_not_found'};
+  if(lab.suspended===true)return {available:false,reason:'lab_suspended'};
+  if(lab.service_only===true)return {available:false,reason:'lab_service_only'};
+  if(lab.active!==true)return {available:false,reason:'lab_inactive'};
+  if(lab.site_started===false)return {available:false,reason:'lab_not_started'};
+  return {available:true,reason:null};
+ }
+ export function labSiteDomainStatus(domain,publication){
+  const connected=domain.active===true&&Boolean(domain.verified_at)&&Boolean(domain.routed_at);
+  return {...domain,connected,siteAvailable:connected&&publication.available,siteReason:connected?publication.reason:'domain_pending'};
+ }
+
 export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
  if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid_site_config');
  const out={};if(input.layout!==undefined)out.layout=normalizeSiteLayout(input.layout);if(input.textStyles!==undefined)out.textStyles=normalizeTextStyles(input.textStyles);
@@ -26,11 +40,11 @@ export async function normalizeLabSite(input,sharp,allowedImages=SITE_IMAGES){
 }
 export async function getLabSiteState(pool,labId){
  await requireLabSiteAccess(pool,labId);
- const lab=(await pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
+ const lab=(await pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns},labs.active,labs.suspended,labs.service_only,(labs.active_from IS NULL OR labs.active_from<=now()) AS site_started
   FROM labs ${labSiteContactJoin} WHERE id=$1`,[labId])).rows[0];
  if(!lab)fail('lab_not_found',404);
  const row=(await pool.query('SELECT config,revision FROM lab_public_site_content WHERE lab_id=$1',[labId])).rows[0];
- return {lab,config:mergeLabSite(lab,row?.config||{}),revision:row?.revision||0};
+ return {lab,publication:labSitePublication(lab),config:mergeLabSite(lab,row?.config||{}),revision:row?.revision||0};
 }
 export async function handleLabSiteManagement(req,res,url,actor,d){
  if(url.pathname!=='/api/lab/site')return false;
@@ -38,7 +52,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
  if(actor?.labRole!=='lab_admin'||!actor.labId)return reply(403,{error:'forbidden'});
  if(req.headers['x-photobridge-site-lab-id']&&String(req.headers['x-photobridge-site-lab-id'])!==String(actor.labId))return reply(409,{error:'site_lab_scope_changed'});
  try{
- if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains,...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
+ if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active,to_jsonb(equipment_store_domains)->>'verified_at' AS verified_at,to_jsonb(equipment_store_domains)->>'routed_at' AS routed_at FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains:domains.map(domain=>labSiteDomainStatus(domain,state.publication)),...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
  if(req.method==='PUT'){
   await requireLabSiteAccess(d.pool,actor.labId);
   if(req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});

@@ -187,7 +187,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     try{fs.writeFileSync(uiStatePath,JSON.stringify(uiState))}catch{}
     sendTray()
   }
-  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline(),onCheck:noteUiCheck}):null
+  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline(),onCheck:noteUiCheck,onApplied:revision=>{if(!win.isVisible()){try{const {Notification}=require('electron');if(Notification.isSupported())new Notification({title:'PhotoBridge',body:'ظاهر برنامه با موفقیت به‌روز شد · '+(revision.match(/r\d+/)?.[0].toUpperCase()||revision)}).show()}catch{}}}}):null
   const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError,success:traySuccess,uiState})}
   function showTrayMenu(mode='menu'){
     trayMode=mode;trayStatus='';trayError=false;traySuccess=false
@@ -225,8 +225,8 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   }
   if(uiUpdater){
     const {net,powerMonitor}=require('electron')
-    const checkUi=()=>{if(!win.isDestroyed()&&win.isVisible()&&net.isOnline()&&!trayBusy)void uiUpdater.run(false)}
-    setInterval(checkUi,30000);win.on('focus',checkUi);win.on('show',checkUi)
+    const checkUi=()=>{if(!win.isDestroyed()&&net.isOnline()&&!trayBusy)void uiUpdater.run(false)}
+    setInterval(checkUi,30000);win.on('focus',checkUi);win.on('show',checkUi);win.webContents.on('did-finish-load',checkUi);setTimeout(checkUi,7000)
     powerMonitor.on('resume',checkUi)
     let lastOnline=net.isOnline()
     setInterval(()=>{const online=net.isOnline();if(online&&!lastOnline)checkUi();lastOnline=online},5000)

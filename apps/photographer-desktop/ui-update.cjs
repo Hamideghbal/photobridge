@@ -20,7 +20,7 @@ function showApplied(revision){
  }
  if(document.body)paint();else document.addEventListener('DOMContentLoaded',paint,{once:true})
 }
-function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now}){
+function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now,onCheck=()=>{}}){
  let running=false,lastAttempt=0
  const wc=win.webContents
  const allowed=()=>{try{const u=new URL(wc.getURL());return u.origin===origin&&/^\/photographer(?:\/|$)/.test(u.pathname)}catch{return false}}
@@ -40,7 +40,7 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
   try{
    const page=await read()
    if(!page||(!manual&&(!page.safe||wc.isLoading())))return {status:'deferred'}
-   const target=await server()
+   let target;try{target=await server();onCheck({time:now(),revision:target,ok:true})}catch(error){onCheck({time:now(),ok:false});throw error}
    if(!manual&&target===page.revision)return {status:'current',revision:target}
    if(wc.isLoading()||!allowed())return {status:'busy'}
    // Re-check after the network request: the user may have opened an editor.
@@ -59,7 +59,7 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
     const loaded=await read().catch(()=>null)
     if(!loaded?.ready||loaded.revision!==target)continue
     await wc.executeJavaScript('('+showApplied.toString()+')('+JSON.stringify(target)+')',true)
-    return {status:'applied',revision:target}
+    onCheck({time:now(),revision:target,ok:true,applied:true});return {status:'applied',revision:target}
    }
    return {status:'not_confirmed',revision:target}
    }finally{wc.removeListener('did-finish-load',didFinish)}

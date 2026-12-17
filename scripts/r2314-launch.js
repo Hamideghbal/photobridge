@@ -72,25 +72,37 @@
  watch(document);
  function safe(allowHidden=false){
   if(Date.now()-lastInput<5000||(!allowHidden&&document.hidden)||!navigator.onLine||document.documentElement.classList.contains('pb1635SettingsOpen'))return false;
-  const blocked='dialog[open],.globalModalLayer > *,#pb1635SettingsPanel,#pb2313PrintLoad,.clientGalleryCreateForm,.clientGalleryManager,[aria-modal=true]';
-  if(any(document,blocked)||any(document,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
+  const blocked='dialog[open],.globalModalLayer > *,#pb1635SettingsPanel,#pb2313PrintLoad,.clientGalleryCreateForm,.clientGalleryManager,[aria-modal=true],#rentalRequestModalV809.open,#rentalDateConfirmModalV811.open,#jalaliCalendarPopover.open,#pbR68FilterSheet.open,#saleCartDrawer.open';
+  const dirty='input[type=file],.pick:checked,.pbR63Day.inRange,.pbR63Day.edge';
+  function editing(doc){
+   if(any(doc,blocked)||any(doc,'textarea:focus,[contenteditable=true]:focus,input:focus:not([readonly])'))return true;
+   return Array.from(doc.querySelectorAll(dirty)).some(el=>el.matches('input[type=file]')?!!el.files?.length:visible(el));
+  }
+  if(editing(document))return false;
   const panel=Array.from(document.querySelectorAll('.pb1126ContentPanel:not([hidden])')).find(visible);
   if(panel){
    const doc=panel.querySelector('iframe')?.contentDocument;watch(doc);
-   if(!doc||any(panel.ownerDocument,'.pb1126ContentPanel:not([hidden]) .pb1126Loading:not([hidden])')||any(doc,blocked)||any(doc,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
-   if(panel.dataset.panel==='print')return any(doc,'#pbR99LabChooser[data-pb2248-ready]');
+   if(!doc||any(document,'.pb1126ContentPanel:not([hidden]) .pb1126Loading:not([hidden])')||editing(doc))return false;
+   if(panel.dataset.panel==='print'){
+    if(any(doc,'#pbR99LabChooser[data-pb2248-ready]'))return true;
+    if(any(doc,'.simplePrintPilot,.clientGalleryCreateForm,.clientGalleryManager,form textarea,form input:not([readonly]):not([type=hidden])'))return false;
+    return any(doc,'.financeWorkspace,.photographerPrintWorkspace .ordersList,.photographerPrintWorkspace .orderList,.photographerPrintWorkspace .archiveWorkspace');
+   }
    if(panel.dataset.panel==='store'){
     if(doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96'))return true;
-    const equipment=doc.querySelector('#equipmentPanel.mobileActive');
-    return !!equipment&&visible(equipment)&&!equipment.classList.contains('pbR63OfficeOpen')&&any(doc,'#pbR63RentalCalendar')&&!equipment.querySelector('.pbR63Day.inRange,.pbR63Day.edge')&&!equipment.querySelector('.pick:checked');
+    const active=doc.querySelector('.rentalPanel.mobileActive');
+    if(!active||!visible(active))return false;
+    if(['financePanel','bookingsPanel','storePanel'].includes(active.id))return !any(doc,'#saleCartDrawer.open,.pick:checked');
+    if(active.id==='salesPanel')return !any(doc,'#saleCartDrawer.open')&&Number((doc.querySelector('#saleCartCount')?.textContent||'0').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))===0;
+    return active.id==='equipmentPanel'&&!active.classList.contains('pbR63OfficeOpen')&&any(doc,'#pbR63RentalCalendar')&&!active.querySelector('.pbR63Day.inRange,.pbR63Day.edge,.pick:checked');
    }
-   if(['archive','finance'].includes(panel.dataset.panel))return !any(doc,'form :is(input,textarea,select):focus');
+   if(['archive','finance'].includes(panel.dataset.panel))return true;
    if(panel.dataset.panel==='gallery')return any(doc,'.clientGalleryListHead,.clientGalleryEmpty');
    return false;
   }
-  if(any(document,'#pbR99LabChooser[data-pb2248-ready],.clientGalleryListHead,.clientGalleryEmpty'))return true;
-  if(/^\/photographer\/?$/.test(location.pathname)&&!any(document,'form,input:not([type=hidden]),textarea,[contenteditable=true],.simplePrintPilot,.clientGalleryCreateForm,.clientGalleryManager'))return true;
-  return /^\/photographer(?:\/(?:login|signup))?\/?$/.test(location.pathname)&&!any(document,'#pb1126DesktopHeader');
+  if(any(document,'#pbR99LabChooser[data-pb2248-ready],.clientGalleryListHead,.clientGalleryEmpty,.financeWorkspace'))return true;
+  if(/^\/photographer\/?$/.test(location.pathname)&&!any(document,'form textarea,form input:not([readonly]):not([type=hidden]),.simplePrintPilot,.clientGalleryCreateForm,.clientGalleryManager'))return true;
+  return /^\/photographer\/(?:login|signup)\/?$/.test(location.pathname)&&!any(document,'form input:not([type=hidden])');
  }
  window.pb2324UiSafe=(allowHidden=false)=>{try{return safe(allowHidden===true)}catch{return false}};
  if(window.photoBridgeQueue.nativeUiUpdater){

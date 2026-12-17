@@ -2,7 +2,7 @@
   "name":"photobridge-photographer","productName":"PhotoBridge Photographer","version":"1.0.24",
   "description":"PhotoBridge Photographer for Windows","author":"PhotoBridge",
   "private":true,"main":"main.cjs",
-  "scripts":{"build:signed":"npm run build && node sign.cjs","test":"node --test test.cjs","build":"electron-builder --win nsis --x64 --publish never"},
+  "scripts":{"build:signed":"npm run build && node sign.cjs","test":"node --test test.cjs checks/test-r2332.cjs","build":"electron-builder --win nsis --x64 --publish never"},
   "dependencies":{"electron-updater":"6.6.2"},
   "devDependencies":{"electron":"42.2.0","electron-builder":"26.0.12"},
   "build":{

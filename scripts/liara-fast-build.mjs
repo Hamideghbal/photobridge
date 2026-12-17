@@ -1937,3 +1937,7 @@ runR1314(process.execPath,['--test','scripts/test-r2327-mobile-rental-images.mjs
 // R2328: final shared photographer rental cart controls.
 runR1314(process.execPath,['scripts/enable-r2328-rental-cart-edit.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2328-rental-cart-edit.mjs'],{stdio:'inherit'});
+
+// R2328: final walk-in tariff scroll for web and Lab native clients.
+runR1314(process.execPath,['scripts/enable-r2328-walkin-tariff-scroll.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2328-walkin-tariff-scroll.mjs'],{stdio:'inherit'});

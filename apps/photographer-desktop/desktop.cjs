@@ -178,8 +178,16 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   // This permits true RTL labels and LTR version/shortcut fields.
   const startupItem=startup(app)
   let trayMenu=null,trayMode='menu',trayStatus='',trayBusy=false,trayError=false,traySuccess=false
-  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline()}):null
-  const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError,success:traySuccess})}
+  const uiStatePath=path.join(app.getPath('userData'),'ui-revision-status.json')
+  let uiState={};try{uiState=JSON.parse(fs.readFileSync(uiStatePath,'utf8'))||{}}catch{}
+  const noteUiCheck=entry=>{
+    uiState={...uiState,lastCheck:entry.time,checkOk:entry.ok,serverRevision:entry.revision||uiState.serverRevision}
+    if(entry.applied){uiState.lastApplied=entry.time;uiState.appliedRevision=entry.revision}
+    try{fs.writeFileSync(uiStatePath,JSON.stringify(uiState))}catch{}
+    sendTray()
+  }
+  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline(),onCheck:noteUiCheck}):null
+  const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError,success:traySuccess,uiState})}
   function showTrayMenu(mode='menu'){
     trayMode=mode;trayStatus='';trayError=false;traySuccess=false
     const bounds=tray.getBounds(),display=bounds.width?screen.getDisplayMatching(bounds):screen.getPrimaryDisplay()

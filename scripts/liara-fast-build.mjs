@@ -1933,3 +1933,7 @@ runR1314(process.execPath,['--test','scripts/test-r2326-font-parity.mjs'],{stdio
 // R2327: final mobile photographer rental UI and catalog photo parity.
 runR1314(process.execPath,['scripts/enable-r2327-mobile-rental-images.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2327-mobile-rental-images.mjs'],{stdio:'inherit'});
+
+// R2328: final shared photographer rental cart controls.
+runR1314(process.execPath,['scripts/enable-r2328-rental-cart-edit.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2328-rental-cart-edit.mjs'],{stdio:'inherit'});

@@ -1,46 +1,66 @@
 ;(()=>{
- if(window.top!==window||window.photoBridgeQueue||!/Windows NT/i.test(navigator.userAgent)||/Mobile|Android|Windows Phone|Electron/i.test(navigator.userAgent)||navigator.userAgentData?.mobile)return
- const path='/api/public/photographer-desktop-release'
- let ready=false,busy=false
+ if(window.top!==window||window.photoBridgeQueue||!/Windows NT/i.test(navigator.userAgent)||/Mobile|Android|Windows Phone|Electron/i.test(navigator.userAgent)||navigator.userAgentData?.mobile)return;
+ const path='/api/public/photographer-desktop-release';
+ const photographerRoute=()=>/^\/photographer(?:\/|$)/.test(location.pathname)&&!/^\/photographer\/(?:login|signup|register|invite|forgot-password|reset-password)(?:\/|$)/.test(location.pathname);
+ let ready=null,busy=false,account='',checkedAt=0,generation=0,wasInside=false,scheduled=false,shown=new Set();
+ const target=()=>document.querySelector('#pb1126DesktopHeader .pb1124PrimaryActions')||document.querySelector('#photographerRoleHeaderV710 .roleHeaderToolButtons');
+ function clear(){
+  document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());
+  const poster=document.getElementById('pbWinPoster');if(poster){try{if(poster.open)poster.close()}catch{}poster.remove()}
+ }
+ function invalidate(){generation++;account='';checkedAt=0;ready=null;clear()}
  async function mount(){
-  const header=document.querySelector('#pbCanonicalHeaderV624 .pbCanonicalAccounts')
-  if(!header||busy||header.querySelector('.pbWinDownload'))return
-  busy=true
+  if(!photographerRoute()){if(wasInside){wasInside=false;invalidate()}return}
+  wasInside=true;
+  const header=target();if(!header||busy)return;
+  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000){const key='pb:photographer:windows-intro:portal:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
+  if(!account&&checkedAt&&Date.now()-checkedAt<5000)return;
+  busy=true;const token=generation;
   try{
-   if(!ready){
-    const r=await fetch(path,{cache:'no-store'})
-    if(!r.ok)return
-    const release=await r.json()
-    if(release.channel!=='photographer'||!release.signature||!/^\d+\.\d+\.\d+$/.test(release.version))return
-    ready=release
+   if(!account||Date.now()-checkedAt>=60000){
+    const res=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+    const me=res.ok?await res.json():null;
+    if(token!==generation||!photographerRoute())return;
+    checkedAt=Date.now();
+    const user=me?.user,role=user?.labRole;
+    if(role!=='customer'||!user.id){account='';clear();return}
+    const id=String(user.id);if(account&&account!==id)clear();account=id;
    }
-   if(!header.isConnected)return
-   const link=document.createElement('a')
-   link.className='pbWinDownload';link.href=path+'/download';link.textContent='↓ دانلود نسخه ویندوز';link.setAttribute('download','')
-   header.prepend(link)
-   const key='pb:photographer:windows-intro'
-   if(localStorage.getItem(key)||document.getElementById('pbWinPoster'))return
-   const poster=document.createElement('dialog')
-   poster.dir='rtl';poster.id='pbWinPoster';poster.setAttribute('aria-labelledby','pbWinTitle')
+   if(!ready){
+    const r=await fetch(path,{cache:'no-store',credentials:'same-origin'});
+    if(!r.ok)return;
+    const release=await r.json();
+    if(release.channel!=='photographer'||!release.signature||!/^\d+\.\d+\.\d+$/.test(release.version))return;
+    ready=release;
+   }
+   if(token!==generation||!photographerRoute()||!account||!header.isConnected||target()!==header)return;
+   let link=header.querySelector('a.pbWinDownload');
+   if(!link){document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';link.href=path+'/download';link.textContent='↓ دانلود نسخه ویندوز';link.setAttribute('download','');header.prepend(link)}
+   const key='pb:photographer:windows-intro:portal:'+account;
+   let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}
+   if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;
+   const poster=document.createElement('dialog');
+   poster.dir='rtl';poster.id='pbWinPoster';poster.setAttribute('aria-labelledby','pbWinTitle');
    poster.innerHTML=`<section><button aria-label="بستن">×</button><b dir="ltr">PhotoBridge • Windows</b><img src="/photobridge-favicon-v0140.png" alt=""><h2 id="pbWinTitle">فوتوبریج روی میز کار عکاس</h2><p>عکس‌ها را انتخاب کنید و سفارش چاپ را حتی در زمان قطعی اینترنت آماده کنید.</p></section><ul><li>ارسال خودکار سفارش‌های در صف پس از اتصال</li><li>دسترسی آفلاین به اطلاعات ذخیره‌شدهٔ لابراتوار</li><li>اعلان تغییر تعرفه، وضعیت سفارش و صدور فاکتور</li></ul><footer><button>فعلاً نه</button></footer>`
    const download=link.cloneNode(true)
    download.textContent='دانلود برای ویندوز ۶۴ بیتی · '+ready.version
    poster.querySelector('footer').prepend(download)
    poster.querySelectorAll('button,a').forEach(el=>el.onclick=()=>poster.close())
    poster.onclose=()=>poster.remove()
-   document.body.append(poster);poster.showModal();localStorage.setItem(key,'1')
+   document.body.append(poster);try{poster.showModal()}catch{poster.remove();return}shown.add(key);try{localStorage.setItem(key,'1')}catch{}
   }catch{}finally{busy=false}
  }
- let seen
- const update=()=>{
-  const header=document.querySelector('#pbCanonicalHeaderV624 .pbCanonicalAccounts')
-  if(header&&header!==seen){seen=header;void mount()}
+ function update(){
+  if(!photographerRoute()){if(wasInside){wasInside=false;invalidate()}return}
+  if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;void mount()})
  }
- new MutationObserver(update).observe(document.documentElement,{childList:true,subtree:true})
- update()
- window.addEventListener('online',mount)
+ new MutationObserver(update).observe(document.documentElement,{childList:true,subtree:true});
+ window.addEventListener('popstate',update);
+ window.addEventListener('photobridge-auth-session-changed',()=>{invalidate();update()});
+ window.addEventListener('online',()=>{checkedAt=0;update()});
+ setInterval(update,5000);
+ update();
 })()
-
 
 // R2319: independent, observable server UI check. Ignore hidden file inputs
 // and wait for an idle safe chooser rather than interrupt a draft.

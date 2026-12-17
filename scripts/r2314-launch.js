@@ -79,7 +79,11 @@
    const doc=panel.querySelector('iframe')?.contentDocument;watch(doc);
    if(!doc||any(panel.ownerDocument,'.pb1126ContentPanel:not([hidden]) .pb1126Loading:not([hidden])')||any(doc,blocked)||any(doc,'input:focus,textarea:focus,[contenteditable=true]:focus'))return false;
    if(panel.dataset.panel==='print')return any(doc,'#pbR99LabChooser[data-pb2248-ready]');
-   if(panel.dataset.panel==='store')return doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96');
+   if(panel.dataset.panel==='store'){
+    if(doc.body?.classList.contains('pbR96ChoosingStore')&&any(doc,'#storeChooserListR96'))return true;
+    const equipment=doc.querySelector('#equipmentPanel.mobileActive');
+    return !!equipment&&visible(equipment)&&!equipment.classList.contains('pbR63OfficeOpen')&&any(doc,'#pbR63RentalCalendar')&&!equipment.querySelector('.pbR63Day.inRange,.pbR63Day.edge')&&!equipment.querySelector('.pick:checked');
+   }
    if(['archive','finance'].includes(panel.dataset.panel))return !any(doc,'form :is(input,textarea,select):focus');
    if(panel.dataset.panel==='gallery')return any(doc,'.clientGalleryListHead,.clientGalleryEmpty');
    return false;

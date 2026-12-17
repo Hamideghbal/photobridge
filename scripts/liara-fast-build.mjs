@@ -1952,3 +1952,7 @@ runR1314(process.execPath,['--test','scripts/test-r2329-store-controls.mjs'],{st
 // R2330: actual Store title, solid dates, project font and fixed consent footer.
 runR1314(process.execPath,['scripts/enable-r2330-rental-calendar-dialog.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2330-rental-calendar-dialog.mjs'],{stdio:'inherit'});
+
+// R2331: final photographer Store finance and Jalali header.
+runR1314(process.execPath,['scripts/enable-r2331-photographer-finance.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2331-photographer-finance.mjs'],{stdio:'inherit'});

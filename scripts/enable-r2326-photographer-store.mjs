@@ -131,7 +131,7 @@ export function patchIndex(s){
  return once(s,'</head>','<script id="pb2326LoadedRevision">'+script+'</script></head>');
 }
 function write(file,s){const bytes=Buffer.from(s);fs.writeFileSync(file,bytes);if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',gzipSync(bytes));if(fs.existsSync(file+'.br'))fs.writeFileSync(file+'.br',brotliCompressSync(bytes))}
-function bust(s){return s.replace(/(photobridge-r1126-desktop-navigation\.js\?[^"'<> \t\r\n]+)/g,u=>u.includes('r2326=1')?u:u+'&r2326=1')}
+function bust(s){s=s.replace(/pb-photo-offline\.js\?v=2325/g,'pb-photo-offline.js?v=2326');return s.replace(/(photobridge-r1126-desktop-navigation\.js\?[^"'<> \t\r\n]+)/g,u=>u.includes('r2326=1')?u:u+'&r2326=1')}
 export function run(){
  const nav='dist/web/photobridge-r1126-desktop-navigation.js',book='dist/api/equipment-rental-book.html',index='dist/web/index.html';
  const calendar='dist/web/photobridge-r63-photographer-store.js';

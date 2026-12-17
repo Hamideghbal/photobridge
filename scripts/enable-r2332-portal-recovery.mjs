@@ -21,7 +21,7 @@ export function patchNav(s){
      if(d?.location.pathname==='/equipment-rental/book'&&d.readyState==='complete'){
       const auth=d.getElementById('authNeeded');
       if(auth?.getClientRects().length)return;
-      if(d.body?.classList.contains('pbR96ChoosingStore')&&d.getElementById('storeChooserListR96')?.childElementCount){schedule();return}
+      if(d.body?.classList.contains('pbR96ChoosingStore')){schedule();return}
       if(openStoreChooser(d)){schedule();if(d.body?.classList.contains('pbR96ChoosingStore'))return}
      }
     }catch{}

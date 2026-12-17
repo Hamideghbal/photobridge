@@ -6,12 +6,19 @@ import crypto from 'node:crypto';
 import {renderLabPage,labSitePages,labSitemap,cityPagePath} from './lab-site-content.js';
 import {labSiteContactColumns,labSiteContactJoin} from './business-site-contact.js';
 export function labHomepage(lab,origin,saved={},options={}){return renderLabPage(lab,saved,origin,options).html;}
+// Do not return an API JSON screen to visitors when an assigned site cannot publish.
+function unavailableSite(req,res,url,d,reply,status,error){
+ if(req.method!=='GET'||url.pathname.startsWith('/api/'))return reply(status,{error});
+ const message='این وب‌سایت در حال حاضر در دسترس نیست. لطفاً بعداً دوباره مراجعه کنید.';
+ res.writeHead(status,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"});
+ res.end('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>وب‌سایت موقتاً در دسترس نیست</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f8fc;color:#243b5c;font:16px/1.9 Tahoma,sans-serif}main{max-width:480px;padding:32px;text-align:center}h1{font-size:22px}</style><main><h1>وب‌سایت موقتاً در دسترس نیست</h1><p>'+message+'</p></main></html>');return true;
+}
 export async function handleLabDomain(req,res,url,domain,d){
  const reply=(status,body)=>{d.sendJson(res,status,body);return true;};
- try{await requireLabSiteAccess(d.pool,domain.lab_id)}catch(e){if(e.status)return reply(e.status,{error:e.message});throw e;}
+ try{await requireLabSiteAccess(d.pool,domain.lab_id)}catch(e){if(e.status)return unavailableSite(req,res,url,d,reply,e.status,e.message);throw e;}
  const lab=(await d.pool.query(`SELECT id,name,slug,province,city,walkin_enabled,walkin_show_prices,COALESCE((to_jsonb(labs)->>'album_enabled')::boolean,false) AS album_enabled,${MOSBAT_DOMAIN_SQL},${labSiteContactColumns}
   FROM labs ${labSiteContactJoin} WHERE id=$1 AND active=true AND COALESCE(suspended,false)=false AND COALESCE(service_only,false)=false AND (active_from IS NULL OR active_from<=now())`,[domain.lab_id])).rows[0];
- if(!lab)return reply(404,{error:'lab_unavailable'});
+ if(!lab)return unavailableSite(req,res,url,d,reply,404,'lab_unavailable');
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='GET'&&url.pathname==='/robots.txt'){res.writeHead(200,{'content-type':'text/plain; charset=utf-8'});res.end('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /walkin/\nSitemap: https://'+domain.hostname+'/sitemap.xml\n');return true;}
  if(req.method==='GET'&&url.pathname==='/sitemap.xml'){res.writeHead(200,{'content-type':'application/xml; charset=utf-8'});res.end(labSitemap(lab,domain.hostname));return true;}

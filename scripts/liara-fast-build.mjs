@@ -1959,3 +1959,5 @@ runR1314(process.execPath,['--test','scripts/test-r2331-photographer-finance.mjs
 
 // R2332: final photographer chooser and project font recovery.
 runR1314(process.execPath,['scripts/enable-r2332-portal-recovery.mjs'],{stdio:'inherit'});
+
+runR1314(process.execPath,['--test','scripts/test-r2332-photographer-download.mjs'],{stdio:'inherit'});

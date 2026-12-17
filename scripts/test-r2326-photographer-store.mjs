@@ -27,7 +27,7 @@ test('native Store retains rendered cards for same snapshot, falls back from bro
  Object.setPrototypeOf(img,env.HTMLImageElement.prototype);
  vm.createContext(env);vm.runInContext(runtime,env);
  assert.equal(env.pb853ShopPrimaryThumb(item),'/thumb.jpg');assert.equal(env.pb853ShopPrimaryThumb({image_urls:['/gallery.jpg']}),'/gallery.jpg');
- env.renderItems();env.renderItems();assert.equal(renders,1);env.items=[item];env.renderItems();assert.equal(renders,2);
+ env.renderItems();env.window.pb2326OpenRentalList();assert.equal(renders,1);env.renderItems();assert.equal(renders,2);env.items=[item];env.window.pb2326OpenRentalList();assert.equal(renders,3);
  handlers.error({target:img});assert.equal(img.src,'/full.jpg');
  env.window.pb2326ReturnStoreChooser();assert.equal(env.shopId,'');assert.equal(env.shopLoadToken,1);assert.equal(env.shopSelectionEpoch,1);assert.equal(returns,1);assert.equal(retries,1);assert.equal(children,0);
  env.window.pb2326ReturnStoreChooser();assert.equal(returns,1);

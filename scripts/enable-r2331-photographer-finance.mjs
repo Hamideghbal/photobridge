@@ -30,6 +30,16 @@ export function financeRuntime(){
   const tab=root.querySelector('[data-finance-tab-v811="payments"]');if(tab)tab.textContent=camera()?'پرداخت‌ها':'دریافتی‌ها';
   const n=root.querySelector('#financeInvoiceCountV813');if(n&&camera())n.setAttribute('aria-live','polite');
  };
+ const oldStatement=renderFinanceStatementV812;
+ renderFinanceStatementV812=function(...args){
+  oldStatement(...args);if(!camera())return;
+  const rows=financeStatementFilteredV812(),all=financeData?.entries||[],from=jalaliInputToIso($('#financeStatementFromV812')?.value||'');
+  const net=x=>(x.direction==='debit'?1:-1)*Number(x.amount||0);
+  const opening=Number(financeData?.summary?.balance||0)-all.reduce((a,x)=>a+net(x),0)+all.filter(x=>from&&String(x.entry_date||x.created_at||'').slice(0,10)<from).reduce((a,x)=>a+net(x),0);
+  const debit=rows.filter(x=>x.direction==='debit').reduce((a,x)=>a+Number(x.amount||0),0),credit=rows.filter(x=>x.direction==='credit').reduce((a,x)=>a+Number(x.amount||0),0),balance=opening+debit-credit;
+  const metrics=document.getElementById('pb2331StatementMetrics');
+  if(metrics)metrics.innerHTML='<span><small>بدهکار در بازه</small><b>'+money(debit)+'</b></span><span><small>بستانکار در بازه</small><b>'+money(credit)+'</b></span><span><small>مانده پایان بازه</small><b>'+money(Math.abs(balance))+(balance>0?' بدهکار':balance<0?' بستانکار':'')+'</b></span>';
+ };
  const originalTab=setFinanceTabV811;
  setFinanceTabV811=function(tab){originalTab(tab);const root=document.getElementById('financePanel');if(!root)return;
   root.querySelectorAll('[data-finance-tab-v811]').forEach(b=>b.setAttribute('aria-selected',String(b.classList.contains('active'))));
@@ -45,7 +55,7 @@ export function financeRuntime(){
  if(stmt&&!stmt.querySelector('[data-pb2331-statement]')){
   const actions=document.createElement('div');actions.className='pb2331StatementActions';
   actions.innerHTML='<button class="btn" type="button" data-pb2331-statement="show">نمایش حساب</button><button class="btn secondary" type="button" data-pb2331-statement="clear">نمایش همه</button><button class="btn secondary" type="button" data-pb2331-statement="print">چاپ</button>';
-  stmt.insertBefore(actions,document.getElementById('financeStatementExcelV812'));
+  stmt.insertBefore(actions,document.getElementById('financeStatementExcelV812'));stmt.insertAdjacentHTML('afterend','<div id="pb2331StatementMetrics" role="status" aria-live="polite"></div>');
  }
  document.getElementById('financePanel')?.addEventListener('click',e=>{
   if(!camera())return;
@@ -64,7 +74,10 @@ export function financeRuntime(){
  onRentalDateChangedV811=function(id){if(/^pb2331(?:invoices|payments)(?:From|To)$/.test(id)){document.getElementById(id)?.setCustomValidity('');return}return originalDate(id)};
 }
 export const style=[
- '#financePanel .pb2331Range,#financePanel .pb2331StatementActions{display:none}',
+ '#financePanel .pb2331Range,#financePanel .pb2331StatementActions,#financePanel #pb2331StatementMetrics{display:none}',
+ 'html body #financePanel.pb2331CameraFinance.pb2331StatementActive .financeSummaryV815{display:none!important}',
+ 'html body #financePanel.pb2331CameraFinance #pb2331StatementMetrics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e0e7f5;border-radius:9px;background:#f7faff;padding:5px 2px;margin:0 0 8px}',
+ 'html body #financePanel.pb2331CameraFinance #pb2331StatementMetrics>span{display:grid;justify-items:center;gap:3px;padding:3px;border-inline-end:1px solid #e4eaf4;min-width:0;text-align:center}html body #financePanel.pb2331CameraFinance #pb2331StatementMetrics>span:last-child{border:0}html body #financePanel.pb2331CameraFinance #pb2331StatementMetrics small{font-size:10px;color:#667085}html body #financePanel.pb2331CameraFinance #pb2331StatementMetrics b{font-size:12px;color:#344054;overflow-wrap:anywhere}',
  'html body #financePanel.pb2331CameraFinance{font-family:"PB2330 Project",Vazirmatn,Tahoma,sans-serif!important}',
  'html body #financePanel.pb2331CameraFinance *{font-family:inherit!important}',
  'html body #financePanel.pb2331CameraFinance .financeBoxV813{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important}',

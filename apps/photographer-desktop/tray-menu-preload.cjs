@@ -11,6 +11,8 @@ function render(data){
  if(document.readyState==='loading')return
  const get=id=>document.getElementById(id)
  get('version').textContent='V '+data.version
+ const ui=data.uiState||{},format=t=>Number.isFinite(t)?new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'—',short=r=>String(r||'').match(/r\d+/i)?.[0]?.toUpperCase()||'—'
+ get('uiRevisionStatus').textContent='آخرین بررسی: '+format(ui.lastCheck)+(ui.lastCheck&&!ui.checkOk?' (ناموفق)':'')+' · آخرین آپدیت تأییدشده: '+short(ui.appliedRevision)+'، '+format(ui.lastApplied)
  get('startup').checked=!!data.startup
  get('menu').hidden=data.mode==='refresh'
  get('refresh').hidden=data.mode!=='refresh'

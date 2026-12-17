@@ -1921,3 +1921,11 @@ runR1314(process.execPath,['--test','scripts/test-r2318-store-collaboration.mjs'
 
 // R2325: protect the final photographer session and initial home on weak connections.
 runR1314(process.execPath,['scripts/enable-r2325-weak-network.mjs'],{stdio:'inherit'});
+
+// R2326: final native photographer Store and loaded revision.
+runR1314(process.execPath,['scripts/enable-r2326-photographer-store.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2326-photographer-store.mjs'],{stdio:'inherit'});
+
+// R2326: verify identical bundled font across shared web and native photographer UI.
+runR1314(process.execPath,['scripts/enable-r2326-font-parity.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2326-font-parity.mjs'],{stdio:'inherit'});

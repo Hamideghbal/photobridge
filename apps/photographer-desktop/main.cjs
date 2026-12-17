@@ -61,8 +61,24 @@ function start() {
   win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
   win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/'+app.getVersion())
-  function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}
-  win.on('page-title-updated',event=>{event.preventDefault();title()});title();setInterval(title,4000)
+  // Display the actual loaded document revision, not the latest advertised server revision.
+  let loadedUi='',titleProbe=0
+  function title(){if(!win.isDestroyed())win.setTitle('PhotoBridge  |  V '+app.getVersion()+'  |  UI '+(loadedUi||'—')+'  |  '+(net.isOnline()?'● آنلاین':'○ آفلاین'))}
+  async function probeTitle(){
+    const token=++titleProbe
+    try{
+      const wc=win.webContents,u=new URL(wc.getURL())
+      if(u.origin!==origin||!/^\/photographer(?:\/|$)/.test(u.pathname)||wc.isLoadingMainFrame())return
+      const value=await wc.executeJavaScript("document.querySelector('meta[name=\\\"pb-photo-ui-revision\\\"]')?.content||''")
+      if(token!==titleProbe||win.isDestroyed()||wc.getURL()!==u.href||wc.isLoadingMainFrame())return
+      loadedUi=/^20\d{2}-\d{2}-\d{2}-r\d+[-\w]*$/.test(value)?value.match(/r\d+/)[0].toUpperCase():''
+      title()
+    }catch{}
+  }
+  win.on('page-title-updated',event=>{event.preventDefault();title()})
+  win.webContents.on('did-start-navigation',(_e,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace){++titleProbe;loadedUi='';title()}})
+  win.webContents.on('did-finish-load',()=>void probeTitle())
+  title();setInterval(()=>{title();void probeTitle()},4000)
   win.on('close',event=>{if(!quitting){event.preventDefault();win.hide()}})
   win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==origin)e.preventDefault()})
   win.webContents.setWindowOpenHandler(({url})=>new URL(url).origin===origin?{action:'allow'}:{action:'deny'})

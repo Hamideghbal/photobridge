@@ -1,6 +1,9 @@
 name: Build Windows desktop candidate
 
 on:
+  push:
+    branches: ['build/photographer-1.0.22-r2329']
+    paths: ['.github/workflows/build-windows-desktop-candidate.yml']
   # Installer builds are deliberately manual; online UI releases use the separate verification workflow.
   workflow_dispatch:
     inputs:
@@ -128,7 +131,7 @@ jobs:
 
 
   photographer-windows-x64:
-    if: inputs.target == 'photographer'
+    if: inputs.target == 'photographer' || (github.event_name == 'push' && github.ref == 'refs/heads/build/photographer-1.0.22-r2329')
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -196,6 +199,7 @@ jobs:
             apps/photographer-desktop/package-lock.json
             apps/photographer-desktop/icon.png
             apps/photographer-desktop/notice.html
+            apps/photographer-desktop/native-dialog.html
             apps/photographer-desktop/tray-menu.html
             apps/photographer-desktop/notice-font.woff2
             apps/photographer-desktop/notice-font-OFL.txt

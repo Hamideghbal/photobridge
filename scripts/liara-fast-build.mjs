@@ -1941,3 +1941,6 @@ runR1314(process.execPath,['--test','scripts/test-r2328-rental-cart-edit.mjs'],{
 // R2328: final walk-in tariff scroll for web and Lab native clients.
 runR1314(process.execPath,['scripts/enable-r2328-walkin-tariff-scroll.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2328-walkin-tariff-scroll.mjs'],{stdio:'inherit'});
+
+// R2328: connected domain does not override account publication gates.
+runR1314(process.execPath,['--test','scripts/test-r2328-lab-site-publication.mjs'],{stdio:'inherit'});

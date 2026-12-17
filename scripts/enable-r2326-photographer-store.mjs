@@ -13,7 +13,7 @@ export const runtime=String.raw`
  let native=false;try{native=!!window.top.photoBridgeQueue&&new URLSearchParams(location.search).get('pbDesktopFrameStore')==='1'}catch{}
  if(!native)return;
  window.pb2326ReturnStoreChooser=()=>{
-  if(document.body.classList.contains('pbR96ChoosingStore'))return;
+  if(!shopId&&document.body.classList.contains('pbR96ChoosingStore'))return;
   ++shopSelectionEpoch;++shopLoadToken;shopId='';items=[];
   const root=document.getElementById('items');if(root)root.replaceChildren();
   enterStoreChooserR96('store');
@@ -45,10 +45,14 @@ export const runtime=String.raw`
  };
  renderItems=function(){
   const root=document.getElementById('items');if(!root)return;
-  // The list is already populated during the calendar step. Do not detach
-  // decoded images or reset selected quantities on entry to the same snapshot.
-  if(paintedShop===String(shopId)&&paintedRows===items&&root.childElementCount){promote();return}
   originalRender();paintedShop=String(shopId);paintedRows=items;promote();
+ };
+ // Only calendar entry reuses the already rendered snapshot. Explicit renders
+ // (e.g. after a submitted booking) must still clear or refresh selections.
+ window.pb2326OpenRentalList=()=>{
+  const root=document.getElementById('items');
+  if(paintedShop===String(shopId)&&paintedRows===items&&root?.childElementCount){promote();return}
+  renderItems();
  };
  const panel=document.getElementById('equipmentPanel');
  if(panel)new MutationObserver(promote).observe(panel,{attributes:true,attributeFilter:['class']});
@@ -64,9 +68,13 @@ export function patchBook(s){
  s=s.slice(0,a)+part+s.slice(b);
  const head=s.indexOf('</head>'),end=s.lastIndexOf('</body>');
  if(head<0||end<head)throw Error('R2326 HTML boundary');
- const style='<style id="pb2326StoreChooserScope">body:not(.pbR96ChoosingStore) #storeChooserFiltersR1231,body:not(.pbR96ChoosingStore) .pbR96StoreFilters{display:none!important;visibility:hidden!important;pointer-events:none!important}#items .pb2326ImageUnavailable{object-fit:contain;opacity:.65}</style>';
+ const style='<style id="pb2326StoreChooserScope">body:not(.pbR96ChoosingStore) #storeChooserFiltersR1231,body:not(.pbR96ChoosingStore) .pbR96StoreFilters,body:has(#equipmentPanel.mobileActive) #storeChooserFiltersR1231,body:has(#equipmentPanel.mobileActive) .pbR96StoreFilters{display:none!important;visibility:hidden!important;pointer-events:none!important}#items .pb2326ImageUnavailable{object-fit:contain;opacity:.65}</style>';
  s=s.slice(0,end)+'<script id="pb2326StoreNativeRuntime">'+runtime+'</script>'+s.slice(end);
  return s.slice(0,head)+style+s.slice(head);
+}
+export function patchCalendar(s){
+ if(s.includes('/* R2326 reuse warmed rental cards */'))return s;
+ return once(s,"if(typeof window.renderItems==='function')window.renderItems()","/* R2326 reuse warmed rental cards */if(typeof window.pb2326OpenRentalList==='function')window.pb2326OpenRentalList();else if(typeof window.renderItems==='function')window.renderItems()");
 }
 export function patchIndex(s){
  if(s.includes('id="pb2326LoadedRevision"'))return s;
@@ -84,7 +92,10 @@ function write(file,s){const bytes=Buffer.from(s);fs.writeFileSync(file,bytes);i
 function bust(s){return s.replace(/(photobridge-r1126-desktop-navigation\.js\?[^"'<> \t\r\n]+)/g,u=>u.includes('r2326=1')?u:u+'&r2326=1')}
 export function run(){
  const nav='dist/web/photobridge-r1126-desktop-navigation.js',book='dist/api/equipment-rental-book.html',index='dist/web/index.html';
- const n=patchNav(fs.readFileSync(nav,'utf8')),b=bust(patchBook(fs.readFileSync(book,'utf8'))),i=bust(patchIndex(fs.readFileSync(index,'utf8')));
+ const calendar='dist/web/photobridge-r63-photographer-store.js';
+ const cal=patchCalendar(fs.readFileSync(calendar,'utf8'));
+ const n=patchNav(fs.readFileSync(nav,'utf8')),b=bust(patchBook(fs.readFileSync(book,'utf8'))).replace(/(photobridge-r63-photographer-store\.js\?[^"'<> \t\r\n]+)/g,u=>u.includes('r2326=1')?u:u+'&r2326=1'),i=bust(patchIndex(fs.readFileSync(index,'utf8')));
+ new Function(cal);write(calendar,cal);
  new Function(n);for(const s of b.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(s[1].trim())new Function(s[1]);
  new Function(runtime);
  write(nav,n);write(book,b);write(index,i);

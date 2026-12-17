@@ -19,6 +19,7 @@ function placement(bounds,area,compact=false,cards=1){
 function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,dialog,ipcMain}=require('electron')
   const ses=session.defaultSession
+  const projectDialog=(options,parent=win)=>require('./native-dialog.cjs').showProjectDialog({BrowserWindow,ipcMain,parent,...options})
   let panel,items=[],remote=[],local=[],ready,promptedVersion='',checking=false,panelReady=false,wanted=null,quitting=false
   const seenCompleted=new Set(),shownCompletions=new Set(),shownCancelled=new Set(),deletedNotices=new Map()
   const rebuild=()=>{items=[...local,...remote].sort((a,b)=>b.time-a.time).slice(0,100)}
@@ -111,12 +112,12 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     if(action==='history'){compact=false;resize();paint();return}
     if(action==='pause'||action==='resume'){
       const job=pending.find(x=>x.id===id&&!x.cancelling);if(!job)return
-      try{const result=await pauseJob({id:job.id,owner:job.owner,lab:job.lab,paused:action==='pause'});if(result.changed){upsert({...job,paused:result.paused});if(status.jobId===id)status={...status,mode:result.paused?'paused':'queued',partial:0};paint()}}catch{void dialog.showMessageBox(panel,{message:'تغییر وضعیت انجام نشد. دوباره تلاش کنید.'})}
+      try{const result=await pauseJob({id:job.id,owner:job.owner,lab:job.lab,paused:action==='pause'});if(result.changed){upsert({...job,paused:result.paused});if(status.jobId===id)status={...status,mode:result.paused?'paused':'queued',partial:0};paint()}}catch{void projectDialog({message:'تغییر وضعیت انجام نشد. دوباره تلاش کنید.'})}
     }
     if(action==='cancel'){
       const job=pending.find(x=>x.id===id&&!x.cancelling)
       if(!job)return
-      try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'cancelling',jobId:job.id,labName:labLabel(job),partial:0};paint()}else if(result.alreadySubmitted)void dialog.showMessageBox(panel,{message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void dialog.showMessageBox(panel,{message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
+      try{const result=await cancelJob({id:job.id,owner:job.owner,lab:job.lab});if(result.cancelled){upsert({...job,cancelling:true});status={...status,mode:'cancelling',jobId:job.id,labName:labLabel(job),partial:0};paint()}else if(result.alreadySubmitted)void projectDialog({message:'سفارش قبلاً ثبت شده است؛ وضعیت را در سفارش‌ها بررسی کنید.'})}catch{void projectDialog({message:'لغو تأیید نشد. دوباره تلاش کنید.'})}
     }
   })
   const notify=(_message,newNotices=[])=>{
@@ -135,10 +136,10 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   void poll()
   setInterval(()=>void poll(true),15000)
   setInterval(poll,120000)
-  const info=message=>dialog.showMessageBox({type:'info',title:'PhotoBridge Photographer',message})
+  const info=message=>projectDialog({message})
   async function upgrade(){
     const {file,manifest}=ready
-    const answer=await dialog.showMessageBox({message:'نسخه '+manifest.version+' آماده است. پس از نصب، برنامه را اجرا کنید تا ارسال‌ها ادامه پیدا کنند.',buttons:['نصب','بعداً'],cancelId:1})
+    const answer=await projectDialog({message:'نسخه '+manifest.version+' آماده است. پس از نصب، برنامه را اجرا کنید تا ارسال‌ها ادامه پیدا کنند.',buttons:['نصب','بعداً'],cancelId:1})
     if(answer.response!==0)return
     if(pending.length){void info('ابتدا ارسال سفارش‌های در صف را کامل کنید؛ نسخه جدید آماده نصب می‌ماند.');return}
     const hash=require('node:crypto').createHash('sha256')

@@ -52,7 +52,7 @@ export async function handleLabSiteManagement(req,res,url,actor,d){
  if(actor?.labRole!=='lab_admin'||!actor.labId)return reply(403,{error:'forbidden'});
  if(req.headers['x-photobridge-site-lab-id']&&String(req.headers['x-photobridge-site-lab-id'])!==String(actor.labId))return reply(409,{error:'site_lab_scope_changed'});
  try{
- if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query('SELECT hostname,active,to_jsonb(equipment_store_domains)->>'verified_at' AS verified_at,to_jsonb(equipment_store_domains)->>'routed_at' AS routed_at FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at',[actor.labId])).rows;return reply(200,{...state,domains:domains.map(domain=>labSiteDomainStatus(domain,state.publication)),...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
+ if(req.method==='GET'){const state=await getLabSiteState(d.pool,actor.labId),domains=(await d.pool.query(`SELECT hostname,active,to_jsonb(equipment_store_domains)->>'verified_at' AS verified_at,to_jsonb(equipment_store_domains)->>'routed_at' AS routed_at FROM equipment_store_domains WHERE lab_id=$1 AND released_at IS NULL ORDER BY created_at`,[actor.labId])).rows;return reply(200,{...state,domains:domains.map(domain=>labSiteDomainStatus(domain,state.publication)),...(isMosbatOneLab(state.lab)?{defaultImages:{...SITE_IMAGES,...MOSBAT_IMAGES}}:{})});}
  if(req.method==='PUT'){
   await requireLabSiteAccess(d.pool,actor.labId);
   if(req.headers.origin!==d.publicOrigin)return reply(403,{error:'invalid_origin'});

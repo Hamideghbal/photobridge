@@ -48,7 +48,7 @@ test('R2319 Store chooser keeps its shell on network failure and retries on reco
 });
 test('R2319 native menu and refresh UI are packaged together; actual tariff numbers enlarge',()=>{
  const pkg=JSON.parse(fs.readFileSync('apps/photographer-desktop/package.json','utf8'));
- assert.equal(pkg.version,'1.0.22');const lock=JSON.parse(fs.readFileSync('apps/photographer-desktop/package-lock.json','utf8'));assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);assert(pkg.build.files.includes('tray-menu.html'));
+ assert.equal(pkg.version,'1.0.23');const lock=JSON.parse(fs.readFileSync('apps/photographer-desktop/package-lock.json','utf8'));assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);assert(pkg.build.files.includes('tray-menu.html'));
  const menu=fs.readFileSync('apps/photographer-desktop/tray-menu.html','utf8');
  assert.match(menu,/lang="fa" dir="rtl"/);assert.match(menu,/id="version" dir="ltr"/);assert.match(menu,/data-action="confirm-refresh"/);
  const native=fs.readFileSync('apps/photographer-desktop/desktop.cjs','utf8');

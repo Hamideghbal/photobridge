@@ -1929,3 +1929,7 @@ runR1314(process.execPath,['--test','scripts/test-r2326-photographer-store.mjs']
 // R2326: verify identical bundled font across shared web and native photographer UI.
 runR1314(process.execPath,['scripts/enable-r2326-font-parity.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2326-font-parity.mjs'],{stdio:'inherit'});
+
+// R2327: final mobile photographer rental UI and catalog photo parity.
+runR1314(process.execPath,['scripts/enable-r2327-mobile-rental-images.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2327-mobile-rental-images.mjs'],{stdio:'inherit'});

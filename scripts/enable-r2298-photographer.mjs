@@ -17,10 +17,12 @@ function save(file,s){
 }
 let s=fs.readFileSync(server,'utf8'),w=fs.readFileSync(web,'utf8')
 // The older /invite/:token links have a separate OTP handler and no rental variant.
+s=one(s,'async function pb2267CompleteLegacyInvite(',"// R2343: Resolve a new photographer name from the validated lab invitation and mobile.\nasync function pb2343LabInviteName(db,inv,mobile,identity){\n const clean=v=>String(v||'').trim().slice(0,140);\n const match=!inv.target_mobile||normalizeMobile(String(inv.target_mobile))===mobile;\n const meta=inv.metadata&&typeof inv.metadata==='object'?inv.metadata:{};\n if(match&&inv.lab_id){\n  const direct=clean(inv.target_name)||clean(inv.accounting_external_name);\n  if(direct)return direct;\n }\n if(inv.target_mobile&&match){\n  const targeted=clean(meta.targetName)||clean(meta.studioName)||clean(meta.name);\n  if(targeted)return targeted;\n }\n const labId=inv.lab_id||inv.issuer_lab_id;\n if(labId){\n  const q=await db.query(\"SELECT target_name,accounting_external_name FROM invitations WHERE lab_id=$1 AND right(regexp_replace(coalesce(target_mobile,''),'[^0-9]','','g'),10)=right($2,10) AND (nullif(btrim(target_name),'') IS NOT NULL OR nullif(btrim(accounting_external_name),'') IS NOT NULL) ORDER BY (active=true AND uses=0) DESC,created_at DESC LIMIT 1\",[labId,mobile]);\n  const stored=clean(q.rows[0]?.target_name)||clean(q.rows[0]?.accounting_external_name);\n  if(stored)return stored;\n }\n const saved=clean(identity?.photographer_name)||clean(identity?.name);\n return saved&&saved!=='عکاس پیش‌ثبت‌نام'?saved:'عکاس';\n}\n"+'async function pb2267CompleteLegacyInvite(')
 s=section(s,"if (req.method === 'POST' && registerInvite) {","const verifyInvite",part=>{
- part=one(part,"if (!/^(13|14)","const quickLab=b.quickLab===true;\n        if(!quickLab){\n        if (!/^(13|14)")
- part=one(part,'if (!existingUser && password.length < 8)','}\n        if (!existingUser && password.length < 8)')
- part=one(part,"String(requestedName || inv.target_name || '')","String(requestedName || inv.target_name || (quickLab?'عکاس':''))")
+ part=section(part,"if (!/^(13|14)","if (!existingUser && password.length < 8)",()=> 'const quickLab=true;\n        ')
+ part=one(part,"String(requestedName || inv.target_name || '').trim()","await pb2343LabInviteName(pool,inv,mobile,existingUser)")
+ // R2343: confirmation field is not part of the quick form; the shared credential guard still checks password strength.
+ part=part.replace(/(if \([^\n]*?)(password !== confirmPassword)(\))/g,'$1b.confirmPassword!=null && $2$3')
  return one(part,"{ token, name, province, city, birthJalali, locationLat: location.lat, locationLng: location.lng, locationAddress, existingAccount: false",
  "{ token, name, province, city, birthJalali, locationLat: location?.lat, locationLng: location?.lng, locationAddress, ...(quickLab?{quickLab:true,province:'',city:'',locationLat:null,locationLng:null,locationAddress:'',birthJalali:''}:{}), existingAccount: false")
 })
@@ -28,11 +30,16 @@ s=section(s,'async function pb2267CompleteLegacyInvite','async function complete
  part=one(part,'if (!/^(13|14)','if (!p.quickLab && !/^(13|14)')
  part=one(part,'if (!name || !isValidIranLocation(province, city) || location === null || location.lat === null || location.lng === null)','if (!name || (!p.quickLab && (!isValidIranLocation(province, city) || location === null || location.lat === null || location.lng === null)))')
  part=one(part,'location_lat=$2,location_lng=$3,location_address=COALESCE','location_lat=COALESCE($2,location_lat),location_lng=COALESCE($3,location_lng),location_address=COALESCE')
- return one(part,'await c.query(`UPDATE photographer_profiles SET birth_jalali=$2','if(birthJalali)await c.query(`UPDATE photographer_profiles SET birth_jalali=$2')
+ part=one(part,'await c.query(`UPDATE photographer_profiles SET birth_jalali=$2','if(birthJalali)await c.query(`UPDATE photographer_profiles SET birth_jalali=$2')
+ part=one(part,'if (existingAccount && !manual) {','if (!manual) {')
+ part=one(part,'loggedIn: Boolean(existingAccount)','loggedIn: true')
+ return one(part,"redirect: existingAccount ? '/photographer' : undefined","redirect: '/photographer'")
 })
 w=section(w,'Me("/api/invitations/public/"+t)','function lw({token:t})',part=>{
  part=section(part,'if(!O){if(!r.name.trim())','S(!0);try{const fe=',()=> 'if(!O&&!window.pbSignupExisting?.(r.mobile)&&r.password.length<8)return I("رمز عبور باید حداقل ۸ کاراکتر باشد.");')
  part=one(part,'{...r,birthJalali:String(r.birthJalali','{...r,quickLab:true,confirmPassword:r.password,birthJalali:String(r.birthJalali')
+ // The verified legacy response now includes a session for newly enrolled users too.
+ part=part.replace('c(!0),s(K=>({...K,verifiedExisting:!!ie.reusedExistingCustomer}))','ie.loggedIn?location.replace("/photographer"):(c(!0),s(K=>({...K,verifiedExisting:!!ie.reusedExistingCustomer})))')
  part=section(part,'اطلاعات عکاسی را کامل کن.','e.jsxs("label",{children:["موبایل"',()=> 'شماره موبایل را تأیید کنید. بعد از ورود می‌توانید اطلاعات عکاسی را تکمیل کنید."}),e.jsxs("div",{className:"inviteIdentityGrid",children:[')
  part=section(part,'e.jsxs("label",{className:"pbR1557InviteBirthday"','e.jsxs("div",{className:"invitePasswordGrid"',()=> '')
  return section(part,',e.jsxs("label",{children:["تکرار رمز عبور"','y&&e.jsx("div",{className:"alert error"',()=>']}),')
@@ -47,13 +54,13 @@ s=one(s,"const requestedLabId = String(url.searchParams.get('_lab')",`if(req.hea
             return sendJson(res,403,{error:'queue_owner_changed'});
         const requestedLabId = String(url.searchParams.get('_lab')`)
 s=section(s,"url.pathname === '/api/public/photographer-signup')","let challenge = null, lastChallengeError",part=>{
- part=one(part,"if (!existingPhotographer) {\n            if (!name)",`const quickLab = inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer && !adminDeletedPhotographer && !name;
+ part=one(part,"if (!existingPhotographer) {\n            if (!name)",`const quickLab = inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer && !adminDeletedPhotographer;
         if(quickLab && !existing && password.length<8) return sendJson(res,400,{error:'password_too_short'});
         if (!existingPhotographer && !quickLab) {
             if (!name)`)
  return one(part,'{ inviteCode, name, province, city, locationLat: location.lat, locationLng: location.lng, locationAddress, ...profilePayload,',
  `{ inviteCode, name, province, city, locationLat: location?.lat, locationLng: location?.lng, locationAddress, ...profilePayload,
- ...(quickLab?{quickLab:true,name:'عکاس',province:'',city:'',locationLat:null,locationLng:null,locationAddress:'',birthJalali:''}:{}),`)
+ ...(quickLab?{quickLab:true,name:await pb2343LabInviteName(pool,inv,mobile,existing),province:'',city:'',locationLat:null,locationLng:null,locationAddress:'',birthJalali:''}:{}),`)
 })
 s=section(s,'async function completePublicPhotographerSignupVerification','const officePreregistration =',part=>{
  part=one(part,'const rawLat = Number(p.locationLat), rawLng = Number(p.locationLng)',`const quickLab = p.quickLab===true && inv.issuer_type==='lab' && !!inv.issuer_lab_id && !adminDeletedPhotographer && !existingPhotographer;
@@ -66,7 +73,7 @@ s=one(s,"    if (req.method === 'PUT' && url.pathname === '/api/photographer/pro
         if(!a || requestPortal(req)!=='photographer' || !requireRole(a,'customer'))
             return sendJson(res,403,{error:'photographer_auth_required'});
         if(req.method==='GET'){
-            const q=await pool.query('SELECT studio_name,province,city,birth_jalali FROM photographer_profiles WHERE user_id=$1',[a.userId]);
+            const q=await pool.query('SELECT user_id,studio_name,province,city,birth_jalali FROM photographer_profiles WHERE user_id=$1',[a.userId]);
             return sendJson(res,200,q.rows[0]||null);
         }
         const b=await bodyJson(req),name=String(b.name||'').trim(),province=String(b.province||'').trim(),city=String(b.city||'').trim(),birth=normalizeDigits(String(b.birth||'').trim());
@@ -79,12 +86,12 @@ s=one(s,"    if (req.method === 'PUT' && url.pathname === '/api/photographer/pro
     if (req.method === 'PUT' && url.pathname === '/api/photographer/profile/avatar')`)
 w=one(w,'J=(E==null?void 0:E.existingAccount)||null,me=',`quickLab=(T?.issuerType||E?.invite?.issuerType)==="lab"&&!E?.rejoiningAccount?.required,J=(E==null?void 0:E.existingAccount)||null,me=`)
 w=one(w,'e.jsxs("label",{children:["کد دعوت",e.jsx("input",{value:l.inviteCode','!(quickLab&&o)&&e.jsxs("label",{children:["کد دعوت",e.jsx("input",{value:l.inviteCode')
-w=one(w,'"دعوتنامه و اطلاعات عکاسی"','quickLab?"عضویت سریع در لابراتوار":"دعوتنامه و اطلاعات عکاسی"')
+w=one(w,'"دعوتنامه و اطلاعات عکاسی"','quickLab||!(T||E?.invite)?"عضویت سریع عکاس":"دعوتنامه و اطلاعات عکاسی"')
 w=one(w,'inviteCode:l.inviteCode,name:J?"":l.name','inviteCode:l.inviteCode,name:J||quickLab?"":l.name')
-w=one(w,'!J&&!window.pbSignupExisting?.(l.mobile)','!quickLab&&!J&&!window.pbSignupExisting?.(l.mobile)')
-w=one(w,'"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."','quickLab?"شماره موبایل را تأیید کنید. تکمیل اطلاعات عکاسی بعد از ورود اختیاری است.":"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."')
-w=section(w,'!w&&e.jsxs(e.Fragment,{children:[e.jsxs("label",{children:["نام عکاسی / آتلیه"','e.jsxs("label",{children:["شماره موبایل"',part=>part.replace('children:[','children:[...(quickLab?[]:[')+']),')
-w=one(w,'e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword','!quickLab&&e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword')
+w=one(w,'!J&&!window.pbSignupExisting?.(l.mobile)','(T||E?.invite)&&!quickLab&&!J&&!window.pbSignupExisting?.(l.mobile)')
+w=one(w,'"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."','quickLab||!(T||E?.invite)?"رمز عبور خود را بسازید و شماره موبایل را تأیید کنید. تکمیل اطلاعات عکاسی بعد از ورود اختیاری است.":"اطلاعات عکاسی را کامل کنید و شماره موبایل خود را تأیید کنید."')
+w=section(w,'!w&&e.jsxs(e.Fragment,{children:[e.jsxs("label",{children:["نام عکاسی / آتلیه"','e.jsxs("label",{children:["شماره موبایل"',part=>part.replace('children:[','children:[...(quickLab||!(T||E?.invite)?[]:[')+']),')
+w=one(w,'e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword','!quickLab&&(T||E?.invite)&&e.jsxs("label",{children:["تکرار رمز",e.jsx(za,{value:l.confirmPassword')
 w=one(w,'const PB1863progress=x.useRef',`const PB2303descriptor=(snapshot,owner,lab)=>({id:snapshot.id,owner:String(owner),lab,settings:snapshot.settings,files:snapshot.groups.flatMap(group=>group.files.map(file=>({id:file.serverId,checksum:file.checksum,payload:PB1854payload(group,file)})))});const PB1863progress=x.useRef`)
 w=one(w,'manager.contextLab=lab;PB1854manager',`manager.contextOwner=String(owner);manager.contextLab=lab;
   const native=PB2309NativeBridge(),current=manager.snapshot();
@@ -170,7 +177,7 @@ w=section(w,'function ew(','function tw(',part=>{
  // The two existing location branches (standalone and lab) keep their layout and use the same details form.
  const anchor='e.jsx(og,{profile:t.profile})'
  if(part.split(anchor).length!==3)throw Error('R2308 settings location anchors')
- part=part.replaceAll(anchor,'e.jsx(PB2309NativeBridge()?PB2308ProfilePage:og,{profile:t.profile,labId:String(t.lab?.id||"")})')
+ part=part.replaceAll(anchor,'e.jsx(PB2308ProfilePage,{profile:t.profile,labId:String(t.lab?.id||"")})')
  return one(part,'Dn(`/photographer/settings/${B}`)','(window.photoBridgeQueue?PB2308NavigateSettings(B):Dn(`/photographer/settings/${B}`))')
 })
 w+='\n;'+fs.readFileSync('scripts/r2314-profile.js.txt','utf8')+'\n;'+PB2308NavigateSettings.toString()+'\n;'+PB2308ProfileReminder.toString()+'\n;'+PB2308ProfilePage.toString()+'\n'
@@ -187,15 +194,15 @@ function PB2308NavigateSettings(tab='location'){
 }
 function PB2308ProfileReminder({route,profile,labId}){
  const [data,setData]=x.useState(null),[later,setLater]=x.useState(false)
- const eligible=!!window.photoBridgeQueue&&['orders','labs','gallery'].includes(route)&&window.top===window
- x.useEffect(()=>{if(!eligible)return;let alive=true;Me('/api/photographer/optional-profile').then(v=>{if(alive&&v){setData(v);setLater(sessionStorage.pbProfileLater==='1')}}).catch(()=>{});return()=>{alive=false}},[eligible,labId])
+ const eligible=['orders','labs','gallery'].includes(route)&&window.top===window
+ x.useEffect(()=>{if(!eligible)return;let alive=true;Me('/api/photographer/optional-profile').then(v=>{if(alive&&v){setData(v);setLater(sessionStorage.getItem('pbProfileLater:'+v.user_id)==='1')}}).catch(()=>{});return()=>{alive=false}},[eligible,labId])
  if(!eligible||!data||later)return null
  const valid=profile?.location_lat!=null&&profile?.location_lng!=null&&Ra(profile.location_lat,profile.location_lng)
  if(data.studio_name&&data.province&&data.city&&data.birth_jalali&&valid)return null
- const close=()=>{setLater(true);sessionStorage.pbProfileLater='1'}
- const open=()=>{close();if(window.pb2311Profile)window.pb2311Profile();else PB2308NavigateSettings('location')}
+ const close=()=>{setLater(true);try{sessionStorage.setItem('pbProfileLater:'+data.user_id,'1')}catch{}}
+ const open=()=>{close();if(window.photoBridgeQueue&&window.pb2311Profile)window.pb2311Profile();else PB2308NavigateSettings('location')}
  const button=(label,fn,primary)=>e.jsx('button',{type:'button',onClick:fn,className:primary?'primary':'secondary',style:{fontFamily:'inherit',fontSize:13,lineHeight:1.5,fontWeight:700,borderRadius:10,padding:'9px 15px',minHeight:40,border:primary?'1px solid #285ed3':'1px solid #dce5f3',background:primary?'#285ed3':'#f2f6fc',color:primary?'#fff':'#294467',cursor:'pointer'},children:label})
- return e.jsxs('aside',{className:'card pb2308ProfileReminder',dir:'rtl',style:{position:'fixed',bottom:18,left:18,zIndex:1000,width:'min(380px,calc(100vw - 36px))',padding:16,background:'#fff',border:'1px solid #dce6f5',borderRadius:18,boxShadow:'0 10px 32px #173b6326',fontFamily:'inherit',fontSize:14,color:'#1d3557',lineHeight:1.8},children:[e.jsx('h3',{style:{font:'inherit',fontSize:15,fontWeight:800,margin:0,color:'#245bd0'},children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0 12px',fontSize:14},children:'مشخصات و موقعیت عکاسی را در صفحه تنظیمات تکمیل کنید.'}),e.jsxs('div',{style:{display:'flex',gap:8,justifyContent:'flex-end'},children:[button('بعداً',close,false),button('تکمیل اطلاعات',open,true)]})]})
+ return e.jsxs('aside',{className:'card pb2308ProfileReminder',dir:'rtl',style:{position:'fixed',bottom:window.photoBridgeQueue?18:'calc(90px + env(safe-area-inset-bottom))',left:18,zIndex:1000,width:'min(380px,calc(100vw - 36px))',padding:16,background:'#fff',border:'1px solid #dce6f5',borderRadius:18,boxShadow:'0 10px 32px #173b6326',fontFamily:'inherit',fontSize:14,color:'#1d3557',lineHeight:1.8},children:[e.jsx('h3',{style:{font:'inherit',fontSize:15,fontWeight:800,margin:0,color:'#245bd0'},children:'تکمیل اطلاعات عکاسی'}),e.jsx('p',{style:{margin:'6px 0 12px',fontSize:14},children:'مشخصات و موقعیت عکاسی را در صفحه تنظیمات تکمیل کنید.'}),e.jsxs('div',{style:{display:'flex',gap:8,justifyContent:'flex-end'},children:[button('بعداً',close,false),button('تکمیل اطلاعات',open,true)]})]})
 }
 function PB2308ProfilePage({profile,labId}){
  const [data,setData]=x.useState(null),[busy,setBusy]=x.useState(false),[message,setMessage]=x.useState(''),[saved,setSaved]=x.useState(false)
@@ -209,7 +216,7 @@ function PB2308ProfilePage({profile,labId}){
   const control=choices?e.jsxs('select',{...props,disabled:name==='city'&&!data?.province,children:[e.jsx('option',{value:'',children:placeholder}),[...new Set([...choices,value].filter(Boolean))].map(item=>e.jsx('option',{value:item,children:item},item))]}):name==='birth_jalali'?e.jsx(PB2314Birthday,{value,onChange:change}):e.jsx('input',{...props,placeholder})
   return e.jsxs('div',{className:'pb2314Field',children:[e.jsx('span',{children:label}),control]})
  }
- const saveProfile=async ev=>{ev.preventDefault();if(!data||busy)return;setBusy(true);setMessage('');setSaved(false);try{await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})});setSaved(true);try{sessionStorage.pbProfileLater='1'}catch{}}catch{setMessage('ذخیره انجام نشد؛ نام، استان و شهر یا تاریخ تولد را بررسی کنید.')}finally{setBusy(false)}}
+ const saveProfile=async ev=>{ev.preventDefault();if(!data||busy)return;setBusy(true);setMessage('');setSaved(false);try{await Me(endpoint,{method:'PUT',body:JSON.stringify({name:data.studio_name,province:data.province||'',city:data.city||'',birth:data.birth_jalali||''})});setSaved(true);try{sessionStorage.setItem('pbProfileLater:'+data.user_id,'1')}catch{}}catch{setMessage('ذخیره انجام نشد؛ نام، استان و شهر یا تاریخ تولد را بررسی کنید.')}finally{setBusy(false)}}
  return e.jsxs('div',{className:'pb2308ProfilePage',style:{display:'grid',gap:14,direction:'rtl',fontFamily:'inherit',fontSize:14,minWidth:0},children:[e.jsxs('section',{className:'card panel compactPanel',style:{padding:18},children:[e.jsxs('div',{className:'panelHead',children:[e.jsxs('div',{children:[e.jsx('h2',{children:'مشخصات عکاسی'}),e.jsx('p',{children:'اطلاعات حساب خود را تکمیل و ذخیره کنید.'})]}),e.jsx('button',{type:'button',className:'secondary',onClick:back,children:'بازگشت'})]}),data?e.jsxs('form',{onSubmit:saveProfile,children:[e.jsxs('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(220px,100%),1fr))',gap:14,margin:'12px 0'},children:[field('نام عکاسی / آتلیه','studio_name','نام عکاسی'),field('تاریخ تولد شمسی (اختیاری)','birth_jalali','۱۳۷۰/۰۱/۰۱'),field('استان','province','استان محل فعالیت'),field('شهر','city','شهر محل فعالیت')]}),e.jsx('button',{type:'submit',className:'primary',disabled:busy,children:busy?'در حال ذخیره…':saved?'ذخیره شد ✓':'ذخیره مشخصات'})]}):e.jsx('p',{children:message?'':'در حال دریافت مشخصات…'}),message&&e.jsx('p',{role:'alert',style:{color:'#b42318'},children:message})]}),e.jsx(og,{profile})]})
 }
 // Keep a direct in-document settings route in the native desktop, rather than nesting a utility iframe.

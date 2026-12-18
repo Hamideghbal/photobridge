@@ -1998,3 +1998,7 @@ runR1314(process.execPath,['--test','scripts/test-r2341-rental-modal-viewport.cj
 
 // R2342: tenant-specific favicon and one primary local photo-printing URL.
 runR1314(process.execPath,['--test','scripts/test-r2342-site-brand-and-local-print.mjs'],{stdio:'inherit'});
+
+// R2343: minimal lab signup across SMS, legacy invitation and invitation code.
+runR1314(process.execPath,['scripts/enable-r2343-quick-invites.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2343-quick-invites.mjs'],{stdio:'inherit'});

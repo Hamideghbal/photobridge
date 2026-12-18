@@ -16,11 +16,7 @@ for(const f of [root+bundle,root+'lab-desktop-ui/'+bundle]){
  w=one(w,anchor,"e.jsxs('p',{className:'pb1438InviteIntro',children:[invite?.code&&e.jsxs('span',{style:{display:'inline-flex',alignItems:'center',gap:8,marginLeft:12},children:['کد دعوت',e.jsx('bdi',{dir:'ltr',style:{userSelect:'all',fontSize:15},children:invite.code}),e.jsx('button',{type:'button',onClick:async ev=>{const btn=ev.currentTarget;btn.textContent=await PB1376CopyInvite(invite.code)?'کپی شد':'کد را انتخاب کنید';setTimeout(()=>btn.textContent='کپی کد دعوت',1800)},children:'کپی کد دعوت'})]}),'کد را برای ثبت‌نام سریع بدهید یا ")
  w=one(w,"'}),e.jsxs('div',{className:'pb1436InviteLink'","']}),e.jsxs('div',{className:'pb1436InviteLink'")
  if(f===root+bundle){
-  w=one(w,'quickLab?[]:[e.jsxs("label"','quickLab?[e.jsxs("label",{children:["نام عکاس",e.jsx("input",{value:l.name,required:true,maxLength:140,autoComplete:"name",onChange:ev=>c({...l,name:ev.target.value})})]})]:[e.jsxs("label"')
-  w=one(w,'if(!quickLab&&!J&&!window.pbSignupExisting','if(quickLab&&!J&&!l.name.trim()){f("نام عکاس را وارد کنید.");return}if(!quickLab&&!J&&!window.pbSignupExisting')
-  w=one(w,'name:J||quickLab?"":l.name','name:J?"":l.name.trim()')
   w=one(w,'!(quickLab&&o)&&e.jsxs','!(quickLab&&new URLSearchParams(location.search).has("invite"))&&e.jsxs')
-  w=one(w,'className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["موبایل"','className:"inviteIdentityGrid",children:[e.jsxs("label",{children:["نام عکاس",e.jsx("input",{value:r.name,required:true,maxLength:140,onChange:ev=>o({...r,name:ev.target.value})})]}),e.jsxs("label",{children:["موبایل"')
  }
  save(f,w)
 }
@@ -61,9 +57,6 @@ n=one(n,"path!=='/'&&path!=='/photographer'||typeof MutationObserver","path!=='/
 save(nav,n)
 const api='dist/api/server.js'
 let s=read(api)
-s=one(s,"!existingPhotographer && !adminDeletedPhotographer && !name;","!existingPhotographer && !adminDeletedPhotographer;\n        if(quickLab&&!name)return sendJson(res,400,{error:'name_required'});")
-s=one(s,"quickLab:true,name:'عکاس',province:","quickLab:true,name,province:")
-s=one(s,"requestedName || inv.target_name || (quickLab?'عکاس':'')","requestedName || inv.target_name || ''")
 // Use the same signed installer contract as Store with isolated channel, setting, pending uploads and public download.
 const convert=t=>t.replaceAll('STORE_DESKTOP','PHOTOGRAPHER_DESKTOP').replaceAll('storeDesktopRelease','photographerDesktopRelease').replaceAll(/Store(?!dKey)/g,'Photographer').replaceAll('store-desktop','photographer-desktop').replaceAll('store_desktop','photographer_desktop').replaceAll('store_installer','photographer_installer').replaceAll('store_update','photographer_update').replaceAll('desktopReleasePendingUploads','photoPending')
 function between(a,b){

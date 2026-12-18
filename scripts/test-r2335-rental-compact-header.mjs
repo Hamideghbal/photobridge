@@ -19,7 +19,8 @@ test('note exists exactly once in the final confirmation modal and its current v
  const send=vm.runInNewContext(source+';requestBody',context);
  assert.equal(send().notes,'');entries['#notes'].value='تحویل ساعت هماهنگ شود';assert.equal(send().notes,entries['#notes'].value);
  assert.equal(send().items[0].itemId,'camera');
- assert.match(html,/function submitRentalBooking[\s\S]*?const body=validRequestBody\(\)[\s\S]*?\/api\/customer\/equipment-rental\/bookings[\s\S]*?JSON.stringify\(body\)/);
+ assert.ok(/function (?:pb2100SubmitRentalBooking|submitRentalBooking)[\s\S]*?const body=validRequestBody\(\)[\s\S]*?\/api\/customer\/equipment-rental\/bookings[\s\S]*?JSON.stringify\(body\)/.test(html),'actual production booking submits the validated request body');
+ if(html.includes('function pb2100SubmitRentalBooking'))assert.match(html,/function submitRentalBooking\(retryProfile=true\)\{return pb2100SubmitRentalBooking\(retryProfile\)\}/);
 });
 test('date and original submit control share the sticky dock; category and brand remain',()=>{
  assert.equal((html.match(/id="rentalSubmitBtnR68"/g)||[]).length,1);

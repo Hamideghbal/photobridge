@@ -1967,3 +1967,6 @@ runR1314(process.execPath,['--test','scripts/test-r2333-portal-recovery.mjs'],{s
 // R2335: final compact photographer rental header and confirmation note.
 runR1314(process.execPath,['scripts/enable-r2335-rental-compact-header.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2335-rental-compact-header.mjs'],{stdio:'inherit'});
+
+// R2336: verified photographer portal session and automatic UI-only update fallback.
+runR1314(process.execPath,['--test','scripts/test-r2336-automatic-ui.mjs'],{stdio:'inherit'});

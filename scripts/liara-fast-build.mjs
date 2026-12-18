@@ -1991,3 +1991,7 @@ const albumEditorUpdated = albumEditorHtml.replace(/(<script\b[^>]*\bsrc=")([^"]
 if (albumEditorMatches !== 1) throw new Error('Expected exactly one lab site editor script');
 if (albumEditorUpdated !== albumEditorHtml) fs.writeFileSync(albumEditorPath,albumEditorUpdated);
 runR1314(process.execPath,['--test','scripts/test-r2340-album-search.mjs'],{stdio:'inherit'});
+
+// R2341: keep both rental confirmation dialogs inside the mobile viewport.
+runR1314(process.execPath,['scripts/enable-r2341-rental-modal-viewport.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2341-rental-modal-viewport.cjs','scripts/test-r2341-rental-modal-patch.mjs'],{stdio:'inherit'});

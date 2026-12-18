@@ -1,0 +1,15 @@
+const test=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');
+const source=fs.readFileSync(process.env.PB_MODAL_JS||'scripts/r2341-rental-modal-viewport.js','utf8');
+function fixture({height=700,header=88,dock=630,keyboard=0,frameTop=0,parentHeader=0,parentDock=0}={}){
+ const values=new Map(),styles=new Map(),events={};let scheduled;
+ const el=(top,bottom)=>({getClientRects:()=>[1],getBoundingClientRect:()=>({top,bottom,height:bottom-top})});
+ const doc={readyState:'complete',body:{},documentElement:{style:{getPropertyValue:k=>values.get(k)||'',setProperty:(k,v)=>values.set(k,v)}},getElementById:id=>styles.get(id),createElement:()=>({}),head:{append:x=>styles.set(x.id,x)},querySelector:()=>({}),querySelectorAll:s=>s.includes('Menu')?[]:s.includes(',#photographerStoreBottomNav')?[]:s.startsWith('#photographerStoreRoleHeader')?(header?[el(0,header)]:[]):(dock?[el(dock,height)]:[])};
+ const vw={height:keyboard||height,offsetTop:0,addEventListener:(k,fn)=>events['vv'+k]=fn};const win={innerHeight:height,visualViewport:vw,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'})};
+ win.parent=win;if(frameTop){win.frameElement=el(frameTop,frameTop+height);win.parent={innerHeight:height+frameTop,document:{querySelectorAll:s=>s.startsWith('#photographerStoreRoleHeader')?(parentHeader?[el(0,parentHeader)]:[]):(parentDock?[el(parentDock,height+frameTop)]:[])},getComputedStyle:win.getComputedStyle};}
+ const ctx={window:win,document:doc,MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},addEventListener:(k,fn)=>events[k]=fn,requestAnimationFrame:fn=>{scheduled=fn;}};
+ vm.runInNewContext(source,ctx);return{values,styles,events,vw,runQueued:()=>{const fn=scheduled;scheduled=null;fn?.();}};
+}
+test('mobile modal is bounded by the actual header and dock',()=>{const f=fixture();assert.equal(f.values.get('--pb2341-modal-top'),'88px');assert.equal(f.values.get('--pb2341-modal-bottom'),'70px');assert.match(f.styles.get('pb2341RentalViewportStyle').textContent,/max-height:100%!important/);assert.match(f.styles.get('pb2341RentalViewportStyle').textContent,/overflow-y:auto!important/);});
+test('keyboard resize recalculates the safe bottom without clipping title',()=>{const f=fixture();f.vw.height=420;f.events.vvresize();f.runQueued();assert.equal(f.values.get('--pb2341-modal-top'),'88px');assert.equal(f.values.get('--pb2341-modal-bottom'),'280px');});
+test('without an overlapping header or dock the entire viewport is usable',()=>{const f=fixture({header:0,dock:0});assert.equal(f.values.get('--pb2341-modal-top'),'0px');assert.equal(f.values.get('--pb2341-modal-bottom'),'0px');});
+test('embedded frame reserves only the portion of the parent header that overlaps it',()=>{const f=fixture({header:0,dock:0,height:600,frameTop:40,parentHeader:90,parentDock:590});assert.equal(f.values.get('--pb2341-modal-top'),'50px');assert.equal(f.values.get('--pb2341-modal-bottom'),'50px');});

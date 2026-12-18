@@ -1,0 +1,15 @@
+const test=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');
+const source=fs.readFileSync(process.env.PB_POLICY_JS||'app/src/main/assets/bazaar-policy-ui.js','utf8');
+function fixture(path='/photographer/login'){
+ const messages=[],ids={},events={};let scheduled;
+ function elm(){return {children:[],dataset:{},style:{setProperty(){}},classList:{remove(){}},setAttribute(){},getClientRects(){return this.hidden?[]:[1]},append(...items){items.forEach(x=>{x.parentElement=this;this.children.push(x)})},insertBefore(x,before){x.parentElement=this;const i=this.children.indexOf(before);if(i<0)this.children.push(x);else this.children.splice(i,0,x)},querySelector(s){const m=s.match(/data-pb-bazaar-action="([^"]+)"/);return m?this.children.find(x=>x.dataset.pbBazaarAction===m[1]):null},addEventListener(k,fn){this[k]=fn}};}
+ const doc={readyState:'complete',body:elm(),getElementById:id=>ids[id],createElement:elm};const loc={pathname:path,search:''};const history={pushState(){},replaceState(){}};
+ const w={PBAndroidPolicyUi:{postMessage:v=>messages.push(v)}};
+ vm.runInNewContext(source,{window:w,document:doc,location:loc,history,URLSearchParams,MutationObserver:class{observe(){}},getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),addEventListener:(k,fn)=>events[k]=fn,requestAnimationFrame:fn=>{scheduled=fn;}});
+ const flush=()=>{const fn=scheduled;scheduled=null;fn?.()};
+ return{messages,loc,history,ids,elm,events,flush,menu(pair=['pbR100F25MenuBtn','pbR100F25MenuPanel']){const trigger=ids[pair[0]]=elm();const panel=ids[pair[1]]=elm();return{trigger,panel}}};
+}
+test('login retains native footer even if stale account menu exists',()=>{const f=fixture();f.menu();f.events.resize();f.flush();assert.deepEqual(f.messages,['menu-missing']);});
+test('account menu gets both actions and native footer hides; no duplicates',()=>{const f=fixture();const {panel}=f.menu();f.loc.pathname='/photographer';f.history.pushState();f.flush();assert.deepEqual(panel.children.map(x=>x.dataset.pbBazaarAction),['privacy','report']);assert.deepEqual(f.messages,['menu-missing','menu-ready']);f.events.resize();f.flush();assert.equal(panel.children.length,2);assert.equal(f.messages.length,2);});
+test('logout restores native footer and trusted menu click opens native policy dialog',()=>{const f=fixture('/photographer');const {panel}=f.menu(['pbSharedMenuButton','pbSharedPhotographerMenu']);f.events.resize();f.flush();const click={isTrusted:true,preventDefault(){},stopImmediatePropagation(){}};panel.children[0].click(click);panel.children[1].click(click);panel.children[1].click({...click,isTrusted:false});assert.deepEqual(f.messages,['menu-missing','menu-ready','privacy','report']);f.loc.pathname='/photographer/login';f.history.replaceState();f.flush();assert.equal(f.messages.at(-1),'menu-missing');});
+test('missing or hidden menu falls back to native access',()=>{const f=fixture('/photographer');const {trigger}=f.menu();trigger.hidden=true;f.events.resize();f.flush();assert.deepEqual(f.messages,['menu-missing']);});

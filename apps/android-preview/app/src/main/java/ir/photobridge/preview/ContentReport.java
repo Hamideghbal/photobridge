@@ -38,14 +38,21 @@ final class ContentReport {
         form.addView(info);
         Spinner category=new Spinner(a);
         String[] options={"محتوای نامناسب","نقض حریم خصوصی یا حقوق تصویر","آزار یا توهین","محتوای غیرقانونی","سایر موارد"};
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_spinner_item,options);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_spinner_item,options){
+            @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
+                View v=super.getView(position,convertView,parent);ProjectTypeface.apply(v);return v;
+            }
+            @Override public View getDropDownView(int position,View convertView,android.view.ViewGroup parent){
+                View v=super.getDropDownView(position,convertView,parent);ProjectTypeface.apply(v);return v;
+            }
+        };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);category.setAdapter(adapter);form.addView(category);
         EditText reference=new EditText(a);reference.setHint("نام یا شناسه غیرمحرمانه محتوا (اختیاری)");reference.setSingleLine(true);reference.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});form.addView(reference);
         EditText details=new EditText(a);details.setHint("شرح مشکل (ضروری)");details.setMinLines(3);details.setGravity(android.view.Gravity.TOP|android.view.Gravity.RIGHT);details.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});form.addView(details);
         TextView status=new TextView(a);form.addView(status);
         ScrollView scroll=new ScrollView(a);scroll.addView(form);
         AlertDialog d=new AlertDialog.Builder(a).setTitle("گزارش محتوای نامناسب").setView(scroll).setNegativeButton("انصراف",null).setPositiveButton("آماده‌سازی ایمیل",null).create();
-        d.show();d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        d.show();ProjectTypeface.apply(d);
         Button submit=d.getButton(AlertDialog.BUTTON_POSITIVE);
         submit.setOnClickListener(v->{
             final String body;

@@ -33,7 +33,7 @@ final class PrivacyNotice {
         AlertDialog d=new AlertDialog.Builder(a).setTitle("حریم خصوصی فوتوبریج").setView(content(a)).setCancelable(false)
             .setPositiveButton("می‌پذیرم و ادامه می‌دهم",(x,w)->{if(a.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putString("accepted",VERSION).commit())next.run();else a.finish();})
             .setNegativeButton("نمی‌پذیرم",(x,w)->a.finish()).create();
-        d.show();d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        d.show();ProjectTypeface.apply(d);
     }
-    static void show(Activity a){AlertDialog d=new AlertDialog.Builder(a).setTitle("حریم خصوصی فوتوبریج").setView(content(a)).setPositiveButton("بستن",null).create();d.show();d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);}
+    static void show(Activity a){AlertDialog d=new AlertDialog.Builder(a).setTitle("حریم خصوصی فوتوبریج").setView(content(a)).setPositiveButton("بستن",null).create();d.show();ProjectTypeface.apply(d);}
 }

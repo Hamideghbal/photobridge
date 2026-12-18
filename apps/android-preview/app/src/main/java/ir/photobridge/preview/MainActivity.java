@@ -29,6 +29,8 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private BundledUi bundledUi;
     private boolean bridgeEnabled;
+    private LinearLayout bazaarFooter;
+    private boolean bazaarUiBridge;
     private WorkManager work;
     private OrderQueue orders;
     private final Set<String> staging=new HashSet<>();
@@ -81,6 +83,40 @@ public final class MainActivity extends Activity {
         }
         return null;
     }
+    private void setBazaarFooter(boolean show){
+        if(bazaarFooter!=null&&bazaarFooter.getVisibility()!=(show?View.VISIBLE:View.GONE))
+            bazaarFooter.setVisibility(show?View.VISIBLE:View.GONE);
+    }
+    private static boolean entryPage(String raw){
+        try{
+            Uri u=Uri.parse(raw);String path=u.getPath();
+            return !UploadPolicy.trustedPage(raw)||path==null||path.matches("(?i).*/(?:login|register|signup|forgot-password|reset-password)(?:/.*)?")||u.getQueryParameter("logged_out")!=null;
+        }catch(Exception e){return true;}
+    }
+    private void installBazaarUiBridge(){
+        if(!BuildConfig.BAZAAR||!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        try{
+            WebViewCompat.addWebMessageListener(web,"PBAndroidPolicyUi",Collections.singleton(ORIGIN),(view,message,origin,main,reply)->{
+                if(!main||!UploadPolicy.trustedPage(origin.toString())||isFinishing()||isDestroyed())return;
+                String action=message.getData();
+                if(action==null||action.length()>32)return;
+                switch(action){
+                    case "menu-ready":setBazaarFooter(entryPage(web.getUrl()));break;
+                    case "menu-missing":setBazaarFooter(true);break;
+                    case "privacy":PrivacyNotice.show(this);break;
+                    case "report":ContentReport.show(this);break;
+                }
+            });
+            bazaarUiBridge=true;
+            if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                WebViewCompat.addDocumentStartJavaScript(web,assetScript("bazaar-policy-ui.js"),Collections.singleton(ORIGIN));
+        }catch(Exception e){setBazaarFooter(true);}
+    }
+    private void installRentalViewport(){
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))try{
+            WebViewCompat.addDocumentStartJavaScript(web,assetScript("rental-modal-viewport.js"),Collections.singleton(ORIGIN));
+        }catch(Exception ignored){}
+    }
     private void initialize(Bundle b){
         if(isFinishing()||isDestroyed()||web!=null)return;
         work=WorkManager.getInstance(this);orders=new OrderQueue(this);
@@ -94,10 +130,11 @@ public final class MainActivity extends Activity {
         if(BuildConfig.BAZAAR){
             TextView privacy=new TextView(this);privacy.setText("حریم خصوصی و اطلاعات کاربران");privacy.setTextSize(13);privacy.setGravity(Gravity.CENTER);privacy.setTextColor(Color.rgb(26,51,87));
             privacy.setMinHeight((int)(48*getResources().getDisplayMetrics().density));privacy.setOnClickListener(v->PrivacyNotice.show(this));
-            LinearLayout footer=new LinearLayout(this);footer.setOrientation(LinearLayout.HORIZONTAL);footer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout footer=new LinearLayout(this);bazaarFooter=footer;footer.setOrientation(LinearLayout.HORIZONTAL);footer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             footer.addView(privacy,new LinearLayout.LayoutParams(0,-2,1));
             TextView report=new TextView(this);report.setText("گزارش محتوای نامناسب");report.setTextSize(13);report.setGravity(Gravity.CENTER);report.setTextColor(Color.rgb(26,51,87));
             report.setMinHeight((int)(48*getResources().getDisplayMetrics().density));report.setOnClickListener(v->ContentReport.show(this));footer.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+            ProjectTypeface.apply(footer);
             layout.addView(footer,new LinearLayout.LayoutParams(-1,-2));
         }
         setContentView(layout);
@@ -121,7 +158,17 @@ public final class MainActivity extends Activity {
                 return bundledUi.intercept(req);
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                super.onPageStarted(v,url,icon);if(!bundledUi.isOffline())bundledUi.refreshIfDue();
+                super.onPageStarted(v,url,icon);if(BuildConfig.BAZAAR&&entryPage(url))setBazaarFooter(true);if(!bundledUi.isOffline())bundledUi.refreshIfDue();
+            }
+            @Override public void onPageFinished(WebView v,String url){
+                super.onPageFinished(v,url);
+                if(!UploadPolicy.trustedPage(url))return;
+                try{v.evaluateJavascript(assetScript("rental-modal-viewport.js"),null);}catch(IOException ignored){}
+                if(bazaarUiBridge)try{v.evaluateJavascript(assetScript("bazaar-policy-ui.js"),null);}catch(IOException ignored){setBazaarFooter(true);}
+            }
+            @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){
+                super.doUpdateVisitedHistory(v,url,reload);
+                if(BuildConfig.BAZAAR&&entryPage(url))setBazaarFooter(true);
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
                 if(req.isForMainFrame()&&UploadPolicy.trustedPage(req.getUrl().toString())&&!OFFLINE.equals(req.getUrl().toString())&&
@@ -168,6 +215,7 @@ public final class MainActivity extends Activity {
             String installed="(()=>{try{Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true});Object.defineProperty(window,'pbAndroidInstalled',{value:true});sessionStorage.setItem('pbR1726InstallDismissed','1');}catch{}const hide=()=>{const el=document.getElementById('pbR1726InstallBanner');if(el&&!el.hidden)el.hidden=true;};addEventListener('beforeinstallprompt',e=>e.preventDefault(),true);document.addEventListener('DOMContentLoaded',()=>{hide();new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});},{once:true});})();";
             WebViewCompat.addDocumentStartJavaScript(web,(BuildConfig.BAZAAR?"Object.defineProperty(window,'pbAndroidBazaar',{value:true});\n":"")+installed+"\n"+assetScript("local-launch.js")+"\n"+assetScript("offline-shell.js")+"\n"+js,Collections.singleton(ORIGIN));
         }catch(Exception e){bridgeEnabled=false;}
+        installRentalViewport();installBazaarUiBridge();
         if(!BuildConfig.BAZAAR)requestUploadNotifications();
         io.execute(()->cleanup());
         if(!connected()){bundledUi.setOffline(true);web.loadUrl(LOGIN);}

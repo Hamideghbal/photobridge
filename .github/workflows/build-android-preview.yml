@@ -66,7 +66,10 @@ jobs:
           node --check app/src/main/assets/offline-orders.js
           node --check app/src/main/assets/offline-shell.js
           node --check app/src/main/assets/local-launch.js
+          node --check app/src/main/assets/bazaar-policy-ui.js
+          node --check app/src/main/assets/rental-modal-viewport.js
           node --test scripts/test-offline-orders.cjs scripts/test-offline-shell.cjs scripts/test-bazaar-update.mjs
+          PB_MODAL_JS=app/src/main/assets/rental-modal-viewport.js node --test scripts/test-rental-modal-viewport.cjs scripts/test-bazaar-policy-ui.cjs
       - name: Unit tests and build APK
         run: |
           bash -n scripts/gradle-retry.sh
@@ -81,7 +84,7 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/offline-home.html" in names; assert "assets/offline-shell.js" in names; assert "assets/local-launch.js" in names; assert "assets/bundled-ui/pages/index.html" in names; assert "assets/bundled-ui/pages/rental.html" in names; assert "assets/bundled-ui/pages/book.html" in names; assert "assets/offline-orders.js" in names; assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names); assert any("photobridge_notice" in n for n in names); assert any("notification_rtl" in n for n in names)'
+          python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/bazaar-policy-ui.js" in names; assert "assets/rental-modal-viewport.js" in names; assert "assets/fonts/photobridge-vazirmatn.ttf" in names; assert "assets/fonts/OFL.txt" in names; assert "assets/offline-home.html" in names; assert "assets/offline-shell.js" in names; assert "assets/local-launch.js" in names; assert "assets/bundled-ui/pages/index.html" in names; assert "assets/bundled-ui/pages/rental.html" in names; assert "assets/bundled-ui/pages/book.html" in names; assert "assets/offline-orders.js" in names; assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names); assert any("photobridge_notice" in n for n in names); assert any("notification_rtl" in n for n in names)'
           mkdir -p output
           cp "$APK" output/PhotoBridge-Android-${{ steps.version.outputs.name }}-PREVIEW.apk
           cd output

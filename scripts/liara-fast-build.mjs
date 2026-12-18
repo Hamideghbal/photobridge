@@ -1978,4 +1978,16 @@ runR1314(process.execPath,['--test','scripts/test-r2337-photographer-store-parit
 // R2338: verify crawlable tenant-specific public search pages, sitemap and publication policy.
 runR1314(process.execPath,['--test','scripts/test-r2338-local-search.mjs'],{stdio:'inherit'});
 // R2340: album search service/online pages, sitemap, public availability and direct domain contract.
+// Restore album editor cache keys after legacy build stages rewrite its script URL.
+const albumEditorPath = path.join('dist','web','lab-site-editor.html');
+const albumEditorHtml = fs.readFileSync(albumEditorPath,'utf8');
+let albumEditorMatches = 0;
+const albumEditorUpdated = albumEditorHtml.replace(/(<script\b[^>]*\bsrc=")([^"]*\/lab-site-editor\.js)(\?[^"]*)?(")/g, (all,prefix,asset,query,suffix) => {
+  albumEditorMatches++;
+  const params = (query || '').slice(1).split('&').filter(p => p && !/^r2338=|^r2340=/.test(p));
+  params.push('r2338=1','r2340=1');
+  return prefix + asset + '?' + params.join('&') + suffix;
+});
+if (albumEditorMatches !== 1) throw new Error('Expected exactly one lab site editor script');
+if (albumEditorUpdated !== albumEditorHtml) fs.writeFileSync(albumEditorPath,albumEditorUpdated);
 runR1314(process.execPath,['--test','scripts/test-r2340-album-search.mjs'],{stdio:'inherit'});

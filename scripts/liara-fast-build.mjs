@@ -1970,3 +1970,7 @@ runR1314(process.execPath,['--test','scripts/test-r2335-rental-compact-header.mj
 
 // R2336: verified photographer portal session and automatic UI-only update fallback.
 runR1314(process.execPath,['--test','scripts/test-r2336-automatic-ui.mjs'],{stdio:'inherit'});
+
+// R2337: photographer Store parity and encrypted offline rental outbox.
+runR1314(process.execPath,['scripts/enable-r2337-photographer-store-parity.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2337-photographer-store-parity.mjs'],{stdio:'inherit'});

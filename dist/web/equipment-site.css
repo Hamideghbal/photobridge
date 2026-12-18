@@ -222,3 +222,6 @@ body.equipment-site[data-equipment-page='/rental-equipment']{background:#fff!imp
  .equipment-site .site-header .brand{max-width:160px}
  .equipment-site .site-header .desktop-nav{gap:12px;overflow-x:auto;justify-content:flex-start;font-size:11px}
 }
+
+/* R2338: public rental model list is short, responsive and readable without scripts. */
+.equipment-site .pb-public-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px;list-style:none;padding:0!important;margin:12px 0 24px}.equipment-site .pb-public-models li{border:1px solid #dfe5ec;border-radius:8px;padding:8px 10px;background:#fff;overflow-wrap:anywhere;line-height:1.55}.equipment-site .local-intro .local-links{display:flex;flex-wrap:wrap;gap:12px 22px}.equipment-site .local-intro p{white-space:pre-line}

@@ -1,6 +1,6 @@
 // Equipment-only editable collections. No HTML, scripts or external links are stored.
 const fail=code=>{throw Object.assign(new Error(code),{status:400});};
-export const servicePath=value=>typeof value==='string'&&/^\/(?:products|equipment|rental-equipment|guides(?:\/(?:camera|lenses|rental))?|order-guide|faq|about|contact)(?:#[a-zA-Z0-9_-]+)?$/.test(value);
+export const servicePath=value=>typeof value==='string'&&/^\/(?:products|equipment|rental-equipment(?:\/filmmaking)?|guides(?:\/(?:camera|lenses|rental))?|order-guide|faq|about|contact)(?:#[a-zA-Z0-9_-]+)?$/.test(value);
 export const siteImage=value=>typeof value==='string'&&( /^\/equipment-site\/(?:studio-camera\.webp|equipment-kit\.webp|logo\.svg)$/.test(value)||value.length<=600000&&/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
 export function readCollections(c,saved={},shop={}){
  const defaults=[['print','print','/products'],['paper','paper','/guides'],['pro','gallery',shop.rental_enabled?'/rental-equipment':'/order-guide']].map(([prefix,image,href],i)=>({id:'service-'+(i+1),title:c[prefix+'Title'],text:c[prefix+'Text'],button:c[prefix+'Button'],href,images:[c.images[image]]}));

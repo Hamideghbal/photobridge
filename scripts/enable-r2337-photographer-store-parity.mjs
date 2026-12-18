@@ -31,7 +31,10 @@ export function patchBook(s,runtime){
 }
 export function patchNav(s){
  if(s.includes('pb2337StoreFinance'))return s;
- s=once(s,"const controls=pb1631Finance?[...doc.querySelectorAll('.financeSectionTabs>button')]:[];","const pb2337StoreFinance=active==='store'&&!choosing&&!!doc?.querySelector('#financePanel.mobileActive #financeContent')&&doc.querySelector('#financeContent').style.display!=='none';\n  const controls=pb2337StoreFinance?[...doc.querySelectorAll('.financeTabsV813>button')]:pb1631Finance?[...doc.querySelectorAll('.financeSectionTabs>button')]:[];\n  if(active==='store'&&doc?.body)doc.body.classList.toggle('pb2337OuterFinance',pb2337StoreFinance&&controls.length>0);");
+ const legacy="const controls=pb1631Finance?[...doc.querySelectorAll('.financeSectionTabs>button')]:[];";
+ const ordered="const controls=pb1631Finance?['فاکتورها','حساب معین','دریافت‌ها'].map(label=>[...doc.querySelectorAll('.financeSectionTabs>button')].find(button=>button.textContent.trim()===label)).filter(Boolean):[];";
+ const anchor=s.includes(ordered)?ordered:legacy;
+ s=once(s,anchor,"const pb2337StoreFinance=active==='store'&&!choosing&&!!doc?.querySelector('#financePanel.mobileActive #financeContent')&&doc.querySelector('#financeContent').style.display!=='none';\n  "+anchor.replace('const controls=','const controls=pb2337StoreFinance?[...doc.querySelectorAll(\'.financeTabsV813>button\')]:')+"\n  if(active==='store'&&doc?.body)doc.body.classList.toggle('pb2337OuterFinance',pb2337StoreFinance&&controls.length>0);");
  s=once(s,"const next=controls.map(button=>button.textContent.trim()).join('|');","const next=(pb2337StoreFinance?'store|':'lab|')+controls.map(button=>button.textContent.trim()).join('|');");
  return once(s,"currentDocument()?.querySelectorAll('.financeSectionTabs>button')","currentDocument()?.querySelectorAll(pb2337StoreFinance?'.financeTabsV813>button':'.financeSectionTabs>button')");
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {renderLabPage,labSitePages,labSitemap,cityPagePath} from './lab-site-content.js';
 import {labSiteContactColumns,labSiteContactJoin} from './business-site-contact.js';
+import {canonicalPublicPath} from './local-search-public.js';
 export function labHomepage(lab,origin,saved={},options={}){return renderLabPage(lab,saved,origin,options).html;}
 // Do not return an API JSON screen to visitors when an assigned site cannot publish.
 function unavailableSite(req,res,url,d,reply,status,error){
@@ -22,13 +23,14 @@ export async function handleLabDomain(req,res,url,domain,d){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='GET'&&url.pathname==='/robots.txt'){res.writeHead(200,{'content-type':'text/plain; charset=utf-8'});res.end('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /walkin/\nSitemap: https://'+domain.hostname+'/sitemap.xml\n');return true;}
  if(req.method==='GET'&&url.pathname==='/sitemap.xml'){res.writeHead(200,{'content-type':'application/xml; charset=utf-8'});res.end(labSitemap(lab,domain.hostname));return true;}
- if(req.method==='GET'&&url.pathname==='/lab-storefront.css'){res.writeHead(200,{'content-type':'text/css; charset=utf-8'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-storefront.css')));return true;}
+ if(req.method==='GET'&&url.pathname==='/lab-storefront.css'){res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-storefront.css')));return true;}
  const siteAssets={'/lab-site/print-studio.webp':'print-studio.webp','/lab-site/print-detail.webp':'print-detail.webp','/lab-site/print-wall.webp':'print-wall.webp'};
  if(req.method==='GET'&&Object.hasOwn(siteAssets,url.pathname)){res.writeHead(200,{'content-type':'image/webp','cache-control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-site',siteAssets[url.pathname])));return true;}
- if(req.method==='GET'&&url.pathname.length>1&&url.pathname.endsWith('/')&&labSitePages(lab).some(([p])=>p===url.pathname.slice(0,-1))){res.writeHead(308,{location:url.pathname.slice(0,-1)});res.end();return true;}
+ const canonicalPath=req.method==='GET'?canonicalPublicPath(labSitePages(lab),url.pathname):null;
+ if(canonicalPath&&canonicalPath!==url.pathname){res.writeHead(308,{location:canonicalPath+url.search});res.end();return true;}
  if(req.method==='GET'&&labSitePages(lab).some(([p])=>p===url.pathname)){
   const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};
-  const prices=(url.pathname==='/prices'||url.pathname===cityPagePath(lab))&&lab.walkin_enabled&&lab.walkin_show_prices!==false?(await d.pool.query(`SELECT s.label,w.luster,w.silk,w.metallic FROM print_sizes s JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS(SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id) AND (w.luster IS NOT NULL OR w.silk IS NOT NULL OR w.metallic IS NOT NULL) ORDER BY s.width_cm,s.height_cm,s.label`,[lab.id])).rows:[];
+  const prices=(['/prices','/photo-printing','/online-photo-printing'].includes(url.pathname)||url.pathname===cityPagePath(lab))&&lab.walkin_enabled&&lab.walkin_show_prices!==false?(await d.pool.query(`SELECT s.label,w.luster,w.silk,w.metallic FROM print_sizes s JOIN walkin_prices w ON w.lab_id=$1 AND w.size_id=s.id WHERE s.active=true AND (s.owner_lab_id IS NULL OR s.owner_lab_id=$1) AND NOT EXISTS(SELECT 1 FROM lab_hidden_print_sizes h WHERE h.lab_id=$1 AND h.size_id=s.id) AND (w.luster IS NOT NULL OR w.silk IS NOT NULL OR w.metallic IS NOT NULL) ORDER BY s.width_cm,s.height_cm,s.label`,[lab.id])).rows:[];
   const nonce=crypto.randomBytes(16).toString('base64'),page=renderLabPage(lab,saved,d.publicOrigin,{pathname:url.pathname,hostname:domain.hostname,prices,nonce});
   res.writeHead(page.status,{'content-type':'text/html; charset=utf-8','content-security-policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data:"+(isMosbatOneLab(lab)?" https://thumb.wikimedia.org":"")+"; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(page.html);return true;
  }

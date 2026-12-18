@@ -1974,3 +1974,6 @@ runR1314(process.execPath,['--test','scripts/test-r2336-automatic-ui.mjs'],{stdi
 // R2337: photographer Store parity and encrypted offline rental outbox.
 runR1314(process.execPath,['scripts/enable-r2337-photographer-store-parity.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2337-photographer-store-parity.mjs'],{stdio:'inherit'});
+
+// R2338: verify crawlable tenant-specific public search pages, sitemap and publication policy.
+runR1314(process.execPath,['--test','scripts/test-r2338-local-search.mjs'],{stdio:'inherit'});

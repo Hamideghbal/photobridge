@@ -1977,3 +1977,5 @@ runR1314(process.execPath,['--test','scripts/test-r2337-photographer-store-parit
 
 // R2338: verify crawlable tenant-specific public search pages, sitemap and publication policy.
 runR1314(process.execPath,['--test','scripts/test-r2338-local-search.mjs'],{stdio:'inherit'});
+// R2340: album search service/online pages, sitemap, public availability and direct domain contract.
+runR1314(process.execPath,['--test','scripts/test-r2340-album-search.mjs'],{stdio:'inherit'});

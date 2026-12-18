@@ -28,6 +28,9 @@ for(const width of [390,1366])test(`${width}px: retouch metadata stays compact a
   const file=path.join(process.cwd(),'dist/web',p.startsWith('/photographer')?'index.html':p.slice(1));
   return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
  });
+ // The feature under test is the returning photographer's gallery, not onboarding.
+ // The first-login Windows intro is verified separately by test-r2332-photographer-download.mjs.
+ await page.addInitScript(account=>localStorage.setItem('pb:photographer:windows-intro:portal:r2336:'+account,'1'),id);
  await page.goto('https://panel.test/photographer/gallery');
  await page.locator('.clientGalleryCardActions button').filter({hasText:'انتخاب‌ها و روتوش'}).click();
  await page.locator('.clientGalleryManager.view-selected').waitFor();

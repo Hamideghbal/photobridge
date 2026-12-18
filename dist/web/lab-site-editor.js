@@ -54,6 +54,7 @@ function renderLabSeoHealth(){
  ['ساعت پاسخ‌گویی',Boolean(config.hours?.trim())],
  ['توضیح اختصاصی صفحه اصلی',Boolean(config.metaDescription?.trim())],
  [equipment?'فعال بودن خدمات اجاره':'فعال بودن سفارش آنلاین چاپ عکس',equipment?lab.rental_enabled===true:lab.walkin_enabled===true],
+ ...(!equipment?[['فعال بودن خدمات آلبوم',lab.album_enabled===true],['فعال بودن پذیرش آنلاین آلبوم',lab.album_enabled===true&&lab.walkin_enabled===true]]:[]),
  ['تصویر بارگذاری‌شده توسط لابراتوار',customImage],
  ['کد HTML تأیید مالکیت (نه تأیید نهایی گوگل)',/^[A-Za-z0-9_-]{1,160}$/.test(config.googleSiteVerification||'')]
  ];
@@ -62,7 +63,7 @@ function renderLabSeoHealth(){
  links.replaceChildren();
  for(const d of domains){const host=String(d.hostname||'');if(!/^[a-z0-9.-]+$/i.test(host))continue;const base='https://'+host;
  const heading=document.createElement('p');heading.textContent=host;links.append(heading);
- const pages=equipment?(lab.rental_enabled?[['اجاره تجهیزات','/rental-equipment'],['اجاره تجهیزات فیلمبرداری','/rental-equipment/filmmaking']]:[]):[['چاپ عکس','/photo-printing'],...(lab.walkin_enabled?[['چاپ آنلاین عکس','/online-photo-printing']]:[])];
+ const pages=equipment?(lab.rental_enabled?[['اجاره تجهیزات','/rental-equipment'],['اجاره تجهیزات فیلمبرداری','/rental-equipment/filmmaking']]:[]):[['چاپ عکس','/photo-printing'],...(lab.walkin_enabled?[['چاپ آنلاین عکس','/online-photo-printing']]:[]),...(lab.album_enabled===true?[['چاپ آلبوم','/album-printing'],...(lab.walkin_enabled?[['چاپ آنلاین آلبوم','/online-album-printing']]:[])]:[])];
  const phrases=document.createElement('p');phrases.textContent='عبارت‌های هدف: '+pages.flatMap(([label])=>lab.city?[label,label+' در '+lab.city]:[label]).join('، ');links.append(phrases);
  for(const [label,path] of pages){const a=document.createElement('a');a.textContent=label+(lab.city?' در '+lab.city:'');a.href=base+path;a.target='_blank';a.rel='noopener noreferrer';const row=document.createElement('p');row.append(a);links.append(row);}
  for(const [label,url] of [['نقشه سایت',base+'/sitemap.xml'],['robots.txt',base+'/robots.txt'],['بررسی سرعت با PageSpeed Insights','https://pagespeed.web.dev/analysis?url='+encodeURIComponent(base+'/')],['گزارش عملکرد گوگل','https://search.google.com/search-console']]){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';const row=document.createElement('p');row.append(a);links.append(row);}

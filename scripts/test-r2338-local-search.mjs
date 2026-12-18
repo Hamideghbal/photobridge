@@ -60,7 +60,9 @@ test('HTTP handler serves sitemap, crawlable rental HTML, and redirects to one U
 });
 test('R2337 late patch preserves the actual R1635 finance order rather than failing the deployment',()=>{
  const fixture="const controls=pb1631Finance?['فاکتورها','حساب معین','دریافت‌ها'].map(label=>[...doc.querySelectorAll('.financeSectionTabs>button')].find(button=>button.textContent.trim()===label)).filter(Boolean):[];\nconst next=controls.map(button=>button.textContent.trim()).join('|');\ncurrentDocument()?.querySelectorAll('.financeSectionTabs>button')";
- const result=patchNav(fixture);assert.ok(result.includes("pb2337StoreFinance?"));assert.ok(result.includes("['فاکتورها','حساب معین','دریافت‌ها']"));new Function(result);
+ for(const [input,label] of [[fixture,'دریافت‌ها'],[fixture.replace('دریافت‌ها','پرداخت‌ها'),'پرداخت‌ها']]){
+  const result=patchNav(input);assert.ok(result.includes("pb2337StoreFinance?"));assert.ok(result.includes("['فاکتورها','حساب معین','"+label+"']"));new Function(result);
+ }
 });
 test('Lab domain actually serves both targeted public HTML pages and queries only its own public tariffs',async()=>{
  const {handleLabDomain}=await import('../dist/api/lab-storefront.js');

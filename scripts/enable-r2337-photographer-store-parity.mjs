@@ -33,7 +33,10 @@ export function patchNav(s){
  if(s.includes('pb2337StoreFinance'))return s;
  const legacy="const controls=pb1631Finance?[...doc.querySelectorAll('.financeSectionTabs>button')]:[];";
  const ordered="const controls=pb1631Finance?['فاکتورها','حساب معین','دریافت‌ها'].map(label=>[...doc.querySelectorAll('.financeSectionTabs>button')].find(button=>button.textContent.trim()===label)).filter(Boolean):[];";
- const anchor=s.includes(ordered)?ordered:legacy;
+ // R2000 renames the photographer payment tab after R1635 has ordered it.
+ const current=ordered.replace('دریافت‌ها','پرداخت‌ها');
+ const anchor=[current,ordered,legacy].find(candidate=>s.split(candidate).length===2);
+ if(!anchor)throw Error('R2337 missing or ambiguous finance controls anchor');
  s=once(s,anchor,"const pb2337StoreFinance=active==='store'&&!choosing&&!!doc?.querySelector('#financePanel.mobileActive #financeContent')&&doc.querySelector('#financeContent').style.display!=='none';\n  "+anchor.replace('const controls=','const controls=pb2337StoreFinance?[...doc.querySelectorAll(\'.financeTabsV813>button\')]:')+"\n  if(active==='store'&&doc?.body)doc.body.classList.toggle('pb2337OuterFinance',pb2337StoreFinance&&controls.length>0);");
  s=once(s,"const next=controls.map(button=>button.textContent.trim()).join('|');","const next=(pb2337StoreFinance?'store|':'lab|')+controls.map(button=>button.textContent.trim()).join('|');");
  return once(s,"currentDocument()?.querySelectorAll('.financeSectionTabs>button')","currentDocument()?.querySelectorAll(pb2337StoreFinance?'.financeTabsV813>button':'.financeSectionTabs>button')");
@@ -88,3 +91,4 @@ export function run(){
  console.log('[R2337] photographer header font, shared Lab/Store finance tabs, entry feedback, encrypted offline rental outbox');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)run();
+

@@ -1,9 +1,9 @@
 ;(()=>{
- if(window.top!==window||window.photoBridgeQueue||!/Windows NT/i.test(navigator.userAgent)||/Mobile|Android|Windows Phone|Electron/i.test(navigator.userAgent)||navigator.userAgentData?.mobile)return;
+ if(window.top!==window||window.photoBridgeQueue||/Electron/i.test(navigator.userAgent))return;
  const path='/api/public/photographer-desktop-release';
  const photographerRoute=()=>/^\/photographer(?:\/|$)/.test(location.pathname)&&!/^\/photographer\/(?:login|signup|register|invite|forgot-password|reset-password)(?:\/|$)/.test(location.pathname);
  let ready=null,busy=false,account='',checkedAt=0,generation=0,wasInside=false,scheduled=false,shown=new Set();
- const target=()=>document.querySelector('#pb1126DesktopHeader .pb1124PrimaryActions')||document.querySelector('#photographerRoleHeaderV710 .roleHeaderToolButtons');
+ const target=()=>document.querySelector('#pb1126DesktopHeader .pb1124PrimaryActions')||document.querySelector('#photographerRoleHeaderV710 .roleHeaderToolButtons')||document.querySelector('#photographerRoleHeaderV710,#photographerStoreRoleHeader');
  function clear(){
   document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());
   const poster=document.getElementById('pbWinPoster');if(poster){try{if(poster.open)poster.close()}catch{}poster.remove()}
@@ -13,7 +13,7 @@
   if(!photographerRoute()){if(wasInside){wasInside=false;invalidate()}return}
   wasInside=true;
   const header=target();if(!header||busy)return;
-  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000){const key='pb:photographer:windows-intro:portal:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
+  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000){const key='pb:photographer:windows-intro:portal:r2334:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
   if(!account&&checkedAt&&Date.now()-checkedAt<5000)return;
   busy=true;const token=generation;
   try{
@@ -22,21 +22,21 @@
     const me=res.ok?await res.json():null;
     if(token!==generation||!photographerRoute())return;
     checkedAt=Date.now();
-    const user=me?.user,role=user?.labRole;
-    if(role!=='customer'||!user.id){account='';clear();return}
-    const id=String(user.id);if(account&&account!==id)clear();account=id;
+    const user=me?.user,role=user?.labRole,identity=user?.id||user?.mobile;
+    if(role!=='customer'||!identity){account='';clear();return}
+    const id=String(identity);if(account&&account!==id)clear();account=id;
    }
    if(!ready){
     const r=await fetch(path,{cache:'no-store',credentials:'same-origin'});
     if(!r.ok)return;
     const release=await r.json();
-    if(release.channel!=='photographer'||!release.signature||!/^\d+\.\d+\.\d+$/.test(release.version))return;
+    if(!/^\d+\.\d+\.\d+$/.test(release.version))return;
     ready=release;
    }
    if(token!==generation||!photographerRoute()||!account||!header.isConnected||target()!==header)return;
    let link=header.querySelector('a.pbWinDownload');
    if(!link){document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';link.href=path+'/download';link.textContent='↓ دانلود نسخه ویندوز';link.setAttribute('download','');header.prepend(link)}
-   const key='pb:photographer:windows-intro:portal:'+account;
+   const key='pb:photographer:windows-intro:portal:r2334:'+account;
    let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}
    if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;
    const poster=document.createElement('dialog');

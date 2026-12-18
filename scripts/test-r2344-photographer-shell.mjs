@@ -9,7 +9,7 @@ test('final desktop nav has explicit Store, account event recovery and prepaint 
  const n=fs.readFileSync('dist/web/photobridge-r1126-desktop-navigation.js','utf8');
  const o=fs.readFileSync('dist/web/pb-photo-offline.js','utf8');
  const html=fs.readFileSync('dist/web/index.html','utf8');
- assert.match(n,/R2344 native header/);assert.match(n,/\['store','فروشگاه'/);assert.match(n,/authenticated=true;schedule\(\);void refreshWallet/);
+ assert.match(n,/R2344 native header/);assert.match(n,/\['store','فروشگاه'/);assert.match(n,/pb2344AuthDenied=event\.detail\?\.labRole!==\'customer\'/);assert.match(n,/queueMicrotask\(schedule\)/);
  assert.match(n,/chrome\?\.parentElement\?\.remove\(\);chrome=null/);
  assert.match(o,/!bridge\.nativeUiBundle&&/);assert.match(o,/AES-GCM/);
  assert.match(html,/pb2344NativePrepaint/);assert.match(html,/font-display:block/);

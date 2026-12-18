@@ -3,7 +3,7 @@ if(window.top===window && location.origin==='https://photobridge.ir') {
   contextBridge.exposeInMainWorld('photoBridgeQueue',{
     noticeCenter:true,
     nativeUiUpdater:true,
-    nativeUiBundle:process.argv.includes('--pb-native-ui-bundle'),
+    nativeUiBundle:process.argv?.includes('--pb-native-ui-bundle')===true,
     onNoticeDetail:callback=>{
       const receive=(_,target)=>callback(target)
       ipcRenderer.on('notice:detail',receive)

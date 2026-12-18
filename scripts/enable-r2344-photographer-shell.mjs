@@ -9,21 +9,25 @@ const logo='/photobridge-favicon-r1222.png';
 const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R2344 anchor: '+a.slice(0,120));return s.replace(a,()=>b)};
 export function patchNav(s){
  if(s.includes('/* R2344 native header */'))return s;
- s=once(s,"if(!matchMedia('(min-width:821px)').matches)return;","/* R2344 native header */const pb2344Native=/PhotoBridgePhotographerDesktop\\//.test(navigator.userAgent);if(!matchMedia('(min-width:821px)').matches&&!pb2344Native)return;");
- // Do not wait for wallet/network completion to create the full native menu.
+ s=once(s,"if(!matchMedia('(min-width:821px)').matches)return;","/* R2344 native header */const pb2344Native=/PhotoBridgePhotographerDesktop\\//.test(navigator.userAgent);let pb2344AuthDenied=false;if(!matchMedia('(min-width:821px)').matches&&!pb2344Native)return;");
+ // The R1311/R1966 writers have their own account and panel lifecycle.
+ // Observe the event independently rather than replacing that handler.
  s=once(s,"if(!chrome){","if(!chrome||!chrome.isConnected){");
- s=once(s,"if(e.detail?.labRole==='customer'){authenticated=true;void refreshWallet();return;}","if(e.detail?.labRole==='customer'){authenticated=true;schedule();void refreshWallet();return;}");
- // Account-specific balance requests cannot paint a previous account after logout.
- s=once(s,"let walletBalance=null,walletRefreshing=false;","let walletBalance=null,walletRefreshing=false,pb2344WalletEpoch=0;");
- s=once(s,"walletRefreshing=true;try{","walletRefreshing=true;const pb2344Epoch=pb2344WalletEpoch;try{");
- s=once(s,"if(Number.isFinite(Number(w.balance))){","if(pb2344Epoch===pb2344WalletEpoch&&Number.isFinite(Number(w.balance))){");
- s=once(s,"finally{walletRefreshing=false;}","finally{if(pb2344Epoch===pb2344WalletEpoch)walletRefreshing=false;}");
- // A prior account's chrome must never survive logout.
- s=once(s,"if(!authenticated)return;authenticated=false;walletBalance=null;","if(!authenticated&&!chrome)return;authenticated=false;walletBalance=null;++pb2344WalletEpoch;walletRefreshing=false;settings={tabs:{ai:false,album:false,instagram:false}};chrome?.parentElement?.remove();chrome=null;");
+ s=once(s,"function render(){","function render(){if(pb2344Native&&pb2344AuthDenied){scheduled=false;return;}");
  // Recover if the SPA replaces its root or emits identity readiness after first paint.
  const anchor="window.addEventListener('photobridge-desktop-identity-ready',schedule);";
  s=once(s,anchor,anchor+String.raw`
  if(pb2344Native){
+  window.addEventListener('photobridge-auth-session-changed',event=>{
+   pb2344AuthDenied=event.detail?.labRole!=='customer';
+   if(pb2344AuthDenied){
+    chrome?.parentElement?.remove();chrome=null;
+    settings={tabs:{ai:false,album:false,instagram:false,customers:false,calendar:false}};
+    walletBalance=null;
+   }
+   // Existing listeners still own panel restoration, permission and wallet refresh.
+   queueMicrotask(schedule);
+  });
   window.addEventListener('focus',schedule);window.addEventListener('pageshow',schedule);
   const observe=()=>{
    const host=document.body;if(!host)return;
@@ -61,7 +65,7 @@ const css=`
 @font-face{font-family:"PB2344 Project";src:url("${font}") format("woff2");font-style:normal;font-weight:100 900;font-display:block}
 html.pb2344Native body{font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important}
 html.pb2344Native body :is(button,input,select,textarea,label,legend,option,h1,h2,h3,h4,h5,h6,p,a,li,th,td,caption,small,strong,b,span,div):not(:is(svg,svg *,i,[class*="icon" i],[class*="icon" i] *,[class*="material-symbol" i],[class*="fa-"],[aria-hidden="true"],[aria-hidden="true"] *,[contenteditable],[contenteditable] *,[data-font-family],[data-font-family] *,[data-custom-font],[data-custom-font] *,[class*="artboard" i],[class*="artboard" i] *,[class*="canvas" i],[class*="canvas" i] *,[class*="preview" i],[class*="preview" i] *)){font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important}
-html.pb2344Native body :is(#pb1126DesktopHeader,#photographerRoleHeaderV710,#photographerStoreRoleHeader,.photographerHeaderRefined) :is(button,a,h1,h2,p,small,label,span):not(:is(svg,svg *,i,[class*="icon" i],[class*="material-symbol" i],[class*="fa-"],[aria-hidden="true"])){font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important}
+html.pb2344Native body :is(#pb1126ChromeHost #pb1126DesktopHeader,#photographerRoleHeaderV710,#photographerStoreRoleHeader,.photographerHeaderRefined,.photographerStoreIdentityBar,.pb1126UtilityBar) :is(button,a,h1,h2,p,small,label,span,nav,div,strong,b):not(:is(svg,svg *,i,[class*="icon" i],[class*="material-symbol" i],[class*="fa-"],[aria-hidden="true"])){font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important}
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav{min-width:0!important;overflow-x:auto!important;scrollbar-width:none;flex-wrap:nowrap!important}
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>button{flex-shrink:1!important;min-width:0!important;white-space:nowrap!important;padding-inline:clamp(5px,.6vw,12px)!important;font-size:clamp(11px,1vw,14px)!important}
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>[data-pb1126-kind="store"]{flex-shrink:0!important;visibility:visible!important;display:inline-flex!important}
@@ -89,7 +93,7 @@ export function generate(web,api,revision){
  for(const [key,name,p] of docs){
   let html=fs.readFileSync(p,'utf8').replace(/<meta\b[^>]*\bname=["']pb-photo-ui-revision["'][^>]*>/gi,'');
   if(!/<\/head>/i.test(html))throw Error('R2344 missing document head end');
-  html=html.replace(/<\/head>/i,'<meta name="pb-photo-ui-revision" content="'+revision+'"></head>');
+  html=html.replace(/<meta\b[^>]*\bname=["']robots["'][^>]*>/gi,'').replace(/<\/head>/i,'<meta name="robots" content="noindex,nofollow,noarchive"><meta name="pb-photo-ui-revision" content="'+revision+'"></head>');
   const bytes=Buffer.from(html);fs.writeFileSync(path.join(dst,name),bytes);add(key,'/pb-native-shell/'+name,bytes);
  }
  // All static JS/CSS/fonts in the deployed web root and compiled asset folders.

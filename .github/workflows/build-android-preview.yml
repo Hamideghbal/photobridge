@@ -1,14 +1,9 @@
 name: Build PhotoBridge Android
 on:
   push:
-    branches: [android-preview-v1]
+    branches: [android-preview-v1, 'android-bazaar-update-*']
     paths: ['apps/android-preview/**', '.github/workflows/build-android-preview.yml']
   workflow_dispatch:
-    inputs:
-      release_required:
-        description: Require permanent signing key and build official release
-        type: boolean
-        default: true
 permissions:
   contents: read
 concurrency:
@@ -26,20 +21,16 @@ jobs:
         working-directory: .
         id: signing
         env:
-          PB_RELEASE_REQUIRED: ${{ inputs.release_required }}
           PB_ANDROID_CERT_SHA256: ${{ secrets.PB_ANDROID_CERT_SHA256 }}
           PB_KEYSTORE_B64: ${{ secrets.PB_ANDROID_KEYSTORE_B64 }}
           PB_ANDROID_STORE_PASSWORD: ${{ secrets.PB_ANDROID_STORE_PASSWORD }}
           PB_ANDROID_KEY_ALIAS: ${{ secrets.PB_ANDROID_KEY_ALIAS }}
           PB_ANDROID_KEY_PASSWORD: ${{ secrets.PB_ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$PB_KEYSTORE_B64" ] && [ -z "$PB_ANDROID_STORE_PASSWORD" ] && [ -z "$PB_ANDROID_KEY_ALIAS" ] && [ -z "$PB_ANDROID_KEY_PASSWORD" ] && [ -z "$PB_ANDROID_CERT_SHA256" ]; then
-            if [ "$PB_RELEASE_REQUIRED" = true ]; then echo "::error::Permanent signing secrets are required."; exit 1; fi
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Preview only. Configure the five stable release signing secrets before public distribution."
-            exit 0
+          if [ -z "$PB_KEYSTORE_B64" ] || [ -z "$PB_ANDROID_STORE_PASSWORD" ] || [ -z "$PB_ANDROID_KEY_ALIAS" ] || [ -z "$PB_ANDROID_KEY_PASSWORD" ] || ! [[ "$PB_ANDROID_CERT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::All five permanent signing secrets are required and certificate hash must be valid."
+            exit 1
           fi
-          test -n "$PB_KEYSTORE_B64" && test -n "$PB_ANDROID_STORE_PASSWORD" && test -n "$PB_ANDROID_KEY_ALIAS" && test -n "$PB_ANDROID_KEY_PASSWORD" && [[ "$PB_ANDROID_CERT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -64,7 +55,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: ${{ github.ref != 'refs/heads/android-preview-v1' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/android-preview-v1' && !startsWith(github.ref, 'refs/heads/android-bazaar-update-') }}
       - name: Install Android SDK 35
         run: |
           test -n "$ANDROID_HOME"
@@ -75,26 +66,32 @@ jobs:
           node --check app/src/main/assets/offline-orders.js
           node --check app/src/main/assets/offline-shell.js
           node --check app/src/main/assets/local-launch.js
-          node --test scripts/test-offline-orders.cjs scripts/test-offline-shell.cjs
+          node --test scripts/test-offline-orders.cjs scripts/test-offline-shell.cjs scripts/test-bazaar-update.mjs
       - name: Unit tests and build APK
         run: |
           bash -n scripts/gradle-retry.sh
           bash scripts/gradle-retry.sh :app:testDebugUnitTest :app:assembleDebug
+      - name: Read version from Gradle
+        id: version
+        run: |
+          VERSION=$(sed -n "s/^[[:space:]]*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Verify APK signature and name
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); names=set(z.namelist()); assert "assets/offline-home.html" in names; assert "assets/offline-shell.js" in names; assert "assets/local-launch.js" in names; assert "assets/bundled-ui/pages/index.html" in names; assert "assets/bundled-ui/pages/rental.html" in names; assert "assets/bundled-ui/pages/book.html" in names; assert "assets/offline-orders.js" in names; assert "assets/bundled-ui/manifest.json" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v655-r84.js" in names; assert "assets/bundled-ui/web/assets/index-UIRefine-v586.css" in names; assert any("photobridge_launcher" in n for n in names); assert any("photobridge_notice" in n for n in names); assert any("notification_rtl" in n for n in names)'
           mkdir -p output
-          cp "$APK" output/PhotoBridge-Android-0.6.3-PREVIEW.apk
+          cp "$APK" output/PhotoBridge-Android-${{ steps.version.outputs.name }}-PREVIEW.apk
           cd output
-          sha256sum PhotoBridge-Android-0.6.3-PREVIEW.apk > SHA256SUMS.txt
+          sha256sum PhotoBridge-Android-${{ steps.version.outputs.name }}-PREVIEW.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoBridge-Android-0.6.3-PREVIEW
+          name: PhotoBridge-Android-${{ steps.version.outputs.name }}-PREVIEW
           path: apps/android-preview/output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Build signed public distribution
         if: steps.signing.outputs.ready == 'true'
         env:
@@ -114,11 +111,11 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > release-badging.txt
           if grep -q '^application-debuggable' release-badging.txt; then echo "::error::Debuggable APK cannot be released"; exit 1; fi
           grep -F "package: name='ir.photobridge.preview'" release-badging.txt
-          PB_RELEASE_CHANNEL=bazaar node scripts/prepare-bazaar.mjs "$APK" release-signature.txt
+          PB_RELEASE_CHANNEL=bazaar node scripts/prepare-bazaar.mjs "$APK" release-signature.txt release-badging.txt
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.ready == 'true'
         with:
-          name: PhotoBridge-Bazaar-0.6.3-REVIEW-CANDIDATE
+          name: PhotoBridge-Bazaar-${{ steps.version.outputs.name }}-REVIEW-CANDIDATE
           path: apps/android-preview/bazaar-output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90

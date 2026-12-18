@@ -1,0 +1,11 @@
+{
+  "packageName": "ir.photobridge.preview",
+  "versionName": "0.6.3",
+  "versionCode": 13,
+  "certificateSha256": "51c61bc482497a73e98d9e7e9d988535344b84a7837bedfe52941df7384c276b",
+  "apkSha256": "a2f1e9a34a73f0f7fcf3fbb68d1fbd7b2fdc4facd87a4fc0997bf0fd5c4f2741",
+  "sourceCommit": "65b67bd74d3dc31f0853421cf9bb69cbc11a9549",
+  "workflowRun": 49013381532,
+  "artifactId": 16633703194,
+  "marketStatus": "ready-for-publication-per-owner-screenshot; exact artifact to be confirmed in Bazaar console"
+}

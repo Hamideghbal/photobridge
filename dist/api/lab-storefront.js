@@ -3,9 +3,10 @@ import {requireLabSiteAccess} from './lab-optional-features.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {renderLabPage,labSitePages,labSitemap,cityPagePath} from './lab-site-content.js';
+import {renderLabPage,labSitePages,labSitemap,cityPagePath,mergeLabSite} from './lab-site-content.js';
 import {labSiteContactColumns,labSiteContactJoin} from './business-site-contact.js';
 import {canonicalPublicPath} from './local-search-public.js';
+import {isSiteFaviconPath,sendSiteFavicon} from './site-favicon.js';
 export function labHomepage(lab,origin,saved={},options={}){return renderLabPage(lab,saved,origin,options).html;}
 // Do not return an API JSON screen to visitors when an assigned site cannot publish.
 function unavailableSite(req,res,url,d,reply,status,error){
@@ -21,12 +22,14 @@ export async function handleLabDomain(req,res,url,domain,d){
   FROM labs ${labSiteContactJoin} WHERE id=$1 AND active=true AND COALESCE(suspended,false)=false AND COALESCE(service_only,false)=false AND (active_from IS NULL OR active_from<=now())`,[domain.lab_id])).rows[0];
  if(!lab)return unavailableSite(req,res,url,d,reply,404,'lab_unavailable');
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ if(['GET','HEAD'].includes(req.method)&&isSiteFaviconPath(url.pathname)){const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};return sendSiteFavicon(req,res,mergeLabSite(lab,saved),d.webRoot);}
  if(req.method==='GET'&&url.pathname==='/robots.txt'){res.writeHead(200,{'content-type':'text/plain; charset=utf-8'});res.end('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /walkin/\nSitemap: https://'+domain.hostname+'/sitemap.xml\n');return true;}
  if(req.method==='GET'&&url.pathname==='/sitemap.xml'){res.writeHead(200,{'content-type':'application/xml; charset=utf-8'});res.end(labSitemap(lab,domain.hostname));return true;}
  if(req.method==='GET'&&url.pathname==='/lab-storefront.css'){res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-storefront.css')));return true;}
  const siteAssets={'/lab-site/print-studio.webp':'print-studio.webp','/lab-site/print-detail.webp':'print-detail.webp','/lab-site/print-wall.webp':'print-wall.webp'};
  if(req.method==='GET'&&Object.hasOwn(siteAssets,url.pathname)){res.writeHead(200,{'content-type':'image/webp','cache-control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-site',siteAssets[url.pathname])));return true;}
  const canonicalPath=req.method==='GET'?canonicalPublicPath(labSitePages(lab),url.pathname):null;
+ if(canonicalPath&&canonicalPath===cityPagePath(lab)){res.writeHead(308,{location:'/photo-printing'+url.search});res.end();return true;}
  if(canonicalPath&&canonicalPath!==url.pathname){res.writeHead(308,{location:canonicalPath+url.search});res.end();return true;}
  if(req.method==='GET'&&labSitePages(lab).some(([p])=>p===url.pathname)){
   const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};

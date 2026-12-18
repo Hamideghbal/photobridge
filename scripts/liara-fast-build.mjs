@@ -1995,3 +1995,6 @@ runR1314(process.execPath,['--test','scripts/test-r2340-album-search.mjs'],{stdi
 // R2341: keep both rental confirmation dialogs inside the mobile viewport.
 runR1314(process.execPath,['scripts/enable-r2341-rental-modal-viewport.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2341-rental-modal-viewport.cjs','scripts/test-r2341-rental-modal-patch.mjs'],{stdio:'inherit'});
+
+// R2342: tenant-specific favicon and one primary local photo-printing URL.
+runR1314(process.execPath,['--test','scripts/test-r2342-site-brand-and-local-print.mjs'],{stdio:'inherit'});

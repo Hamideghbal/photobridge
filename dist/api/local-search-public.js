@@ -1,4 +1,5 @@
 import {publicBusinessContact,publicTelephoneHref} from './business-site-contact.js';
+import {siteFaviconUrl} from './site-favicon.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const realCity=business=>String(business?.city||'').trim();
 export const localSearchName=(service,business)=>realCity(business)?service+' در '+realCity(business):service;
@@ -15,7 +16,7 @@ export function canonicalPublicPath(pages,pathname){
 export function equipmentSeoGraph(shop,c,site,path,title,description,missing){
  const city=realCity(shop),address=String(c.address||shop.address||shop.location_address||'').trim(),contact=publicBusinessContact(shop,c.phone),telephone=publicTelephoneHref(c.phone)||(contact.landlines.length?'tel:+98'+contact.landlines[0].slice(1):'');
  const id=site+'/#organization',website=site+'/#website';
- const business={'@context':'https://schema.org','@type':address&&city?'LocalBusiness':'Organization','@id':id,name:c.displayName,url:site+'/',...(telephone?{telephone:telephone.slice(4)}:{}),...(shop.name&&shop.name!==c.displayName?{alternateName:shop.name}:{}),...(city?{address:{'@type':'PostalAddress',addressLocality:city,addressRegion:shop.province||undefined,addressCountry:'IR',...(address?{streetAddress:address}:{})}}:{}),...(contact.mapUrl&&address&&city?{geo:{'@type':'GeoCoordinates',latitude:Number(shop.location_lat),longitude:Number(shop.location_lng)},hasMap:contact.mapUrl}:{})};
+ const business={'@context':'https://schema.org','@type':address&&city?'LocalBusiness':'Organization','@id':id,name:c.displayName,url:site+'/',...(siteFaviconUrl(c,site)?{logo:siteFaviconUrl(c,site)}:{}),...(telephone?{telephone:telephone.slice(4)}:{}),...(shop.name&&shop.name!==c.displayName?{alternateName:shop.name}:{}),...(city?{address:{'@type':'PostalAddress',addressLocality:city,addressRegion:shop.province||undefined,addressCountry:'IR',...(address?{streetAddress:address}:{})}}:{}),...(contact.mapUrl&&address&&city?{geo:{'@type':'GeoCoordinates',latitude:Number(shop.location_lat),longitude:Number(shop.location_lng)},hasMap:contact.mapUrl}:{})};
  const graph=[{'@context':'https://schema.org','@type':'WebSite','@id':website,name:c.displayName,url:site+'/',inLanguage:'fa-IR'},business];
  if(!missing){
   const canonical=site+path;

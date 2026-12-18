@@ -1963,3 +1963,7 @@ runR1314(process.execPath,['scripts/enable-r2332-portal-recovery.mjs'],{stdio:'i
 runR1314(process.execPath,['--test','scripts/test-r2332-photographer-download.mjs'],{stdio:'inherit'});
 
 runR1314(process.execPath,['--test','scripts/test-r2333-portal-recovery.mjs'],{stdio:'inherit'});
+
+// R2335: final compact photographer rental header and confirmation note.
+runR1314(process.execPath,['scripts/enable-r2335-rental-compact-header.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2335-rental-compact-header.mjs'],{stdio:'inherit'});

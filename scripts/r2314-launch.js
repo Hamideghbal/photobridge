@@ -129,6 +129,7 @@
  // The installed native checker gets the first chance. Do not disable the
  // server-delivered recovery path when it cannot complete an automatic update.
  // This also repairs already-installed builds after their next normal page load.
+ if(window.photoBridgeQueue.nativeUiBundle)return;
  const nativeUpdater=!!window.photoBridgeQueue.nativeUiUpdater;
  function apply(){
   if(!available||available===current()||!safe(nativeUpdater)||Date.now()-lastAttempt<60000||(nativeUpdater&&Date.now()-availableSince<15000))return;

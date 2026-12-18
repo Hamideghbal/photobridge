@@ -2002,3 +2002,7 @@ runR1314(process.execPath,['--test','scripts/test-r2342-site-brand-and-local-pri
 // R2343: minimal lab signup across SMS, legacy invitation and invitation code.
 runR1314(process.execPath,['scripts/enable-r2343-quick-invites.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2343-quick-invites.mjs'],{stdio:'inherit'});
+
+// R2344 last writer: freeze the complete public photographer UI after all previous patches.
+runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});

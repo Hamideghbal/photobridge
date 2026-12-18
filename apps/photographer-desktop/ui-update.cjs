@@ -51,7 +51,7 @@ function showApplied(revision){
  }
  if(document.body)paint();else document.addEventListener('DOMContentLoaded',paint,{once:true})
 }
-function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now,onCheck=()=>{},onApplied=()=>{}}){
+function createUiUpdater({win,ses,shell=null,online,delay=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now,onCheck=()=>{},onApplied=()=>{}}){
  let running=false,lastAttempt=0
  const wc=win.webContents
  const allowed=()=>{try{const u=new URL(wc.getURL());return u.origin===origin&&/^\/photographer(?:\/|$)/.test(u.pathname)}catch{return false}}
@@ -71,15 +71,20 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
   try{
    const page=await read()
    if(!page||wc.isLoading())return {status:'deferred'}
-   let target;try{target=await server();onCheck({time:now(),revision:target,ok:true})}catch(error){onCheck({time:now(),ok:false});throw error}
+   let target,manifest;try{if(shell){manifest=await shell.getManifest();target=manifest.revision}else target=await server();onCheck({time:now(),revision:target,ok:true})}catch(error){onCheck({time:now(),ok:false});throw error}
    if(!manual&&target===page.revision)return {status:'current',revision:target}
-   if(!manual&&!page.safe)return {status:'deferred',revision:target}
+   if(!manual&&!page.safe){if(shell)await shell.prepare(manifest);return {status:'deferred',revision:target}}
    if(wc.isLoading()||!allowed())return {status:'busy'}
    // Re-check after the network request: the user may have opened an editor.
    if(!manual&&!(await read())?.safe)return {status:'deferred'}
    lastAttempt=now();onStatus('loading')
-   await ses.clearCache()
+   if(shell){
+    // Download/verify in the background, but keep the current revision pinned until
+    // the same safe-navigation check passes again. A failed transfer changes nothing.
+    if(!await shell.prepare(manifest))return {status:'not_confirmed',revision:target}
+   }else await ses.clearCache()
    if(!allowed()||wc.isLoading()||(!manual&&!(await read())?.safe))return {status:'deferred'}
+   if(shell&&!shell.commit(target))return {status:'not_confirmed',revision:target}
    let finished=false
    const didFinish=()=>{finished=true}
    wc.on('did-finish-load',didFinish)
@@ -101,3 +106,4 @@ function createUiUpdater({win,ses,online,delay=ms=>new Promise(r=>setTimeout(r,m
  return {run}
 }
 module.exports={createUiUpdater,revisionOf}
+

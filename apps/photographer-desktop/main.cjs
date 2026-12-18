@@ -49,17 +49,27 @@ function transport(job) {
     }
   }
 }
-function start() {
+async function start() {
   app.setAppUserModelId('ir.photobridge.photographer')
   const icon=path.join(__dirname,'icon.png')
+  const shell=require('./ui-shell.cjs').createShell({ses:session.defaultSession,root:path.join(app.getPath('userData'),'ui-shell'),bundled:path.join(__dirname,'ui-bundle')})
+  const localUi=shell.install()
+  // Old network-first UI workers must not override the installed snapshot.
+  // Keep the encrypted CacheStorage data, originals and session cookies intact.
+  if(localUi)await session.defaultSession.clearStorageData({origin,storages:['serviceworkers']}).catch(()=>{})
   let notices=null
   const display=(method,...args)=>{try{notices?.[method]?.(...args)}catch{}}
   const queue=new Queue(path.join(app.getPath('userData'),'originals'),safeStorage,transport,(done,total,partial,phase,job)=>{
     display('progress',done,total,partial,phase,job)
     try{tray.setToolTip('فوتوبریج • تأیید شده '+done+' از '+total+' عکس');win.setProgressBar(Math.min(.99,(done+partial)/Math.max(1,total)))}catch{}
   })
-  win=new BrowserWindow({width:1280,height:840,icon,show:!process.argv.includes('--tray'),
-    webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+  win=new BrowserWindow({width:1280,height:840,icon,show:false,backgroundColor:'#f8fbff',
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,additionalArguments:localUi?['--pb-native-ui-bundle']:[]}})
+  if(!process.argv.includes('--tray')){
+    const reveal=()=>{if(!win.isDestroyed())win.show()}
+    win.once('ready-to-show',reveal)
+    setTimeout(()=>{if(!win.isDestroyed()&&!win.isVisible())reveal()},5000).unref()
+  }
   win.webContents.setUserAgent(win.webContents.getUserAgent()+' PhotoBridgePhotographerDesktop/'+app.getVersion())
   require('./portal-recovery.cjs').install(win)
   // Display the actual loaded document revision, not the latest advertised server revision.
@@ -101,7 +111,7 @@ function start() {
   ipcMain.handle('desktop:order-deleted',(e,job)=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');if(!job||typeof job.id!=='string'||! /^[0-9a-f-]{36}$/i.test(job.id))return false;display('deleted',{id:job.id,labName:String(job.labName||'').slice(0,160),orderNumber:String(job.orderNumber||'').slice(0,40),time:Date.now()});return true})
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
-  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)})}catch{tray.on('click',()=>win.show())}
+  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)},localUi?shell:null)}catch{tray.on('click',()=>win.show())}
   // Keep the installed menu's accelerators, without showing an extra menu bar.
   win.setAutoHideMenuBar(true);win.setMenuBarVisibility(false)
   const newlyQueued=new Map()
@@ -153,3 +163,4 @@ function start() {
   if(process.argv.includes('--tray'))win.once('show',open)
   else open()
 }
+

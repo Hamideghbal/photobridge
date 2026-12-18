@@ -9,7 +9,7 @@ function renderer(font64){
  let loaded=new WeakSet();
  window.__pb2332Portal={setFont(next){if(!next||font64===next)return;font64=next;loaded=new WeakSet();tick()}};
  function font(d){
-  if(!eligible(d)||!d.head)return;
+  if(!eligible(d)||!d.head||d.documentElement?.classList?.contains('pb2344Native')&&d.getElementById('pb2344NativePrepaint'))return;
   if(!loaded.has(d)){try{const w=d.defaultView,source=font64?w.Uint8Array.from(w.atob(font64),c=>c.charCodeAt(0)).buffer:'url("/assets/photobridge-handover-vazirmatn.woff2")';const face=new w.FontFace('PB2332 Project',source,{weight:'100 900',style:'normal'});d.fonts.add(face);loaded.add(d);void face.load().catch(()=>{d.fonts.delete(face);loaded.delete(d)})}catch{}}
   let style=d.getElementById('pb2332ProjectFont');if(!style){style=d.createElement('style');style.id='pb2332ProjectFont';style.textContent=css;d.head.append(style)}
  }

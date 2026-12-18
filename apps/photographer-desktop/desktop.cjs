@@ -16,7 +16,7 @@ function placement(bounds,area,compact=false,cards=1){
   const top=bounds.height&&bounds.y<area.y+area.height/2
   return {width,height,x:area.x+(left?10:area.width-width-10),y:area.y+(top?10:area.height-height-10)}
 }
-function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
+function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{},shell=null){
   const {app,Menu,session,screen,safeStorage,BrowserWindow,ipcMain}=require('electron')
   const ses=session.defaultSession
   const projectDialog=(options,parent=win)=>require('./native-dialog.cjs').showProjectDialog({BrowserWindow,ipcMain,parent,...options})
@@ -187,7 +187,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
     try{fs.writeFileSync(uiStatePath,JSON.stringify(uiState))}catch{}
     sendTray()
   }
-  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,online:()=>require('electron').net.isOnline(),onCheck:noteUiCheck,onApplied:revision=>{if(!win.isVisible()){try{const {Notification}=require('electron');if(Notification.isSupported())new Notification({title:'PhotoBridge',body:'ظاهر برنامه با موفقیت به‌روز شد · '+(revision.match(/r\d+/)?.[0].toUpperCase()||revision)}).show()}catch{}}}}):null
+  const uiUpdater=app.isPackaged?require('./ui-update.cjs').createUiUpdater({win,ses,shell,online:()=>require('electron').net.isOnline(),onCheck:noteUiCheck,onApplied:revision=>{if(!win.isVisible()){try{const {Notification}=require('electron');if(Notification.isSupported())new Notification({title:'PhotoBridge',body:'ظاهر برنامه با موفقیت به‌روز شد · '+(revision.match(/r\d+/)?.[0].toUpperCase()||revision)}).show()}catch{}}}}):null
   const sendTray=()=>{if(trayMenu&&!trayMenu.isDestroyed())trayMenu.webContents.send('tray:data',{version:app.getVersion(),startup:startupItem.checked,mode:trayMode,status:trayStatus,busy:trayBusy,error:trayError,success:traySuccess,uiState})}
   function showTrayMenu(mode='menu'){
     trayMode=mode;trayStatus='';trayError=false;traySuccess=false
@@ -308,3 +308,4 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{}){
   }
 }
 module.exports={install,startup,placement}
+

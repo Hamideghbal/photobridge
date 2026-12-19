@@ -148,6 +148,7 @@ export function run(){
   s=s.replace(/<meta\b[^>]*\bname=["']pb-photo-ui-revision["'][^>]*>/gi,'').replace(/<\/head>/i,'<meta name="pb-photo-ui-revision" content="'+deployed+'"></head>');
   if(p.endsWith('equipment-rental-book.html'))s=patchBook(s);
   s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2345=1')?all:name+(q?q+'&':'?')+'r2344=1&r2345=1');
+  s=s.replace(/(pb-photo-offline\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('legacyCompat=r2351')?all:name+(q?q+'&':'?')+'legacyCompat=r2351');
   write(p,s);
  }
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());

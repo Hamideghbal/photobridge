@@ -14,12 +14,13 @@ function prepare(source,dir,arch){
    const f=path.join(source,name);if(fs.statSync(f).isFile())fs.copyFileSync(f,path.join(dir,name));
   }
  }
- fs.copyFileSync(path.join(__dirname,'legacy-network.cjs'),path.join(dir,'legacy-network.cjs'));
+ for(const name of ['legacy-network.cjs','legacy-renderer.cjs'])fs.copyFileSync(path.join(__dirname,name),path.join(dir,name));
  function patch(name,fn){const file=path.join(dir,name);fs.writeFileSync(file,fn(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')))}
  patch('main.cjs',s=>{
   s=exact(s,"let win,tray,quitting=false","if(process.versions.electron!=='22.3.27')throw Error('Incorrect Legacy Electron runtime');\nconst legacyProfile=path.join(app.getPath('appData'),'PhotoBridge Photographer Legacy');require('node:fs').mkdirSync(legacyProfile,{recursive:true});app.setPath('userData',legacyProfile);\nlet win,tray,quitting=false");
   s=exact(s,"app.setAppUserModelId('ir.photobridge.photographer')","app.setAppUserModelId('ir.photobridge.photographer.legacy')\n  require('./legacy-network.cjs').install({net,session})");
   s=exact(s,'const localUi=shell.install()','const localUi=false // Legacy uses the existing service-worker cache; no unsupported HTTPS interception.');
+  s=exact(s,"const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))","try{await require('./legacy-renderer.cjs').install(win)}catch(error){require('electron').dialog.showErrorBox('PhotoBridge Legacy','Unable to initialize browser compatibility: '+String(error.message||error));app.quit();return}\n  const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))");
   s=exact(s,"'PhotoBridge  |  V '","'PhotoBridge Legacy  |  V '");
   return s
  });
@@ -32,7 +33,12 @@ function prepare(source,dir,arch){
   s=exact(s,'if(app.isPackaged){\n    const {net,powerMonitor}',"if(false){ // Do not download the modern signed executable in this legacy candidate.\n    const {net,powerMonitor}");
   return s
  });
- const pkg={name:'photobridge-photographer-legacy',productName:'PhotoBridge Photographer Legacy',version:original.version,description:'PhotoBridge Photographer Legacy (unsupported Windows test candidate)',author:'PhotoBridge',private:true,main:'main.cjs'};
+ patch('ui-update.cjs',s=>{
+  s=exact(s,'let running=false,lastAttempt=0','let running=false,lastAttempt=0,lastTarget=\'\'');
+  s=exact(s,"if(!manual&&target===page?.revision&&(!shell?.active||shell.active.manifest.revision===target))return report('current')","if(!manual&&target===page?.revision&&(!shell?.active||shell.active.manifest.revision===target))return report('current')\n   if(!manual&&lastTarget===target&&now()-lastAttempt<120000)return report('deferred',{reason:'legacy_revision_retry_cooldown'})");
+  return exact(s,'lastAttempt=now()','lastAttempt=now();lastTarget=target');
+ });
+ const pkg={name:'photobridge-photographer-legacy',productName:'PhotoBridge Photographer Legacy',version:'1.0.27',description:'PhotoBridge Photographer Legacy (unsupported Windows test candidate)',author:'PhotoBridge',private:true,main:'main.cjs'};
  fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify(pkg,null,2)+'\n');
  return {pkg,config:{appId:'ir.photobridge.photographer.legacy',productName:pkg.productName,electronVersion:VERSION,asar:true,npmRebuild:false,directories:{output:path.resolve(dir,'..','dist')},files:['**/*'],win:{icon:'icon.png',artifactName:'PhotoBridge-Photographer-Legacy-Setup-'+pkg.version+'-'+arch+'.exe',target:'nsis'},nsis:{oneClick:false,perMachine:false,createDesktopShortcut:true,shortcutName:'PhotoBridge Photographer Legacy'},publish:null}};
 }

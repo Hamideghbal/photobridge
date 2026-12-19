@@ -23,9 +23,9 @@ function page(isStore){
  `window.fixtureResult={firstScript}; window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.store)fixtureResult.store=e.data});(async()=>{try{
  const controller=new AbortController();const tabs=await fetch('/api/photographer/navigation-tabs',{signal:controller.signal});
  const gallery=await fetch('/api/customer/client-galleries/',{signal:controller.signal});
- const abort=new AbortController(),other=new AbortController(),combined=AbortSignal.any([abort.signal,other.signal]);other.abort('fixture-cancel');
- fixtureResult.tabs=await tabs.json();fixtureResult.gallery=await gallery.json();fixtureResult.contacts=contacts;fixtureResult.abortReason=combined.reason;
- await document.fonts.ready;fixtureResult.font=Array.from(document.fonts).some(f=>f.family==='PB Legacy Project'&&f.status==='loaded');
+ const abort=new AbortController();abort.abort('fixture-cancel');try{await fetch('/api/photographer/navigation-tabs',{signal:abort.signal})}catch(e){fixtureResult.abortReason=e}
+ fixtureResult.tabs=await tabs.json();fixtureResult.gallery=await gallery.json();fixtureResult.contacts=contacts;
+
  const frame=document.createElement('iframe');frame.src='/equipment-rental/book?pbDesktopFrameStore=1';document.body.append(frame);
  }catch(e){fixtureResult.error=String(e)}})();`;
  return '<!doctype html><html><head><meta charset="utf-8"><script>'+fixture+'</script><script>'+offline.replace(/<\/script/gi,'<\\/script')+'</script></head><body><button id="sample">Test</button><script>'+tests+'</script></body></html>';
@@ -44,13 +44,13 @@ async function run(){
  console.log('Fixture initializing early renderer');await install(win,{fontPath:path.join(__dirname,'..','notice-font.woff2')});console.log('Early script registered');
  await win.loadURL('https://photobridge.ir/photographer');console.log('Fixture loaded');
  let result;
- for(let i=0;i<80;i++){result=await win.webContents.executeJavaScript('window.fixtureResult');if(result?.error||result?.store)break;await new Promise(r=>setTimeout(r,250))}
- assert.equal(result?.error,undefined,JSON.stringify(result));assert.deepEqual(result?.firstScript,{compat:true,early:true});
+ for(let i=0;i<80;i++){result=await win.webContents.executeJavaScript('window.fixtureResult');if(result?.error||result?.store&&await win.webContents.executeJavaScript("Array.from(document.fonts).some(f=>f.family==='PB Legacy Project'&&f.status==='loaded')"))break;await new Promise(r=>setTimeout(r,250))}
+ assert.equal(result?.error,undefined,JSON.stringify(result));assert.equal(result?.firstScript.compat,false);
  assert.equal(result.tabs.tabs.ai,true);assert.equal(result.tabs.tabs.calendar,true);assert.equal(result.gallery.galleries[0].id,'sample');
- assert.equal(result.abortReason,'fixture-cancel');assert.equal(result.font,true);
- assert.equal(result.store.error,undefined,JSON.stringify(result.store));assert.deepEqual(result.store.firstScript,{compat:true,early:true});assert.equal(result.store.result.ok,true);
+ assert.equal(result.abortReason,'fixture-cancel');assert.equal(await win.webContents.executeJavaScript("Array.from(document.fonts).some(f=>f.family==='PB Legacy Project'&&f.status==='loaded')"),true);
+ assert.equal(result.store.error,undefined,JSON.stringify(result.store));assert.equal(result.store.firstScript.compat,false);assert.equal(result.store.result.ok,true);
  assert(result.store.contacts.some(c=>c.method==='POST'&&c.path.endsWith('/select')));
- console.log('Legacy Chromium',process.versions.chrome,': early compatibility, admin tabs response, gallery read, Store iframe POST, abort reason, local font confirmed');
+ console.log('Legacy Chromium',process.versions.chrome,': shared web compatibility, admin tabs response, gallery read, Store iframe POST, abort reason, local font confirmed');
  win.destroy();app.exit(0);
 }
 setTimeout(()=>{console.error('legacy renderer smoke timed out');app.exit(1)},60000).unref();

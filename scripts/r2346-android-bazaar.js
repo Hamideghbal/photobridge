@@ -20,13 +20,12 @@
  },true);
  // The browser notice does not depend on authentication, account identity or API availability.
  const key='pb:android:bazaar:prompt:r2348';
- const oneDay=24*60*60*1000;
  let preference='',installed=false,checking=false,lastCheck=-Infinity,frame=0;
  function eligible(){
   if(w!==w.top)return false;
   const path=location.pathname;
   return /^\/photographer(?:\/|$)/.test(path)||
-   (['photobridge.ir','www.photobridge.ir'].includes(location.hostname)&&(/^\/$/.test(path)||/^\/login\/?$/.test(path)));
+   ['photobridge.ir','www.photobridge.ir'].includes(location.hostname);
  }
  function visible(el){
   if(!el||el.hidden||!el.getClientRects().length)return false;
@@ -41,7 +40,7 @@
  function hiddenByPreference(){
   let saved=preference;
   try{saved=localStorage.getItem(key)||saved}catch{}
-  return saved==='installed'||Number(saved)>Date.now();
+  return saved==='installed'||saved==='dismissed';
  }
  function removePoster(){d.getElementById('pb2346AndroidPoster')?.remove()}
  function dismiss(value){
@@ -49,7 +48,6 @@
   try{localStorage.setItem(key,value)}catch{}
   removePoster();
  }
- function snooze(){dismiss(String(Date.now()+oneDay))}
  function layout(poster){
   let bottom=0;
   // Leave the actual bottom navigation accessible; the notice never has a backdrop.
@@ -61,15 +59,15 @@
   poster.style.setProperty('--pb2346-nav-offset',Math.ceil(bottom)+'px');
  }
  function poster(){
-  if(native()||installed||!eligible()||hiddenByPreference()||blocked()){removePoster();return}
+  if(native()||installed||!eligible()||hiddenByPreference()){removePoster();return}
   let el=d.getElementById('pb2346AndroidPoster');
   if(!el){
    el=d.createElement('aside');el.id='pb2346AndroidPoster';el.dir='rtl';
    el.setAttribute('aria-label','پیشنهاد نصب برنامه اندروید فوتوبریج');
    el.innerHTML='<img src="/photobridge-favicon-v0140.png" alt=""><div class="pb2346Copy"><b>نسخه اندروید فوتوبریج</b><p>ارسال عکس در پس‌زمینه، ادامه خودکار سفارش و اعلان وضعیت؛ با همان حساب عکاسی.</p><div class="pb2346Actions"><a class="pb2346BazaarLink" target="_blank" rel="noopener noreferrer">نصب از بازار</a><button type="button" class="pb2346Already">قبلاً نصب کرده‌ام</button></div></div><button type="button" class="pb2346Dismiss" aria-label="فعلاً نه؛ بستن پیشنهاد نصب">×</button>';
-   const link=el.querySelector('a');link.href=url;link.addEventListener('click',snooze);
+   const link=el.querySelector('a');link.href=url;
    el.querySelector('.pb2346Already').addEventListener('click',()=>dismiss('installed'));
-   el.querySelector('.pb2346Dismiss').addEventListener('click',snooze);
+   el.querySelector('.pb2346Dismiss').addEventListener('click',()=>dismiss('dismissed'));
    d.body.append(el);
   }
   layout(el);

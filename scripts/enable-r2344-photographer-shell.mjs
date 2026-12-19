@@ -47,6 +47,15 @@ export function patchOffline(s){
 const boot=String.raw`(()=>{
  if(!/PhotoBridgePhotographerDesktop\//.test(navigator.userAgent))return;
  const root=document.documentElement;root.classList.add('pb2344Native');
+ // R2351: old Chromium uses the same server UI, with a single outer header.
+ const legacy=/\bChrome\/108\./.test(navigator.userAgent);
+ if(legacy){
+  root.classList.add('pb2351Legacy');
+  try{
+   if(window!==window.top&&(new URLSearchParams(location.search).get('pbDesktopContent')==='1'||window.frameElement?.closest('.pb1126ContentPanel,.pb1126UtilityFrames')))root.classList.add('pb2351LegacyEmbedded');
+  }catch{}
+ }
+
  if(window!==window.top||!/^\/photographer(?:\/|$)/.test(location.pathname))return;
  root.classList.add('pb2344Booting');
  let done=false,observer,timer,cover;
@@ -81,6 +90,24 @@ html.pb2344Native.pb2344Booting body::before{content:none!important}
 html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader .pb1126MainNav>button[data-pb1126-kind]{font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important;font-size:clamp(11px,1vw,14px)!important;font-weight:800!important;line-height:1.35!important}
 
 html.pb2344Native .pb1126ContentPanel:not([hidden]) iframe{animation:none!important;transition:none!important}
+
+/* R2351: keep the embedded Store content-only, with the original desktop header in the parent. */
+html.pb2351LegacyEmbedded body #pb1126ChromeHost,
+html.pb2351LegacyEmbedded body #photographerStoreRoleHeader,
+html.pb2351LegacyEmbedded body #photographerRoleHeaderV710,
+html.pb2351LegacyEmbedded body #pbF37PhotographerHeader,
+html.pb2351LegacyEmbedded body #pbSharedPhotographerHeader,
+html.pb2351LegacyEmbedded body .photographerHomeModeNav{display:none!important;visibility:hidden!important;pointer-events:none!important}
+html.pb2351Legacy.pb1126PanelOpen body:has(> #pb1126ChromeHost) > :is(#pbF37PhotographerHeader,#pbSharedPhotographerHeader,#photographerRoleHeaderV710),
+html.pb2351Legacy.pb1126PanelOpen body > #pb1126ChromeHost ~ #pb1126ChromeHost{visibility:hidden!important;pointer-events:none!important}
+html.pb2351Legacy.pb1126Desktop body #pb1126ChromeHost #pb1126DesktopHeader>.pb1126MainNav>button[data-pb1126-kind]{font-size:13px!important;font-weight:800!important;line-height:1.35!important}
+html.pb2351Legacy.pb2344Booting::after,
+html.pb2351Legacy:has(> #pb2285Paint)::after{content:none!important;display:none!important}
+html.pb2351Legacy.pb2344Booting #pbR1361MobileSplash,
+html.pb2351Legacy.pb2344Booting #pbAppSplashV780{display:none!important}
+html.pb2351Legacy .pb1126ContentPanel > .pb1126Loading:not([hidden]):not(:has(button)) {color:transparent!important}
+html.pb2351Legacy .pb1126ContentPanel > .pb1126Loading:has(button)+.pb2287Loading{display:none!important}
+html.pb2351Legacy #pb2345StartupBrand{contain:layout paint;transition:none!important}
 `;
 export function patchPage(s){
  if(s.includes('id="pb2344NativePrepaint"'))return s;
@@ -148,6 +175,7 @@ export function run(){
   s=s.replace(/<meta\b[^>]*\bname=["']pb-photo-ui-revision["'][^>]*>/gi,'').replace(/<\/head>/i,'<meta name="pb-photo-ui-revision" content="'+deployed+'"></head>');
   if(p.endsWith('equipment-rental-book.html'))s=patchBook(s);
   s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2345=1')?all:name+(q?q+'&':'?')+'r2344=1&r2345=1');
+  s=s.replace(/((?:pb-photo-offline|photobridge-r1126-desktop-navigation|photobridge-r1124-photographer-desktop-header)\.js|(?:photobridge-r1126-desktop-navigation|photobridge-r1124-photographer-desktop-header)\.css)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('legacyCompat=r2351')?all:name+(q?q+'&':'?')+'legacyCompat=r2351');
   write(p,s);
  }
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());

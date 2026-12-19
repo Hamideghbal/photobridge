@@ -20,6 +20,8 @@ function prepare(source,dir,arch){
   s=exact(s,"let win,tray,quitting=false","if(process.versions.electron!=='22.3.27')throw Error('Incorrect Legacy Electron runtime');\nconst legacyProfile=path.join(app.getPath('appData'),'PhotoBridge Photographer Legacy');require('node:fs').mkdirSync(legacyProfile,{recursive:true});app.setPath('userData',legacyProfile);\nlet win,tray,quitting=false");
   s=exact(s,"app.setAppUserModelId('ir.photobridge.photographer')","app.setAppUserModelId('ir.photobridge.photographer.legacy')\n  require('./legacy-network.cjs').install({net,session})");
   s=exact(s,'const localUi=shell.install()','const localUi=false // Legacy uses the existing service-worker cache; no unsupported HTTPS interception.');
+  s=exact(s,"win.once('ready-to-show',reveal)","win.on('ready-to-show',()=>{if(win.webContents.getURL().startsWith(origin+'/'))reveal()})\n    win.webContents.on('did-finish-load',()=>{if(win.webContents.getURL().startsWith(origin+'/')&&!win.isVisible())reveal()})");
+  s=exact(s,"if(!win.isDestroyed()&&!win.isVisible())reveal()","if(!win.isDestroyed()&&!win.isVisible()&&win.webContents.getURL().startsWith(origin+'/'))reveal()");
   s=exact(s,"const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))","try{await require('./legacy-renderer.cjs').install(win)}catch(error){require('electron').dialog.showErrorBox('PhotoBridge Legacy','Unable to initialize browser compatibility: '+String(error.message||error));app.quit();return}\n  const open=()=>win.loadURL(origin+'/photographer').catch(()=>setTimeout(open,15000))");
   s=exact(s,"'PhotoBridge  |  V '","'PhotoBridge Legacy  |  V '");
   return s

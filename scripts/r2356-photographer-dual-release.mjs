@@ -18,7 +18,7 @@ export function legacyVariant(source,arch){
   .replace(/^[ \t]*if \(old\?\.objectKey[^\n]*deleteStoredKeyBestEffort[^\n]*\n/gm,'');
 }
 export function legacyServerParts(routes,helpers){
- const imports="import {cleanLegacyUpdate,validateLegacyUpdate,sendLegacyUpdateFile} from './photographer-legacy-update.js';\n";
+ const imports="import {cleanLegacyUpdate,validateLegacyUpdate,sendLegacyUpdateFile,sealLegacyObject} from './photographer-legacy-update.js';\nimport {CopyObjectCommand as LegacyCopyObjectCommand} from '@aws-sdk/client-s3';\n";
  let declarations=imports,extraRoutes='';
  for(const arch of ['ia32','x64']){
   const {cap}=legacyNames(arch),prefix='PhotographerLegacy'+cap,setting='PHOTOGRAPHER_LEGACY_'+cap.toUpperCase()+'_RELEASE_SETTING_KEY';
@@ -36,7 +36,16 @@ const validate${prefix}Update=(m,r,get)=>validateLegacyUpdate(m,r,'${arch}',get)
      if(await sendLegacyUpdateFile(res,release,'${arch}',key=>s3Download.send(new GetObjectCommand({Bucket:S3_BUCKET,Key:key}))))return;
      return sendJson(res,404,{error:'release_not_found'});
    }
-`+legacyVariant(routes,arch);
+`+legacyVariant(routes,arch)
+  // Never publish the presigned staging key: clients could still replace it
+  // before the PUT URL expires. Validate a unique server-only copy instead.
+  .replace('let verifiedManifest;', 'let verifiedManifest,publishedKey;')
+  .replace(`try { verifiedManifest=await validate${prefix}Update(b.updateManifest,{version:item.version,name:item.name,bytes:actual,objectKey:item.key},key=>s3Download.send(new GetObjectCommand({Bucket:S3_BUCKET,Key:key}))); }`, `try {
+    publishedKey=storageKey('platform/photographer-legacy-${arch}/published/'+crypto.randomUUID()+'-'+item.name);
+    verifiedManifest=await sealLegacyObject({manifest:b.updateManifest,release:{version:item.version,name:item.name,bytes:actual,objectKey:item.key},arch:'${arch}',finalKey:publishedKey,copy:(from,to)=>s3.send(new LegacyCopyObjectCommand({Bucket:S3_BUCKET,Key:to,CopySource:encodeURIComponent(S3_BUCKET)+'/'+from.split('/').map(encodeURIComponent).join('/')})),get:key=>s3Download.send(new GetObjectCommand({Bucket:S3_BUCKET,Key:key}))});
+  }`)
+  .replace('objectKey: item.key, contentType: item.contentType, bytes: actual,', 'objectKey: publishedKey, contentType: item.contentType, bytes: actual,');
+  if(!extraRoutes.includes("arch:'"+arch+"',finalKey:publishedKey")||!extraRoutes.includes('objectKey: publishedKey'))throw Error('Legacy publication isolation anchor missing: '+arch);
  }
  return {declarations,extraRoutes};
 }

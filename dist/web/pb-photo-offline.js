@@ -22,6 +22,16 @@
     else window.addEventListener('load',warm,{once:true})
    }).catch(()=>{})
  }
+ // R2351: Chromium 108 (Windows Legacy) has AbortSignal.timeout but not any.
+ // Retain first-abort semantics and preserve the original request's cancellation.
+ function combineRequestSignals(signals){
+  if(typeof AbortSignal.any==='function')return AbortSignal.any(signals);
+  const controller=new AbortController(),listeners=[];
+  const finish=signal=>{for(const [s,fn] of listeners)s.removeEventListener('abort',fn);controller.abort(signal.reason)};
+  for(const signal of signals)if(signal.aborted){finish(signal);return controller.signal}
+  for(const signal of signals){const fn=()=>finish(signal);listeners.push([signal,fn]);signal.addEventListener('abort',fn,{once:true})}
+  return controller.signal
+ }
  const network=window.fetch.bind(window)
  const cacheName='pb-photo-data-v1'
  async function snapshot(url,secret,response){
@@ -238,7 +248,7 @@
     // bounded longer budget; warmed catalog reads still fall back promptly.
     const coldCatalog=storeFrame&&method==='GET'&&u.pathname==='/api/customer/equipment-rental/items'&&!(await read(u.href,secret))
     const limited=AbortSignal.timeout(coldCatalog?12000:4500)
-    const combined=signal?AbortSignal.any([signal,limited]):limited
+    const combined=signal?combineRequestSignals([signal,limited]):limited
     response=await network(input,{...init,signal:combined})
     if(response.status>=500||[408,425,429].includes(response.status))throw new TypeError('photographer_temporarily_unavailable')
     if(response.ok&&method==='GET'){

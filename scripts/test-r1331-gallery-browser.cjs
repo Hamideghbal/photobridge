@@ -28,6 +28,8 @@ for(const width of [390,1366])test(`${width}px: finalized selections open retouc
   const file=path.join(process.cwd(),'dist/web',p.startsWith('/photographer')?'index.html':p.slice(1));
   return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
  });
+ // These gallery scenarios represent returning users who already saw the one-time Windows introduction.
+ await page.addInitScript(account=>localStorage.setItem('pb:photographer:windows-intro:portal:r2336:'+account,'1'),id);
  await page.goto('https://panel.test/photographer/gallery');
  await page.locator('.clientGalleryCardActions button').filter({hasText:'انتخاب‌ها و روتوش'}).click();
  await page.locator('.clientGalleryManager.view-selected').waitFor();

@@ -30,6 +30,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node --test legacy/test.cjs
+      - name: Actual Electron 22 renderer compatibility smoke
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $env:ELECTRON_SKIP_BINARY_DOWNLOAD = $null
+          $runtime = Join-Path $env:RUNNER_TEMP 'pb-electron22-renderer'
+          npm install --prefix $runtime --no-save electron@22.3.27
+          if ($LASTEXITCODE -ne 0) { throw "Electron 22 install failed" }
+          $exe = Join-Path $runtime 'node_modules/electron/dist/electron.exe'
+          $script = (Resolve-Path 'legacy/renderer-smoke.cjs').Path
+          $p = Start-Process -FilePath $exe -ArgumentList ('"' + $script + '"') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "Legacy renderer smoke failed: $($p.ExitCode)" }
       - name: Build isolated unsigned candidate
         run: node legacy/build-candidate.cjs ${{ matrix.arch }}
       - name: Verify executable remains running on Windows Server

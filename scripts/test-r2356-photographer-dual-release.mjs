@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 import {Readable} from 'node:stream';
-import {payload,cleanLegacyUpdate,validateLegacyUpdate} from '../dist/api/photographer-legacy-update.js';
+import {payload,cleanLegacyUpdate,validateLegacyUpdate,sealLegacyObject} from '../dist/api/photographer-legacy-update.js';
 import {legacyServerParts,legacyAdmin} from './r2356-photographer-dual-release.mjs';
 const bytes=Buffer.from('test binary'),{privateKey,publicKey}=crypto.generateKeyPairSync('ed25519');
 function signed(arch){
@@ -24,6 +24,13 @@ test('each architecture has its own signed pair; other bitness, modern channel a
   assert.deepEqual(await validateLegacyUpdate(m,release(arch),arch,async()=>({Body:Readable.from([bytes])}),publicKey),m);
   await assert.rejects(validateLegacyUpdate(m,release(arch),arch,async()=>({Body:Readable.from([Buffer.alloc(bytes.length)])}),publicKey),/hash_mismatch/);
  }
+});
+test('public file is a verified, isolated server-only copy, not the presigned upload key',async()=>{
+ const arch='ia32',m=signed(arch),calls=[];
+ const args={manifest:m,release:release(arch),arch,finalKey:'published/unique',copy:async(a,b)=>{calls.push(['copy',a,b])},get:async k=>{calls.push(['get',k]);return {Body:Readable.from([bytes])}},key:publicKey};
+ assert.deepEqual(await sealLegacyObject(args),m);
+ assert.deepEqual(calls,[['copy','fixture','published/unique'],['get','published/unique']]);
+ await assert.rejects(sealLegacyObject({...args,finalKey:'fixture'}),/invalid_update_manifest/);
 });
 test('architecture detection distinguishes OS from 32-bit process, does not guess when unknown',async()=>{
  const src=fs.readFileSync('scripts/r2314-launch.js','utf8');
@@ -50,6 +57,7 @@ test('final generated server/administrator has two independent slots and preserv
   assert(s.includes("photographer_legacy_"+arch+"_release"));
   assert(s.includes('photoLegacy'+cap+'Pending'));
   assert(s.includes("validatePhotographerLegacy"+cap+"Update"));
+  assert(s.includes("arch:'"+arch+"',finalKey:publishedKey"));
   assert(s.includes('/api/public/photographer-legacy-'+arch+'/download'));
   for(const suffix of ['', '/upload', '/upload/complete']){
    const p="'/api/admin/photographer-legacy-"+arch+"-release"+suffix+"'";

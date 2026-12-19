@@ -1,1 +1,1 @@
-2026-12-19-r2351-photographer-legacy-web-compat
+2026-12-19-r2352-mobile-install-notice-layout

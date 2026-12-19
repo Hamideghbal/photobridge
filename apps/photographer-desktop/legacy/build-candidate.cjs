@@ -15,7 +15,7 @@ function prepare(source,dir,arch){
   }
  }
  fs.copyFileSync(path.join(__dirname,'legacy-network.cjs'),path.join(dir,'legacy-network.cjs'));
- function patch(name,fn){const file=path.join(dir,name);fs.writeFileSync(file,fn(fs.readFileSync(file,'utf8')))}
+ function patch(name,fn){const file=path.join(dir,name);fs.writeFileSync(file,fn(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')))}
  patch('main.cjs',s=>{
   s=exact(s,"let win,tray,quitting=false","if(process.versions.electron!=='22.3.27')throw Error('Incorrect Legacy Electron runtime');\nconst legacyProfile=path.join(app.getPath('appData'),'PhotoBridge Photographer Legacy');require('node:fs').mkdirSync(legacyProfile,{recursive:true});app.setPath('userData',legacyProfile);\nlet win,tray,quitting=false");
   s=exact(s,"app.setAppUserModelId('ir.photobridge.photographer')","app.setAppUserModelId('ir.photobridge.photographer.legacy')\n  require('./legacy-network.cjs').install({net,session})");

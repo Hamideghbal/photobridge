@@ -26,6 +26,10 @@ function prepare(source,dir,arch){
   s=exact(s,"'PhotoBridge  |  V '","'PhotoBridge Legacy  |  V '");
   return s
  });
+ patch('portal-recovery.cjs',s=>{
+  s=exact(s,"||d.documentElement?.classList?.contains('pb2344Native')&&d.getElementById('pb2344NativePrepaint')",'');
+  return s.replaceAll('PB2332 Project','PB Legacy Project');
+ });
  patch('upload-network.cjs',s=>{
   s=exact(s,'fetchExternal=globalThis.fetch',"fetchExternal=require('./legacy-network.cjs').externalFetch");
   return exact(s,'AbortSignal.any([deadline,signal])',"require('./legacy-network.cjs').mergeSignals([deadline,signal])");

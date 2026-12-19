@@ -3,8 +3,7 @@
 // external requests, accounts, or production data are used.
 const {app,BrowserWindow,session}=require('electron');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {source}=require('./legacy-renderer.cjs');
-const rendererSource=source(fs.readFileSync(path.join(__dirname,'..','notice-font.woff2')).toString('base64'));
+const {install}=require('./legacy-renderer.cjs');
 const offline=fs.readFileSync(path.join(__dirname,'..','..','..','dist','web','pb-photo-offline.js'),'utf8');
 const fixture=`
 window.firstScript={compat:typeof AbortSignal.any==='function',early:window.__pbLegacyRenderer===true};
@@ -42,8 +41,8 @@ async function run(){
   else callback({error:-6});
  },error=>error?reject(error):resolve()));
  const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
- const debug=win.webContents.debugger;debug.attach('1.3');await debug.sendCommand('Page.enable');await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:rendererSource});
- await win.loadURL('https://photobridge.ir/photographer');
+ console.log('Fixture initializing early renderer');await install(win,{fontPath:path.join(__dirname,'..','notice-font.woff2')});console.log('Early script registered');
+ await win.loadURL('https://photobridge.ir/photographer');console.log('Fixture loaded');
  let result;
  for(let i=0;i<80;i++){result=await win.webContents.executeJavaScript('window.fixtureResult');if(result?.error||result?.store)break;await new Promise(r=>setTimeout(r,250))}
  assert.equal(result?.error,undefined,JSON.stringify(result));assert.deepEqual(result?.firstScript,{compat:true,early:true});

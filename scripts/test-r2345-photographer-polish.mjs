@@ -30,3 +30,22 @@ test('R2345 rental cancellation preserves pending-only guard, confirmation and A
  assert.equal(calls[0][0],'/api/customer/equipment-rental/bookings/42/cancel');
  assert.equal(calls[0][1].method,'POST');
 });
+
+test('R2351 legacy store iframe uses only the outer header; modern client is unaffected',()=>{
+ const source=patchPage('<html><head></head><body></body></html>');
+ const boot=source.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const run=(chrome,embedded)=>{
+  const classes=new Set(),window={};window.top=embedded?{}:window;
+  const document={documentElement:{classList:{add:x=>classes.add(x)}}};
+  vm.runInNewContext(boot,{window,document,navigator:{userAgent:'Mozilla Chrome/'+chrome+'.0.0.0 PhotoBridgePhotographerDesktop/1.0.27'},location:{pathname:'/equipment-rental/book',search:embedded?'?pbDesktopContent=1&pbDesktopFrameStore=1':''},URLSearchParams});
+  return classes;
+ };
+ assert(run(108,true).has('pb2351LegacyEmbedded'));
+ assert(!run(108,false).has('pb2351LegacyEmbedded'));
+ assert(!run(140,true).has('pb2351Legacy'));
+ const css=source.match(/<style id="pb2344NativePrepaint">([\s\S]*?)<\/style>/)[1];
+ assert.match(css,/pb2351LegacyEmbedded body #pb1126ChromeHost/);
+ assert.match(css,/pb2351LegacyEmbedded body \.photographerHomeModeNav\{display:none!important/);
+ assert.match(css,/pb2351Legacy\.pb1126Desktop[^\n]*>button\[data-pb1126-kind\]\{font-size:13px!important/);
+ assert.match(css,/pb1126Loading:has\(button\)\+\.pb2287Loading\{display:none!important\}/);
+});

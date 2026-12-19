@@ -2022,3 +2022,23 @@ runR1314(process.execPath,['--test','scripts/test-r2347-photographer-ui-release.
 // R2350: final Lab general service, in-app model naming and verified first storage selection.
 runR1314(process.execPath,['scripts/enable-r2350-lab-settings.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2350-lab-settings.mjs'],{stdio:'inherit'});
+
+// R2354: rebuild Store hot-update payload after every late asset writer.
+runR1314(process.execPath,['scripts/prepare-store-desktop-ui.mjs'],{stdio:'inherit'});
+// Assert final source parity, not merely internal manifest consistency.
+{
+  const {createHash}=await import('node:crypto');
+  const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const manifest=JSON.parse(fs.readFileSync('dist/web/desktop-ui/manifest.json','utf8'));
+  if(manifest.protocol!==1||manifest.channel!=='store'||hash(JSON.stringify(manifest.files))!==manifest.build)throw Error('R2354 invalid Store manifest');
+  for(const [name,source] of [
+    ['equipment-rental-portal.html','dist/api/equipment-rental-portal.html'],
+    ['desktop-overlay.js','apps/store-desktop/desktop-overlay.js'],
+    ['photobridge-r2186-equipment-finance.js','dist/web/photobridge-r2186-equipment-finance.js']
+  ]){
+    const digest=hash(fs.readFileSync(source));
+    if(hash(fs.readFileSync('dist/web/desktop-ui/'+name))!==digest||manifest.files.find(file=>file.name===name)?.sha256!==digest)throw Error('R2354 stale Store payload: '+name);
+  }
+  const portal=fs.readFileSync('dist/web/desktop-ui/equipment-rental-portal.html','utf8');
+  if(!portal.includes('id="pb2205StoreRevision"')||!portal.includes(fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim())||!portal.includes('pb2205StableCards'))throw Error('R2354 Store revision markers missing');
+}

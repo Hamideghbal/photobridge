@@ -2003,6 +2003,10 @@ runR1314(process.execPath,['--test','scripts/test-r2342-site-brand-and-local-pri
 runR1314(process.execPath,['scripts/enable-r2343-quick-invites.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2343-quick-invites.mjs'],{stdio:'inherit'});
 
+// R2346: Android browsers use the official Bazaar app, retain iOS and Windows flows.
+runR1314(process.execPath,['scripts/enable-r2346-android-bazaar.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2346-android-bazaar.mjs'],{stdio:'inherit'});
+
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});

@@ -37,13 +37,15 @@ function installRenderer(font64){
  if(!apply()){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(document,{subtree:true,childList:true})}
 }
 function source(font64){return '('+installRenderer.toString()+')('+JSON.stringify(font64)+')'}
-async function install(win){
+async function install(win,{fontPath=path.join(__dirname,'notice-font.woff2')}={}){
  const wc=win.webContents;
- const font=fs.readFileSync(path.join(__dirname,'notice-font.woff2')).toString('base64');
+ const font=fs.readFileSync(fontPath).toString('base64');
+ // Electron 22 creates the initial renderer lazily; initialize an inert document first.
+ await wc.loadURL('about:blank');
  const debug=wc.debugger;
  if(!debug.isAttached())debug.attach('1.3');
  // Install before any document or iframe's own JavaScript executes.
- await debug.sendCommand('Page.enable');
- await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:source(font)});
+ let timer;
+ try{await Promise.race([debug.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:source(font)}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('legacy_renderer_init_timeout')),8000)})])}finally{clearTimeout(timer)}
 }
 module.exports={install,installRenderer,source};

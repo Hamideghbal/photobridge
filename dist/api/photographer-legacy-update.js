@@ -21,3 +21,11 @@ export async function sendLegacyUpdateFile(res,release,arch,getObject){
  res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':m.size,'Content-Disposition':'attachment; filename="'+release.name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
  try{await pipeline(object.Body,res)}catch{res.destroy()}return true;
 }
+
+// Copy only an architecture/signature-valid manifest to a unique destination
+// that has never been exposed through an upload URL. Hash the copied bytes.
+export async function sealLegacyObject({manifest,release,arch,finalKey,copy,get,key}){
+ if(!finalKey||finalKey===release?.objectKey||!cleanLegacyUpdate(manifest,release,arch,key))throw Error('invalid_update_manifest');
+ await copy(release.objectKey,finalKey);
+ return validateLegacyUpdate(manifest,{...release,objectKey:finalKey},arch,get,key);
+}

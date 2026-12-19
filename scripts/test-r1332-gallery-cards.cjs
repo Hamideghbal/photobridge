@@ -27,6 +27,8 @@ for(const width of [320,375,1366,1920])test(`${width}px: gallery cards stay comp
  const file=path.join(process.cwd(),'dist/web',u.pathname.startsWith('/photographer')?'index.html':u.pathname.slice(1));
  return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
  });
+ // These gallery scenarios represent returning users who already saw the one-time Windows introduction.
+ await p.addInitScript(account=>localStorage.setItem('pb:photographer:windows-intro:portal:r2336:'+account,'1'),gid);
  await p.goto('https://panel.test/photographer/gallery');await p.locator('.pb1332Card').first().waitFor();
  const card=p.locator('.pb1332Card').first();assert.match(await card.locator('.pb1336NeedsRevision').innerText(),/درخواست اصلاح مشتری/);await card.locator('.pb792RenewGallery').waitFor();
  assert.equal(await p.locator('.pb1332Card').count(),3);

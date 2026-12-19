@@ -73,16 +73,15 @@ test('compact nonmodal Android notice works before login and offline, avoids the
  assert.match(x.active().innerHTML,/نصب از بازار/);
  assert.equal(x.active().controls.get('a').href,'https://cafebazaar.ir/app/ir.photobridge.preview?l=fa');
  assert.equal(x.storage.has('pb:android:bazaar:prompt:r2348'),false);
- x.setModal(true);x.windowEvents.focus();await x.flush();assert.equal(x.active(),null);
+ x.setModal(true);x.windowEvents.focus();await x.flush();assert(x.active());
  x.setModal(false);x.windowEvents.focus();await x.flush();assert(x.active());
  x.active().controls.get('.pb2346Dismiss').click();assert.equal(x.active(),null);
  x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
- x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert(x.active());
- x.active().controls.get('.pb2346Already').click();assert.equal(x.active(),null);
+ x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
  x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
 });
 test('photographer entry is eligible without an auth request; tenant home and iframe are excluded',async()=>{
- for(const [options,expected] of [[{pathname:'/photographer/orders/flow'},true],[{hostname:'lab.example'},false],[{embedded:true},false]]){
+ for(const [options,expected] of [[{pathname:'/photographer/orders/flow'},true],[{pathname:'/labs/select'},true],[{pathname:'/store/select'},true],[{hostname:'lab.example'},false],[{embedded:true},false]]){
   const x=noticeFixture(options);x.docEvents.DOMContentLoaded();await x.flush();assert.equal(!!x.active(),expected);
  }
 });
@@ -91,4 +90,11 @@ test('affirmative installed-app result or a late native bridge removes the notic
  x.docEvents.DOMContentLoaded();await x.flush();assert.equal(x.active(),null);
  const y=noticeFixture();y.docEvents.DOMContentLoaded();await y.flush();assert(y.active());
  y.window.PBAndroidTransfer={};y.windowEvents.focus();await y.flush();assert.equal(y.active(),null);
+});
+
+test('market link does not dismiss and explicit close persists across reload',async()=>{
+ const x=noticeFixture();x.docEvents.DOMContentLoaded();await x.flush();
+ x.active().controls.get('a').click?.();x.windowEvents.focus();await x.flush();assert(x.active());assert.equal(x.storage.size,0);
+ x.active().controls.get('.pb2346Dismiss').click();
+ const y=noticeFixture({saved:Object.fromEntries(x.storage)});y.docEvents.DOMContentLoaded();await y.flush();assert.equal(y.active(),null);
 });

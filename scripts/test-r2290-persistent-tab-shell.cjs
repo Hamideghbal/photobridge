@@ -18,6 +18,8 @@ const {setup}=require('./r1567-browser-fixture.cjs');
   await p.route('**/equipment-rental/book?**',r=>r.fulfill({path:process.cwd()+'/dist/api/equipment-rental-book.html'}));
   await p.addInitScript(()=>{
     if(window!==top)return;
+    // Returning photographer: the one-time Windows introduction was acknowledged in a prior session.
+    localStorage.setItem('pb:photographer:windows-intro:portal:r2336:U','1');
     window.pb2292Fades=[];
     const animate=Element.prototype.animate;
     Element.prototype.animate=function(...args){

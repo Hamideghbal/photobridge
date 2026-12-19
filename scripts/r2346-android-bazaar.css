@@ -24,3 +24,13 @@ html.pb2346Native body :is(#pbR1726InstallBanner,.mobileHeaderInstall,.pb710Inst
 #pb2346AndroidPoster .pb2346Already{min-height:36px;font-size:11px;text-decoration:underline;text-underline-offset:3px}
 #pb2346AndroidPoster :is(a,button):focus-visible{outline:2px solid #315efb;outline-offset:2px}
 @media(min-width:821px){#pb2346AndroidPoster{inset-inline:auto 18px}}
+
+/* Keep the persistent card compact even on 320px Android viewports. */
+@media(max-width:420px){
+ #pb2346AndroidPoster{grid-template-columns:32px minmax(0,1fr) 24px;gap:6px;padding:8px;max-height:200px;overflow:auto}
+ #pb2346AndroidPoster img{width:32px;height:32px}
+ #pb2346AndroidPoster .pb2346Dismiss{width:24px}
+ #pb2346AndroidPoster p{line-height:1.45;margin-bottom:4px}
+ #pb2346AndroidPoster .pb2346Actions{gap:4px}
+ #pb2346AndroidPoster a{padding:5px 8px}
+}

@@ -2006,3 +2006,6 @@ runR1314(process.execPath,['--test','scripts/test-r2343-quick-invites.mjs'],{std
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});
+
+// R2345: shared animated native startup, equal header type and pending cancellation dialog.
+runR1314(process.execPath,['--test','scripts/test-r2345-photographer-polish.mjs'],{stdio:'inherit'});

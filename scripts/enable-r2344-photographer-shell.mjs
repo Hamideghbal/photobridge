@@ -49,8 +49,13 @@ const boot=String.raw`(()=>{
  const root=document.documentElement;root.classList.add('pb2344Native');
  if(window!==window.top||!/^\/photographer(?:\/|$)/.test(location.pathname))return;
  root.classList.add('pb2344Booting');
- let done=false,observer,timer;
- const reveal=()=>{if(done)return;done=true;observer?.disconnect();clearTimeout(timer);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('pb2344Booting')))};
+ let done=false,observer,timer,cover;
+ // R2345: reuse the exact same shadow-DOM logo animation as panelBrand.
+ if(!document.getElementById('pb2285Paint')&&typeof window.pb2287Brand==='function'){
+  cover=document.createElement('div');cover.id='pb2345StartupBrand';cover.setAttribute('role','status');cover.setAttribute('aria-label','در حال بارگذاری فوتوبریج');
+  window.pb2287Brand(cover.attachShadow({mode:'open'}),0);root.append(cover);
+ }
+ const reveal=()=>{if(done)return;done=true;observer?.disconnect();clearTimeout(timer);requestAnimationFrame(()=>requestAnimationFrame(()=>{root.classList.remove('pb2344Booting');cover?.remove()}))};
  const ready=()=>{
   const header=document.querySelector('#pb1126DesktopHeader [data-pb1126-kind="store"]');
   const login=document.querySelector('#root input[type=password],#root input[type=tel]');
@@ -71,13 +76,33 @@ html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>button{flex-shrink:1!impor
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>[data-pb1126-kind="store"]{flex-shrink:0!important;visibility:visible!important;display:inline-flex!important}
 html.pb2344Native.pb2344Booting body{background:#f8fbff!important}
 html.pb2344Native.pb2344Booting :is(#root,#pb1126ChromeHost,#pbAppSplashV780){visibility:hidden!important}
-html.pb2344Native.pb2344Booting body::before{content:"";position:fixed;inset:0;z-index:2147483640;background:#f8fbff url("${logo}") center/70px 70px no-repeat;pointer-events:none}
+html.pb2344Native.pb2344Booting #pb2345StartupBrand{position:fixed;inset:0;z-index:2147483640;background:#eff4ff;pointer-events:none}
+html.pb2344Native.pb2344Booting body::before{content:none!important}
+html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader .pb1126MainNav>button[data-pb1126-kind]{font-family:"PB2344 Project",Vazirmatn,Tahoma,sans-serif!important;font-size:clamp(11px,1vw,14px)!important;font-weight:800!important;line-height:1.35!important}
+
 html.pb2344Native .pb1126ContentPanel:not([hidden]) iframe{animation:none!important;transition:none!important}
 `;
 export function patchPage(s){
  if(s.includes('id="pb2344NativePrepaint"'))return s;
  if(!/<head(?:\s[^>]*)?>/i.test(s))throw Error('R2344 missing document head');
- return s.replace(/<head(?:\s[^>]*)?>/i,h=>h+'<style id="pb2344NativePrepaint">'+css+'</style><script>'+boot+'</script>');
+ const markup='<style id="pb2344NativePrepaint">'+css+'</style><script>'+boot+'</script>';
+ // The prepaint script must follow the production shared brand factory.
+ const shared=/<script id="pb2285Boot">[\s\S]*?<\/script>/;
+ if(shared.test(s))return s.replace(shared,m=>m+markup);
+ return s.replace(/<head(?:\s[^>]*)?>/i,h=>h+markup);
+}
+
+// R2345: replace only the photographer's pending rental cancel confirmation, not other confirm() calls.
+const cancelRuntime="function pb2345BookingDialog(message,confirmCancellation=true){\n return new Promise(resolve=>{\n  if(document.getElementById('pb2345BookingDialog')){resolve(false);return}\n  const prior=document.activeElement,dialog=document.createElement('dialog');\n  dialog.id='pb2345BookingDialog';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','pb2345BookingTitle');dialog.setAttribute('aria-describedby','pb2345BookingMessage');\n  const title=document.createElement('h2');title.id='pb2345BookingTitle';title.textContent=confirmCancellation?'لغو درخواست آفیش':'وضعیت درخواست آفیش';\n  const detail=document.createElement('p');detail.id='pb2345BookingMessage';detail.textContent=message;\n  const actions=document.createElement('div');actions.className='pb2345BookingActions';\n  const back=document.createElement('button');back.type='button';back.className='pb2345BookingBack';back.textContent=confirmCancellation?'انصراف':'متوجه شدم';back.autofocus=true;\n  const yes=document.createElement('button');yes.type='button';yes.className='pb2345BookingConfirm';yes.textContent='لغو سفارش';\n  const finish=value=>{dialog.close(value?'yes':'no')};\n  back.onclick=()=>finish(false);yes.onclick=()=>finish(true);\n  dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false)});\n  dialog.addEventListener('close',()=>{const result=dialog.returnValue==='yes';dialog.remove();if(prior?.isConnected)prior.focus({preventScroll:true});resolve(result)},{once:true});\n  actions.append(back);if(confirmCancellation)actions.append(yes);dialog.append(title,detail,actions);document.body.append(dialog);\n  try{dialog.showModal();back.focus({preventScroll:true})}catch{dialog.remove();resolve(false)}\n });\n}";
+const cancelCSS="#pb2345BookingDialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid #e4e7ec;border-radius:20px;padding:22px;background:#fff;color:#101828;box-shadow:0 24px 70px #10182838;font-family:\"PB2344 Project\",Vazirmatn,Tahoma,sans-serif;margin:auto;direction:rtl;text-align:right}\n#pb2345BookingDialog::backdrop{background:rgba(15,23,42,.48)}\n#pb2345BookingDialog h2{font-size:17px;font-weight:800;margin:0 0 10px}\n#pb2345BookingDialog p{font-size:13px;font-weight:500;line-height:1.95;color:#475467;margin:0 0 20px}\n#pb2345BookingDialog .pb2345BookingActions{display:flex;gap:8px;justify-content:flex-end}\n#pb2345BookingDialog button{font-family:inherit!important;font-size:13px!important;font-weight:750!important;min-height:44px;padding:9px 18px;border:1px solid #d0d5dd;border-radius:11px;cursor:pointer;background:#fff;color:#344054}\n#pb2345BookingDialog .pb2345BookingConfirm{background:#b42318;border-color:#b42318;color:#fff}\n#pb2345BookingDialog button:focus-visible{outline:2px solid #315efb;outline-offset:3px}";
+export function patchBook(s){
+ if(s.includes('id="pb2345BookingDialogRuntime"'))return s;
+ s=once(s,"if(!confirm('درخواست آفیش لغو شود؟'))return;","if(!await pb2345BookingDialog('آیا از لغو این درخواست آفیش اطمینان دارید؟'))return;");
+ s=once(s,"alert('این آفیش توسط فروشگاه تأیید شده و لغو آن فقط توسط فروشگاه امکان‌پذیر است.');","await pb2345BookingDialog('این آفیش توسط فروشگاه تأیید شده و لغو آن فقط توسط فروشگاه امکان‌پذیر است.',false);");
+ s=once(s,"catch{alert('این درخواست دیگر قابل لغو نیست.')}","catch{await pb2345BookingDialog('این درخواست دیگر قابل لغو نیست.',false)}");
+ new Function(cancelRuntime);
+ const end=s.lastIndexOf('</body>');if(end<0)throw Error('R2345 missing outer body');
+ return s.slice(0,end)+'<style id="pb2345BookingDialogStyle">'+cancelCSS+'</style><script id="pb2345BookingDialogRuntime">'+cancelRuntime+'</script>'+s.slice(end);
 }
 function write(file,s){const bytes=Buffer.from(s);fs.writeFileSync(file,bytes);if(fs.existsSync(file+'.gz'))fs.writeFileSync(file+'.gz',gzipSync(bytes));if(fs.existsSync(file+'.br'))fs.writeFileSync(file+'.br',brotliCompressSync(bytes))}
 function list(dir,base=''){
@@ -116,8 +141,11 @@ export function run(){
  const n=patchNav(fs.readFileSync(nav,'utf8')),o=patchOffline(fs.readFileSync(offline,'utf8'));
  new Function(n);new Function(o);write(nav,n);write(offline,o);
  for(const p of [path.join(web,'index.html'),path.join(api,'equipment-rental-book.html'),path.join(web,'customer-crm.html')]){
-  let s=patchPage(fs.readFileSync(p,'utf8'));
-  s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2344=1')?all:name+(q?q+'&':'?')+'r2344=1');
+  const original=fs.readFileSync(p,'utf8');
+  if(p.endsWith('index.html')&&!original.includes('id="pb2285Boot"'))throw Error('R2345 shared tab brand unavailable');
+  let s=patchPage(original);
+  if(p.endsWith('equipment-rental-book.html'))s=patchBook(s);
+  s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2345=1')?all:name+(q?q+'&':'?')+'r2344=1&r2345=1');
   write(p,s);
  }
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());

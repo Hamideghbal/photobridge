@@ -84,6 +84,10 @@ html.pb2344Native body :is(#pb1126ChromeHost #pb1126DesktopHeader,#photographerR
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav{min-width:0!important;overflow-x:auto!important;scrollbar-width:none;flex-wrap:nowrap!important}
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>button{flex-shrink:1!important;min-width:0!important;white-space:nowrap!important;padding-inline:clamp(5px,.6vw,12px)!important;font-size:clamp(11px,1vw,14px)!important}
 html.pb2344Native #pb1126DesktopHeader .pb1126MainNav>[data-pb1126-kind="store"]{flex-shrink:0!important;visibility:visible!important;display:inline-flex!important}
+/* R2355: all native main tabs use identical vertical geometry. No font changes. */
+html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader>.pb1126MainNav{align-items:center!important}
+html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader>.pb1126MainNav>button[data-pb1126-kind]{display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;margin-block:0!important;padding-block:0!important;vertical-align:middle!important;top:auto!important;bottom:auto!important}
+
 html.pb2344Native.pb2344Booting body{background:#f8fbff!important}
 html.pb2344Native.pb2344Booting :is(#root,#pb1126ChromeHost,#pbAppSplashV780){visibility:hidden!important}
 html.pb2344Native.pb2344Booting #pb2345StartupBrand{position:fixed;inset:0;z-index:2147483640;background:#eff4ff;pointer-events:none}
@@ -184,4 +188,5 @@ export function run(){
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)run();
+
 

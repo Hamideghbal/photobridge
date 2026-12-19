@@ -490,6 +490,13 @@ function addBrand(shadow,bottom,viewport) {
   const brand = document.createElement('div');
   brand.className = 'brand';
   if (viewport) brand.style.width=Math.min(208,viewport.width*.35,viewport.height*.32)+'px';
+  // R2355: native startup, refreshed shell and in-panel loaders share one
+  // viewport anchor and one size. Guide/footer/iframe changes cannot move it.
+  if (typeof navigator!=='undefined' && /PhotoBridgePhotographerDesktop\//.test(navigator.userAgent)) {
+    stage.style.cssText='position:fixed;inset:auto;left:50%;top:50%;width:max-content;height:max-content;transform:translate(-50%,-50%);display:grid;place-items:center;direction:ltr;pointer-events:none';
+    brand.style.width='min(208px,35vw,32vh)';
+  }
+
   brand.innerHTML = brandMarkup;
   stage.append(brand);
   shadow.append(style,stage);

@@ -2010,6 +2010,7 @@ runR1314(process.execPath,['--test','scripts/test-r2346-android-bazaar.mjs'],{st
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2355-desktop-geometry.mjs'],{stdio:'inherit'});
 
 // R2345: shared animated native startup, equal header type and pending cancellation dialog.
 runR1314(process.execPath,['--test','scripts/test-r2345-photographer-polish.mjs','scripts/test-legacy-offline.mjs'],{stdio:'inherit'});

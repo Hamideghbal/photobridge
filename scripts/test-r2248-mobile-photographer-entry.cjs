@@ -199,8 +199,8 @@ test('Android install notice is visible without login, stays above navigation an
             assert(n.y+n.height<=b.y);
             assert(n.x>=0&&n.x+n.width<=width);
             assert(n.height<210);
-            await page.getByRole('button',{name:'چاپ',exact:true}).evaluate(el=>el.addEventListener('click',()=>window.navClicked=true));
-            await page.getByRole('button',{name:'چاپ',exact:true}).click();
+            await page.locator('.photographerBottomAppNav button[aria-label="چاپ"]').evaluate(el=>el.addEventListener('click',()=>window.navClicked=true));
+            await page.locator('.photographerBottomAppNav button[aria-label="چاپ"]').click();
             assert.equal(await page.evaluate(()=>window.navClicked),true);
             await page.locator('#outside').click();
             assert.equal(await notice.locator('a').getAttribute('href'),'https://cafebazaar.ir/app/ir.photobridge.preview?l=fa');

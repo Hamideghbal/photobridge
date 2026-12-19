@@ -37,24 +37,27 @@ test('all built entry points have early platform guard and fresh install assets'
   assert.equal((html.match(/id="pb2346AndroidBoot"/g)||[]).length,1,file);
   assert.equal((html.match(/id="pb2346AndroidStyle"/g)||[]).length,1,file);
   assert(html.indexOf('id="pb2346AndroidBoot"')<html.indexOf('</head>'));
-  assert.match(html,/android=r2348/);
+  assert.match(html,/id="pb2346AndroidBoot" data-release="r2352"/);
+  if(file!=='dist/api/equipment-rental-portal.html'||/photobridge-(?:runtime-v71[01]|pwa-v703|public-nav-v625|r1726-login-install)\.js/.test(html))assert.match(html,/android=r2352/);
  }
 });
-function noticeFixture({pathname='/',hostname='photobridge.ir',relatedApps=null,embedded=false,saved={}}={}){
+function noticeFixture({pathname='/',hostname='photobridge.ir',relatedApps=null,embedded=false,saved={},dock=pathname!=='/',action=false,chooser=false}={}){
  const windowEvents={},docEvents={},classes=new Set(),storage=new Map(Object.entries(saved)),frames=[];
- let active=null,modal=false,shown=0,now=100000;
+ let active=null,modal=false,shown=0,now=100000,keyboard=false;
+ const style=()=>({setProperty(k,v){this[k]=v},getPropertyValue(k){return this[k]||''}});
  const window={innerHeight:800,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),addEventListener:(k,fn)=>windowEvents[k]=fn,open(){}};window.top=embedded?{}:window;
  const nav={getClientRects:()=>[1],getBoundingClientRect:()=>({top:720,bottom:800})};
+ const plus={getClientRects:()=>[1],getBoundingClientRect:()=>({top:660,bottom:730})};
  const document={
-  documentElement:{classList:{add:k=>classes.add(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
+  documentElement:{style:style(),classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   readyState:'loading',hidden:false,addEventListener:(k,fn)=>docEvents[k]=fn,
   body:{append(el){active=el;shown++}},
-  querySelector(){return null},querySelectorAll(sel){if(sel.includes('dialog[open]'))return modal?[nav]:[];if(sel.includes('.photographerBottomAppNav'))return [nav];return []},
+  querySelector(){return null},querySelectorAll(sel){if(sel.includes('dialog[open]')){assert(sel.includes(':not(#pbR99LabChooser)'));return modal?[nav]:[]}if(sel.includes('.photographerBottomAppNav'))return [...(dock?[nav]:[]),...(action&&sel.includes('#pb765-add')?[plus]:[])];return []},
   getElementById(){return active},
   createElement(tag){
    assert.equal(tag,'aside');
    const controls=new Map(['a','.pb2346Already','.pb2346Dismiss'].map(key=>[key,{addEventListener(k,fn){this[k]=fn}}]));
-   const el={controls,style:{setProperty(k,v){this[k]=v}},setAttribute(){},querySelector:key=>controls.get(key),remove(){if(active===this)active=null}};
+   const el={controls,hidden:false,style:style(),getBoundingClientRect:()=>({height:115}),setAttribute(){},querySelector:key=>controls.get(key),remove(){if(active===this)active=null}};
    return el;
   }
  };
@@ -64,17 +67,17 @@ function noticeFixture({pathname='/',hostname='photobridge.ir',relatedApps=null,
   Date:{now:()=>now},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},MutationObserver:class{observe(){}},
   requestAnimationFrame:fn=>{frames.push(fn);return frames.length},setInterval(){}});
  async function flush(){while(frames.length){await frames.shift()();await Promise.resolve()}}
- return {window,storage,document,windowEvents,docEvents,flush,active:()=>active,shown:()=>shown,setModal:v=>{modal=v},advance:ms=>{now+=ms}};
+ return {window,classes,storage,document,windowEvents,docEvents,flush,active:()=>active,shown:()=>shown,setModal:v=>{modal=v},setKeyboard:v=>{window.visualViewport=v?{height:400,offsetTop:0}:undefined},advance:ms=>{now+=ms}};
 }
 test('compact nonmodal Android notice works before login and offline, avoids the bottom nav, and does not mark merely shown',async()=>{
  const x=noticeFixture({saved:{'pb:photographer:android-intro:r2346:a':'1'}});
  x.docEvents.DOMContentLoaded();await x.flush();
- assert.equal(x.shown(),1);assert(x.active());assert.equal(x.active().style['--pb2346-nav-offset'],'80px');
+ assert.equal(x.shown(),1);assert(x.active());assert.equal(x.active().style['--pb2346-nav-offset'],'0px');
  assert.match(x.active().innerHTML,/نصب از بازار/);
  assert.equal(x.active().controls.get('a').href,'https://cafebazaar.ir/app/ir.photobridge.preview?l=fa');
  assert.equal(x.storage.has('pb:android:bazaar:prompt:r2348'),false);
- x.setModal(true);x.windowEvents.focus();await x.flush();assert(x.active());
- x.setModal(false);x.windowEvents.focus();await x.flush();assert(x.active());
+ const card=x.active();x.setModal(true);x.windowEvents.focus();await x.flush();assert.equal(x.active(),card);assert.equal(card.hidden,true);assert(x.classes.has('pb2352NoticeSuspended'));
+ x.setModal(false);x.windowEvents.focus();await x.flush();assert.equal(x.active(),card);assert.equal(card.hidden,false);assert(x.classes.has('pb2352InstallVisible'));
  x.active().controls.get('.pb2346Dismiss').click();assert.equal(x.active(),null);
  x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
  x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
@@ -97,4 +100,29 @@ test('market link does not dismiss and explicit close persists across reload',as
  x.active().controls.get('a').click?.();x.windowEvents.focus();await x.flush();assert(x.active());assert.equal(x.storage.size,0);
  x.active().controls.get('.pb2346Dismiss').click();
  const y=noticeFixture({saved:Object.fromEntries(x.storage)});y.docEvents.DOMContentLoaded();await y.flush();assert.equal(y.active(),null);
+});
+
+test('mobile account notice clears the measured nav and Print plus; other notices are suspended without dismissal',async()=>{
+ const x=noticeFixture({pathname:'/photographer/orders/flow',dock:true,action:true});
+ x.docEvents.DOMContentLoaded();await x.flush();
+ assert.equal(x.active().style['--pb2346-nav-offset'],'140px');
+ assert.equal(x.document.documentElement.style['--pb2352-notice-height'],'115px');
+ assert(x.classes.has('pb2352InstallVisible'));
+ assert.equal(x.storage.size,0);
+ x.setKeyboard(true);x.windowEvents.resize();await x.flush();
+ assert.equal(x.active().hidden,true);assert(!x.classes.has('pb2352InstallVisible'));
+ x.setKeyboard(false);x.windowEvents.resize();await x.flush();
+ assert.equal(x.active().hidden,false);
+ x.active().controls.get('.pb2346Dismiss').click();
+ assert(!x.classes.has('pb2352InstallVisible'));assert.equal(x.document.documentElement.style['--pb2352-notice-height'],'0px');
+});
+test('public nav is never built; account dock and guest top menu stay separate',()=>{
+ const nav=fs.readFileSync('dist/web/photobridge-public-nav-v625.js','utf8');
+ assert.match(nav,/function isMobileDockRoute\(path\)\{\/\* R2352 account-only dock \*\/return false;\}/);
+ assert.match(nav,/function buildHeader\(\)/);
+ const css=fs.readFileSync('scripts/r2346-android-bazaar.css','utf8');
+ assert.match(css,/body \.pbHomeMobileAccountBar\{display:none!important/);
+ assert.match(css,/pb2352InstallVisible.*#pbPushEnableV728,\.pb2308ProfileReminder/);
+ assert.match(css,/pb1106ContentPanel:not\(\[hidden\]\)\{bottom:calc/);
+ assert.match(css,/#pb2346AndroidPoster\[hidden\]\{display:none!important/);
 });

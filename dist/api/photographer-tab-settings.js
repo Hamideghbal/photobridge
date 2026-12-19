@@ -33,6 +33,9 @@ export async function handlePhotographerTabSettings({req,res,url,a,pool,requireR
   res.setHeader('cache-control','no-store');
   if(admin){sendJson(res,200,{tabs:settings});return true;}
   const result=photographerTabsForUser(settings,a,portal==='lab'?'lab':'photographer');
+  // Public settings remain available, but desktop clients must distinguish
+  // anonymous bootstrap from the resolved photographer session.
+  if(portal==='photographer')result.accountVerified=Boolean(a?.userId);
   if(portal==='photographer'&&a?.userId){
    // Read-only membership check. Only an active invited/connected photographer
    // may get the Print-first landing; never infer membership from a client flag.

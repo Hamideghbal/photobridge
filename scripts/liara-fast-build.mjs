@@ -2013,6 +2013,7 @@ runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs']
 
 // R2345: shared animated native startup, equal header type and pending cancellation dialog.
 runR1314(process.execPath,['--test','scripts/test-r2345-photographer-polish.mjs','scripts/test-legacy-offline.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2353-legacy-stability.mjs'],{stdio:'inherit'});
 
 // R2347: route native shell metadata and digest requests before generic static/tenant handling.
 runR1314(process.execPath,['scripts/enable-r2347-photographer-ui-release.mjs'],{stdio:'inherit'});

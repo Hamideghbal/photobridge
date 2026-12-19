@@ -34,3 +34,29 @@ html.pb2346Native body :is(#pbR1726InstallBanner,.mobileHeaderInstall,.pb710Inst
  #pb2346AndroidPoster .pb2346Actions{gap:4px}
  #pb2346AndroidPoster a{padding:5px 8px}
 }
+
+/* R2352: the public website has a top menu, not an account dock. */
+@media(max-width:820px){
+ body .pbHomeMobileAccountBar{display:none!important;visibility:hidden!important;pointer-events:none!important}
+ body.pbPublicMobileDockMounted:not(.pbAuthenticatedPhotographerPortal):not(.pbAuthenticatedLabPortal){padding-bottom:0!important}
+ #pb2346AndroidPoster{z-index:2147483508;max-height:min(190px,42dvh);overflow:auto;overscroll-behavior:contain}
+ #pb2346AndroidPoster[hidden]{display:none!important}
+ #pb2346AndroidPoster .pb2346Dismiss{min-width:32px;min-height:36px}
+ #pb2346AndroidPoster .pb2346Actions{gap:6px}
+ /* A single bottom suggestion at a time; don't dismiss or alter the saved state of other prompts. */
+ html:is(.pb2352InstallVisible,.pb2352NoticeSuspended,.pb2352SuppressPrompts) body :is(#pbPushEnableV728,.pb2308ProfileReminder){visibility:hidden!important;pointer-events:none!important}
+ /* The outer panel loses only the exact card height; its frame's own scroll and actions stay usable. */
+ html.pb2352InstallVisible body .pb1106ContentPanel:not([hidden]){bottom:calc(var(--pb2352-notice-bottom,0px) + var(--pb2352-notice-height,0px) + 18px)!important}
+ html.pb2352InstallVisible body.pbCanonicalHeaderMounted{padding-bottom:calc(var(--pb2352-notice-height,0px) + 18px + env(safe-area-inset-bottom,0px))!important}
+ html.pb2352InstallVisible body #pbR99LabChooser .pbR99LabBoard{padding-bottom:calc(12px + var(--pb2352-notice-height,0px) + 18px)!important;scroll-padding-bottom:calc(var(--pb2352-notice-height,0px) + 18px)}
+ html.pb2352InstallVisible body #root main.photographerMain>.photographerRolePageScrollArea{padding-bottom:calc(84px + var(--pb2352-notice-height,0px) + 18px)!important;scroll-padding-bottom:calc(84px + var(--pb2352-notice-height,0px) + 18px)!important}
+ html.pb2352InstallVisible body #storePhotographerWorkspace>.shell{padding-bottom:calc(20px + var(--pb2352-notice-height,0px) + 18px)!important;scroll-padding-bottom:calc(var(--pb2352-notice-height,0px) + 18px)}
+}
+@media(min-width:821px){#pb2346AndroidPoster[hidden]{display:none!important}}
+
+@media(max-width:820px){
+ html.pb2346Android:not(.pb2346Native) body #pbPushEnableV728,
+ html.pb2346Android:not(.pb2346Native) body .pb2308ProfileReminder{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--pb2352-notice-bottom,0px)) + 9px)!important}
+ html.pb2346Android:not(.pb2346Native) body #pbPushEnableV728{z-index:2147483508!important;box-sizing:border-box;max-height:42dvh;overflow:auto}
+ html.pb2346Android:not(.pb2346Native) body:has(#pbPushEnableV728:not([hidden])) .pb2308ProfileReminder{visibility:hidden!important;pointer-events:none!important}
+}

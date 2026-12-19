@@ -166,7 +166,7 @@ test('Windows camera store uses the current navigation-only parent and keeps the
  }finally{await browser.close()}
 });
 
-test('Windows Store tab retains the selected shop across repeated clicks and Gallery navigation',async()=>{
+test('Windows Store tab returns to shop selector on repeated clicks and after Gallery navigation',async()=>{
  const browser=await chromium.launch({executablePath:process.env.PB_BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
@@ -174,25 +174,32 @@ test('Windows Store tab retains the selected shop across repeated clicks and Gal
   const storeFrame=page.frameLocator('.pb1126ContentPanel iframe[title="فروشگاه"]');
   const frame=page.locator('.pb1126ContentPanel iframe[title="فروشگاه"]');
   await frame.evaluate(el=>{el.dataset.pb2068Retained='1'});
-  const assertRetained=async()=>{
+  const assertChooser=async()=>{
+   await storeFrame.locator('body.pbR96ChoosingStore').waitFor();
+   assert(await storeFrame.locator('#storeChooserPanelR96').isVisible(),'Store tab opens the shop selector');
+   assert.equal(await storeFrame.locator('.frameProductCard:visible').count(),0,'previous shop catalog is not displayed while choosing');
+  };
+  const reenter=async()=>{
+   await storeFrame.locator('[data-enter-store-r96]').click();
    await storeFrame.locator('.frameProductCard').waitFor({state:'visible'});
-   assert.equal(await frame.getAttribute('data-pb2068-retained'),'1','same cached store iframe');
-   assert.equal(await storeFrame.locator('body.pbR96ChoosingStore').count(),0,'R1997 retains the selected shop');
+   assert.equal(await storeFrame.locator('body.pbR96ChoosingStore').count(),0);
   };
   await page.locator('[data-pb1126-kind="store"]').click();
-  await assertRetained();
+  await assertChooser();
+  assert.equal(await frame.getAttribute('data-pb2068-retained'),'1','repeated Store click preserves the cached iframe while showing selector');
+  await reenter();
   await page.locator('[data-pb1126-kind="gallery"]').click();
   await page.locator('.pb1126ContentPanel[data-panel=gallery]:not([hidden])').waitFor();
   await page.locator('[data-pb1126-kind="store"]').click();
-  await assertRetained();
+  await assertChooser();
+  await reenter();
   const sharedPanel=await page.locator('.pb1126ContentPanel[data-panel=store]').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width,viewport:document.documentElement.clientWidth,iframe:el.querySelector('iframe').getBoundingClientRect().toJSON()}));
   assert(Math.abs(sharedPanel.left)<1&&Math.abs(sharedPanel.right-sharedPanel.viewport)<1,'the shared tab panel must reach both viewport edges: '+JSON.stringify(sharedPanel));
   assert(Math.abs(sharedPanel.iframe.left)<1&&Math.abs(sharedPanel.iframe.right-sharedPanel.viewport)<1,'the tab iframe must reach both viewport edges: '+JSON.stringify(sharedPanel));
   const storeSurface=await storeFrame.locator('#storePhotographerWorkspace>.shell').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width,viewport:innerWidth,background:getComputedStyle(document.querySelector('#storePhotographerWorkspace')).backgroundColor,shellBackground:getComputedStyle(el).backgroundColor}));
   assert(Math.abs(storeSurface.left)<1&&Math.abs(storeSurface.right-storeSurface.viewport)<1,'Windows store surface must fill the entire iframe viewport: '+JSON.stringify(storeSurface));
 
-  // The explicit store-home action still opens the chooser; main tab clicks
-  // must not discard the selected document or reload a different workspace.
+  // The explicit store-home control also opens the same selector.
   await storeFrame.locator('[data-store-home]').first().evaluate(el=>el.click());
   await storeFrame.locator('body.pbR96ChoosingStore').waitFor();
   assert(await storeFrame.locator('#storeChooserPanelR96').isVisible());

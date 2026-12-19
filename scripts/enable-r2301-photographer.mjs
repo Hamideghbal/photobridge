@@ -69,7 +69,7 @@ const legacy=legacyServerParts(routes,helpers);
 const signature=read('dist/api/store-update-trust.cjs').replaceAll("'store'","'photographer'")
 save('dist/api/photographer-update-trust.cjs',signature)
 save('dist/api/photographer-native-update.js',convert(read('dist/api/store-native-update.js')).replaceAll('store-update-trust','photographer-update-trust').replaceAll("'store'","'photographer'"))
-s=one(s,start,`
+s=one(s,start,legacy.extraRoutes+`
     if(req.method==='GET' && ['/api/public/photographer-desktop-release','/api/public/photographer-desktop-release/download'].includes(url.pathname)){
       const release=await photographerDesktopReleaseSetting()
       if(!release?.verifiedManifest || !release.objectKey)return sendJson(res,404,{error:'release_not_found'})
@@ -79,10 +79,10 @@ s=one(s,start,`
       if(await sendPhotographerUpdateFile(res,{...release,autoUpdate:release.verifiedManifest},key=>s3Download.send(new GetObjectCommand({Bucket:S3_BUCKET,Key:key}))))return
       return sendJson(res,404,{error:'release_not_found'})
     }
-`+routes+legacy.extraRoutes+start)
+`+routes+start)
 s=one(s,"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';",`import {cleanPhotographerUpdate,validatePhotographerUpdate,sendPhotographerUpdateFile} from './photographer-native-update.js';
-const PHOTOGRAPHER_DESKTOP_RELEASE_SETTING_KEY='photographer_desktop_release',photoPending=new Map();
-`+helpers+legacy.declarations+"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';")
+`+legacy.declarations+`const PHOTOGRAPHER_DESKTOP_RELEASE_SETTING_KEY='photographer_desktop_release',photoPending=new Map();
+`+helpers+"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';")
 save(api,s)
 const admin=root+'photobridge-admin-desktop-release-v62.js'
 const original=read(admin)

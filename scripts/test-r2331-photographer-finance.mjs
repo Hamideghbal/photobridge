@@ -37,10 +37,10 @@ test('native updater can refresh old idle finance pages even if their renderer r
   defaultView:{getComputedStyle:()=>({visibility:'visible'})},
   addEventListener:(name,fn)=>{if(name==='pointerdown')listener=fn},
   querySelector(sel){if(sel.includes('meta['))return {content:'2026-12-17-r2330-rental-calendar-dialog'};if(sel.includes('.pick:checked'))return picked?{}:null;return null},
-  querySelectorAll(sel){if(sel==='.financeWorkspace,.clientGalleryListHead,.clientGalleryEmpty,#pbR99LabChooser[data-pb2248-ready]')return [element];if(sel.includes('dialog[open]'))return blocked?[element]:[];return []}
+  querySelectorAll(sel){if(sel.split(',').includes('.financeWorkspace'))return [element];if(sel.includes('dialog[open]'))return blocked?[element]:[];return []}
  });
  const doc=makeDoc(),element={getClientRects:()=>[{}],ownerDocument:doc};
- const env={window:{pb2324UiSafe:()=>false},document:doc,navigator:{onLine:true},Date:{now:()=>time},WeakSet};
+ const env={window:{pb2324UiSafe:()=>false},document:doc,location:{pathname:'/equipment-rental/book'},navigator:{onLine:true},Date:{now:()=>time},WeakSet};
  vm.createContext(env);vm.runInContext(source.slice(start,end),env);
  assert.equal(env.readPage().safe,false);
  time+=9000;assert.equal(env.readPage().safe,true);

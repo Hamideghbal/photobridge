@@ -1,0 +1,58 @@
+name: Photographer Legacy Windows candidate
+on:
+  push:
+    branches: [codex/photographer-win7-legacy-candidate]
+    paths:
+      - 'apps/photographer-desktop/legacy/**'
+      - '.github/workflows/photographer-legacy-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Legacy ${{ matrix.arch }} candidate (Windows Server, not Win7)
+    if: github.ref == 'refs/heads/codex/photographer-win7-legacy-candidate'
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, ia32]
+    defaults:
+      run:
+        working-directory: apps/photographer-desktop
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: node --test legacy/test.cjs
+      - name: Build isolated unsigned candidate
+        run: node legacy/build-candidate.cjs ${{ matrix.arch }}
+      - name: Verify executable remains running on Windows Server
+        shell: pwsh
+        run: |
+          $dist = "legacy-build/${{ matrix.arch }}/dist"
+          $installer = @(Get-ChildItem $dist -Filter "PhotoBridge-Photographer-Legacy-Setup-*.exe" -File)
+          if ($installer.Count -ne 1) { throw "Expected one legacy installer" }
+          $app = @(Get-ChildItem $dist -Filter "PhotoBridge Photographer Legacy.exe" -File -Recurse)
+          if ($app.Count -ne 1) { throw "Expected an unpacked legacy executable" }
+          $p = Start-Process -FilePath $app[0].FullName -PassThru
+          try {
+            Start-Sleep -Seconds 15
+            $p.Refresh()
+            if ($p.HasExited) { throw "Legacy app exited during startup: $($p.ExitCode)" }
+            if (!(Test-Path (Join-Path $env:APPDATA 'PhotoBridge Photographer Legacy'))) { throw "Legacy profile missing" }
+            Get-FileHash $installer[0].FullName -Algorithm SHA256 | Format-List
+          } finally {
+            if (!$p.HasExited) { taskkill /PID $p.Id /T /F | Out-Null }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-Photographer-Legacy-${{ matrix.arch }}-UNSIGNED-TEST
+          path: apps/photographer-desktop/legacy-build/${{ matrix.arch }}/dist/PhotoBridge-Photographer-Legacy-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7

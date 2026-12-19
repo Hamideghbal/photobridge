@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {patchNativeNav,patchTabs,patchOfflineState,patchStore} from './r2353-legacy-stability.mjs';
 import path from 'node:path';
 import {gzipSync,brotliCompressSync} from 'node:zlib';
 import {pathToFileURL} from 'node:url';
@@ -69,11 +70,11 @@ const boot=String.raw`(()=>{
   const header=document.querySelector('#pb1126DesktopHeader [data-pb1126-kind="store"]');
   const login=document.querySelector('#root input[type=password],#root input[type=tel]');
   // Store and login shells are ready independently of the slower account/portfolio data.
-  if(header||login){const f=document.fonts?.load('500 15px "PB2344 Project"');Promise.race([Promise.resolve(f).catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(reveal)}
+  if((header&&(!legacy||root.dataset.pb2353TabsVerified==='1'))||login){const f=document.fonts?.load('500 15px "PB2344 Project"');Promise.race([Promise.resolve(f).catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(reveal)}
  };
- const start=()=>{observer=new MutationObserver(ready);observer.observe(document.body,{subtree:true,childList:true});ready()};
+ const start=()=>{observer=new MutationObserver(ready);observer.observe(document.body,{subtree:true,childList:true});observer.observe(root,{attributes:true,attributeFilter:['data-pb2353-tabs-verified']});ready()};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
- timer=setTimeout(reveal,4500);
+ timer=setTimeout(reveal,legacy?8000:4500);
 })();`;
 const css=`
 @font-face{font-family:"PB2344 Project";src:url("${font}") format("woff2");font-style:normal;font-weight:100 900;font-display:block}
@@ -165,7 +166,8 @@ export function generate(web,api,revision){
 export function run(){
  const web='dist/web',api='dist/api';
  const nav=path.join(web,'photobridge-r1126-desktop-navigation.js'),offline=path.join(web,'pb-photo-offline.js');
- const n=patchNav(fs.readFileSync(nav,'utf8')),o=patchOffline(fs.readFileSync(offline,'utf8'));
+ const n=patchNativeNav(patchNav(fs.readFileSync(nav,'utf8'))),o=patchOfflineState(patchOffline(fs.readFileSync(offline,'utf8')));
+ const tabs=path.join(web,'photobridge-r1099-photographer-tabs.js');const t=patchTabs(fs.readFileSync(tabs,'utf8'));new Function(t);write(tabs,t);
  new Function(n);new Function(o);write(nav,n);write(offline,o);
  for(const p of [path.join(web,'index.html'),path.join(api,'equipment-rental-book.html'),path.join(web,'customer-crm.html')]){
   const original=fs.readFileSync(p,'utf8');
@@ -173,9 +175,10 @@ export function run(){
   let s=patchPage(original);
   const deployed=fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim();
   s=s.replace(/<meta\b[^>]*\bname=["']pb-photo-ui-revision["'][^>]*>/gi,'').replace(/<\/head>/i,'<meta name="pb-photo-ui-revision" content="'+deployed+'"></head>');
-  if(p.endsWith('equipment-rental-book.html'))s=patchBook(s);
+  if(p.endsWith('equipment-rental-book.html'))s=patchStore(patchBook(s));
   s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2345=1')?all:name+(q?q+'&':'?')+'r2344=1&r2345=1');
   s=s.replace(/((?:pb-photo-offline|photobridge-r1126-desktop-navigation|photobridge-r1124-photographer-desktop-header)\.js|(?:photobridge-r1126-desktop-navigation|photobridge-r1124-photographer-desktop-header)\.css)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('legacyCompat=r2351')?all:name+(q?q+'&':'?')+'legacyCompat=r2351');
+  s=s.replace(/((?:pb-photo-offline|photobridge-r1126-desktop-navigation|photobridge-r1099-photographer-tabs)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('accountStability=r2353')?all:name+(q?q+'&':'?')+'accountStability=r2353');
   write(p,s);
  }
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());

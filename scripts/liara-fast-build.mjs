@@ -2024,7 +2024,8 @@ runR1314(process.execPath,['scripts/enable-r2350-lab-settings.mjs'],{stdio:'inhe
 runR1314(process.execPath,['--test','scripts/test-r2350-lab-settings.mjs'],{stdio:'inherit'});
 
 // R2354: rebuild Store hot-update payload after every late asset writer.
-runR1314(process.execPath,['scripts/prepare-store-desktop-ui.mjs'],{stdio:'inherit'});
+const finalStorePayloadScript='scripts/prepare-store-desktop-ui.mjs';
+runR1314(process.execPath,[finalStorePayloadScript],{stdio:'inherit'});
 // Assert final source parity, not merely internal manifest consistency.
 {
   const {createHash}=await import('node:crypto');

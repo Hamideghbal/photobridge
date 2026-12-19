@@ -191,7 +191,7 @@ test('Android install notice is visible without login, stays above navigation an
     try {
         for(const width of [320,390]){
             const page = await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36'});
-            await page.route('https://photobridge.ir/**', route => route.fulfill({contentType:'text/html',body:'<!doctype html><html dir="rtl"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style><script>'+js+'</script></head><body style="margin:0"><button id="outside">صفحه</button><div class="photographerBottomAppNav" style="position:fixed;bottom:0;left:0;right:0;height:72px;background:#eee;z-index:3000"><button aria-label="چاپ" style="width:80px;height:60px">چاپ</button></div></body></html>'}));
+            await page.route('https://photobridge.ir/**', route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html dir="rtl"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style><script>'+js+'</script></head><body style="margin:0"><button id="outside">صفحه</button><div class="photographerBottomAppNav" style="position:fixed;bottom:0;left:0;right:0;height:72px;background:#eee;z-index:3000"><button id="testPrintNav" aria-label="چاپ" style="width:80px;height:60px">چاپ</button></div></body></html>'}));
             await page.goto('https://photobridge.ir/');
             const notice=page.locator('#pb2346AndroidPoster');
             await notice.waitFor({timeout:5000});
@@ -199,8 +199,8 @@ test('Android install notice is visible without login, stays above navigation an
             assert(n.y+n.height<=b.y);
             assert(n.x>=0&&n.x+n.width<=width);
             assert(n.height<210);
-            await page.locator('.photographerBottomAppNav button[aria-label="چاپ"]').evaluate(el=>el.addEventListener('click',()=>window.navClicked=true));
-            await page.locator('.photographerBottomAppNav button[aria-label="چاپ"]').click();
+            await page.locator('#testPrintNav').evaluate(el=>el.addEventListener('click',()=>window.navClicked=true));
+            await page.locator('#testPrintNav').click();
             assert.equal(await page.evaluate(()=>window.navClicked),true);
             await page.locator('#outside').click();
             assert.equal(await notice.locator('a').getAttribute('href'),'https://cafebazaar.ir/app/ir.photobridge.preview?l=fa');

@@ -34,3 +34,10 @@
 dist/web/desktop-ui/
 dist/web/lab-desktop-ui/
 dist/web/vendor-jsqr-1.4.0.js
+
+# Native photographer UI generator and its production regression tests.
+!apps/photographer-desktop/
+!apps/photographer-desktop/ui-shell.cjs
+!apps/photographer-desktop/ui-update.cjs
+!apps/photographer-desktop/checks/
+!apps/photographer-desktop/checks/test-r2347-ui-update.cjs

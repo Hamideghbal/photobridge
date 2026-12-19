@@ -144,6 +144,8 @@ export function run(){
   const original=fs.readFileSync(p,'utf8');
   if(p.endsWith('index.html')&&!original.includes('id="pb2285Boot"'))throw Error('R2345 shared tab brand unavailable');
   let s=patchPage(original);
+  const deployed=fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim();
+  s=s.replace(/<meta\b[^>]*\bname=["']pb-photo-ui-revision["'][^>]*>/gi,'').replace(/<\/head>/i,'<meta name="pb-photo-ui-revision" content="'+deployed+'"></head>');
   if(p.endsWith('equipment-rental-book.html'))s=patchBook(s);
   s=s.replace(/((?:photobridge-r1126-desktop-navigation|pb-photo-offline)\.js)(\?[^"'<> \t\r\n]*)?/g,(all,name,q)=>q?.includes('r2345=1')?all:name+(q?q+'&':'?')+'r2344=1&r2345=1');
   write(p,s);
@@ -151,3 +153,4 @@ export function run(){
  generate(web,api,fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim());
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)run();
+

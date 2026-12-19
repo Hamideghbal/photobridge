@@ -35,7 +35,7 @@ function snapshot(dir){
 async function responseBytes(res,maximum){
  if(!res.ok||res.redirected)throw Error('ui_download_failed')
  const announced=Number(res.headers?.get?.('content-length')||0)
- if(announced>maximum)throw Error('ui_download_too_large')
+ if(announced>maximum&&(!res.headers?.get?.('content-encoding')||res.headers.get('content-encoding')==='identity'))throw Error('ui_download_too_large')
  const reader=res.body?.getReader()
  if(!reader){const b=Buffer.from(await res.arrayBuffer());if(b.length>maximum)throw Error('ui_download_too_large');return b}
  const parts=[];let size=0
@@ -77,7 +77,18 @@ async function stage(m,root,reader,previous){
   return snapshot(dir)
  }catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e}
 }
-function remoteReader(fetcher){return async f=>responseBytes(await fetcher(ORIGIN+f.source+'?pbShell='+f.sha256,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)}),f.size)}
+function remoteReader(fetcher){return async f=>{
+ let error
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const url=ORIGIN+f.source+'?pbShell='+f.sha256+(attempt?'&pbRetry='+Date.now()+'-'+attempt:'')
+   const b=await responseBytes(await fetcher(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)}),f.size)
+   if(b.length!==f.size||hash(b)!==f.sha256)throw Error('ui_integrity_mismatch')
+   return b
+  }catch(e){error=e}
+ }
+ throw Error('ui_asset_failed: '+f.path+' ('+error?.message+')')
+}}
 function localEntry(request,snap){
  if(!snap||!['GET','HEAD'].includes(request.method)||request.headers?.has('range'))return null
  const u=new URL(request.url)
@@ -88,7 +99,7 @@ function localEntry(request,snap){
   if(!isDocument||u.searchParams.has('maintenance_preview')||!/^\/photographer(?:\/(?:login|gallery|orders|upload|archive|finance|album|album-design|ai|wallet|settings)(?:\/[^/]*)*)?\/?$/.test(key)||u.hash.startsWith('#reset='))return null
   key='/photographer'
  }else if(key==='/equipment-rental/book'){
-  if(!isDocument||u.searchParams.get('pbDesktopFrameStore')!=='1')return null
+  if(!isDocument||!(u.searchParams.get('pbDesktopFrameStore')==='1'||/PhotoBridgePhotographerDesktop\//.test(request.headers?.get('user-agent')||'')))return null
  }else if(key==='/customer-crm.html'){
   if(!isDocument||u.searchParams.get('portal')!=='photographer')return null
  }
@@ -149,3 +160,4 @@ function createShell({ses,root,bundled}){
  return {get active(){return active},install,getManifest:check,prepare,commit}
 }
 module.exports={ORIGIN,MANIFEST,documents,types,revision,version,staticPath,hash,validate,snapshot,stage,getManifest,remoteReader,localEntry,createShell}
+

@@ -1,1 +1,1 @@
-2026-12-19-r2346-android-bazaar-migration
+2026-12-19-r2347-photographer-auto-ui

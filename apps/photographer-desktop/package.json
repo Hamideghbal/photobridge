@@ -1,14 +1,14 @@
 {
   "name": "photobridge-photographer",
   "productName": "PhotoBridge Photographer",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "description": "PhotoBridge Photographer for Windows",
   "author": "PhotoBridge",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "build:signed": "npm run build && node sign.cjs",
-    "test": "node --test test.cjs checks/test-r2332.cjs checks/test-r2344-ui-shell.cjs",
+    "test": "node --test test.cjs checks/test-r2332.cjs checks/test-r2344-ui-shell.cjs checks/test-r2347-ui-update.cjs",
     "build": "electron-builder --win nsis --x64 --publish never",
     "prebuild": "node ui-shell-build.cjs"
   },
@@ -49,3 +49,4 @@
     }
   }
 }
+

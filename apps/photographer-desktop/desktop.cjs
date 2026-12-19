@@ -182,7 +182,7 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{},shell=null){
   const uiStatePath=path.join(app.getPath('userData'),'ui-revision-status.json')
   let uiState={};try{uiState=JSON.parse(fs.readFileSync(uiStatePath,'utf8'))||{}}catch{}
   const noteUiCheck=entry=>{
-    uiState={...uiState,lastCheck:entry.time,checkOk:entry.ok,serverRevision:entry.revision||uiState.serverRevision}
+    uiState={...uiState,lastCheck:entry.time,checkOk:entry.ok,serverRevision:entry.revision||uiState.serverRevision,phase:entry.status||'',reason:entry.reason||''}
     if(entry.applied){uiState.lastApplied=entry.time;uiState.appliedRevision=entry.revision}
     try{fs.writeFileSync(uiStatePath,JSON.stringify(uiState))}catch{}
     sendTray()
@@ -224,9 +224,10 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{},shell=null){
     finally{trayBusy=false;sendTray()}
   }
   if(uiUpdater){
+    win.__pbAutoUiScheduler=true
     const {net,powerMonitor}=require('electron')
     const checkUi=()=>{if(!win.isDestroyed()&&net.isOnline()&&!trayBusy)void uiUpdater.run(false)}
-    setInterval(checkUi,30000);win.on('focus',checkUi);win.on('show',checkUi);win.webContents.on('did-finish-load',checkUi);setTimeout(checkUi,7000)
+    setInterval(checkUi,12000);win.on('focus',checkUi);win.on('show',checkUi);win.webContents.on('did-finish-load',checkUi);setTimeout(checkUi,7000)
     powerMonitor.on('resume',checkUi)
     let lastOnline=net.isOnline()
     setInterval(()=>{const online=net.isOnline();if(online&&!lastOnline)checkUi();lastOnline=online},5000)
@@ -308,4 +309,5 @@ function install(win,tray,cancelJob,pauseJob,retryJobs=()=>{},shell=null){
   }
 }
 module.exports={install,startup,placement}
+
 

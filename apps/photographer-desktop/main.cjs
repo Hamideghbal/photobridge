@@ -79,7 +79,7 @@ async function start() {
     const token=++titleProbe
     try{
       const wc=win.webContents,u=new URL(wc.getURL())
-      if(u.origin!==origin||!/^\/photographer(?:\/|$)/.test(u.pathname)||wc.isLoadingMainFrame())return
+      if(u.origin!==origin||!(/^\/photographer(?:\/|$)/.test(u.pathname)||u.pathname==='/equipment-rental/book'||(u.pathname==='/customer-crm.html'&&u.searchParams.get('portal')==='photographer'))||wc.isLoadingMainFrame())return
       const value=await wc.executeJavaScript("document.querySelector('meta[name=\\\"pb-photo-ui-revision\\\"]')?.content||''")
       if(token!==titleProbe||win.isDestroyed()||wc.getURL()!==u.href||wc.isLoadingMainFrame())return
       loadedUi=/^20\d{2}-\d{2}-\d{2}-r\d+[-\w]*$/.test(value)?value.match(/r\d+/)[0].toUpperCase():''
@@ -111,7 +111,14 @@ async function start() {
   ipcMain.handle('desktop:order-deleted',(e,job)=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');if(!job||typeof job.id!=='string'||! /^[0-9a-f-]{36}$/i.test(job.id))return false;display('deleted',{id:job.id,labName:String(job.labName||'').slice(0,160),orderNumber:String(job.orderNumber||'').slice(0,40),time:Date.now()});return true})
   tray=new Tray(icon)
   // Register background worker independently of notification UI.
-  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)},localUi?shell:null)}catch{tray.on('click',()=>win.show())}
+  try{notices=require('./desktop.cjs').install(win,tray,async meta=>{const result=await queue.cancel(meta);void poll(true);return result},async meta=>{const result=await queue.setPaused(meta);void poll(true);return result},()=>{queue.interrupt();void poll(true)},localUi?shell:null)}catch{
+    tray.on('click',()=>win.show())
+    if(app.isPackaged&&!win.__pbAutoUiScheduler){
+      const fallback=require('./ui-update.cjs').createUiUpdater({win,ses:session.defaultSession,shell:localUi?shell:null,online:()=>net.isOnline()})
+      const check=()=>{if(!win.isDestroyed()&&net.isOnline())void fallback.run(false)}
+      setInterval(check,12000);win.on('show',check);win.on('focus',check);win.webContents.on('did-finish-load',check);powerMonitor.on('resume',check)
+    }
+  }
   // Keep the installed menu's accelerators, without showing an extra menu bar.
   win.setAutoHideMenuBar(true);win.setMenuBarVisibility(false)
   const newlyQueued=new Map()
@@ -163,4 +170,5 @@ async function start() {
   if(process.argv.includes('--tray'))win.once('show',open)
   else open()
 }
+
 

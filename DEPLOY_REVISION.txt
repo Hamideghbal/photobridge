@@ -1,1 +1,1 @@
-2026-12-19-r2348-android-install-notice
+2026-12-19-r2349-persistent-android-install-notice

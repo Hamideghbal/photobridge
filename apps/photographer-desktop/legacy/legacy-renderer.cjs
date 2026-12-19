@@ -1,18 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 function installRenderer(font64){
- // Chromium 108 lacks AbortSignal.any. Preserve native implementations, abort
- // reason, and first-aborted behavior; do not change fetch/auth/cache semantics.
- if(typeof AbortSignal.any!=='function')Object.defineProperty(AbortSignal,'any',{configurable:true,writable:true,value:function(signals){
-  const list=Array.from(signals);
-  const aborted=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'aborted').get;
-  for(const signal of list)aborted.call(signal);
-  const controller=new AbortController(),listeners=[];
-  const finish=signal=>{for(const [s,fn] of listeners)s.removeEventListener('abort',fn);controller.abort(signal.reason)};
-  for(const signal of list){if(signal.aborted){finish(signal);break}}
-  if(!controller.signal.aborted)for(const signal of list){const fn=()=>finish(signal);listeners.push([signal,fn]);signal.addEventListener('abort',fn,{once:true})}
-  return controller.signal
- }});
  // At document creation, location and document.head may not yet be populated.
  if(window.__pbLegacyRenderer)return;
  Object.defineProperty(window,'__pbLegacyRenderer',{value:true});
@@ -36,15 +24,9 @@ function installRenderer(font64){
  if(!apply()){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(document,{subtree:true,childList:true})}
 }
 function source(font64){return '('+installRenderer.toString()+')('+JSON.stringify(font64)+')'}
-async function install(win,{fontPath=path.join(__dirname,'notice-font.woff2')}={}){
- const wc=win.webContents;
- const font=fs.readFileSync(fontPath).toString('base64');
- // Electron 22 creates the initial renderer lazily; initialize an inert document first.
- await wc.loadURL('about:blank');
- const debug=wc.debugger;
- if(!debug.isAttached())debug.attach('1.3');
- // Install before any document or iframe's own JavaScript executes.
- let timer;
- try{await debug.sendCommand('Page.enable');await Promise.race([debug.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:source(font)}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('legacy_renderer_init_timeout')),8000)})])}finally{clearTimeout(timer)}
+function install(win,{fontPath=path.join(__dirname,'notice-font.woff2')}={}){
+ const wc=win.webContents,script=source(fs.readFileSync(fontPath).toString('base64'));
+ const apply=()=>{try{const u=new URL(wc.getURL());if(u.origin==='https://photobridge.ir'&&(/^\/(photographer|equipment-rental)(\/|$)/.test(u.pathname)||u.pathname==='/customer-crm.html'))void wc.executeJavaScript(script).catch(()=>{})}catch{}};
+ wc.on('dom-ready',apply);wc.on('did-finish-load',apply);win.on('focus',apply);
 }
 module.exports={install,installRenderer,source};

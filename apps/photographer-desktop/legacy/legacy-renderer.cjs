@@ -8,7 +8,7 @@ function installRenderer(font64){
  // font request. Keep special icon glyphs, artboards and user-selected fonts.
  const family='PB Legacy Project';
  let registered=false;
- function font(){if(registered)return;try{const face=new FontFace(family,Uint8Array.from(atob(font64),c=>c.charCodeAt(0)).buffer,{weight:'100 900',style:'normal'});document.fonts.add(face);registered=true;void face.load().catch(()=>{})}catch{}}
+ function registerFont(){if(registered)return;try{const face=new FontFace(family,Uint8Array.from(atob(font64),c=>c.charCodeAt(0)).buffer,{weight:'100 900',style:'normal'});document.fonts.add(face);registered=true;void face.load().catch(()=>{})}catch{}}
  const exclude=':not(:is(svg,svg *,i,[class*="icon" i],[class*="icon" i] *,[class*="material-symbol" i],[class*="fa-"],[aria-hidden="true"],[aria-hidden="true"] *,[contenteditable],[contenteditable] *,[data-font-family],[data-font-family] *,[data-custom-font],[data-custom-font] *,[class*="artboard" i],[class*="artboard" i] *,[class*="canvas" i],[class*="canvas" i] *,[class*="preview" i],[class*="preview" i] *))';
  const font='font-family:"PB Legacy Project",Vazirmatn,Tahoma,sans-serif!important';
  const css='html.pbLegacyRenderer body{'+font+'}html.pbLegacyRenderer body :is(button,input,select,textarea,label,legend,option,h1,h2,h3,h4,h5,h6,p,a,li,th,td,caption,small,strong,b,span,div)'+exclude+'{'+font+'}'+
@@ -17,7 +17,7 @@ function installRenderer(font64){
  const apply=()=>{
   if(!document.documentElement||!document.head)return false;
   if(location.origin!=='https://photobridge.ir'||!(/^\/(photographer|equipment-rental)(\/|$)/.test(location.pathname)||location.pathname==='/customer-crm.html'))return true;
-  font();document.documentElement.classList.add('pbLegacyRenderer');
+  registerFont();document.documentElement.classList.add('pbLegacyRenderer');
   if(!document.getElementById('pbLegacyProjectFont')){const style=document.createElement('style');style.id='pbLegacyProjectFont';style.textContent=css;document.head.append(style)}
   return true
  };

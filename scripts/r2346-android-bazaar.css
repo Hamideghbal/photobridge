@@ -11,18 +11,16 @@ html.pb2346Native body :is(#pbR1726InstallBanner,.mobileHeaderInstall,.pb710Inst
 @media(max-width:820px){
  html.pb2346Android:not(.pb2346Native) body :is(.pbMobileInstallHomeAction,.pbMobileInstallMenuButton,.mobileHeaderInstall,.pb710InstallButton,#storeInstallBtn){display:inline-flex!important;align-items:center!important;justify-content:center!important}
 }
-#pb2346AndroidPoster{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;border:0;width:min(480px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;border-radius:22px;background:#fff;color:#112950;text-align:right;font:14px/1.85 Vazirmatn,Tahoma,sans-serif;box-shadow:0 30px 90px #071d4060;overscroll-behavior:contain}
-#pb2346AndroidPoster::backdrop{background:#071d4080;backdrop-filter:blur(4px)}
-#pb2346AndroidPoster section{position:relative;overflow:hidden;padding:24px 20px;background:radial-gradient(circle at 8% 115%,#42d3ec,transparent 46%),linear-gradient(125deg,#2254d8,#102b71);color:white}
-#pb2346AndroidPoster h2{font:800 21px/1.6 Vazirmatn,Tahoma,sans-serif;color:white;margin:16px 0 6px;max-width:76%}
-#pb2346AndroidPoster section p{margin:0;max-width:73%;color:inherit;font:inherit}
-#pb2346AndroidPoster img{position:absolute;left:5%;bottom:16%;width:18%;padding:6px;box-sizing:border-box;background:white;border-radius:24%;box-shadow:0 15px 44px #08236166;transform:rotate(-9deg)}
-#pb2346AndroidPoster button{background:transparent;border:0;cursor:pointer;font:inherit;color:inherit}
-#pb2346AndroidPoster section button{position:absolute;left:10px;top:8px;font-size:23px;width:40px;height:40px;line-height:1;border-radius:12px;background:#ffffff20}
-#pb2346AndroidPoster ul{margin:16px 22px 10px;padding-right:17px}
-#pb2346AndroidPoster li{padding:3px 0}
-#pb2346AndroidPoster li::marker{color:#235be1}
-#pb2346AndroidPoster .pb2346Hint{color:#51617b;font-size:12px;margin:8px 20px}
-#pb2346AndroidPoster footer{display:flex;align-items:center;gap:10px;padding:12px 20px 20px;flex-wrap:wrap}
-#pb2346AndroidPoster a{background:#2258d7;color:#fff;border:0;border-radius:12px;padding:10px 15px;display:inline-flex;align-items:center;justify-content:center;flex:1;min-height:44px;box-sizing:border-box;font:700 14px/1.7 Vazirmatn,Tahoma,sans-serif;text-decoration:none}
-#pb2346AndroidPoster footer button{min-height:44px;padding:8px 14px}
+/* Compact, non-modal suggestion. Navigation and the page remain usable. */
+#pb2346AndroidPoster{box-sizing:border-box;position:fixed;inset:auto 10px calc(max(env(safe-area-inset-bottom,0px),var(--pb2346-nav-offset,0px)) + 9px) 10px;margin:0 auto;width:min(460px,calc(100vw - 20px));z-index:1500;display:grid;grid-template-columns:42px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:12px;border:1px solid #d5e0fa;border-radius:16px;background:#fff;color:#112950;text-align:right;font:13px/1.6 Vazirmatn,Tahoma,sans-serif;box-shadow:0 6px 26px #102e6533;direction:rtl}
+#pb2346AndroidPoster img{width:42px;height:42px;object-fit:contain;box-sizing:border-box;border-radius:10px;background:#f4f7ff;margin:3px 0}
+#pb2346AndroidPoster .pb2346Copy{min-width:0}
+#pb2346AndroidPoster b{font:800 14px/1.5 Vazirmatn,Tahoma,sans-serif;display:block;margin:0 0 3px;color:#112950}
+#pb2346AndroidPoster p{font:12px/1.65 Vazirmatn,Tahoma,sans-serif;color:#475569;margin:0 0 8px}
+#pb2346AndroidPoster button{background:transparent;border:0;cursor:pointer;font:inherit;color:#475569;padding:0}
+#pb2346AndroidPoster .pb2346Dismiss{width:28px;height:32px;font-size:23px;line-height:1;border-radius:8px}
+#pb2346AndroidPoster .pb2346Actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#pb2346AndroidPoster a{background:#2258d7;color:#fff;border:0;border-radius:9px;padding:7px 11px;display:inline-flex;align-items:center;justify-content:center;min-height:36px;box-sizing:border-box;font:700 12px/1.5 Vazirmatn,Tahoma,sans-serif;text-decoration:none}
+#pb2346AndroidPoster .pb2346Already{min-height:36px;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+#pb2346AndroidPoster :is(a,button):focus-visible{outline:2px solid #315efb;outline-offset:2px}
+@media(min-width:821px){#pb2346AndroidPoster{inset-inline:auto 18px}}

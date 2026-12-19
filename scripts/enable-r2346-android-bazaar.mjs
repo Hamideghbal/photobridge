@@ -6,7 +6,8 @@ const css=fs.readFileSync('scripts/r2346-android-bazaar.css','utf8');
 const pages=['dist/web/index.html','dist/api/equipment-rental-book.html','dist/api/equipment-rental-portal.html'];
 for(const file of pages){
  let html=fs.readFileSync(file,'utf8');
- if(html.includes('id="pb2346AndroidBoot"'))continue;
+ // Replace old inline assets if the input already contains R2346.
+ html=html.replace(/<script id="pb2346AndroidBoot">[\s\S]*?<\/script>\s*/g,'').replace(/<style id="pb2346AndroidStyle">[\s\S]*?<\/style>\s*/g,'');
  if(!/<head\b[^>]*>/i.test(html)||!/<\/head>/i.test(html))throw Error('Missing head: '+file);
  html=html.replace(/<head\b[^>]*>/i,m=>m+'\n<script id="pb2346AndroidBoot">'+js+'</script>\n');
  html=html.replace(/<\/head>/i,'<style id="pb2346AndroidStyle">'+css+'</style>\n</head>');
@@ -29,7 +30,7 @@ for(const [file,pattern] of [
 // Ensure a fresh asset URL for existing service worker controlled clients.
 for(const file of pages){
  let html=fs.readFileSync(file,'utf8');
- html=html.replace(/((?:photobridge-(?:runtime-v71[01]|pwa-v703|public-nav-v625|r1726-login-install)\.js)(?:\?[^"'<>\s]*)?)(?=["'])/g,m=>m.includes('android=r2346')?m:m+(m.includes('?')?'&':'?')+'android=r2346');
+ html=html.replace(/((?:photobridge-(?:runtime-v71[01]|pwa-v703|public-nav-v625|r1726-login-install)\.js)(?:\?[^"'<>\s]*)?)(?=["'])/g,m=>/android=r\d+/.test(m)?m.replace(/android=r\d+/,'android=r2348'):m+(m.includes('?')?'&':'?')+'android=r2348');
  write(file,html);
 }
 console.log('R2346 Android Bazaar routes enabled');

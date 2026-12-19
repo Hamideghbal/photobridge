@@ -21,7 +21,7 @@ test('Android browser routes installer to Bazaar, suppresses beforeinstallprompt
  assert.equal(x.opened[0][2],'noopener,noreferrer');
 });
 test('native APK bridge never offers or opens own install',()=>{
- for(const marker of ['PBAndroidTransfer','PBAndroidPolicyUi','pbAndroidBazaar','pbAndroidInstalled']){
+ for(const marker of ['PBAndroidTransfer','PBAndroidPolicyUi','pbAndroidBazaar','pbAndroidInstalled','pbAndroidOfflineShell']){
   const x=boot('Android',{[marker]:true});assert(x.classes.has('pb2346Native'));
   x.window.pb2346Android.open();assert.equal(x.opened.length,0);
  }
@@ -37,35 +37,58 @@ test('all built entry points have early platform guard and fresh install assets'
   assert.equal((html.match(/id="pb2346AndroidBoot"/g)||[]).length,1,file);
   assert.equal((html.match(/id="pb2346AndroidStyle"/g)||[]).length,1,file);
   assert(html.indexOf('id="pb2346AndroidBoot"')<html.indexOf('</head>'));
-  assert.match(html,/android=r2346/);
+  assert.match(html,/android=r2348/);
  }
 });
-test('migration waits for confirmed customer account, dismisses once and resets per account',async()=>{
- const events={},docEvents={},classes=new Set(),storage=new Map(),frames=[],dialogs=[];
- let user=null,visibleAuth=false,shown=0,active=null;
- const window={addEventListener:(k,fn)=>events[k]=fn,open(){}};window.top=window;
+function noticeFixture({pathname='/',hostname='photobridge.ir',relatedApps=null,embedded=false,saved={}}={}){
+ const windowEvents={},docEvents={},classes=new Set(),storage=new Map(Object.entries(saved)),frames=[];
+ let active=null,modal=false,shown=0,now=100000;
+ const window={innerHeight:800,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),addEventListener:(k,fn)=>windowEvents[k]=fn,open(){}};window.top=embedded?{}:window;
+ const nav={getClientRects:()=>[1],getBoundingClientRect:()=>({top:720,bottom:800})};
  const document={
   documentElement:{classList:{add:k=>classes.add(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   readyState:'loading',hidden:false,addEventListener:(k,fn)=>docEvents[k]=fn,
-  body:{classList:{contains:()=>visibleAuth},append(el){active=el;dialogs.push(el)}},
-  querySelector(){return null},querySelectorAll(){return []},
+  body:{append(el){active=el;shown++}},
+  querySelector(){return null},querySelectorAll(sel){if(sel.includes('dialog[open]'))return modal?[nav]:[];if(sel.includes('.photographerBottomAppNav'))return [nav];return []},
   getElementById(){return active},
-  createElement(){
-   const links=[{addEventListener(){}}],buttons=[{addEventListener(){}}];
-   const el={open:false,setAttribute(){},querySelector:()=>links[0],querySelectorAll:()=>[...links,...buttons],addEventListener(k,fn){this[k+'Fn']=fn},
-    showModal(){this.open=true;shown++},close(){this.open=false;this.closeFn?.()},remove(){if(active===this)active=null}};
+  createElement(tag){
+   assert.equal(tag,'aside');
+   const controls=new Map(['a','.pb2346Already','.pb2346Dismiss'].map(key=>[key,{addEventListener(k,fn){this[k]=fn}}]));
+   const el={controls,style:{setProperty(k,v){this[k]=v}},setAttribute(){},querySelector:key=>controls.get(key),remove(){if(active===this)active=null}};
    return el;
   }
  };
- vm.runInNewContext(js,{window,document,navigator:{userAgent:'Android',onLine:true},location:{pathname:'/photographer'},
-  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},MutationObserver:class{observe(){}},
-  requestAnimationFrame:fn=>{frames.push(fn);return frames.length},setInterval(){},
-  fetch:async()=>({ok:true,json:async()=>({user})})});
- async function flush(){while(frames.length){await frames.shift()()}}
- docEvents.DOMContentLoaded();await flush();assert.equal(shown,0);
- visibleAuth=true;user={labRole:'lab_admin',id:'a'};events['photobridge-auth-session-changed']();await flush();assert.equal(shown,0);
- user={labRole:'customer',id:'a'};events['photobridge-auth-session-changed']();await flush();assert.equal(shown,1);active.close();
- events['photobridge-auth-session-changed']();await flush();assert.equal(shown,1);
- user={labRole:'customer',id:'b'};events['photobridge-auth-session-changed']();await flush();assert.equal(shown,2);
- visibleAuth=false;events['photobridge-auth-session-changed']();await flush();assert.equal(active,null);
+ const navigator={userAgent:'Android',onLine:false};
+ if(relatedApps)navigator.getInstalledRelatedApps=async()=>relatedApps;
+ vm.runInNewContext(js,{window,document,navigator,location:{pathname,hostname},
+  Date:{now:()=>now},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},MutationObserver:class{observe(){}},
+  requestAnimationFrame:fn=>{frames.push(fn);return frames.length},setInterval(){}});
+ async function flush(){while(frames.length){await frames.shift()();await Promise.resolve()}}
+ return {window,storage,document,windowEvents,docEvents,flush,active:()=>active,shown:()=>shown,setModal:v=>{modal=v},advance:ms=>{now+=ms}};
+}
+test('compact nonmodal Android notice works before login and offline, avoids the bottom nav, and does not mark merely shown',async()=>{
+ const x=noticeFixture({saved:{'pb:photographer:android-intro:r2346:a':'1'}});
+ x.docEvents.DOMContentLoaded();await x.flush();
+ assert.equal(x.shown(),1);assert(x.active());assert.equal(x.active().style['--pb2346-nav-offset'],'80px');
+ assert.match(x.active().innerHTML,/نصب از بازار/);
+ assert.equal(x.active().controls.get('a').href,'https://cafebazaar.ir/app/ir.photobridge.preview?l=fa');
+ assert.equal(x.storage.has('pb:android:bazaar:prompt:r2348'),false);
+ x.setModal(true);x.windowEvents.focus();await x.flush();assert.equal(x.active(),null);
+ x.setModal(false);x.windowEvents.focus();await x.flush();assert(x.active());
+ x.active().controls.get('.pb2346Dismiss').click();assert.equal(x.active(),null);
+ x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
+ x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert(x.active());
+ x.active().controls.get('.pb2346Already').click();assert.equal(x.active(),null);
+ x.advance(86400001);x.windowEvents.pageshow();await x.flush();assert.equal(x.active(),null);
+});
+test('photographer entry is eligible without an auth request; tenant home and iframe are excluded',async()=>{
+ for(const [options,expected] of [[{pathname:'/photographer/orders/flow'},true],[{hostname:'lab.example'},false],[{embedded:true},false]]){
+  const x=noticeFixture(options);x.docEvents.DOMContentLoaded();await x.flush();assert.equal(!!x.active(),expected);
+ }
+});
+test('affirmative installed-app result or a late native bridge removes the notice',async()=>{
+ const x=noticeFixture({relatedApps:[{platform:'play',id:'ir.photobridge.preview'}]});
+ x.docEvents.DOMContentLoaded();await x.flush();assert.equal(x.active(),null);
+ const y=noticeFixture();y.docEvents.DOMContentLoaded();await y.flush();assert(y.active());
+ y.window.PBAndroidTransfer={};y.windowEvents.focus();await y.flush();assert.equal(y.active(),null);
 });

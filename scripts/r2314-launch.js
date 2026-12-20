@@ -1,11 +1,57 @@
 ;(()=>{
  if(window.top!==window||window.photoBridgeQueue||/Electron/i.test(navigator.userAgent))return;
  const path='/api/public/photographer-desktop-release';
+ // R2356: detect OS bitness, not browser process bitness (WOW64 is 64-bit OS).
+ async function detectWindowsArch(nav){
+  const ua=String(nav.userAgent||''),legacy=/Windows NT (?:6\.[123]|5\.)/i.test(ua);
+  if(!/Windows/i.test(ua)&&nav.userAgentData?.platform!=='Windows')return {arch:null,legacy:false};
+  try{
+   if(nav.userAgentData?.getHighEntropyValues){
+    const h=await Promise.race([nav.userAgentData.getHighEntropyValues(['architecture','bitness','wow64']),new Promise(r=>setTimeout(()=>r(null),1000))]);
+    if(h?.wow64===true)return {arch:'x64',legacy};
+    if(h?.architecture==='arm')return {arch:null,legacy};
+    if(h?.bitness==='64')return {arch:'x64',legacy};
+    if(h?.bitness==='32')return {arch:'ia32',legacy};
+   }
+  }catch{}
+  if(/WOW64|Win64|x64|AMD64/i.test(ua))return {arch:'x64',legacy};
+  if(/Win32|(?:^|[ (;])(?:x86|i[3-6]86)(?:[ );]|$)/i.test(ua))return {arch:'ia32',legacy};
+  return {arch:null,legacy};
+ }
+ function pickInstaller(os,variants){
+  const modern=variants.modern,legacy64=variants.x64,legacy32=variants.ia32;
+  if(os.arch==='ia32')return legacy32||null;
+  if(os.arch==='x64')return os.legacy?legacy64||null:modern||legacy64||null;
+  return null;
+ }
+ async function getInstallers(){
+  const os=await detectWindowsArch(navigator);
+  const read=async(url,arch,legacy=false)=>{try{
+   const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(10000)}:{})});if(!r.ok)return null;
+   const m=await r.json();if(!/^\d+\.\d+\.\d+$/.test(m.version)||legacy&&(m.channel!=='photographer-legacy'||m.arch!==arch))return null;
+   return {version:m.version,arch,legacy,url:url+'/download'};
+  }catch{return null}};
+  const [modern,ia32,x64]=await Promise.all([read(path,'x64'),read('/api/public/photographer-legacy-ia32','ia32',true),read('/api/public/photographer-legacy-x64','x64',true)]);
+  const variants={modern,ia32,x64},primary=pickInstaller(os,variants);
+  const choices=[ia32,modern,x64].filter(Boolean);
+  return primary?{...primary,choices}:!os.arch&&choices.length?{version:null,url:null,arch:null,choices}:null;
+ }
+ function label(item){return 'دانلود ویندوز '+(item.arch==='ia32'?'۳۲':'۶۴')+' بیتی'+(item.legacy?' (Legacy)':'')+' · '+item.version}
+ function pickDialog(choices){
+  if(document.getElementById('pbWinArchPicker'))return;
+  const dialog=document.createElement('dialog');dialog.id='pbWinArchPicker';dialog.dir='rtl';
+  dialog.innerHTML='<section><h2>انتخاب نسخه ویندوز</h2><p>نوع سیستم را از Settings → System → About یا Computer → Properties بررسی کنید.</p></section><footer></footer>';
+  const footer=dialog.querySelector('footer');
+  for(const item of choices){const a=document.createElement('a');a.className='pbWinDownload';a.href=item.url;a.textContent=label(item);a.onclick=()=>dialog.close();footer.append(a)}
+  const close=document.createElement('button');close.textContent='بستن';close.onclick=()=>dialog.close();footer.append(close);
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+ }
  const photographerRoute=()=>/^\/photographer(?:\/|$)/.test(location.pathname)&&!/^\/photographer\/(?:login|signup|register|invite|forgot-password|reset-password)(?:\/|$)/.test(location.pathname);
  let ready=null,busy=false,account='',checkedAt=0,releaseCheckedAt=0,generation=0,wasInside=false,scheduled=false,shown=new Set();
  const target=()=>{for(const selector of ['#pb1126DesktopHeader .pb1124PrimaryActions','#photographerRoleHeaderV710 .roleHeaderToolButtons','#photographerRoleHeaderV710 .pb1124PrimaryActions','#photographerRoleHeaderV710,#photographerStoreRoleHeader']){const el=document.querySelector(selector);if(el&&(!el.getClientRects||el.getClientRects().length)&&(!el.ownerDocument?.defaultView||el.ownerDocument.defaultView.getComputedStyle(el).visibility!=='hidden'))return el}return null};
  function clear(){
   document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());
+  const picker=document.getElementById('pbWinArchPicker');if(picker){try{picker.close()}catch{}picker.remove()}
   const poster=document.getElementById('pbWinPoster');if(poster){try{if(poster.open)poster.close()}catch{}poster.remove()}
  }
  function invalidate(){generation++;account='';checkedAt=0;releaseCheckedAt=0;ready=null;clear()}
@@ -29,15 +75,15 @@
    }
    if(!ready&&(!releaseCheckedAt||Date.now()-releaseCheckedAt>=15000)){
     releaseCheckedAt=Date.now();
-    try{const r=await fetch(path,{cache:'no-store',credentials:'same-origin'});if(r.ok){const release=await r.json();if(/^\d+\.\d+\.\d+$/.test(release.version))ready=release}}catch{}
+    try{ready=await getInstallers()}catch{}
    }
    if(token!==generation||!photographerRoute()||!account||!header.isConnected||target()!==header)return;
    let link=header.querySelector('a.pbWinDownload');
-   if(ready&&!link){document.querySelectorAll('a.pbWinDownload:not(#pbWinPoster a)').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';link.href=path+'/download';link.textContent='↓ دانلود نسخه ویندوز';link.setAttribute('download','');header.prepend(link)}
+   if(ready&&!link){document.querySelectorAll('a.pbWinDownload:not(#pbWinPoster a):not(#pbWinArchPicker a)').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';link.href=ready.url||'#';link.textContent=ready.url?'↓ ویندوز '+(ready.arch==='ia32'?'۳۲':'۶۴')+' بیتی':'انتخاب نسخه ویندوز';if(!ready.url)link.onclick=e=>{e.preventDefault();pickDialog(ready.choices)};else link.setAttribute('download','');header.prepend(link)}
    const openPoster=document.getElementById('pbWinPoster');
    if(openPoster&&ready&&link&&!openPoster.querySelector('a.pbWinDownload')){
-    const download=link.cloneNode(true);download.textContent='دانلود برای ویندوز ۶۴ بیتی · '+ready.version;
-    download.onclick=()=>openPoster.close();openPoster.querySelector('footer').prepend(download);
+    const download=link.cloneNode(true);download.textContent=ready.url?label(ready):'انتخاب نسخه ویندوز';
+    download.onclick=e=>{if(!ready.url)e.preventDefault();openPoster.close();if(!ready.url)pickDialog(ready.choices)};openPoster.querySelector('footer').prepend(download);
    }
    const key='pb:photographer:windows-intro:portal:r2336:'+account;
    let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}
@@ -45,8 +91,9 @@
    const poster=document.createElement('dialog');
    poster.dir='rtl';poster.id='pbWinPoster';poster.setAttribute('aria-labelledby','pbWinTitle');
    poster.innerHTML=`<section><button aria-label="بستن">×</button><b dir="ltr">PhotoBridge • Windows</b><img src="/photobridge-favicon-v0140.png" alt=""><h2 id="pbWinTitle">فوتوبریج روی میز کار عکاس</h2><p>عکس‌ها را انتخاب کنید و سفارش چاپ را حتی در زمان قطعی اینترنت آماده کنید.</p></section><ul><li>ارسال خودکار سفارش‌های در صف پس از اتصال</li><li>دسترسی آفلاین به اطلاعات ذخیره‌شدهٔ لابراتوار</li><li>اعلان تغییر تعرفه، وضعیت سفارش و صدور فاکتور</li></ul><footer><button>فعلاً نه</button></footer>`
-   if(ready&&link){const download=link.cloneNode(true);download.textContent='دانلود برای ویندوز ۶۴ بیتی · '+ready.version;poster.querySelector('footer').prepend(download)}
-   poster.querySelectorAll('button,a').forEach(el=>el.onclick=()=>poster.close())
+   if(ready&&link){const download=link.cloneNode(true);download.textContent=ready.url?label(ready):'انتخاب نسخه ویندوز';poster.querySelector('footer').prepend(download)}
+   poster.querySelectorAll('button,a').forEach(el=>el.onclick=e=>{if(el.matches?.('a')&&!ready?.url)e.preventDefault();poster.close();if(el.matches?.('a')&&!ready?.url)pickDialog(ready.choices)});
+   if(ready?.url&&ready.choices.length>1){const other=document.createElement('button');other.type='button';other.textContent='سایر نسخه‌ها';other.onclick=()=>{poster.close();pickDialog(ready.choices)};poster.querySelector('footer').append(other)}
    poster.onclose=()=>poster.remove()
    document.body.append(poster);try{poster.showModal()}catch{poster.remove();return}shown.add(key);try{localStorage.setItem(key,'1')}catch{}
   }catch{}finally{busy=false}

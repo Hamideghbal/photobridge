@@ -11,7 +11,7 @@ function fixture(pathname,role){
  const location={pathname};const window={addEventListener:(k,fn)=>listeners[k]=fn};window.top=window;
  const fetch=async (path,options)=>{requests.push(path);if(path==='/api/auth/me'){assert.equal(options.headers['x-photobridge-portal'],'photographer');return {ok:true,json:async()=>({user:{userId:'photo-A',labRole:role}})}}return {ok:true,json:async()=>({version:'1.0.24'})}};
  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
- vm.runInNewContext(source,{window,document,location,navigator:{userAgent:'Mozilla Windows NT 10.0'},MutationObserver:class{observe(){}},fetch,localStorage,queueMicrotask,setInterval:()=>0,Date,Set});
+ vm.runInNewContext(source,{window,document,location,navigator:{userAgent:'Mozilla Windows NT 10.0; Win64; x64'},MutationObserver:class{observe(){}},fetch,localStorage,queueMicrotask,setInterval:()=>0,Date,Set});
  return {links,nodes,requests,location,listeners,storage};
 }
 const settle=()=>new Promise(r=>setImmediate(r));

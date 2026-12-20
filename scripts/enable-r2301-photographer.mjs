@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {legacyServerParts,legacyAdmin} from './r2356-photographer-dual-release.mjs'
 import {brotliCompressSync,gzipSync} from 'node:zlib'
 const read=f=>fs.readFileSync(f,'utf8')
 function save(f,s){
@@ -42,10 +43,7 @@ let n=read(nav).replace(/note.textContent='عضویت عکاس فقط[^']+';/,`
   }catch{msg.textContent='بررسی کد انجام نشد. دوباره تلاش کنید.'}
   finally{go.disabled=false}
  };
- fetch('/api/public/photographer-desktop-release').then(r=>r.ok?r.json():null).then(data=>{
-  if(!data?.version)return;
-  const a=document.createElement('a');a.href='/api/public/photographer-desktop-release/download';a.textContent='دانلود برنامه ویندوز عکاس '+data.version;note.append(a)
- }).catch(()=>{});
+ // Windows download is mounted only after verified photographer sign-in.
 `)
 if(!n.includes('ثبت‌نام سریع عکاس با کد دعوت'))throw Error('login')
 n=n.replace(/var copy='عضویت عکاس در PhotoBridge فقط[^']+';/,"var copy='با کد یا لینک دعوت لابراتوار و تأیید موبایل عضو شوید.';")
@@ -67,10 +65,11 @@ function between(a,b){
 const start="    if (req.method === 'GET' && url.pathname === '/api/admin/store-desktop-release')"
 const routes=convert(between(start,"    if (req.method === 'GET' && url.pathname === '/api/admin/lab-desktop-release')")).replace('photoPending.set(uploadId', 'for(const [token,pending] of photoPending)if(pending.expires<Date.now())photoPending.delete(token);photoPending.set(uploadId')
 const helpers=convert(between('function cleanStoreDesktopRelease(x)','function cleanLabDesktopRelease(x)'))
+const legacy=legacyServerParts(routes,helpers);
 const signature=read('dist/api/store-update-trust.cjs').replaceAll("'store'","'photographer'")
 save('dist/api/photographer-update-trust.cjs',signature)
 save('dist/api/photographer-native-update.js',convert(read('dist/api/store-native-update.js')).replaceAll('store-update-trust','photographer-update-trust').replaceAll("'store'","'photographer'"))
-s=one(s,start,`
+s=one(s,start,legacy.extraRoutes+`
     if(req.method==='GET' && ['/api/public/photographer-desktop-release','/api/public/photographer-desktop-release/download'].includes(url.pathname)){
       const release=await photographerDesktopReleaseSetting()
       if(!release?.verifiedManifest || !release.objectKey)return sendJson(res,404,{error:'release_not_found'})
@@ -82,12 +81,15 @@ s=one(s,start,`
     }
 `+routes+start)
 s=one(s,"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';",`import {cleanPhotographerUpdate,validatePhotographerUpdate,sendPhotographerUpdateFile} from './photographer-native-update.js';
-const PHOTOGRAPHER_DESKTOP_RELEASE_SETTING_KEY='photographer_desktop_release',photoPending=new Map();
+`+legacy.declarations+`const PHOTOGRAPHER_DESKTOP_RELEASE_SETTING_KEY='photographer_desktop_release',photoPending=new Map();
 `+helpers+"const STORE_DESKTOP_RELEASE_SETTING_KEY = 'store_desktop_release';")
 save(api,s)
 const admin=root+'photobridge-admin-desktop-release-v62.js'
 const original=read(admin)
 save(admin,original+'\n;'+convert(original).replaceAll('pbR62','pbR2301').replaceAll("'store'","'photographer'").replaceAll('فروشگاه تجهیزات','عکاسان').replaceAll('فروشگاه','عکاس').replace(/<p>نسخه نصب‌شونده[^<]+<[/]p>/,'<p>فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید. پس از تأیید، دانلود در صفحه ورود عکاس و به‌روزرسانی برنامه فعال می‌شود.</p>'))
+// Separate Legacy upload cards, using the existing signed upload UI.
+const legacyAdminBase=convert(original).replaceAll('pbR62','pbR2301').replaceAll("'store'","'photographer'").replaceAll('فروشگاه تجهیزات','عکاسان').replaceAll('فروشگاه','عکاس');
+save(admin,read(admin)+'\n;'+legacyAdmin(legacyAdminBase,'ia32')+'\n;'+legacyAdmin(legacyAdminBase,'x64'));
 save(root+'index.html',read(root+'index.html').replaceAll('authDock=r1963','authDock=r1963&quick=r2301').replace('desktop-release-v62.js?v=r2198','desktop-release-v62.js?v=r2198&photo=r2301').replaceAll('quick=r2298','quick=r2298&signup=r2301'))
 
 // R2314 desktop profile, tariff review and verified public download.
@@ -117,4 +119,4 @@ save(admin,one(read(admin),"box.className='pbR2301DesktopRelease';",`box.classNa
       jump.onclick=()=>panel.querySelector('#photographer-windows-upload')?.scrollIntoView({block:'center',behavior:'smooth'});
       head.append(jump)
     }`).replace('فایل EXE و امضای JSON را از خروجی Build-Signed.cmd انتخاب کنید.', 'فایل نصب EXE و امضای JSON همان نسخه را انتخاب کنید. امضا را با Sign-Installer.cmd روی رایانهٔ خود بسازید. کلید خصوصی را بارگذاری نکنید.'))
-save(root+'index.html',one(read(root+'index.html'),'</head>', '<meta name="pb-photo-ui-revision" content="'+read('DEPLOY_REVISION.txt').trim()+'"><style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314&photoUi=r2325').replace('photo=r2301','photo=r2301&release=r2314&photoUi=r2325').replace(/(index-UIRefine-v655-r84\.js\?[^\"]+)/,m=>m.includes('photoUi=r2325')?m:m+'&photoUi=r2325').replace(/(photobridge-(?:r1126-desktop-navigation|r1635-photographer-inline-settings)\.js\?[^\"]+)/g,m=>m+'&photoShell=r2325').replace('photobridge-r1178-photographer-prices.js?v=r1178','photobridge-r1178-photographer-prices.js?v=r1178&photoUi=r2325'))
+save(root+'index.html',one(read(root+'index.html'),'</head>', '<meta name="pb-photo-ui-revision" content="'+read('DEPLOY_REVISION.txt').trim()+'"><style id="pb2314Style">'+read('scripts/r2314-ui.css')+'</style><script>'+read('scripts/r2314-launch.js')+'</script></head>').replace('photoSizes=r2077','photoSizes=r2077&notice=r2314&photoUi=r2325').replace('photo=r2301','photo=r2301&release=r2314&photoUi=r2325&dualArch=r2356').replace(/(index-UIRefine-v655-r84\.js\?[^\"]+)/,m=>m.includes('photoUi=r2325')?m:m+'&photoUi=r2325').replace(/(photobridge-(?:r1126-desktop-navigation|r1635-photographer-inline-settings)\.js\?[^\"]+)/g,m=>m+'&photoShell=r2325').replace('photobridge-r1178-photographer-prices.js?v=r1178','photobridge-r1178-photographer-prices.js?v=r1178&photoUi=r2325'))

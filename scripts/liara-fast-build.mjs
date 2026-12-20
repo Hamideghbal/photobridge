@@ -2008,6 +2008,10 @@ runR1314(process.execPath,['--test','scripts/test-r2343-quick-invites.mjs'],{std
 runR1314(process.execPath,['scripts/enable-r2346-android-bazaar.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2346-android-bazaar.mjs'],{stdio:'inherit'});
 
+// R2357: account-scoped photographer app activity and admin report.
+runR1314(process.execPath,['scripts/enable-r2357-app-activity.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2357-app-activity.mjs'],{stdio:'inherit'});
+
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});

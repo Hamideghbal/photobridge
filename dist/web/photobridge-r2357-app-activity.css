@@ -1,0 +1,20 @@
+.pb2357Panel{margin:12px 0;padding:14px;border:1px solid #dce5ef;border-radius:14px;background:#fff;color:#23364b;font:inherit}
+.pb2357Header,.pb2357Summary,.pb2357Footer,.pb2357Toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.pb2357Header button,.pb2357Toolbar button,.pb2357Footer button{font:inherit;border:1px solid #d3e2f5;border-radius:9px;padding:8px 14px;background:#edf5ff;color:#18549a;cursor:pointer}
+.pb2357Panel button:disabled{opacity:.45;cursor:default}
+.pb2357Header .pb2357Open{font-weight:700}
+.pb2357Content[hidden]{display:none!important}
+.pb2357Content{padding-top:16px}
+.pb2357Summary span{border:1px solid #e5e9ef;background:#f6f9fc;padding:9px 13px;border-radius:9px;font-weight:650}
+.pb2357Hint{font-size:.85em;color:#52657b;line-height:1.75}
+.pb2357Toolbar{align-items:flex-end;margin-bottom:12px}
+.pb2357Toolbar label{display:flex;flex-direction:column;gap:4px;font-size:.9em}
+.pb2357Toolbar input,.pb2357Toolbar select{font:inherit;min-height:38px;max-width:100%;border:1px solid #dce5ef;background:white;border-radius:8px;padding:5px 10px;color:inherit}
+.pb2357Scroll{overflow:auto;max-height:62vh;border:1px solid #e5e9ef;border-radius:10px}
+.pb2357Scroll table{border-collapse:collapse;width:100%;min-width:560px;text-align:right;font-size:.9em}
+.pb2357Scroll th,.pb2357Scroll td{padding:10px 12px;border-bottom:1px solid #e6edf4;vertical-align:top}
+.pb2357Scroll th{position:sticky;top:0;background:#f3f7fb;z-index:1}
+.pb2357Scroll small{display:block;color:#546779;margin-top:3px;white-space:nowrap}
+.pb2357Badge{display:inline-block;font-size:.86em;font-weight:650;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.pb2357Badge.used{color:#17643e;background:#e4f6e9}.pb2357Badge.requested{color:#875100;background:#fff3d4}.pb2357Badge.unknown{color:#52657b;background:#eef2f6}
+.pb2357Footer{justify-content:flex-end;margin-top:10px}.pb2357Footer [role=status]{margin-inline-end:auto;font-size:.85em}

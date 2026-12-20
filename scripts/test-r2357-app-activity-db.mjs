@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {recordAppActivity,adminActivityQuery} from '../dist/api/photographer-app-activity.js';
+const require=createRequire(import.meta.url);
+const {PGlite}=require(process.env.PB_PGLITE_PATH||'@electric-sql/pglite');
+test('real PostgreSQL migration, upsert, throttling, independent platforms and deletion',async t=>{
+ const db=new PGlite();
+ t.after(()=>db.close());
+ await db.exec(`CREATE TABLE users(id uuid PRIMARY KEY,name text,mobile text,active boolean,photographer_enabled boolean,account_deleted_at timestamptz);
+ CREATE TABLE photographer_profiles(user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,studio_name text);`);
+ const [a,b,c]=Array.from({length:3},()=>randomUUID());
+ for(const [id,name,active] of [[a,'A',true],[b,'B',true],[c,'C',false]]){
+  await db.query('INSERT INTO users VALUES($1,$2,$3,true,$4,NULL)',[id,name,'09120000000',active]);
+  await db.query('INSERT INTO photographer_profiles VALUES($1,$2)',[id,name]);
+ }
+ const migration=fs.readFileSync('migrations/2357_photographer_app_activity.sql','utf8');
+ await db.exec(migration);await db.exec(migration);
+ await recordAppActivity(db,a,{platform:'android',event:'download_requested',version:null});
+ let rows=(await db.query(adminActivityQuery)).rows;
+ const get=id=>rows.find(r=>r.id===id);
+ assert.ok(get(a).android.download_requested_at);
+ assert.equal(get(a).android.last_used_at,null);
+ assert.equal(get(b).windows.last_used_at,null);
+ const clicked=get(a).android.download_requested_at;
+ await recordAppActivity(db,a,{platform:'android',event:'used',version:null});
+ await recordAppActivity(db,a,{platform:'windows',event:'used',version:'1.0.28'});
+ await recordAppActivity(db,c,{platform:'android',event:'used',version:null});
+ rows=(await db.query(adminActivityQuery)).rows;
+ assert.ok(get(a).android.first_used_at);
+ assert.equal(get(a).android.download_requested_at,clicked);
+ assert.equal(get(a).windows.last_version,'1.0.28');
+ assert.equal(get(c).android.last_used_at,null);
+ const first=get(a).windows.first_used_at,last=get(a).windows.last_used_at;
+ await recordAppActivity(db,a,{platform:'windows',event:'used',version:'1.0.28'});
+ rows=(await db.query(adminActivityQuery)).rows;
+ assert.equal(get(a).windows.last_used_at,last);
+ await recordAppActivity(db,a,{platform:'windows',event:'used',version:'1.0.29'});
+ rows=(await db.query(adminActivityQuery)).rows;
+ assert.equal(get(a).windows.first_used_at,first);
+ assert.equal(get(a).windows.last_version,'1.0.29');
+ await db.query('UPDATE users SET account_deleted_at=now() WHERE id=$1',[a]);
+ rows=(await db.query(adminActivityQuery)).rows;assert.equal(get(a),undefined);
+ await db.query('DELETE FROM users WHERE id=$1',[a]);
+ assert.equal((await db.query('SELECT count(*)::int n FROM photographer_app_activity WHERE user_id=$1',[a])).rows[0].n,0);
+});

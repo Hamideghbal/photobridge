@@ -44,3 +44,8 @@ test('final image does not inherit build-only layers; stable installer is before
  assert(!stable.includes('DEPLOY_REVISION.txt'));assert(!stable.split('\n').includes('COPY . ./'));
  assert(docker.includes('node scripts/liara-build-supervisor.cjs'));
 });
+
+test('Docker context includes required build-only poster regression tests',()=>{
+ const lines=fs.readFileSync('.dockerignore','utf8').split(/\r?\n/);
+ for(const entry of ['!test/','!test/r1969-walkin-poster.test.cjs','!test/r1973-walkin-poster-site.test.cjs'])assert(lines.includes(entry),entry);
+});

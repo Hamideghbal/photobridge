@@ -39,7 +39,7 @@ jobs:
             test -f dist/api/photographer-app-activity.js
             test "$(find dist/installer-source -type f -name "*.part*" | wc -l)" -eq 0
             test ! -f scripts/liara-fast-build.mjs
-            test "$(cat DEPLOY_REVISION.txt)" = "2026-12-21-r2358-slim-docker-payload"
+            test "$(cat DEPLOY_REVISION.txt)" = "2026-12-21-r2358b-slim-docker-payload"
             node --check dist/api/server.js
             node --input-type=module -e "import * as ort from \"onnxruntime-node\"; if(typeof ort.InferenceSession.create!==\"function\") process.exit(1);"
             cd dist/web/downloads/store-desktop

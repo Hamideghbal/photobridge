@@ -115,12 +115,18 @@ for (const file of ['dist/api/equipment-rental-book.html', 'dist/api/equipment-r
   assert(fs.existsSync(file), `Required deployment payload missing: ${file}`);
 }
 const docker = fs.readFileSync('Dockerfile', 'utf8');
-const depsStage = docker.split('FROM deps AS runtime')[0];
-assert(depsStage.includes('node scripts/prune-onnx-platforms.mjs'), 'Native runtime must be prepared in the cached dependency stage');
-assert(!depsStage.includes('COPY dist') && !depsStage.includes('COPY DEPLOY_REVISION') && !depsStage.includes('COPY .'), 'Application changes must not invalidate dependency preparation');
-assert(docker.includes('FROM deps AS runtime'), 'Runtime must inherit verified dependency layers');
-assert(docker.includes('COPY . ./') && docker.includes('node scripts/liara-build-supervisor.cjs'), 'Runtime must prepare validated application assets in place');
-assert(!docker.includes('COPY --from=') && docker.match(/^COPY \. \.\/$/gm)?.length===1, 'Application payload must be copied only once');
+// Verify isolated dependency preparation, deterministic installer packaging and final runtime assembly.
+const stages = docker.split(/^FROM /m).slice(1);
+assert(stages.length===4, 'Expected exactly four isolated Docker stages');
+const [depsStage,installerStage,buildStage,runtimeStage]=stages;
+assert(/ AS deps\n/.test(depsStage) && depsStage.includes('node scripts/prune-onnx-platforms.mjs'), 'Native runtime must be prepared in the cached dependency stage');
+assert(!/^COPY (?:dist|DEPLOY_REVISION|\.)/m.test(depsStage), 'Application changes must not invalidate dependency preparation');
+assert(/ AS store-installer\n/.test(installerStage) && !installerStage.includes('DEPLOY_REVISION.txt') && !/^COPY \. /m.test(installerStage), 'Fallback installer stage must be independent from application changes');
+assert(buildStage.startsWith('deps AS build\n') && /^COPY \. \.\/$/m.test(buildStage) && buildStage.includes('node scripts/liara-build-supervisor.cjs') && buildStage.includes('node scripts/prepare-r2358-slim-runtime.mjs'), 'Disposable build stage must prepare and validate application assets');
+assert(runtimeStage.startsWith('deps AS runtime\n'), 'Runtime must inherit verified dependency layers, not application build layers');
+const copies=runtimeStage.split('\n').filter(line=>line.startsWith('COPY '));
+assert(copies.length===2 && copies[0]==='COPY --from=store-installer /app/dist/web/downloads/store-desktop/ ./dist/web/downloads/store-desktop/' && copies[1]==='COPY --from=build /runtime/ ./', 'Runtime must copy immutable installers first, then only the verified clean runtime payload');
+assert(docker.match(/^COPY \. \.\/$/gm)?.length===1 && !runtimeStage.includes('liara-build-supervisor'), 'Full application context must enter only the disposable build stage');
 const dockerIgnore=fs.readFileSync('.dockerignore','utf8');
 assert(dockerIgnore.split('\n').includes('**'), 'Whole-context COPY requires a default-deny build context');
 for(const required of ['!package.json','!.npmrc','!DEPLOY_REVISION.txt','!dist/**','!migrations/**','!scripts/**','!apps/web/public/**','!apps/store-desktop/desktop-overlay.js','!apps/lab-desktop/desktop-overlay.js'])assert(dockerIgnore.split('\n').includes(required), `Required build context allowlist missing: ${required}`);

@@ -41,3 +41,8 @@ dist/web/vendor-jsqr-1.4.0.js
 !apps/photographer-desktop/ui-update.cjs
 !apps/photographer-desktop/checks/
 !apps/photographer-desktop/checks/test-r2347-ui-update.cjs
+
+# Build-only walk-in poster regression tests used by liara-fast-build.mjs.
+!test/
+!test/r1969-walkin-poster.test.cjs
+!test/r1973-walkin-poster-site.test.cjs

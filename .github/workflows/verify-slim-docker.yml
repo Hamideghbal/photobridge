@@ -1,0 +1,47 @@
+name: Verify slim Docker image
+on:
+  pull_request:
+    branches: [aaa-liara-release]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - scripts/prepare-r2358-slim-runtime.mjs
+      - scripts/test-r2358-slim-runtime.mjs
+      - scripts/install-docker-dependencies.mjs
+      - scripts/prune-onnx-platforms.mjs
+      - .github/workflows/verify-slim-docker.yml
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build using public equivalents of Liara mirrors
+        env:
+          DOCKER_BUILDKIT: '0'
+        run: |
+          docker build --build-arg PB_NODE_IMAGE=node:22-bookworm-slim --build-arg PB_NPM_REGISTRY=https://registry.npmjs.org/ -t photobridge:slim-test .
+      - name: Verify the shipped runtime, installers and native CPU runtime
+        run: |
+          docker image inspect photobridge:slim-test --format 'Final image bytes={{.Size}}'
+          docker history --no-trunc photobridge:slim-test
+          docker run --rm --entrypoint sh photobridge:slim-test -ec '
+            test -f dist/api/server.js
+            test -f migrations/2357_photographer_app_activity.sql
+            test -f scripts/migrate.mjs
+            test -f scripts/ensure-sofia-demo.sql
+            test -f dist/web/pb-native-shell/manifest.json
+            test -f dist/web/lab-desktop-ui/manifest.json
+            test -f dist/web/desktop-ui/manifest.json
+            test -f dist/web/photobridge-r2357-app-activity.js
+            test -f dist/api/photographer-app-activity.js
+            test "$(find dist/installer-source -type f -name "*.part*" | wc -l)" -eq 0
+            test ! -f scripts/liara-fast-build.mjs
+            test "$(cat DEPLOY_REVISION.txt)" = "2026-12-21-r2359-slim-docker-payload"
+            node --check dist/api/server.js
+            node --input-type=module -e "import * as ort from \"onnxruntime-node\"; if(typeof ort.InferenceSession.create!==\"function\") process.exit(1);"
+            cd dist/web/downloads/store-desktop
+            sha256sum -c SHA256SUMS.txt
+          '

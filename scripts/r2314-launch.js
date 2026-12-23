@@ -1,6 +1,7 @@
 ;(()=>{
  if(window.top!==window||window.photoBridgeQueue||/Electron/i.test(navigator.userAgent))return;
- const path='/api/public/photographer-desktop-release';
+ // R2360: new manual installations use only the signed, Win7-compatible channel.
+ // The separate modern updater endpoint remains unchanged for installed clients.
  // R2356: detect OS bitness, not browser process bitness (WOW64 is 64-bit OS).
  async function detectWindowsArch(nav){
   const ua=String(nav.userAgent||''),legacy=/Windows NT (?:6\.[123]|5\.)/i.test(ua);
@@ -19,9 +20,8 @@
   return {arch:null,legacy};
  }
  function pickInstaller(os,variants){
-  const modern=variants.modern,legacy64=variants.x64,legacy32=variants.ia32;
-  if(os.arch==='ia32')return legacy32||null;
-  if(os.arch==='x64')return os.legacy?legacy64||null:modern||legacy64||null;
+  if(os.arch==='ia32')return variants.ia32||null;
+  if(os.arch==='x64')return variants.x64||null;
   return null;
  }
  async function getInstallers(){
@@ -31,12 +31,12 @@
    const m=await r.json();if(!/^\d+\.\d+\.\d+$/.test(m.version)||legacy&&(m.channel!=='photographer-legacy'||m.arch!==arch))return null;
    return {version:m.version,arch,legacy,url:url+'/download'};
   }catch{return null}};
-  const [modern,ia32,x64]=await Promise.all([read(path,'x64'),read('/api/public/photographer-legacy-ia32','ia32',true),read('/api/public/photographer-legacy-x64','x64',true)]);
-  const variants={modern,ia32,x64},primary=pickInstaller(os,variants);
-  const choices=[ia32,modern,x64].filter(Boolean);
+  const [ia32,x64]=await Promise.all([read('/api/public/photographer-legacy-ia32','ia32',true),read('/api/public/photographer-legacy-x64','x64',true)]);
+  const variants={ia32,x64},primary=pickInstaller(os,variants);
+  const choices=[ia32,x64].filter(Boolean);
   return primary?{...primary,choices}:!os.arch&&choices.length?{version:null,url:null,arch:null,choices}:null;
  }
- function label(item){return 'دانلود ویندوز '+(item.arch==='ia32'?'۳۲':'۶۴')+' بیتی'+(item.legacy?' (Legacy)':'')+' · '+item.version}
+ function label(item){return 'دانلود ویندوز '+(item.arch==='ia32'?'۳۲':'۶۴')+' بیتی · '+item.version}
  function pickDialog(choices){
   if(document.getElementById('pbWinArchPicker'))return;
   const dialog=document.createElement('dialog');dialog.id='pbWinArchPicker';dialog.dir='rtl';
@@ -50,7 +50,7 @@
  let ready=null,busy=false,account='',checkedAt=0,releaseCheckedAt=0,generation=0,wasInside=false,scheduled=false,shown=new Set();
  const target=()=>{for(const selector of ['#pb1126DesktopHeader .pb1124PrimaryActions','#photographerRoleHeaderV710 .roleHeaderToolButtons','#photographerRoleHeaderV710 .pb1124PrimaryActions','#photographerRoleHeaderV710,#photographerStoreRoleHeader']){const el=document.querySelector(selector);if(el&&(!el.getClientRects||el.getClientRects().length)&&(!el.ownerDocument?.defaultView||el.ownerDocument.defaultView.getComputedStyle(el).visibility!=='hidden'))return el}return null};
  function clear(){
-  document.querySelectorAll('a.pbWinDownload').forEach(el=>el.remove());
+  document.querySelectorAll('a.pbWinDownload,button.pbWinArchOptions').forEach(el=>el.remove());
   const picker=document.getElementById('pbWinArchPicker');if(picker){try{picker.close()}catch{}picker.remove()}
   const poster=document.getElementById('pbWinPoster');if(poster){try{if(poster.open)poster.close()}catch{}poster.remove()}
  }
@@ -59,7 +59,7 @@
   if(!photographerRoute()){if(wasInside){wasInside=false;invalidate()}return}
   wasInside=true;
   const header=target();if(!header||busy)return;
-  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000){const key='pb:photographer:windows-intro:portal:r2336:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
+  if(account&&header.querySelector('a.pbWinDownload')&&Date.now()-checkedAt<60000&&Date.now()-releaseCheckedAt<60000){const key='pb:photographer:windows-intro:portal:r2336:'+account;let seen=shown.has(key);try{seen=seen||localStorage.getItem(key)==='1'}catch{}if(seen||document.getElementById('pbWinPoster')||document.querySelector('dialog[open],[aria-modal="true"]'))return;}
   if(!account&&checkedAt&&Date.now()-checkedAt<5000)return;
   busy=true;const token=generation;
   try{
@@ -73,14 +73,32 @@
     if(role!=='customer'||!identity){account='';clear();return}
     const id=String(identity);if(account&&account!==id)clear();account=id;
    }
-   if(!ready&&(!releaseCheckedAt||Date.now()-releaseCheckedAt>=15000)){
+   if(!releaseCheckedAt||Date.now()-releaseCheckedAt>=(ready?60000:15000)){
     releaseCheckedAt=Date.now();
-    try{ready=await getInstallers()}catch{}
+    try{ready=await getInstallers()}catch{ready=null}
    }
    if(token!==generation||!photographerRoute()||!account||!header.isConnected||target()!==header)return;
    let link=header.querySelector('a.pbWinDownload');
-   if(ready&&!link){document.querySelectorAll('a.pbWinDownload:not(#pbWinPoster a):not(#pbWinArchPicker a)').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';link.href=ready.url||'#';link.textContent=ready.url?'↓ ویندوز '+(ready.arch==='ia32'?'۳۲':'۶۴')+' بیتی':'انتخاب نسخه ویندوز';if(!ready.url)link.onclick=e=>{e.preventDefault();pickDialog(ready.choices)};else link.setAttribute('download','');header.prepend(link)}
+   if(ready&&!link){document.querySelectorAll('a.pbWinDownload:not(#pbWinPoster a):not(#pbWinArchPicker a)').forEach(el=>el.remove());link=document.createElement('a');link.className='pbWinDownload';header.prepend(link)}
+   let manual=header.querySelector('button.pbWinArchOptions');
+   if(ready&&link){
+    const href=ready.url||'#',caption=ready.url?'↓ ویندوز '+(ready.arch==='ia32'?'۳۲':'۶۴')+' بیتی':'انتخاب نسخه ویندوز';
+    if(link.getAttribute('href')!==href)link.setAttribute('href',href);
+    if(link.textContent!==caption)link.textContent=caption;
+    link.title=ready.url?label(ready)+' (سازگار با ویندوز ۷ و جدیدتر)':caption;
+    link.onclick=ready.url?null:e=>{e.preventDefault();if(ready)pickDialog(ready.choices)};
+    if(ready.url)link.setAttribute('download','');else link.removeAttribute('download');
+    if(ready.url&&ready.choices.length>1){
+     if(!manual){document.querySelectorAll('button.pbWinArchOptions').forEach(el=>el.remove());manual=document.createElement('button');manual.type='button';manual.className='pbWinArchOptions';manual.textContent='۳۲ / ۶۴';manual.title='انتخاب دستی نسخه ویندوز';manual.setAttribute('aria-label',manual.title);header.prepend(manual)}
+     manual.onclick=()=>{if(ready)pickDialog(ready.choices)};
+    }else manual?.remove();
+   }else{link?.remove();manual?.remove();link=null}
+
    const openPoster=document.getElementById('pbWinPoster');
+   if(openPoster&&!ready)openPoster.querySelector('a.pbWinDownload')?.remove();
+   if(openPoster&&ready&&link&&openPoster.querySelector('a.pbWinDownload')){
+    const previous=openPoster.querySelector('a.pbWinDownload');previous.href=ready.url||'#';previous.textContent=ready.url?label(ready):'انتخاب نسخه ویندوز';
+   }
    if(openPoster&&ready&&link&&!openPoster.querySelector('a.pbWinDownload')){
     const download=link.cloneNode(true);download.textContent=ready.url?label(ready):'انتخاب نسخه ویندوز';
     download.onclick=e=>{if(!ready.url)e.preventDefault();openPoster.close();if(!ready.url)pickDialog(ready.choices)};openPoster.querySelector('footer').prepend(download);

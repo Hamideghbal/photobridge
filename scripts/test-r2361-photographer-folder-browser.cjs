@@ -37,7 +37,7 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   await dialog.setFiles(path.join(temp,'folder-a'));await page.waitForFunction(()=>__print.rows[0].files.length===3);
   make('folder-other/other-size.png');
   await page.locator('.simplePrintPilotPrimaryAdd').first().click();
-  await page.locator('.uploadChoiceModal').getByRole('button',{name:'انتخاب پوشه',exact:true}).click();
+  const folderMode=page.locator('.uploadChoiceModal').getByRole('button',{name:'انتخاب پوشه',exact:true});await folderMode.click();await page.waitForFunction(()=>document.querySelector('.uploadChoiceModal button[aria-pressed=true]')?.textContent==='انتخاب پوشه');
   const [secondDialog]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.uploadChoiceGrid button').nth(1).click()]);
   assert(await secondDialog.element().getAttribute('webkitdirectory')!==null);
   await secondDialog.setFiles(path.join(temp,'folder-other'));await page.waitForFunction(()=>__print.rows[1]?.files.length===1);

@@ -89,8 +89,10 @@ export function patchBundle(source){
  if(rangeStart<0||rangeEnd<=rangeStart)throw Error('R2361 size selection handlers missing');
  let pick=part.slice(rangeStart,rangeEnd);
  if(pick.split(picker).length!==3)throw Error('R2361 size picker shape changed');
- pick=pick.replaceAll(picker,'pb2361Mode==="folder"?pb2361OpenFolder(p.current):(b=m.current)==null?void 0:b.click()');
- pick=once(pick,'Pe=ue=>{','Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;');
+ // A directory picker must open synchronously from the actual size click.
+ // Do not defer it to the old timer or derive its target from mutable selection.
+ pick=once(pick,'Pe=ue=>{','Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;if(pb2361Mode==="folder"&&ue!=="__custom__"){w(ue);const id=_e(ue);if(id)pb2361OpenFolder(id);return;}');
+ pick=once(pick,'je=ue=>{','je=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;if(pb2361Mode==="folder"){const id=_e("__custom__",ue);if(id){w("__custom__");pb2361OpenFolder(id);}return;}');
  part=part.slice(0,rangeStart)+pick+part.slice(rangeEnd);
  // R1178 groups repeated photos as copies. Folder-relative paths distinguish
  // different photos with identical name, size and timestamps in separate roots.

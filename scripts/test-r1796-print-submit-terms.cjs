@@ -6,7 +6,7 @@ const source=fs.readFileSync('dist/api/server.js','utf8');
 const start=source.indexOf("        if (submitCustomerOrder && req.method === 'POST')"),end=source.indexOf('        const customerReceiptPresign',start);
 assert(start>=0&&end>start,'test the final composed customer submit route');
 const route=source.slice(start,end);
-async function submit({live='ledger',draftTerms='ledger',missingPrice=false,album=false,shortStock=false,termsError=false,pure=false,exempt=false}={}){
+async function submit({live='ledger',draftTerms='ledger',missingPrice=false,album=false,shortStock=false,termsError=false,pure=false,exempt=false,duplicateNames=false}={}){
  const calls=[],events=[],notifications=[];
  let saved,invoiceCount=0,released=false,rollbacks=0,response;
  const order={id:'order',mode:album?'album':'print',settlement_mode:draftTerms,customer_id:'customer',invoice_required:!exempt,customer_kind:'coworker',status:'uploading',album_data:album?{spreads:1,size:{widthCm:10,heightCm:15},paperCounts:{luster:1},pricing:{albumPricingMode:'combined'}}:null};
@@ -14,6 +14,9 @@ async function submit({live='ledger',draftTerms='ledger',missingPrice=false,albu
  const c={async query(sql,args){calls.push({sql,args,client:'transaction'});
   if(sql==='BEGIN'||sql==='COMMIT')return {rows:[],rowCount:0};
   if(sql==='ROLLBACK'){rollbacks++;return {rows:[],rowCount:0}}
+  if(sql.startsWith("SELECT id FROM orders WHERE")&&sql.includes("status='uploading'"))return {rowCount:1,rows:[{id:'order'}]};
+  if(sql.startsWith('SELECT id,original_name,print_name FROM order_files'))return {rows:duplicateNames?[{id:'file',original_name:'DSC001.jpg',print_name:'DSC001.jpg'},{id:'file2',original_name:'DSC001.jpg',print_name:'DSC001.jpg'}]:[{id:'file',original_name:'DSC001.jpg',print_name:'DSC001.jpg'}]};
+  if(sql.startsWith('UPDATE order_files SET original_name='))return {rowCount:1,rows:[]};
   if(sql.includes('FROM order_files'))return {rows:[file]};
   if(sql.startsWith('SELECT ui_preferences'))return {rows:[{ui_preferences:{printTariffCatalog:{stocks:{size:{'custom-frame':0}}}}}]};
   if(sql.startsWith('SELECT settlement_mode FROM orders')){if(termsError)throw Error('db_unavailable');return {rowCount:1,rows:[{settlement_mode:live}]}}
@@ -27,7 +30,8 @@ async function submit({live='ledger',draftTerms='ledger',missingPrice=false,albu
   if(sql.startsWith('SELECT payment_card_number'))return {rows:[{payment_account_holder:'Lab'}]};
   throw Error('unexpected pool query: '+sql);
  },connect:async()=>c};
- const context={req:{method:'POST',headers:{}},submitCustomerOrder:['','order'],pool,labId:'lab',a:{userId:'customer',name:'Customer'},res:{},
+ const {makePrintOrderNamesUnique}=await import('../dist/api/unique-print-names.js');
+ const context={makePrintOrderNamesUnique,req:{method:'POST',headers:{}},submitCustomerOrder:['','order'],pool,labId:'lab',a:{userId:'customer',name:'Customer'},res:{},
   sendJson:(res,status,body)=>{response={status,body};return response},simplePrintUploadPilotEnabled:async()=>true,
   normalizePrintCatalog:raw=>raw,orderInvoicePriceRequirements:async()=>missingPrice?[{key:'missing',resolved:false}]:[],
   productInvoiceRequired:order=>order.invoice_required!==false,isNoPrintOrder:async()=>pure,
@@ -76,4 +80,12 @@ test('R1796 a failed settlement lock rolls back rather than submitting with gues
  assert.equal(result.rollbacks,1);assert(result.released);assert.equal(result.saved,undefined);assert.equal(result.events.length,0);
 });
 
+// Before R2362 composition this route does not yet include the naming hook. The build re-runs this suite after the hook is installed.
+test('R2362 final print submit renames duplicate photos before changing order status',{skip:!route.includes('/* R2362 distinct print names */')},async()=>{
+ const result=await submit({duplicateNames:true});succeeded(result);
+ const i=result.calls.findIndex(c=>c.sql.startsWith('UPDATE order_files SET original_name='));
+ const j=result.calls.findIndex(c=>c.sql.startsWith('UPDATE orders SET status='));
+ assert(i>=0&&i<j);assert.equal(result.calls[i].client,'transaction');
+ assert.deepEqual(Array.from(result.calls[i].args),['file2','order','lab','DSC001_2.jpg','DSC001_2.jpg','customer']);
+});
 module.exports={submit};

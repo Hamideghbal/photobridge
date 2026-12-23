@@ -2018,7 +2018,7 @@ runR1314(process.execPath,['--test','scripts/test-r2361-photographer-folder-inta
 
 // R2362: scope unique print filenames to the new order submit transaction.
 runR1314(process.execPath,['scripts/enable-r2362-unique-print-names.mjs'],{stdio:'inherit'});
-runR1314(process.execPath,['--test','scripts/test-r2362-unique-print-names.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2362-unique-print-names.mjs','scripts/test-r1796-print-submit-terms.cjs'],{stdio:'inherit'});
 
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});

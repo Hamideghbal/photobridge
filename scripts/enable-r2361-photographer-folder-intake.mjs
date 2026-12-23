@@ -92,6 +92,10 @@ export function patchBundle(source){
  pick=pick.replaceAll(picker,'pb2361Mode==="folder"?pb2361OpenFolder(p.current):(b=m.current)==null?void 0:b.click()');
  pick=once(pick,'Pe=ue=>{','Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;');
  part=part.slice(0,rangeStart)+pick+part.slice(rangeEnd);
+ // R1178 groups repeated photos as copies. Folder-relative paths distinguish
+ // different photos with identical name, size and timestamps in separate roots.
+ part=once(part,'const identifier=oe=>[oe.name,oe.size,oe.lastModified]', 'const identifier=(oe,relativePath)=>[relativePath||pb2361FolderPaths.get(oe)||oe.webkitRelativePath||oe.name,oe.size,oe.lastModified]');
+ part=part.replaceAll('identifier(old.file)','identifier(old.file,old.relativePath)').replaceAll('identifier(item.file)','identifier(item.file,item.relativePath)');
  // Folder selection is attached to one group id, not to the current global size.
  part=once(part,'e.jsx("input",{ref:g,hidden:!0,type:"file",',String.raw`e.jsx("input",{ref:pb2361FolderInput,hidden:!0,type:"file",multiple:!0,webkitdirectory:"","data-pb2361-folder":"true",onChange:event=>{const files=Array.from(event.currentTarget.files||[]),id=pb2361FolderTarget.current;event.currentTarget.value="";pb2361FolderTarget.current="";void pb2361AddFolder(id,()=>files)}}),e.jsx("input",{ref:g,hidden:!0,type:"file",`);
  part=once(part,'ue.open&&e.jsx("div",{className:"simplePrintSizeBody"','pb2361FolderZone(ue.id),ue.open&&e.jsx("div",{className:"simplePrintSizeBody"');

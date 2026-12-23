@@ -42,15 +42,15 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   assert(await secondDialog.element().getAttribute('webkitdirectory')!==null);
   await secondDialog.setFiles(path.join(temp,'folder-other'));await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
   await group.locator('.pb2361FolderZone').evaluate((node,raw)=>{
-   const bytes=new Uint8Array(raw),makePhoto=name=>new File([bytes],name,{type:'image/png'}),
+   const bytes=new Uint8Array(raw),makePhoto=name=>new File([bytes],name,{type:'image/png',lastModified:1234}),
     file=(name,fullPath)=>({isFile:true,fullPath,file:resolve=>resolve(makePhoto(name))}),
     dir=entries=>({isDirectory:true,createReader(){let done=false;return{readEntries:resolve=>{resolve(done?[]:entries);done=true}}}});
-   const transfer={types:['Files'],items:[{kind:'file',webkitGetAsEntry:()=>dir([file('three.png','/folder-b/three.png')])},{kind:'file',webkitGetAsEntry:()=>dir([file('four.png','/folder-c/four.png')])}]};
+   const transfer={types:['Files'],items:[{kind:'file',webkitGetAsEntry:()=>dir([file('same.png','/folder-b/same.png')])},{kind:'file',webkitGetAsEntry:()=>dir([file('same.png','/folder-c/same.png')])}]};
    const event=new Event('drop',{bubbles:true,cancelable:true});Object.defineProperty(event,'dataTransfer',{value:transfer});node.dispatchEvent(event);
   },[...png]);
   await page.waitForFunction(()=>__print.rows[0].files.length===5);
   const rows=await page.evaluate(()=>__print.rows.map(row=>({size:row.sizeId,files:row.files.map(f=>f.relativePath),chassis:row.chassis,overrides:row.files.map(f=>f.chassisOverride)})));
-  assert.deepEqual(rows[1].files,['folder-other/other-size.png']);assert(rows[0].files.includes('folder-a/nested/two.png'));assert(rows[0].files.includes('folder-c/four.png'));assert(rows[0].files.includes('ordinary.png'));
+  assert.deepEqual(rows[1].files,['folder-other/other-size.png']);assert(rows[0].files.includes('folder-a/nested/two.png'));assert(rows[0].files.includes('folder-b/same.png'));assert(rows[0].files.includes('folder-c/same.png'));assert(rows[0].files.includes('ordinary.png'));
   // The actual current cards expose individual and whole-size chassis controls,
   // not a drag-selection model. Exercise a drag across two cards without clicking.
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);

@@ -33,3 +33,17 @@ test('home uses only its own public, active, visible sizes',async()=>{
  assert.equal(res.status,200);assert.equal(reads,Number(show));assert.equal(res.html.includes('۳۵٬۰۰۰'),show);
  }
 });
+
+import {labSitemap} from '../dist/api/lab-site-content.js';
+test('R2364 print guides are discoverable and never claim unsupported services',()=>{
+ const page=(pathname,preview=false)=>renderLabPage({...lab,walkin_enabled:false},{},'https://photobridge.ir',{hostname:'print.example.com',pathname,preview}).html;
+ for(const slug of ['mobile-photo-printing','photo-on-chassis','id-photo-printing']){
+  const path='/guides/'+slug,url='https://print.example.com'+path,html=page(path);
+  assert.ok(labSitemap(lab,'print.example.com').includes(url+'</loc>'));
+  for(const entry of ['/','/guides','/photo-printing'])assert.ok(page(entry).includes('href="'+path+'"'));
+  assert.ok(html.includes('rel="canonical" href="'+url+'"'));assert.ok(html.includes('index,follow'));
+  assert.ok(page(path,true).includes('noindex,nofollow'));assert.ok(!html.includes('/walkin/'));
+  assert.ok(!html.includes('"@type":"Service"'));assert.equal(html.match(/<h1\b/g).length,1);
+ }
+ assert.ok(page('/about').includes('mailto:?subject='));assert.ok(!page('/about',true).includes('mailto:?subject='));
+});

@@ -63,7 +63,8 @@ export function patchBundle(source){
   pb2361FolderBusy.current=true;K(true);
   try{
    const files=(await read()).filter(pb2361IsPhoto);
-   if(context!==PB1854context.current||!E.current.some(group=>group.id===id))return;
+   // R1602 creates a new size group only when the first photos are added.
+   if(context!==PB1854context.current||(!E.current.some(group=>group.id===id)&&pb1602Draft.current?.id!==id))return;
    if(!files.length){Ze("در پوشه انتخاب‌شده فایل تصویری قابل استفاده پیدا نشد.");return}
    await _(id,files);
   }catch{if(context===PB1854context.current)Ze("خواندن پوشه انجام نشد. دوباره انتخاب کنید.")}
@@ -84,14 +85,13 @@ export function patchBundle(source){
  // Select the mode before selecting the size; preserve the normal photo picker.
  part=once(part,'options:z,value:C,onClose:()=>M(!1),onChoose:Pe','options:z,value:C,onClose:()=>M(!1),onChoose:Pe,pb2361Extra:pb2361Choice');
  const picker='(b=m.current)==null?void 0:b.click()';
- const rangeStart=part.indexOf('Pe=ue=>{'),rangeEnd=part.indexOf('d=async ue=>{',rangeStart);
+ const rangeStart=part.indexOf('Pe=ue=>{'),rangeEnd=part.indexOf('d=pb1602PreparePhotos',rangeStart);
  if(rangeStart<0||rangeEnd<=rangeStart)throw Error('R2361 size selection handlers missing');
  let pick=part.slice(rangeStart,rangeEnd);
  if(pick.split(picker).length!==3)throw Error('R2361 size picker shape changed');
  pick=pick.replaceAll(picker,'pb2361Mode==="folder"?pb2361OpenFolder(p.current):(b=m.current)==null?void 0:b.click()');
  pick=once(pick,'Pe=ue=>{','Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;');
  part=part.slice(0,rangeStart)+pick+part.slice(rangeEnd);
- part=once(part,'relativePath:String(b.webkitRelativePath||b.name)','relativePath:String(pb2361FolderPaths.get(b)||b.webkitRelativePath||b.name)');
  // Folder selection is attached to one group id, not to the current global size.
  part=once(part,'e.jsx("input",{ref:g,hidden:!0,type:"file",',String.raw`e.jsx("input",{ref:pb2361FolderInput,hidden:!0,type:"file",multiple:!0,webkitdirectory:"","data-pb2361-folder":"true",onChange:event=>{const files=Array.from(event.currentTarget.files||[]),id=pb2361FolderTarget.current;event.currentTarget.value="";pb2361FolderTarget.current="";void pb2361AddFolder(id,()=>files)}}),e.jsx("input",{ref:g,hidden:!0,type:"file",`);
  part=once(part,'ue.open&&e.jsx("div",{className:"simplePrintSizeBody"','pb2361FolderZone(ue.id),ue.open&&e.jsx("div",{className:"simplePrintSizeBody"');
@@ -101,6 +101,8 @@ export function patchBundle(source){
  part=part.replace(/(className:"simplePrint(?:PhotoAddCard|EmptyGroup|GroupDelete)",disabled:)W(?!\|\|ie)/g,'$1W||ie||!!PB1854snapshot?.orderId');
  const helper='const pb2361FolderPaths=new WeakMap();'+pb2361IsPhoto.toString()+'\n'+pb2361ReadDrop.toString()+'\n';
  source=source.slice(0,start)+helper+part+source.slice(end);
+ // R1602's parallel decoder is the single original-file preparation path.
+ source=once(source,'relativePath:String(file.webkitRelativePath||file.name)','relativePath:String(pb2361FolderPaths.get(file)||file.webkitRelativePath||file.name)');
  // Extra mode controls are present only for print, not any other use of this chooser.
  source=once(source,'function zv({title:t,subtitle:a,options:s,value:r,onChoose:o,onClose:l})','function zv({title:t,subtitle:a,options:s,value:r,onChoose:o,onClose:l,pb2361Extra})');
  const modalStart=source.indexOf('function zv('),modalEnd=source.indexOf('function sb(',modalStart);

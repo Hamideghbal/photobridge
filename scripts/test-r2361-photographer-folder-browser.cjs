@@ -28,14 +28,19 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
    return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>.simplePrintPhotoGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.simplePrintThumb img{width:60px;height:60px}</style><div id="root"></div><script type="module" src="/'+file+'"></script>'});
   });
   await page.goto('https://panel.test/photographer/upload');await page.waitForFunction(()=>window.__print?.ready);
-  await page.evaluate(()=>__print.choose('s1'));await page.waitForFunction(()=>__print.rows.length===1);
+  await page.evaluate(()=>__print.choose('s1'));
   const picker=page.locator('input[type=file][multiple]:not([webkitdirectory])').first();
-  await picker.setInputFiles(normal);await page.waitForFunction(()=>__print.rows[0].files.length===1);
+  await picker.setInputFiles(normal);await page.waitForFunction(()=>__print.rows[0]?.files.length===1);
   const group=page.locator('.simplePrintSizeCard').first(),button=group.locator('.pb2361PickFolder');
   const [dialog]=await Promise.all([page.waitForEvent('filechooser'),button.click()]);
   assert(await dialog.element().getAttribute('webkitdirectory')!==null);
   await dialog.setFiles(path.join(temp,'folder-a'));await page.waitForFunction(()=>__print.rows[0].files.length===3);
-  await page.evaluate(()=>__print.choose('s2'));await page.waitForFunction(()=>__print.rows.length===2);
+  make('folder-other/other-size.png');
+  await page.locator('.simplePrintPilotPrimaryAdd').first().click();
+  await page.locator('.uploadChoiceModal').getByRole('button',{name:'انتخاب پوشه',exact:true}).click();
+  const [secondDialog]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.uploadChoiceGrid button').nth(1).click()]);
+  assert(await secondDialog.element().getAttribute('webkitdirectory')!==null);
+  await secondDialog.setFiles(path.join(temp,'folder-other'));await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
   await group.locator('.pb2361FolderZone').evaluate((node,raw)=>{
    const bytes=new Uint8Array(raw),makePhoto=name=>new File([bytes],name,{type:'image/png'}),
     file=(name,fullPath)=>({isFile:true,fullPath,file:resolve=>resolve(makePhoto(name))}),
@@ -45,7 +50,7 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   },[...png]);
   await page.waitForFunction(()=>__print.rows[0].files.length===5);
   const rows=await page.evaluate(()=>__print.rows.map(row=>({size:row.sizeId,files:row.files.map(f=>f.relativePath),chassis:row.chassis,overrides:row.files.map(f=>f.chassisOverride)})));
-  assert.deepEqual(rows[1].files,[]);assert(rows[0].files.includes('folder-a/nested/two.png'));assert(rows[0].files.includes('folder-c/four.png'));assert(rows[0].files.includes('ordinary.png'));
+  assert.deepEqual(rows[1].files,['folder-other/other-size.png']);assert(rows[0].files.includes('folder-a/nested/two.png'));assert(rows[0].files.includes('folder-c/four.png'));assert(rows[0].files.includes('ordinary.png'));
   // The actual current cards expose individual and whole-size chassis controls,
   // not a drag-selection model. Exercise a drag across two cards without clicking.
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);

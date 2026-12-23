@@ -41,6 +41,7 @@ test('real compiled web bundle: scoped picker, original multiple files and verif
  assert(part.includes('pb2361FolderZone(ue.id)'));
  assert(part.includes('await _(id,files)'));
  assert(part.includes('context!==PB1854context.current'));
- assert(part.includes('pb2361FolderPaths.get(b)||b.webkitRelativePath||b.name'));
+ assert(part.includes('pb1602Draft.current?.id!==id'),'supports a first selection into a pending new size');
+ assert(source.includes('pb2361FolderPaths.get(file)||file.webkitRelativePath||file.name'));
  for(const [suffix,decode] of [['.gz',gunzipSync],['.br',brotliDecompressSync]])if(fs.existsSync(file+suffix))assert.deepEqual(decode(fs.readFileSync(file+suffix)),bytes);
 });

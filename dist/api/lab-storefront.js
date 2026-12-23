@@ -23,6 +23,11 @@ export async function handleLabDomain(req,res,url,domain,d){
  if(!lab)return unavailableSite(req,res,url,d,reply,404,'lab_unavailable');
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  if(['GET','HEAD'].includes(req.method)&&isSiteFaviconPath(url.pathname)){const saved=(await d.pool.query('SELECT config FROM lab_public_site_content WHERE lab_id=$1',[lab.id])).rows[0]?.config||{};return sendSiteFavicon(req,res,mergeLabSite(lab,saved),d.webRoot);}
+ if(domain.hostname==='ghasraks.ir' && url.pathname==='/30810987.txt' && ['GET','HEAD'].includes(req.method)){
+  res.writeHead(200,{'content-type':'text/plain; charset=utf-8','content-length':'0','cache-control':'no-store'});
+  res.end();
+  return true;
+ }
  if(req.method==='GET'&&url.pathname==='/robots.txt'){res.writeHead(200,{'content-type':'text/plain; charset=utf-8'});res.end('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /walkin/\nSitemap: https://'+domain.hostname+'/sitemap.xml\n');return true;}
  if(req.method==='GET'&&url.pathname==='/sitemap.xml'){res.writeHead(200,{'content-type':'application/xml; charset=utf-8'});res.end(labSitemap(lab,domain.hostname));return true;}
  if(req.method==='GET'&&url.pathname==='/lab-storefront.css'){res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(d.webRoot,'lab-storefront.css')));return true;}

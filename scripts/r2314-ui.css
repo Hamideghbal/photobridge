@@ -61,3 +61,6 @@ html body #pb1126DesktopHeader .pb1124PrimaryActions a.pbWinDownload,html body #
 #pbWinArchPicker footer{display:grid;gap:8px}
 #pbWinArchPicker footer a{background:#2258d7;color:#fff;text-align:center;padding:10px;border-radius:10px;text-decoration:none}
 #pbWinArchPicker footer button{font:inherit;background:#f7f9ff;border:1px solid #dce4f2;border-radius:10px;padding:8px;cursor:pointer}
+
+/* R2360: persistent manual choice alongside automatic compatible download. */
+html body button.pbWinArchOptions{font:700 12px/1.5 Vazirmatn,Tahoma,sans-serif!important;white-space:nowrap;flex:none;min-height:36px;padding:5px 9px!important;border:1px solid #cddbf1!important;border-radius:10px!important;background:#f4f7fd!important;color:#2258d7!important;cursor:pointer}

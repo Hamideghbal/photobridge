@@ -47,8 +47,8 @@ test('architecture detection distinguishes OS from 32-bit process, does not gues
  await testUa('Windows NT 10.0',null);
  await testUa('Android',null);
  const variants={ia32:'32',x64:'64-old',modern:'64-new'};
- assert.equal(pick({arch:'ia32'},variants),'32');assert.equal(pick({arch:'x64',legacy:true},variants),'64-old');assert.equal(pick({arch:'x64',legacy:false},variants),'64-new');assert.equal(pick({arch:null},variants),null);
- assert.equal(pick({arch:'ia32'},{modern:'64-new'}),null);
+ assert.equal(pick({arch:'ia32'},variants),'32');assert.equal(pick({arch:'x64',legacy:true},variants),'64-old');assert.equal(pick({arch:'x64',legacy:false},variants),'64-old');assert.equal(pick({arch:null},variants),null);
+ assert.equal(pick({arch:'ia32'},{modern:'64-new'}),null);assert.equal(pick({arch:'x64',legacy:false},{modern:'64-new'}),null);
 });
 test('final generated server/administrator has two independent slots and preserves auth and legacy manifest validation',()=>{
  const s=fs.readFileSync('dist/api/server.js','utf8'),admin=fs.readFileSync('dist/web/photobridge-admin-desktop-release-v62.js','utf8');

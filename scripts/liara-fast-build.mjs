@@ -2012,6 +2012,10 @@ runR1314(process.execPath,['--test','scripts/test-r2346-android-bazaar.mjs'],{st
 runR1314(process.execPath,['scripts/enable-r2357-app-activity.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2357-app-activity.mjs'],{stdio:'inherit'});
 
+// R2361: directory intake on the shared web/Windows photographer photo composer.
+runR1314(process.execPath,['scripts/enable-r2361-photographer-folder-intake.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2361-photographer-folder-intake.mjs'],{stdio:'inherit'});
+
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});

@@ -1,0 +1,127 @@
+import fs from 'node:fs';
+import {gzipSync,brotliCompressSync} from 'node:zlib';
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+
+// Keep file objects intact: the existing print composer owns previews, pricing,
+// durable recovery and upload. Only folder enumeration is new.
+export function pb2361IsPhoto(file){
+ return !!file && file.size>0 && (/^image\//i.test(file.type||'') ||
+  /\.(?:jpe?g|jfif|png|webp|gif|bmp|tiff?|psd|heic|heif|avif|ico|svg)$/i.test(file.name||''));
+}
+export async function pb2361ReadDrop(transfer,paths){
+ const result=[],sources=[];
+ // Read the drag data store synchronously before the first await.
+ const items=Array.from(transfer.items||[]).filter(item=>item.kind==='file');
+ for(const item of items){
+  const entry=item.webkitGetAsEntry?.();
+  if(entry)sources.push(entry);
+  else {const file=item.getAsFile?.();if(pb2361IsPhoto(file))result.push(file)}
+ }
+ if(!items.length)return Array.from(transfer.files||[]).filter(pb2361IsPhoto);
+ async function visit(entry){
+  if(entry.isFile){
+   const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
+   if(pb2361IsPhoto(file)){
+    if(entry.fullPath)paths.set(file,entry.fullPath.replace(/^\/+/, ''));
+    result.push(file);
+   }
+  }else if(entry.isDirectory){
+   const reader=entry.createReader();
+   // Chromium returns directory entries in batches (often just 100).
+   for(;;){
+    const batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+    if(!batch.length)break;
+    for(const child of batch)await visit(child);
+   }
+  }
+ }
+ for(const entry of sources)await visit(entry);
+ return result;
+}
+const pathOf='assets/index-UIRefine-v655-r84.js';
+const once=(text,from,to)=>{
+ if(text.split(from).length!==2)throw Error('R2361 anchor missing or ambiguous: '+from.slice(0,125));
+ return text.replace(from,()=>to);
+};
+export function patchBundle(source){
+ if(source.includes('const pb2361FolderPaths=new WeakMap'))return source;
+ const start=source.indexOf('function ej('),end=source.indexOf('function vh(',start);
+ if(start<0||end<=start)throw Error('R2361 print component missing');
+ let part=source.slice(start,end);
+ part=once(part,'const ot=T.reduce(',String.raw`
+ const pb2361FolderInput=x.useRef(null),pb2361FolderTarget=x.useRef(""),pb2361FolderBusy=x.useRef(false),[pb2361Mode,pb2361SetMode]=x.useState("files");
+ const pb2361Locked=W||ie||c||!!PB1854snapshot?.orderId||!PB1854ready;
+ const pb2361OpenFolder=id=>{
+  if(!id||pb2361Locked||pb2361FolderBusy.current)return;
+  pb2361FolderTarget.current=id;
+  pb2361FolderInput.current?.click();
+ };
+ const pb2361AddFolder=async(id,read)=>{
+  if(!id||pb2361Locked||pb2361FolderBusy.current)return;
+  const context=PB1854context.current;
+  pb2361FolderBusy.current=true;K(true);
+  try{
+   const files=(await read()).filter(pb2361IsPhoto);
+   if(context!==PB1854context.current||!E.current.some(group=>group.id===id))return;
+   if(!files.length){Ze("در پوشه انتخاب‌شده فایل تصویری قابل استفاده پیدا نشد.");return}
+   await _(id,files);
+  }catch{if(context===PB1854context.current)Ze("خواندن پوشه انجام نشد. دوباره انتخاب کنید.")}
+  finally{pb2361FolderBusy.current=false;if(context===PB1854context.current)K(false)}
+ };
+ const pb2361FolderZone=id=>e.jsxs("div",{
+  className:"pb2361FolderZone",dir:"rtl",
+  style:{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8,margin:"8px 12px",padding:"7px 10px",border:"1px dashed #9ab5d1",borderRadius:9},
+  onDragOver:event=>{if(Array.from(event.dataTransfer.types||[]).includes("Files")){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect=pb2361Locked?"none":"copy"}},
+  onDrop:event=>{if(!Array.from(event.dataTransfer.types||[]).includes("Files"))return;event.preventDefault();event.stopPropagation();if(!pb2361Locked)void pb2361AddFolder(id,()=>pb2361ReadDrop(event.dataTransfer,pb2361FolderPaths))},
+  children:[e.jsx("button",{type:"button",className:"secondary pb2361PickFolder",disabled:pb2361Locked,onClick:()=>pb2361OpenFolder(id),children:"انتخاب پوشه"}),
+   e.jsx("small",{children:"یک یا چند پوشه را هم‌زمان اینجا رها کنید؛ عکس‌ها به همین سایز اضافه می‌شوند."})]
+ });
+ const pb2361Choice=e.jsxs("div",{style:{display:"flex",gap:8,flexWrap:"wrap",margin:"8px 0"},role:"group","aria-label":"روش انتخاب عکس",children:[
+  e.jsx("button",{type:"button",className:pb2361Mode==="files"?"primary":"secondary","aria-pressed":pb2361Mode==="files",onClick:()=>pb2361SetMode("files"),children:"انتخاب عکس‌ها"}),
+  e.jsx("button",{type:"button",className:pb2361Mode==="folder"?"primary":"secondary","aria-pressed":pb2361Mode==="folder",onClick:()=>pb2361SetMode("folder"),children:"انتخاب پوشه"})]});
+ const ot=T.reduce(`);
+ // Select the mode before selecting the size; preserve the normal photo picker.
+ part=once(part,'options:z,value:C,onClose:()=>M(!1),onChoose:Pe','options:z,value:C,onClose:()=>M(!1),onChoose:Pe,pb2361Extra:pb2361Choice');
+ const picker='(b=m.current)==null?void 0:b.click()';
+ const rangeStart=part.indexOf('Pe=ue=>{'),rangeEnd=part.indexOf('d=async ue=>{',rangeStart);
+ if(rangeStart<0||rangeEnd<=rangeStart)throw Error('R2361 size selection handlers missing');
+ let pick=part.slice(rangeStart,rangeEnd);
+ if(pick.split(picker).length!==3)throw Error('R2361 size picker shape changed');
+ pick=pick.replaceAll(picker,'pb2361Mode==="folder"?pb2361OpenFolder(p.current):(b=m.current)==null?void 0:b.click()');
+ pick=once(pick,'Pe=ue=>{','Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;');
+ part=part.slice(0,rangeStart)+pick+part.slice(rangeEnd);
+ part=once(part,'relativePath:String(b.webkitRelativePath||b.name)','relativePath:String(pb2361FolderPaths.get(b)||b.webkitRelativePath||b.name)');
+ // Folder selection is attached to one group id, not to the current global size.
+ part=once(part,'e.jsx("input",{ref:g,hidden:!0,type:"file",',String.raw`e.jsx("input",{ref:pb2361FolderInput,hidden:!0,type:"file",multiple:!0,webkitdirectory:"","data-pb2361-folder":"true",onChange:event=>{const files=Array.from(event.currentTarget.files||[]),id=pb2361FolderTarget.current;event.currentTarget.value="";pb2361FolderTarget.current="";void pb2361AddFolder(id,()=>files)}}),e.jsx("input",{ref:g,hidden:!0,type:"file",`);
+ part=once(part,'ue.open&&e.jsx("div",{className:"simplePrintSizeBody"','pb2361FolderZone(ue.id),ue.open&&e.jsx("div",{className:"simplePrintSizeBody"');
+ part=once(part,'N=ue=>{','N=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;');
+ part=once(part,'qe=()=>{','qe=()=>{if(pb2361FolderBusy.current)return;');
+ // Prevent selecting additional photos or deleting a group during folder enumeration.
+ part=part.replace(/(className:"simplePrint(?:PhotoAddCard|EmptyGroup|GroupDelete)",disabled:)W(?!\|\|ie)/g,'$1W||ie||!!PB1854snapshot?.orderId');
+ const helper='const pb2361FolderPaths=new WeakMap();'+pb2361IsPhoto.toString()+'\n'+pb2361ReadDrop.toString()+'\n';
+ source=source.slice(0,start)+helper+part+source.slice(end);
+ // Extra mode controls are present only for print, not any other use of this chooser.
+ source=once(source,'function zv({title:t,subtitle:a,options:s,value:r,onChoose:o,onClose:l})','function zv({title:t,subtitle:a,options:s,value:r,onChoose:o,onClose:l,pb2361Extra})');
+ const modalStart=source.indexOf('function zv('),modalEnd=source.indexOf('function sb(',modalStart);
+ let modal=source.slice(modalStart,modalEnd);
+ modal=once(modal,'e.jsx("div",{className:"uploadChoiceGrid",','pb2361Extra,e.jsx("div",{className:"uploadChoiceGrid",');
+ return source.slice(0,modalStart)+modal+source.slice(modalEnd);
+}
+export function run(){
+ const root='dist/web/',file=root+pathOf;
+ const bytes=Buffer.from(patchBundle(fs.readFileSync(file,'utf8')));
+ fs.writeFileSync(file,bytes);
+ for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(file+suffix))fs.writeFileSync(file+suffix,compress(bytes));
+ execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
+ const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
+ let count=0;
+ const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
+  count++;return all.includes('folderIntake=r2361')?all:name+(query?query+'&':'?')+'folderIntake=r2361';
+ });
+ if(!count)throw Error('R2361 web bundle cache key missing');
+ const htmlBytes=Buffer.from(updated);fs.writeFileSync(htmlFile,htmlBytes);
+ for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(htmlFile+suffix))fs.writeFileSync(htmlFile+suffix,compress(htmlBytes));
+ console.log('[R2361] photographer folder intake ready for web and frozen native shell');
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)run();

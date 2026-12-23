@@ -171,6 +171,7 @@ jobs:
           node scripts/test-r2128-photographer-gallery-browser.cjs
           node --test scripts/test-r2248-mobile-photographer-entry.cjs
           node scripts/test-r2046-mobile-print-frame-browser.cjs
+          node scripts/test-r2361-photographer-folder-browser.cjs
       - name: Verify complete deployment payload
         run: npm run verify:full
       - name: Verify frame palette, variant photos and prices in Chromium

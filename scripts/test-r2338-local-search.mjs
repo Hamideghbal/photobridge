@@ -75,3 +75,5 @@ test('Lab domain actually serves both targeted public HTML pages and queries onl
  }
  const queries=asks.filter(([sql])=>sql.includes('walkin_prices'));assert.equal(queries.length,2);for(const [sql,params] of queries){assert.deepEqual(params,[lab.id]);assert.match(sql,/w\.lab_id=\$1/);assert.match(sql,/lab_hidden_print_sizes/)}
 });
+
+import './test-r2363-lab-catalogue.mjs';

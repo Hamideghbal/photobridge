@@ -27,3 +27,14 @@ dialog.pb2367Browser::backdrop{background:#10182880}
 .pb2367Browser footer button:last-child{background:#315efb;color:white}
 .pb2367Browser button:disabled{opacity:.5}
 .pb2367Browser strong{overflow-wrap:anywhere}
+
+.pb2367Browser nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pb2367Browser nav small{order:3;flex-basis:100%}
+.pb2367Browser nav small:empty,.pb2367Browser [hidden]{display:none!important}
+.pb2367Browser nav button{flex:1;min-height:44px}
+@media(pointer:coarse){
+ dialog.pb2367Browser{padding:14px;max-height:88dvh;overflow:auto}
+ .pb2367Browser section{max-height:37vh}
+ .pb2367Browser section input,.pb2367Browser label input{width:24px;height:24px;flex:none}
+ .pb2367Browser footer{position:sticky;bottom:0;background:white}
+}

@@ -68,6 +68,23 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
    await page.waitForFunction(()=>__print.rows[0].chassis===true);
    assert.equal(await cards.locator('.simplePrintPhotoAddonOverrides label').filter({hasText:'شاسی'}).locator('input:checked').count(),5);
   }
+  await page.setViewportSize({width:390,height:810});
+  await page.evaluate(()=>{const original=window.matchMedia.bind(window);window.matchMedia=q=>q==='(pointer:coarse)'?{matches:true}:original(q)});
+  make('mobile/A/first.png');make('mobile/B/second.png');make('mobile/B/skip.png');
+  await button.click();
+  const [mobilePicker]=await Promise.all([page.waitForEvent('filechooser'),browserBox.locator('.pb2368Path').click()]);
+  await mobilePicker.setFiles(path.join(temp,'mobile'));
+  await browserBox.locator('section button').first().click();
+  await browserBox.getByRole('checkbox',{name:'A',exact:true}).check();
+  await browserBox.getByRole('button',{name:'B',exact:true}).click();
+  await browserBox.getByRole('checkbox',{name:'second.png',exact:true}).check();
+  const [gallery]=await Promise.all([page.waitForEvent('filechooser'),browserBox.locator('.pb2368Gallery').click()]);
+  await gallery.setFiles(make('from-gallery.png'));
+  await browserBox.locator('footer button').last().click();
+  await page.waitForFunction(()=>__print.rows[0].files.length===8);
+  const names=await page.evaluate(()=>__print.rows[0].files.map(f=>f.relativePath));
+  for(const name of ['mobile/A/first.png','mobile/B/second.png','from-gallery.png'])assert(names.includes(name));
+  assert(!names.includes('mobile/B/skip.png'));
   assert.deepEqual(errors,[]);
   console.log('R2361 Chromium: ordinary + folder + multiple dropped roots append to same size; other size untouched; existing cards do not drag-select.');
   await context.close();

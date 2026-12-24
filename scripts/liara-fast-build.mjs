@@ -2057,3 +2057,22 @@ runR1314(process.execPath,[finalStorePayloadScript],{stdio:'inherit'});
   const portal=fs.readFileSync('dist/web/desktop-ui/equipment-rental-portal.html','utf8');
   if(!portal.includes('id="pb2205StoreRevision"')||!portal.includes(fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim())||!portal.includes('pb2205StableCards'))throw Error('R2354 Store revision markers missing');
 }
+
+// R2371: R2350 rewrites the shared JS after the first native snapshot.
+// Regenerate after ALL asset writers and exercise the real digest route.
+{
+ const {generate}=await import('./enable-r2344-photographer-shell.mjs');
+ const {makePhotographerUiRelease}=await import('../dist/api/photographer-ui-release.js');
+ const {createHash}=await import('node:crypto');
+ const web='dist/web',revision=fs.readFileSync('DEPLOY_REVISION.txt','utf8').trim();
+ const m=generate(web,'dist/api',revision);
+ const serve=makePhotographerUiRelease(web);
+ if(!m.files.some(f=>f.path==='/assets/index-UIRefine-v655-r84.js'))throw Error('R2371 missing print bundle');
+ for(const f of m.files){
+  let status,bytes;
+  const handled=serve({method:'GET'},{writeHead(code){status=code},end(data){bytes=data}},new URL(f.source+'?pbShell='+f.sha256,'https://photobridge.ir'));
+  if(!handled||status!==200||bytes?.length!==f.size||createHash('sha256').update(bytes).digest('hex')!==f.sha256)
+   throw Error('R2371 invalid final shell response '+f.source+' HTTP '+status);
+ }
+ console.log('[R2371] Verified final photographer download responses:',m.files.length,revision);
+}

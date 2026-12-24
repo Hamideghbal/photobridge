@@ -106,6 +106,11 @@ html.pb2351LegacyEmbedded body .photographerHomeModeNav{display:none!important;v
 html.pb2351Legacy.pb1126PanelOpen body:has(> #pb1126ChromeHost) > :is(#pbF37PhotographerHeader,#pbSharedPhotographerHeader,#photographerRoleHeaderV710),
 html.pb2351Legacy.pb1126PanelOpen body > #pb1126ChromeHost ~ #pb1126ChromeHost{visibility:hidden!important;pointer-events:none!important}
 html.pb2351Legacy.pb1126Desktop body #pb1126ChromeHost #pb1126DesktopHeader>.pb1126MainNav>button[data-pb1126-kind]{font-size:13px!important;font-weight:800!important;line-height:1.35!important}
+/* One visible indicator while the native lab entry brand owns the screen. */
+html.pb2344Native:is(.pb2344Booting,:has(> #pb2285Paint),:has(.pb1126Loading:not([hidden]):not(:has(button))+.pb2287Loading))::after,
+html.pb2344Native:is(.pb2344Booting,:has(> #pb2285Paint),.pbR100F37LabEnterBoot) body::after,
+html.pb2344Native:is(.pb2344Booting,:has(> #pb2285Paint)) #pb2253LabFeedback>i,
+html.pb2344Native .pb1126Loading:not([hidden]):has(+.pb2287Loading)::after,
 html.pb2351Legacy.pb2344Booting::after,
 html.pb2351Legacy:has(> #pb2285Paint)::after{content:none!important;display:none!important}
 html.pb2351Legacy.pb2344Booting #pbR1361MobileSplash,

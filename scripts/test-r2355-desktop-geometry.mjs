@@ -27,3 +27,9 @@ test('native loader anchor and logo size are independent of guide, footer or vie
  assert.equal(startup.width,'min(208px,35vw,32vh)');
  assert.equal(run('Mozilla Chrome/140',132).stage,undefined);
 });
+
+test('native brand suppresses secondary lab spinners during handoff',()=>{
+ const html=patchPage('<html><head></head><body></body></html>');
+ assert(html.includes('.pbR100F37LabEnterBoot) body::after'));
+ assert(html.includes('#pb2253LabFeedback>i'));
+});

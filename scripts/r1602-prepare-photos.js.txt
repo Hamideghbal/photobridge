@@ -75,6 +75,48 @@ function pb2366PreviewDeadline(file,decode=pb2366PrintPreview,ms=90000){
   },error=>{clearTimeout(timer);if(!expired)reject(error)});
  });
 }
+async function pb2372Inspect(file){
+ if(file.size>=262144&&(/\.jpe?g$/i.test(file.name)||file.type==='image/jpeg')){
+  const header=file.slice(0,262144);
+  const dims=pb2366JpegDimensions(new Uint8Array(await header.arrayBuffer()));
+  if(dims){
+   const dpi=await Iv(header).catch(()=>null);
+   return {...dims,dpi:dpi?Math.round(Math.min(dpi.x,dpi.y)):null,pb2372Lazy:true};
+  }
+ }
+ return pb2366PrintPreview(file);
+}
+const pb2372Queue=new Set();
+let pb2372Active=0;
+function pb2372Pump(){
+ while(pb2372Active<2&&pb2372Queue.size){
+  const task=pb2372Queue.values().next().value;
+  pb2372Queue.delete(task);pb2372Active++;
+  task().finally(()=>{pb2372Active--;pb2372Pump()});
+ }
+}
+function PB2372Thumb({file}){
+ const ref=x.useRef(null),[url,setUrl]=x.useState('');
+ x.useEffect(()=>{
+  let dead=false,owned='';
+  const run=async()=>{observer.disconnect();
+   try{
+    const meta=await pb2366PreviewDeadline(file);
+    owned=meta.thumbUrl;
+    if(dead){if(owned)URL.revokeObjectURL(owned)}
+    else setUrl(owned||'');
+   }catch{if(!dead)setUrl('error')}
+  };
+  const observer=new IntersectionObserver(([entry])=>{
+   if(dead)return;
+   if(!entry.isIntersecting){pb2372Queue.delete(run);return}
+   pb2372Queue.add(run);pb2372Pump();
+  },{rootMargin:'200px'});
+  observer.observe(ref.current);
+  return ()=>{dead=true;observer.disconnect();pb2372Queue.delete(run);if(owned)URL.revokeObjectURL(owned)};
+ },[file]);
+ return url&&url!=='error'?e.jsx("img",{src:url,alt:""}):e.jsx("span",{ref,children:url?'خطای پیش‌نمایش':'IMG'});
+}
 async function pb1602PreparePhotos(files,onProgress){
  const input=Array.from(files),out=new Array(input.length);let next=0,failure=null,done=0,last=0;
  const report=force=>{if(typeof onProgress==='function'&&(force||Date.now()-last>=120)){last=Date.now();onProgress({done,total:input.length})}};
@@ -82,9 +124,9 @@ async function pb1602PreparePhotos(files,onProgress){
  await new Promise(done=>setTimeout(done,0));
  await Promise.all(Array.from({length:Math.min(2,input.length)},async()=>{
   while(!failure&&next<input.length){const index=next++,file=input[index];try{
-   const meta=await pb2366PreviewDeadline(file);out[index]={id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
+   const meta=await pb2366PreviewDeadline(file,input.length>=20&&typeof IntersectionObserver==="function"?pb2372Inspect:pb2366PrintPreview);out[index]={pb2372Lazy:!!meta.pb2372Lazy,id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
    done++;report(done===input.length);
-   await new Promise(done=>setTimeout(done,0));
+   if(input.length<20||done%12===0)await new Promise(done=>setTimeout(done,0));
   }catch(error){failure=failure||error}}
  }));
  if(failure){for(const photo of out)if(photo)zs(photo);throw failure}return out;

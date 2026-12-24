@@ -2014,7 +2014,7 @@ runR1314(process.execPath,['--test','scripts/test-r2357-app-activity.mjs'],{stdi
 
 // R2361: directory intake on the shared web/Windows photographer photo composer.
 runR1314(process.execPath,['scripts/enable-r2361-photographer-folder-intake.mjs'],{stdio:'inherit'});
-runR1314(process.execPath,['--test','scripts/test-r2361-photographer-folder-intake.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2361-photographer-folder-intake.mjs','scripts/test-r2366-photographer-preview.mjs'],{stdio:'inherit'});
 
 // R2362: scope unique print filenames to the new order submit transaction.
 runR1314(process.execPath,['scripts/enable-r2362-unique-print-names.mjs'],{stdio:'inherit'});

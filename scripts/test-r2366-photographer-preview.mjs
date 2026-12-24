@@ -68,3 +68,17 @@ test('only embedded native print previews move to the outer window',()=>{
  assert.equal(ctx.pb2373PreviewRoot(),top.document.body);
  window.frameElement=null;assert.equal(ctx.pb2373PreviewRoot(),body);
 });
+test('200 JPEGs including rotated EXIF keep original order without full decodes',async()=>{
+ const {ctx,bitmapCalls,fallbacks}=harness({IntersectionObserver:class {}});
+ const inputs=Array.from({length:200},(_,i)=>jpeg(i+'.jpg',!!(i%2)));
+ const out=await ctx.pb1602PreparePhotos(inputs);
+ assert.equal(out.length,200);
+ out.forEach((v,i)=>{assert.equal(v.file,inputs[i]);assert.equal(v.width,i%2?3000:4000);assert.equal(v.height,i%2?4000:3000)});
+ assert.equal(bitmapCalls.length,0);assert.equal(fallbacks.length,0);
+});
+test('bulk non-JPEG fallback never decodes more than two images simultaneously',async()=>{
+ let peak=0,active=0;
+ const {ctx}=harness({IntersectionObserver:class {},Hc:async()=>{peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,3));active--;return {width:20,height:30}}});
+ const out=await ctx.pb1602PreparePhotos(Array.from({length:40},(_,i)=>new File(['test'],i+'.png')));
+ assert.equal(peak,2);assert.equal(out.length,40);
+});

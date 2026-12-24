@@ -1,1 +1,1 @@
-2026-12-24-r2375-print-full-preview-startup
+2026-12-24-r2375-preview-startup-store-nav

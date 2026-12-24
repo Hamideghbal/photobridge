@@ -33,3 +33,12 @@ test('native brand suppresses secondary lab spinners during handoff',()=>{
  assert(html.includes('.pbR100F37LabEnterBoot) body::after'));
  assert(html.includes('#pb2253LabFeedback>i'));
 });
+
+test('native store suppresses its duplicate bottom destinations, leaving mobile and outer nav alone',()=>{
+ const html=patchPage('<html><head></head><body></body></html>');
+ const rules=html.split('/* R2375 Only')[1].split('/* R2351: keep')[0];
+ assert.match(rules,/html\.pb2344Native body #photographerStoreBottomNav,/);
+ assert.match(rules,/display:none!important/);
+ assert(!rules.includes('#pb1126DesktopHeader'));
+ assert(rules.split('\n').filter(l=>l.startsWith('html')).every(l=>l.startsWith('html.pb2344Native')&&l.includes('#photographerStoreBottomNav')));
+});

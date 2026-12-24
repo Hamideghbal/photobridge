@@ -29,8 +29,11 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   });
   await page.goto('https://panel.test/photographer/upload');await page.waitForFunction(()=>window.__print?.ready);
   await page.evaluate(()=>__print.choose('s1'));
+  await page.addStyleTag({content:'input[type=file][hidden]{display:block!important;min-height:320px!important}'+fs.readFileSync('scripts/r1602-photographer-orders.css','utf8')});
   const picker=page.locator('input[type=file][multiple]:not([webkitdirectory])').first();
   await picker.setInputFiles(normal);await page.waitForFunction(()=>__print.rows[0]?.files.length===1);
+  assert.equal(await page.locator('.pb2375InternalPicker input[type=file]').count(),2);
+  assert.equal(await picker.isVisible(),false);
   const group=page.locator('.simplePrintSizeCard').first(),button=group.locator('.simplePrintPhotoAddCard').first();
   const [dialog]=await Promise.all([page.waitForEvent('filechooser'),button.click()]);
   assert.equal(await dialog.element().getAttribute('webkitdirectory'),null);
@@ -54,6 +57,7 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   // The actual current cards expose individual and whole-size chassis controls,
   // not a drag-selection model. Exercise a drag across two cards without clicking.
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);
+  assert.equal(await cards.first().locator('.simplePrintThumb img').first().evaluate(img=>getComputedStyle(img).objectFit),'contain');
   await cards.first().scrollIntoViewIfNeeded();
   const before=await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-selected')));
   const one=await cards.nth(0).boundingBox(),two=await cards.nth(1).boundingBox();

@@ -109,6 +109,16 @@ export function patchBundle(source){
  // Keep size selection and explain the shared browser.
  part=once(part,'options:z,value:C,onClose:()=>M(!1),onChoose:Pe','options:z,value:C,onClose:()=>M(!1),onChoose:Pe,pb2361Extra:pb2361Choice');
  part=once(part,'Be.thumbUrl?e.jsx("img",{src:Be.thumbUrl,alt:""})','Be.pb2372Lazy?e.jsx(PB2372Thumb,{file:Be.file},Be.id):Be.thumbUrl?e.jsx("img",{src:Be.thumbUrl,alt:""})');
+ // Isolate both native pickers even when a legacy stylesheet overrides [hidden].
+ for(const ref of ['m','g']){
+  const marker='e.jsx("input",{ref:'+ref+',hidden:!0,type:"file"';
+  const start=part.indexOf(marker);
+  if(start<0)throw Error('Missing internal print input '+ref);
+  const end=part.indexOf('ue.currentTarget.value=""}})',start);
+  if(end<0)throw Error('Missing end of print input '+ref);
+  const stop=end+'ue.currentTarget.value=""}})'.length;
+  part=part.slice(0,start)+'e.jsx("div",{hidden:!0,className:"pb2375InternalPicker",style:{display:"none"},children:'+part.slice(start,stop)+'})'+part.slice(stop);
+ }
  const previewStart=part.indexOf('className:"simplePrintPreviewOverlay"');
  if(previewStart<0)throw Error('Missing print preview');
  const target=part.indexOf(',document.body)',previewStart);
@@ -160,10 +170,10 @@ export function run(){
  const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
  let count=0;
  const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
-  count++;return all.includes('folderIntake=r2374')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2374'):name+(query?query+'&':'?')+'folderIntake=r2374';
+  count++;return all.includes('folderIntake=r2375')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2375'):name+(query?query+'&':'?')+'folderIntake=r2375';
  });
  if(!count)throw Error('R2361 web bundle cache key missing');
- const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2373'));fs.writeFileSync(htmlFile,htmlBytes);
+ const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2375'));fs.writeFileSync(htmlFile,htmlBytes);
  for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(htmlFile+suffix))fs.writeFileSync(htmlFile+suffix,compress(htmlBytes));
  console.log('[R2361] photographer folder intake ready for web and frozen native shell');
 }

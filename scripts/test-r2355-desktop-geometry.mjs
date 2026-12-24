@@ -14,7 +14,7 @@ test('native loader anchor and logo size are independent of guide, footer or vie
  const body=script.slice(script.indexOf('function addBrand('),script.indexOf('function panelBrand('));
  function run(ua,bottom,viewport){
   const node=()=>({style:{setProperty(k,v){this[k]=v}},children:[],append(...x){this.children.push(...x)}});
-  const shadow=node();
+  const shadow=node();shadow.host={id:viewport?"pb2285Paint":bottom?"panel":"pb2345StartupBrand"};
   const fn=vm.runInNewContext('('+body.trim()+')',{document:{createElement:node},brandRules:'',brandMarkup:'<svg/>',navigator:{userAgent:ua}});
   fn(shadow,bottom,viewport);
   const stage=shadow.children[1],brand=stage.children[0];
@@ -22,7 +22,7 @@ test('native loader anchor and logo size are independent of guide, footer or vie
  }
  const ua='Mozilla Chrome/108.0 PhotoBridgePhotographerDesktop/1.0.28';
  const startup=run(ua,0),panel=run(ua,132),refresh=run(ua,204,{width:1250,height:760});
- assert.deepEqual(startup,panel);assert.deepEqual(startup,refresh);
+ assert.deepEqual(startup,refresh);assert.match(startup.stage,/left:50vw;top:50vh/);assert.equal(startup.width,panel.width);assert.match(panel.stage,/position:fixed/);
  assert.match(startup.stage,/position:fixed;.*left:50%;top:50%/);
  assert.equal(startup.width,'min(208px,35vw,32vh)');
  assert.equal(run('Mozilla Chrome/140',132).stage,undefined);

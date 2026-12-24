@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
 const file='assets/index-UIRefine-v655-r84.js',root=path.resolve('dist/web');
 const base=process.env.PB2361_BASE_FIXTURE==='1';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pb2361-'));
-const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAkCAIAAAAPei2NAAAAH0lEQVR4nGP8z0AaYCJR/aiGUQ2jGkY1jGoY1TBAGgDbegFHhR39dQAAAABJRU5ErkJggg==','base64');
 const make=(name)=>{const dest=path.join(temp,name);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,png);return dest};
 const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested/two.png');fs.writeFileSync(path.join(temp,'folder-a/readme.txt'),'ignore');
 (async()=>{
@@ -57,7 +57,8 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   // The actual current cards expose individual and whole-size chassis controls,
   // not a drag-selection model. Exercise a drag across two cards without clicking.
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);
-  assert.equal(await cards.first().locator('.simplePrintThumb img').first().evaluate(img=>getComputedStyle(img).objectFit),'contain');
+  const preview=cards.first().locator('.simplePrintThumb img').first();
+  assert.deepEqual(await preview.evaluate(async img=>{await img.decode();return [getComputedStyle(img).objectFit,img.naturalWidth,img.naturalHeight]}),['contain',16,36]);
   await cards.first().scrollIntoViewIfNeeded();
   const before=await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-selected')));
   const one=await cards.nth(0).boundingBox(),two=await cards.nth(1).boundingBox();

@@ -107,6 +107,7 @@ async function start() {
     if(!cookie?.value)return null
     return require('node:crypto').createHmac('sha256',cookie.value).update('pb-photo-offline-v1').digest('base64')
   })
+  if(process.platform==='win32')require('./print-picker.cjs').install(win,origin)
   ipcMain.handle('desktop:info',e=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');return {version:app.getVersion(),online:net.isOnline()}})
   ipcMain.handle('desktop:order-deleted',(e,job)=>{if(e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('invalid_origin');if(!job||typeof job.id!=='string'||! /^[0-9a-f-]{36}$/i.test(job.id))return false;display('deleted',{id:job.id,labName:String(job.labName||'').slice(0,160),orderNumber:String(job.orderNumber||'').slice(0,40),time:Date.now()});return true})
   tray=new Tray(icon)

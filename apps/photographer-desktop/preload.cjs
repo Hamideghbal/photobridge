@@ -1,6 +1,7 @@
 const {contextBridge,ipcRenderer}=require('electron')
 if(window.top===window && location.origin==='https://photobridge.ir') {
   contextBridge.exposeInMainWorld('photoBridgeQueue',{
+    ...(process.platform==='win32'?{pickPrintItems:token=>ipcRenderer.invoke('desktop:pick-print',token)}:{}),
     noticeCenter:true,
     nativeUiUpdater:true,
     nativeUiBundle:process.argv?.includes('--pb-native-ui-bundle')===true,

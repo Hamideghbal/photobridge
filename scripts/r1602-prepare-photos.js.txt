@@ -1,12 +1,91 @@
 /* Keep original files/dimensions; limit bitmap decoding to two photos at once. */
-async function pb1602PreparePhotos(files){
- const input=Array.from(files),out=new Array(input.length);let next=0,failure=null;
+function pb2366JpegDimensions(bytes){
+ if(bytes.length<4||bytes[0]!==255||bytes[1]!==216)return null;
+ let width=0,height=0,orientation=1;
+ for(let pos=2;pos+3<bytes.length;){
+  if(bytes[pos++]!==255)return null;
+  while(pos<bytes.length&&bytes[pos]===255)pos++;
+  const marker=bytes[pos++];
+  if(marker===218)return width&&height&&orientation===1?{width,height}:null;
+  if(marker===217||pos+2>bytes.length)return null;
+  if(marker===1||marker>=208&&marker<=215)continue;
+  const length=bytes[pos]*256+bytes[pos+1],start=pos+2,end=pos+length;
+  if(length<2||end>bytes.length)return null;
+  if(marker===225&&end-start>=6&&bytes[start]===69&&bytes[start+1]===120&&bytes[start+2]===105&&bytes[start+3]===102&&bytes[start+4]===0&&bytes[start+5]===0){
+   // Fall back to the existing full decoder for rotated or uncertain EXIF.
+   try{
+    const view=new DataView(bytes.buffer,bytes.byteOffset+start+6,end-start-6);
+    const little=view.getUint16(0)===0x4949;
+    if(!little&&view.getUint16(0)!==0x4d4d)return null;
+    if(view.getUint16(2,little)!==42)return null;
+    const ifd=view.getUint32(4,little),count=view.getUint16(ifd,little);
+    if(ifd+2+count*12>view.byteLength)return null;
+    for(let i=0;i<count;i++){
+     const off=ifd+2+i*12;
+     if(view.getUint16(off,little)===274){
+      if(view.getUint16(off+2,little)!==3||view.getUint32(off+4,little)!==1)return null;
+      const value=view.getUint16(off+8,little);
+      if(value!==1)return null;
+      orientation=value;
+     }
+    }
+   }catch{return null}
+  }
+  if([192,193,194].includes(marker)&&end-start>=6){
+   height=bytes[start+1]*256+bytes[start+2];width=bytes[start+3]*256+bytes[start+4];
+  }
+  pos=end;
+ }
+ return null;
+}
+async function pb2366PrintPreview(file){
+ // Resize JPEG during bitmap creation; avoid holding a full-resolution canvas.
+ // Original dimensions are retained from the verified JPEG header. Rotated
+ // EXIF, other formats and unsupported resizing use the original decoder.
+ if(file.size>=256*1024&&(/\.jpe?g$/i.test(file.name||'')||file.type==='image/jpeg')&&typeof createImageBitmap==='function'){
+  let bitmap;
+  try{
+   const dims=pb2366JpegDimensions(new Uint8Array(await file.slice(0,256*1024).arrayBuffer()));
+   if(dims&&Math.max(dims.width,dims.height)>720){
+    const scale=360/Math.max(dims.width,dims.height),w=Math.max(1,Math.round(dims.width*scale)),h=Math.max(1,Math.round(dims.height*scale));
+    const dpi=await Iv(file).catch(()=>null);
+    bitmap=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'medium'});
+    if(bitmap.width===w&&bitmap.height===h){
+     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+     const context=canvas.getContext('2d',{alpha:false});
+     if(context){
+      context.drawImage(bitmap,0,0,w,h);bitmap.close();bitmap=null;
+      const thumb=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.72));
+      return {...dims,dpi:dpi?Math.round(Math.min(dpi.x,dpi.y)):null,thumbUrl:thumb?URL.createObjectURL(thumb):''};
+     }
+    }
+   }
+  }catch{}finally{if(bitmap)bitmap.close()}
+ }
+ return Hc(file,360);
+}
+function pb2366PreviewDeadline(file,decode=pb2366PrintPreview,ms=90000){
+ return new Promise((resolve,reject)=>{
+  let expired=false;
+  const timer=setTimeout(()=>{expired=true;const error=Error('preview_timeout');error.pb2366File=file.name;reject(error)},ms);
+  Promise.resolve().then(()=>decode(file)).then(meta=>{
+   clearTimeout(timer);
+   if(expired){if(meta?.thumbUrl)URL.revokeObjectURL(meta.thumbUrl);return}
+   resolve(meta);
+  },error=>{clearTimeout(timer);if(!expired)reject(error)});
+ });
+}
+async function pb1602PreparePhotos(files,onProgress){
+ const input=Array.from(files),out=new Array(input.length);let next=0,failure=null,done=0,last=0;
+ const report=force=>{if(typeof onProgress==='function'&&(force||Date.now()-last>=120)){last=Date.now();onProgress({done,total:input.length})}};
+ report(true);
  await new Promise(done=>setTimeout(done,0));
  await Promise.all(Array.from({length:Math.min(2,input.length)},async()=>{
   while(!failure&&next<input.length){const index=next++,file=input[index];try{
-   const meta=await Hc(file,360);out[index]={id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
+   const meta=await pb2366PreviewDeadline(file);out[index]={id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
+   done++;report(done===input.length);
    await new Promise(done=>setTimeout(done,0));
-  }catch(error){failure=error}}
+  }catch(error){failure=failure||error}}
  }));
  if(failure){for(const photo of out)if(photo)zs(photo);throw failure}return out;
 }

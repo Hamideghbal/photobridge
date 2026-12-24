@@ -50,7 +50,7 @@ export function patchBundle(source){
  if(start<0||end<=start)throw Error('R2361 print component missing');
  let part=source.slice(start,end);
  part=once(part,'const ot=T.reduce(',String.raw`
- const pb2361FolderInput=x.useRef(null),pb2361FolderTarget=x.useRef(""),pb2361FolderBusy=x.useRef(false),[pb2361Mode,pb2361SetMode]=x.useState("files");
+ const pb2361FolderInput=x.useRef(null),pb2361FolderTarget=x.useRef(""),pb2361FolderBusy=x.useRef(false),[pb2361Mode,pb2361SetMode]=x.useState("files"),[pb2366Progress,pb2366SetProgress]=x.useState(null);
  const pb2361Locked=W||ie||c||!!PB1854snapshot?.orderId||!PB1854ready;
  const pb2361OpenFolder=id=>{
   if(!id||pb2361Locked||pb2361FolderBusy.current)return;
@@ -60,7 +60,7 @@ export function patchBundle(source){
  const pb2361AddFolder=async(id,read)=>{
   if(!id||pb2361Locked||pb2361FolderBusy.current)return;
   const context=PB1854context.current;
-  pb2361FolderBusy.current=true;K(true);
+  pb2361FolderBusy.current=true;pb2366SetProgress(null);K(true);
   try{
    const files=(await read()).filter(pb2361IsPhoto);
    // R1602 creates a new size group only when the first photos are added.
@@ -72,15 +72,15 @@ export function patchBundle(source){
  };
  const pb2361FolderZone=id=>e.jsxs("div",{
   className:"pb2361FolderZone",dir:"rtl",
-  style:{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8,margin:"8px 12px",padding:"7px 10px",border:"1px dashed #9ab5d1",borderRadius:9},
+  
   onDragOver:event=>{if(Array.from(event.dataTransfer.types||[]).includes("Files")){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect=pb2361Locked?"none":"copy"}},
   onDrop:event=>{if(!Array.from(event.dataTransfer.types||[]).includes("Files"))return;event.preventDefault();event.stopPropagation();if(!pb2361Locked)void pb2361AddFolder(id,()=>pb2361ReadDrop(event.dataTransfer,pb2361FolderPaths))},
-  children:[e.jsx("button",{type:"button",className:"secondary pb2361PickFolder",disabled:pb2361Locked,onClick:()=>pb2361OpenFolder(id),children:"انتخاب پوشه"}),
+  children:[e.jsx("button",{type:"button",className:"pb2361PickFolder pb2366IntakeButton",disabled:pb2361Locked,onClick:()=>pb2361OpenFolder(id),children:"انتخاب پوشه"}),
    e.jsx("small",{children:"یک یا چند پوشه را هم‌زمان اینجا رها کنید؛ عکس‌ها به همین سایز اضافه می‌شوند."})]
  });
- const pb2361Choice=e.jsxs("div",{style:{display:"flex",gap:8,flexWrap:"wrap",margin:"8px 0"},role:"group","aria-label":"روش انتخاب عکس",children:[
-  e.jsx("button",{type:"button",className:pb2361Mode==="files"?"primary":"secondary","aria-pressed":pb2361Mode==="files",onClick:()=>pb2361SetMode("files"),children:"انتخاب عکس‌ها"}),
-  e.jsx("button",{type:"button",className:pb2361Mode==="folder"?"primary":"secondary","aria-pressed":pb2361Mode==="folder",onClick:()=>pb2361SetMode("folder"),children:"انتخاب پوشه"})]});
+ const pb2361Choice=e.jsxs("div",{className:"pb2366Choice",role:"group","aria-label":"روش انتخاب عکس",children:[
+  e.jsx("button",{type:"button",className:"pb2366IntakeButton","aria-pressed":pb2361Mode==="files",onClick:()=>pb2361SetMode("files"),children:"انتخاب عکس‌ها"}),
+  e.jsx("button",{type:"button",className:"pb2366IntakeButton","aria-pressed":pb2361Mode==="folder",onClick:()=>pb2361SetMode("folder"),children:"انتخاب پوشه"})]});
  const ot=T.reduce(`);
  // Select the mode before selecting the size; preserve the normal photo picker.
  part=once(part,'options:z,value:C,onClose:()=>M(!1),onChoose:Pe','options:z,value:C,onClose:()=>M(!1),onChoose:Pe,pb2361Extra:pb2361Choice');
@@ -105,6 +105,16 @@ export function patchBundle(source){
  part=once(part,'qe=()=>{','qe=()=>{if(pb2361FolderBusy.current)return;');
  // Prevent selecting additional photos or deleting a group during folder enumeration.
  part=part.replace(/(className:"simplePrint(?:PhotoAddCard|EmptyGroup|GroupDelete)",disabled:)W(?!\|\|ie)/g,'$1W||ie||!!PB1854snapshot?.orderId');
+ // Report progress without changing the existing recovery and submit transaction.
+ part=once(part,'d=pb1602PreparePhotos','d=files=>{const ctx=PB1854context.current;return pb1602PreparePhotos(files,progress=>{if(ctx===PB1854context.current)pb2366SetProgress(progress)})}');
+ part=once(part,'children:"در حال آماده‌کردن پیش‌نمایش عکس‌ها…"','children:pb2366Progress?.total?"در حال آماده‌سازی عکس‌ها… "+pb2366Progress.done.toLocaleString("fa-IR")+" از "+pb2366Progress.total.toLocaleString("fa-IR"):"در حال خواندن فایل‌ها…"');
+ part=once(part,'catch{Ze("خواندن یکی از فایل‌ها انجام نشد.")}','catch(error){if(PB1854photoContext===PB1854context.current)Ze(error?.pb2366File?"آماده‌سازی فایل "+error.pb2366File+" بیش از حد طول کشید. این فایل را بررسی و دوباره انتخاب کنید.":"خواندن یکی از فایل‌ها انجام نشد.")}');
+ // Use maps rather than repeatedly scanning all previous and new files.
+ part=once(part,'const fresh=[...groups.values()].filter(row=>!existing.some(old=>identifier(old.file,old.relativePath)===identifier(row.file)));','const pb2366Existing=new Set(existing.map(old=>identifier(old.file,old.relativePath)));const fresh=[...groups.values()].filter(row=>!pb2366Existing.has(identifier(row.file)));');
+ part=once(part,'const files=[...Q.files];','const files=[...Q.files],pb2366Indices=new Map(),pb2366Prepared=new Map();files.forEach((item,index)=>{const key=identifier(item.file,item.relativePath);if(!pb2366Indices.has(key))pb2366Indices.set(key,index)});oe.forEach(item=>{const key=identifier(item.file,item.relativePath);if(!pb2366Prepared.has(key))pb2366Prepared.set(key,item)});');
+ part=once(part,'const old=files.find(item=>identifier(item.file,item.relativePath)===identifier(row.file));','const key=identifier(row.file),index=pb2366Indices.get(key),old=index===undefined?undefined:files[index];');
+ part=once(part,'files[files.indexOf(old)]','files[index]');
+ part=once(part,'const candidate=oe.find(item=>identifier(item.file,item.relativePath)===identifier(row.file));','const candidate=pb2366Prepared.get(key);');
  const helper='const pb2361FolderPaths=new WeakMap();'+pb2361IsPhoto.toString()+'\n'+pb2361ReadDrop.toString()+'\n';
  source=source.slice(0,start)+helper+part+source.slice(end);
  // R1602's parallel decoder is the single original-file preparation path.
@@ -125,10 +135,10 @@ export function run(){
  const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
  let count=0;
  const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
-  count++;return all.includes('folderIntake=r2361')?all:name+(query?query+'&':'?')+'folderIntake=r2361';
+  count++;return all.includes('folderIntake=r2366')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2366'):name+(query?query+'&':'?')+'folderIntake=r2366';
  });
  if(!count)throw Error('R2361 web bundle cache key missing');
- const htmlBytes=Buffer.from(updated);fs.writeFileSync(htmlFile,htmlBytes);
+ const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2366'));fs.writeFileSync(htmlFile,htmlBytes);
  for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(htmlFile+suffix))fs.writeFileSync(htmlFile+suffix,compress(htmlBytes));
  console.log('[R2361] photographer folder intake ready for web and frozen native shell');
 }

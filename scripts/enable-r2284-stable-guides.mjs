@@ -496,7 +496,11 @@ function addBrand(shadow,bottom,viewport) {
     stage.style.cssText='position:fixed;inset:auto;left:50%;top:50%;width:max-content;height:max-content;transform:translate(-50%,-50%);display:grid;place-items:center;direction:ltr;pointer-events:none;transition:none;animation:none';
     brand.style.width='min(208px,35vw,32vh)';
     // Keep an identical viewport box even when a panel acquires a containing block.
-    if(typeof window!=='undefined'&&shadow.host){
+    if(shadow.host?.id==='pb2345StartupBrand'||shadow.host?.id==='pb2285Paint'){
+      // Anchor startup before the first paint. Never switch from percentages
+      // to measured coordinates when the document scrollbar appears.
+      stage.style.cssText+=';left:50vw;top:50vh';
+    }else if(typeof window!=='undefined'&&shadow.host){
       const pin=()=>{
         if(!stage.isConnected||!stage.getClientRects().length)return;
         stage.style.left=window.innerWidth/2+'px';stage.style.top=window.innerHeight/2+'px';

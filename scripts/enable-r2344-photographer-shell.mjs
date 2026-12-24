@@ -96,6 +96,11 @@ html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader .pb1126MainNav>but
 
 html.pb2344Native .pb1126ContentPanel:not([hidden]) iframe{animation:none!important;transition:none!important}
 
+/* R2375 Only the outer window owns Store navigation on desktop. */
+html.pb2344Native body #photographerStoreBottomNav,
+html.pb2344Native body #photographerStoreBottomNav>.photographerBottomAppNavGrid,
+html.pb2344Native:is(.pb1126Embedded,.pb2351LegacyEmbedded) body:has(#photographerStoreBottomNav) nav.photographerBottomAppNav,
+html.pb2344Native:is(.pb1126Embedded,.pb2351LegacyEmbedded) body:has(#photographerStoreBottomNav) .pb1126MainNav{display:none!important;visibility:hidden!important;pointer-events:none!important}
 /* R2351: keep the embedded Store content-only, with the original desktop header in the parent. */
 html.pb2351LegacyEmbedded body #pb1126ChromeHost,
 html.pb2351LegacyEmbedded body #photographerStoreRoleHeader,

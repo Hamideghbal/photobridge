@@ -69,7 +69,9 @@ export function patchBundle(source){
   const token=crypto.randomUUID();
   input.dataset.pbPrintTarget=token;
   try{
+   pb2366SetProgress(null);K(true);
    const paths=await bridge.pickPrintItems(token);
+   await new Promise(resolve=>setTimeout(resolve,0));
    if(context!==PB1854context.current||!input.isConnected||!paths)return;
    if(!paths.length){Ze("در انتخاب شما عکسی پیدا نشد.");return}
    const files=Array.from(input.files);
@@ -78,14 +80,16 @@ export function patchBundle(source){
    pb2361FolderBusy.current=false;
    await pb2361AddFolder(id,()=>files);
   }catch{if(context===PB1854context.current)Ze("خواندن انتخاب انجام نشد. دسترسی به مسیر را بررسی کنید.")}
-  finally{delete input.dataset.pbPrintTarget;input.value="";pb2361FolderBusy.current=false}
+  finally{delete input.dataset.pbPrintTarget;input.value="";pb2361FolderBusy.current=false;if(context===PB1854context.current)K(false)}
  };
  const pb2361AddFolder=async(id,read)=>{
   if(!id||pb2361Locked||pb2361FolderBusy.current)return;
   const context=PB1854context.current;
   pb2361FolderBusy.current=true;pb2366SetProgress(null);K(true);
   try{
-   const files=(await read()).filter(pb2361IsPhoto);
+   const selection=await read();
+   await new Promise(resolve=>setTimeout(resolve,0));
+   const files=selection.filter(pb2361IsPhoto);
    // R1602 creates a new size group only when the first photos are added.
    if(context!==PB1854context.current||(!E.current.some(group=>group.id===id)&&pb1602Draft.current?.id!==id))return;
    if(!files.length){Ze("در پوشه انتخاب‌شده فایل تصویری قابل استفاده پیدا نشد.");return}
@@ -156,7 +160,7 @@ export function run(){
  const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
  let count=0;
  const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
-  count++;return all.includes('folderIntake=r2373')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2373'):name+(query?query+'&':'?')+'folderIntake=r2373';
+  count++;return all.includes('folderIntake=r2374')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2374'):name+(query?query+'&':'?')+'folderIntake=r2374';
  });
  if(!count)throw Error('R2361 web bundle cache key missing');
  const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2373'));fs.writeFileSync(htmlFile,htmlBytes);

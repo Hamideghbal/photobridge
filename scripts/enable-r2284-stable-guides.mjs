@@ -493,8 +493,31 @@ function addBrand(shadow,bottom,viewport) {
   // R2355: native startup, refreshed shell and in-panel loaders share one
   // viewport anchor and one size. Guide/footer/iframe changes cannot move it.
   if (typeof navigator!=='undefined' && /PhotoBridgePhotographerDesktop\//.test(navigator.userAgent)) {
-    stage.style.cssText='position:fixed;inset:auto;left:50%;top:50%;width:max-content;height:max-content;transform:translate(-50%,-50%);display:grid;place-items:center;direction:ltr;pointer-events:none';
+    stage.style.cssText='position:fixed;inset:auto;left:50%;top:50%;width:max-content;height:max-content;transform:translate(-50%,-50%);display:grid;place-items:center;direction:ltr;pointer-events:none;transition:none;animation:none';
     brand.style.width='min(208px,35vw,32vh)';
+    // Keep an identical viewport box even when a panel acquires a containing block.
+    if(typeof window!=='undefined'&&shadow.host){
+      const pin=()=>{
+        if(!stage.isConnected||!stage.getClientRects().length)return;
+        stage.style.left=window.innerWidth/2+'px';stage.style.top=window.innerHeight/2+'px';
+        const rect=stage.getBoundingClientRect();
+        stage.style.left=(window.innerWidth-rect.left-rect.width/2)+'px';
+        stage.style.top=(window.innerHeight-rect.top-rect.height/2)+'px';
+      };
+      const host=shadow.host;
+      const resize=new ResizeObserver(pin);
+      resize.observe(stage);
+      const watch=new MutationObserver(()=>{
+        if(!host.isConnected){watch.disconnect();resize.disconnect();window.removeEventListener('resize',pin)}
+        else pin();
+      });
+      requestAnimationFrame(()=>{
+        if(!host.isConnected){resize.disconnect();return}
+        watch.observe(document.documentElement,{childList:true});
+        if(host.parentElement!==document.documentElement){watch.observe(host.parentElement,{attributes:true,childList:true,attributeFilter:['hidden','class']});if(host.previousElementSibling)watch.observe(host.previousElementSibling,{attributes:true,attributeFilter:['hidden']});watch.observe(document.body,{childList:true})}
+        window.addEventListener('resize',pin);pin();
+      });
+    }
     // Keep desktop artwork still across the lab handoff. Preserve the light sweep.
     style.textContent+=' .brand :is(#pb1838UsertowL,#pb1838UsertowR,#pb1838Userword,path[id^="pb1838Userblade"]){transform:none!important;animation:pb2372Fade .4s ease both}@keyframes pb2372Fade{from{opacity:0}to{opacity:1}}';
   }

@@ -48,3 +48,23 @@ test('493 JPEGs retain originals and metadata without eager bitmap work',async()
  assert.equal(out.length,493);assert.equal(bitmapCalls.length,0);
  assert(out.every(p=>p.pb2372Lazy&&p.file===file&&p.width===4000&&p.height===3000&&p.dpi===300));
 });
+
+test('bulk feedback exposes first photos before the first read and reuses a short JPEG header',async()=>{
+ const reads=[],events=[];
+ const file=jpeg(),slice=file.slice.bind(file);
+ file.slice=(a,b)=>{reads.push(b);return slice(a,b)};
+ const {ctx}=harness({IntersectionObserver:class {},Iv:async h=>{
+   const data=await h.slice(0,2097152).arrayBuffer();
+   assert.equal(data.byteLength,32768);return {x:300,y:300};
+ }});
+ const pending=ctx.pb1602PreparePhotos(Array(24).fill(file),p=>events.push(p));
+ assert.equal(events[0].first.length,6);assert.equal(events[0].first[0],file);assert.equal(reads.length,0);
+ const out=await pending;assert.equal(out[0].dpi,300);assert.equal(reads.length,24);
+ assert(reads.every(n=>n===32768));assert.equal(events.at(-1).done,24);
+});
+test('only embedded native print previews move to the outer window',()=>{
+ const top={document:{body:{}}},body={},window={top,frameElement:{closest:s=>s.includes('print')}};
+ const {ctx}=harness({window,document:{body,documentElement:{classList:{contains:()=>true}}}});
+ assert.equal(ctx.pb2373PreviewRoot(),top.document.body);
+ window.frameElement=null;assert.equal(ctx.pb2373PreviewRoot(),body);
+});

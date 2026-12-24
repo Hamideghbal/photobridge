@@ -76,11 +76,15 @@ function pb2366PreviewDeadline(file,decode=pb2366PrintPreview,ms=90000){
  });
 }
 async function pb2372Inspect(file){
- if(file.size>=262144&&(/\.jpe?g$/i.test(file.name)||file.type==='image/jpeg')){
-  const header=file.slice(0,262144);
-  const dims=pb2366JpegDimensions(new Uint8Array(await header.arrayBuffer()));
+ if(file.size>0&&(/\.jpe?g$/i.test(file.name)||file.type==='image/jpeg')){
+  let bytes=await file.slice(0,32768).arrayBuffer();
+  let dims=pb2366JpegDimensions(new Uint8Array(bytes));
+  if(!dims&&file.size>32768&&bytes.byteLength===32768){
+   bytes=await file.slice(0,262144).arrayBuffer();
+   dims=pb2366JpegDimensions(new Uint8Array(bytes));
+  }
   if(dims){
-   const dpi=await Iv(header).catch(()=>null);
+   const dpi=await Iv({slice:(a,b)=>({arrayBuffer:async()=>bytes.slice(a,b)})}).catch(()=>null);
    return {...dims,dpi:dpi?Math.round(Math.min(dpi.x,dpi.y)):null,pb2372Lazy:true};
   }
  }
@@ -119,15 +123,24 @@ function PB2372Thumb({file}){
 }
 async function pb1602PreparePhotos(files,onProgress){
  const input=Array.from(files),out=new Array(input.length);let next=0,failure=null,done=0,last=0;
- const report=force=>{if(typeof onProgress==='function'&&(force||Date.now()-last>=120)){last=Date.now();onProgress({done,total:input.length})}};
+ const bulk=input.length>=20&&typeof IntersectionObserver==="function";
+ const first=bulk?input.slice(0,6):null,batch=bulk?crypto.randomUUID():null;
+ const report=force=>{if(typeof onProgress==='function'&&(force||Date.now()-last>=120)){last=Date.now();onProgress({done,total:input.length,first:done<input.length?first:null,batch})}};
  report(true);
  await new Promise(done=>setTimeout(done,0));
  await Promise.all(Array.from({length:Math.min(2,input.length)},async()=>{
   while(!failure&&next<input.length){const index=next++,file=input[index];try{
-   const meta=await pb2366PreviewDeadline(file,input.length>=20&&typeof IntersectionObserver==="function"?pb2372Inspect:pb2366PrintPreview);out[index]={pb2372Lazy:!!meta.pb2372Lazy,id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
+   const meta=await pb2366PreviewDeadline(file,bulk?pb2372Inspect:pb2366PrintPreview);out[index]={pb2372Lazy:!!meta.pb2372Lazy,id:crypto.randomUUID(),file,width:Number(meta.width||0),height:Number(meta.height||0),dpi:meta.dpi==null?null:Number(meta.dpi),thumbUrl:String(meta.thumbUrl||''),previewUrl:URL.createObjectURL(file),relativePath:String(file.webkitRelativePath||file.name),paperOverride:'',chassisOverride:null,frameOverride:null,printCopies:1,progress:0};
    done++;report(done===input.length);
    if(input.length<20||done%12===0)await new Promise(done=>setTimeout(done,0));
   }catch(error){failure=failure||error}}
  }));
  if(failure){for(const photo of out)if(photo)zs(photo);throw failure}return out;
+}
+
+function pb2373PreviewRoot(){
+ try{
+  if(document.documentElement.classList.contains('pb2344Native')&&window.top!==window&&window.frameElement?.closest('.pb1126ContentPanel[data-panel="print"]'))return window.top.document.body||document.body;
+ }catch{}
+ return document.body;
 }

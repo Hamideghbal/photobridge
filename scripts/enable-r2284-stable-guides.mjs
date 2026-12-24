@@ -522,6 +522,9 @@ function addBrand(shadow,bottom,viewport) {
         window.addEventListener('resize',pin);pin();
       });
     }
+    // A cold load can finish font loading after the first SVG layout.
+    // Keep the native vector stable throughout, with just the light moving.
+    style.textContent+=' .brand .pb1838UserVector *:not(#pb1838Usershine){animation:none!important;transition:none!important}.brand [pathLength="1"]{stroke-dashoffset:0!important}';
     // Keep desktop artwork still across the lab handoff. Preserve the light sweep.
     style.textContent+=' .brand :is(#pb1838UsertowL,#pb1838UsertowR,#pb1838Userword,path[id^="pb1838Userblade"]){transform:none!important;animation:pb2372Fade .4s ease both}@keyframes pb2372Fade{from{opacity:0}to{opacity:1}}';
   }

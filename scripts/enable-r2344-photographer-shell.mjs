@@ -49,6 +49,7 @@ const boot=String.raw`(()=>{
  if(!/PhotoBridgePhotographerDesktop\//.test(navigator.userAgent))return;
  const root=document.documentElement;root.classList.add('pb2344Native');
  // R2351: old Chromium uses the same server UI, with a single outer header.
+ if(window!==window.top&&new URLSearchParams(location.search).get('pbDesktopContent')==='1')root.classList.add('pb2376Child');
  const legacy=/\bChrome\/108\./.test(navigator.userAgent);
  if(legacy){
   root.classList.add('pb2351Legacy');
@@ -65,16 +66,31 @@ const boot=String.raw`(()=>{
   cover=document.createElement('div');cover.id='pb2345StartupBrand';cover.setAttribute('role','status');cover.setAttribute('aria-label','در حال بارگذاری فوتوبریج');
   window.pb2287Brand(cover.attachShadow({mode:'open'}),0);root.append(cover);
  }
- const reveal=()=>{if(done)return;done=true;observer?.disconnect();clearTimeout(timer);requestAnimationFrame(()=>requestAnimationFrame(()=>{root.classList.remove('pb2344Booting');cover?.remove()}))};
+ // Keep the same painted SVG until the first workspace is ready. Don't
+ // switch to a newly mounted logo just because the tabs arrived first.
+ let pending=false;
+ const reveal=(force=false)=>{
+  if(done||pending&&!force)return;
+  pending=true;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   pending=false;if(done)return;
+   const panel=document.querySelector('.pb1126ContentPanel:not([hidden])');
+   if(!force&&cover&&!document.querySelector('#root input[type=password],#root input[type=tel]')&&
+      (panel?.querySelector('.pb1126Loading:not([hidden]):not(:has(button))')||
+       (!panel&&new URLSearchParams(location.search).has('pbDesktopPanel'))))return;
+   done=true;observer?.disconnect();clearTimeout(timer);
+   root.classList.remove('pb2344Booting');cover?.remove();
+  }));
+ };
  const ready=()=>{
   const header=document.querySelector('#pb1126DesktopHeader [data-pb1126-kind="store"]');
   const login=document.querySelector('#root input[type=password],#root input[type=tel]');
   // Store and login shells are ready independently of the slower account/portfolio data.
-  if((header&&(!legacy||root.dataset.pb2353TabsVerified==='1'))||login){const f=document.fonts?.load('500 15px "PB2344 Project"');Promise.race([Promise.resolve(f).catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(reveal)}
+  if((header&&(!legacy||root.dataset.pb2353TabsVerified==='1'))||login){const f=document.fonts?.load('500 15px "PB2344 Project"');Promise.race([Promise.resolve(f).catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(()=>reveal())}
  };
- const start=()=>{observer=new MutationObserver(ready);observer.observe(document.body,{subtree:true,childList:true});observer.observe(root,{attributes:true,attributeFilter:['data-pb2353-tabs-verified']});ready()};
+ const start=()=>{observer=new MutationObserver(ready);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});observer.observe(root,{attributes:true,attributeFilter:['data-pb2353-tabs-verified']});ready()};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
- timer=setTimeout(reveal,legacy?8000:4500);
+ timer=setTimeout(()=>reveal(true),legacy?8000:4500);
 })();`;
 const css=`
 @font-face{font-family:"PB2344 Project";src:url("${font}") format("woff2");font-style:normal;font-weight:100 900;font-display:block}
@@ -96,6 +112,23 @@ html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader .pb1126MainNav>but
 
 html.pb2344Native .pb1126ContentPanel:not([hidden]) iframe{animation:none!important;transition:none!important}
 
+
+/* R2376 Prepaint rules remain available while external CSS is downloading. */
+html.pb2344Native.pb2344Booting #pb2345StartupBrand{z-index:2147483647!important;transition:none!important}
+html.pb2344Native.pb2344Booting body :is(#pb1126ChromeHost,#pbR1361MobileSplash,#pbAppSplashV780,.pb2287Loading){opacity:0!important;pointer-events:none!important}
+html.pb2344Native:is(.pb2344Booting,.pb2376Child,.pb1126Embedded,.pb1126Desktop) body :is(#photographerRoleHeaderV710,#pbF37PhotographerHeader,#pbSharedPhotographerHeader,#photographerStoreRoleHeader):not(#pb1126DesktopHeader){visibility:hidden!important;pointer-events:none!important}
+html.pb2344Native.pb2376Child body :is(#pb1126ChromeHost,#pbR1361MobileSplash,#pbAppSplashV780){display:none!important}
+html.pb2344Native body #pbR99LabChooser#pbR99LabChooser,
+html.pb2344Native body #root main.photographerMain.photographerPrintWorkspace>.photographerRolePageScrollArea,
+html.pb2344Native body #root .photographerRolePageScrollArea:has(.clientGalleryWorkspace){
+ overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:auto!important;scrollbar-gutter:stable!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important
+}
+html.pb2344Native:is(.pb2376Child,.pb1126Embedded) body #pbR99LabChooser#pbR99LabChooser{position:fixed!important;inset:0!important;min-height:0!important;height:auto!important;max-height:100vh!important;box-sizing:border-box!important}
+html.pb2344Native body #pbR99LabChooser#pbR99LabChooser>.pbR99LabWrap{height:auto!important;max-height:none!important;overflow:visible!important;padding-bottom:48px!important}
+html.pb2344Native body #pbR99LabChooser#pbR99LabChooser::-webkit-scrollbar,
+html.pb2344Native body #root#root main.photographerMain>.photographerRolePageScrollArea::-webkit-scrollbar{display:block!important;width:12px!important;height:12px!important;background:#f1f4fa!important}
+html.pb2344Native body #pbR99LabChooser#pbR99LabChooser::-webkit-scrollbar-thumb,
+html.pb2344Native body #root#root main.photographerMain>.photographerRolePageScrollArea::-webkit-scrollbar-thumb{background:#8294b3!important;border:2px solid #f1f4fa!important;border-radius:10px!important;min-height:36px!important}
 /* R2375 Only the outer window owns Store navigation on desktop. */
 html.pb2344Native body #photographerStoreBottomNav,
 html.pb2344Native body #photographerStoreBottomNav>.photographerBottomAppNavGrid,

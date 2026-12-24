@@ -40,3 +40,21 @@ html body #root .archiveFileRow img,
 html body #root .photographerPrintWorkspace .photoThumbWrap img,
 html body .simplePrintPreviewOverlay .simplePrintPreviewModal>img{object-fit:contain!important;object-position:center!important;transform:none!important;max-width:100%!important;}
 html body #root .simplePrintPilot .simplePrintPhotoCard .simplePrintThumb img{display:block!important;width:100%!important;height:100%!important;margin:auto!important}
+
+/* R2376 A tall image must not size the implicit grid row beyond its clipping box. */
+html body #root .simplePrintPilot .simplePrintPhotoGrid .simplePrintPhotoCard>.simplePrintThumb{
+ position:relative!important;display:block!important;box-sizing:border-box!important;padding:0!important;overflow:hidden!important;min-width:0!important;aspect-ratio:4/3;min-height:110px
+}
+html body #root .simplePrintPilot .simplePrintPhotoGrid .simplePrintPhotoCard>.simplePrintThumb>img{
+ position:absolute!important;inset:0!important;display:block!important;box-sizing:border-box!important;
+ width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;min-width:0!important;min-height:0!important;
+ margin:0!important;padding:3px!important;object-fit:contain!important;object-position:50% 50%!important;aspect-ratio:auto!important;transform:none!important
+}
+html.pb2344Native body>.simplePrintPreviewOverlay>.simplePrintPreviewModal{
+ display:grid!important;grid-template-rows:minmax(0,1fr) auto!important;grid-template-columns:minmax(0,1fr)!important;
+ width:min(94vw,1400px)!important;height:calc(100vh - 32px)!important;align-items:center!important;justify-items:center!important;gap:8px!important
+}
+html.pb2344Native body>.simplePrintPreviewOverlay>.simplePrintPreviewModal>img{
+ grid-area:1/1!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:100%!important;object-fit:contain!important;object-position:center!important
+}
+html.pb2344Native body>.simplePrintPreviewOverlay>.simplePrintPreviewModal>b{grid-area:2/1!important;max-width:100%!important;overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important}

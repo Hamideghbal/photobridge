@@ -1,1 +1,1 @@
-2026-12-24-r2375-preview-startup-store-nav
+2026-12-25-r2376-native-startup-scroll-full-portrait

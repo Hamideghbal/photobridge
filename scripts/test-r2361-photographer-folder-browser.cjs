@@ -59,6 +59,13 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);
   const preview=cards.first().locator('.simplePrintThumb img').first();
   assert.deepEqual(await preview.evaluate(async img=>{await img.decode();return [getComputedStyle(img).objectFit,img.naturalWidth,img.naturalHeight]}),['contain',16,36]);
+  // A contain declaration alone does not stop an intrinsic grid track from
+  // expanding a portrait outside the visible button.
+  await page.addStyleTag({content:'.simplePrintThumb{display:grid;place-items:center;overflow:hidden;height:116px;width:144px}.simplePrintThumb img{min-height:320px}'});
+  assert(await preview.evaluate(img=>{
+   const box=img.parentElement.getBoundingClientRect(),r=img.getBoundingClientRect();
+   return r.height>50&&r.top>=box.top-1&&r.bottom<=box.bottom+1&&r.left>=box.left-1&&r.right<=box.right+1;
+  }));
   await cards.first().scrollIntoViewIfNeeded();
   const before=await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-selected')));
   const one=await cards.nth(0).boundingBox(),two=await cards.nth(1).boundingBox();
@@ -88,6 +95,20 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   assert.deepEqual(await page.evaluate(()=>__print.rows[0].files.slice(-2).map(f=>f.relativePath)),['folder-a/one.png','folder-a/nested/two.png']);
   assert.deepEqual(errors,[]);
   console.log('R2361 Chromium: direct desktop/mobile selection + Windows handoff + multiple dropped roots append to same size; other size untouched; existing cards do not drag-select.');
+  const {patchPage}=await import('./enable-r2344-photographer-shell.mjs');
+  const nativeCSS=patchPage('<html><head></head><body></body></html>').split('<style id="pb2344NativePrepaint">')[1].split('</style>')[0];
+  const check=await context.newPage();
+  await check.setContent('<html class="pb2344Native pb2376Child pb1126Embedded pb1310GalleryHome"><head></head><body><div id="root"><header id="photographerRoleHeaderV710">old</header><main class="photographerMain pbFixedRoleHeader"><div class="photographerRolePageScrollArea" style="height:250px"><div class="clientGalleryWorkspace" style="height:2600px"></div></div></main></div><div id="pbR99LabChooser"><main class="pbR99LabWrap" style="min-height:2500px"></main></div></body></html>');
+  await check.addStyleTag({content:nativeCSS+'\n'+fs.readFileSync('dist/web/photobridge-r1310-layout.css','utf8')});
+  assert.equal(await check.locator('#photographerRoleHeaderV710').isVisible(),false);
+  for(const selector of ['#pbR99LabChooser','.photographerRolePageScrollArea']){
+   const node=check.locator(selector);
+   assert(await node.evaluate(el=>{
+    el.scrollTop=el.scrollHeight;
+    return getComputedStyle(el).overflowY==='auto'&&getComputedStyle(el,'::-webkit-scrollbar').display!=='none'&&el.scrollTop>0&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<2;
+   }),selector);
+   if(selector.startsWith('#'))await node.evaluate(el=>el.remove());
+  }
   await context.close();
  }finally{await browser.close()}
 })().finally(()=>fs.rmSync(temp,{recursive:true,force:true})).catch(error=>{console.error(error);process.exitCode=1});

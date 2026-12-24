@@ -170,10 +170,10 @@ export function run(){
  const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
  let count=0;
  const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
-  count++;return all.includes('folderIntake=r2375')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2375'):name+(query?query+'&':'?')+'folderIntake=r2375';
+  count++;return all.includes('folderIntake=r2376')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2376'):name+(query?query+'&':'?')+'folderIntake=r2376';
  });
  if(!count)throw Error('R2361 web bundle cache key missing');
- const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2375'));fs.writeFileSync(htmlFile,htmlBytes);
+ const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2376'));fs.writeFileSync(htmlFile,htmlBytes);
  for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(htmlFile+suffix))fs.writeFileSync(htmlFile+suffix,compress(htmlBytes));
  console.log('[R2361] photographer folder intake ready for web and frozen native shell');
 }

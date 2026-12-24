@@ -16,3 +16,17 @@ html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .liveO
 .pb2367Help,.pb2361FolderZone{margin:8px 14px;color:#475467;font-size:13px;line-height:1.9}
 
 .pb2372Pick{margin:6px 12px;padding:8px 14px;border:1px solid #bfd0ef;border-radius:10px;background:#eff5ff;color:#214989;font:inherit}.pb2372Pick[aria-pressed=true]{background:#214989;color:white}
+
+/* R2373 Keep the preview in the outer window, clear of the two navigation rows. */
+html.pb2344Native body>.simplePrintPreviewOverlay{position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;padding:12px!important;box-sizing:border-box!important;background:rgba(13,20,36,.78)!important}
+html.pb2344Native body>.simplePrintPreviewOverlay>.simplePrintPreviewModal{position:relative!important;inset:auto!important;margin:0!important;transform:none!important;max-height:calc(100vh - 24px)!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;align-items:center!important;padding:12px!important;overflow:hidden!important}
+html.pb2344Native body>.simplePrintPreviewOverlay .simplePrintPreviewModal>img{max-height:calc(100vh - 100px)!important;max-width:100%!important;min-height:0!important;object-fit:contain!important}
+html.pb2344Native body>.simplePrintPreviewOverlay .simplePrintPreviewModal>button{position:absolute!important;top:10px!important;right:10px!important;z-index:2!important}
+html.pb2344Native body #root .roleWorkspace:not(.labRoleWorkspace)>.chatDock.collapsed{position:fixed!important;inset-inline:auto!important;left:auto!important;right:20px!important;transform:none!important}
+html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader.pb1458PrintToolbar>.pb1126Secondary.pb1127PrintRow>.pb1459LabContext{display:flex!important;align-self:center!important;align-items:center!important;justify-content:center!important;justify-self:center!important;margin-block:0!important;padding-block:0!important;transform:none!important}
+html.pb2344Native body #pb1126ChromeHost #pb1126DesktopHeader.pb1458PrintToolbar .pb1459LabContext>:is(strong,select,.pb1459LabSelect){box-sizing:border-box!important;height:32px!important;line-height:30px!important;padding-block:0!important;margin-block:0!important;text-align:center!important;text-align-last:center!important}
+.pb2373Early{display:grid;gap:8px;justify-items:center;max-width:100%}
+.pb2373Strip{display:flex;gap:6px;max-width:100%;overflow:hidden}
+.pb2373Strip>:is(span,img){width:min(11vw,68px);height:min(11vw,68px);display:grid;place-items:center;border-radius:8px;background:#edf2fc;object-fit:cover;color:#516482;font-size:10px}
+html body #root .simplePrintPilotAnalyze:has(.pb2373Early){height:auto!important;max-height:none!important;overflow:visible!important}
+@supports(content-visibility:auto){.simplePrintPhotoGrid>.simplePrintPhotoCard{content-visibility:auto;contain-intrinsic-block-size:auto 270px}}

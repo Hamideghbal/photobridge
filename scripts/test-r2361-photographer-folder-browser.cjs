@@ -33,17 +33,14 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   await picker.setInputFiles(normal);await page.waitForFunction(()=>__print.rows[0]?.files.length===1);
   const group=page.locator('.simplePrintSizeCard').first(),button=group.locator('.simplePrintPhotoAddCard').first();
   const [dialog]=await Promise.all([page.waitForEvent('filechooser'),button.click()]);
-  assert(await dialog.element().getAttribute('webkitdirectory')!==null);
-  await dialog.setFiles(path.join(temp,'folder-a'));
-  const browserBox=page.locator('.pb2367Browser');
-  await browserBox.locator('section input').first().check();await browserBox.locator('footer button').last().click();await page.waitForFunction(()=>__print.rows[0].files.length===3);
+  assert.equal(await dialog.element().getAttribute('webkitdirectory'),null);
+  await dialog.setFiles([path.join(temp,'folder-a/one.png'),path.join(temp,'folder-a/nested/two.png')]);await page.waitForFunction(()=>__print.rows[0].files.length===3);
   make('folder-other/other-size.png');make('folder-other/skip.png');
   await page.locator('.simplePrintPilotPrimaryAdd').first().click();
   assert.equal(await page.locator('.pb2366Choice').count(),0);
   const [secondDialog]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.uploadChoiceGrid button').nth(1).click()]);
-  assert(await secondDialog.element().getAttribute('webkitdirectory')!==null);
-  await secondDialog.setFiles(path.join(temp,'folder-other'));
-  await browserBox.locator('section button').first().click();await browserBox.getByRole('checkbox',{name:'other-size.png',exact:true}).check();await browserBox.locator('footer button').last().click();await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
+  assert.equal(await secondDialog.element().getAttribute('webkitdirectory'),null);
+  await secondDialog.setFiles(path.join(temp,'folder-other/other-size.png'));await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
   await group.locator('.pb2361FolderZone').evaluate((node,raw)=>{
    const bytes=new Uint8Array(raw),makePhoto=name=>new File([bytes],name,{type:'image/png',lastModified:1234}),
     file=(name,fullPath)=>({isFile:true,fullPath,file:resolve=>resolve(makePhoto(name))}),
@@ -53,7 +50,7 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   },[...png]);
   await page.waitForFunction(()=>__print.rows[0].files.length===5);
   const rows=await page.evaluate(()=>__print.rows.map(row=>({size:row.sizeId,files:row.files.map(f=>f.relativePath),chassis:row.chassis,overrides:row.files.map(f=>f.chassisOverride)})));
-  assert.deepEqual(rows[1].files,['folder-other/other-size.png']);assert(rows[0].files.includes('folder-a/nested/two.png'));assert(rows[0].files.includes('folder-b/same.png'));assert(rows[0].files.includes('folder-c/same.png'));assert(rows[0].files.includes('ordinary.png'));
+  assert.deepEqual(rows[1].files,['other-size.png']);assert(rows[0].files.includes('two.png'));assert(rows[0].files.includes('folder-b/same.png'));assert(rows[0].files.includes('folder-c/same.png'));assert(rows[0].files.includes('ordinary.png'));
   // The actual current cards expose individual and whole-size chassis controls,
   // not a drag-selection model. Exercise a drag across two cards without clicking.
   const cards=group.locator('.simplePrintPhotoCard');assert.equal(await cards.count(),5);
@@ -70,23 +67,22 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   }
   await page.setViewportSize({width:390,height:810});
   await page.evaluate(()=>{const original=window.matchMedia.bind(window);window.matchMedia=q=>q==='(pointer:coarse)'?{matches:true}:original(q)});
-  make('mobile/A/first.png');make('mobile/B/second.png');make('mobile/B/skip.png');
-  await button.click();
-  const [mobilePicker]=await Promise.all([page.waitForEvent('filechooser'),browserBox.locator('.pb2368Path').click()]);
-  await mobilePicker.setFiles(path.join(temp,'mobile'));
-  await browserBox.locator('section button').first().click();
-  await browserBox.getByRole('checkbox',{name:'A',exact:true}).check();
-  await browserBox.getByRole('button',{name:'B',exact:true}).click();
-  await browserBox.getByRole('checkbox',{name:'second.png',exact:true}).check();
-  const [gallery]=await Promise.all([page.waitForEvent('filechooser'),browserBox.locator('.pb2368Gallery').click()]);
+  const [gallery]=await Promise.all([page.waitForEvent('filechooser'),button.click()]);
+  assert.equal(await gallery.element().getAttribute('webkitdirectory'),null);
   await gallery.setFiles(make('from-gallery.png'));
-  await browserBox.locator('footer button').last().click();
+  await page.waitForFunction(()=>__print.rows[0].files.length===6);
+  assert.equal(await page.locator('.pb2367Browser').count(),0);
+  // Exercise the same file-input handoff as Windows with the local Chromium driver.
+  await page.exposeFunction('testWindowsSelection',async token=>{
+   await page.locator('[data-pb-print-target="'+token+'"]').setInputFiles([path.join(temp,'folder-a/one.png'),path.join(temp,'folder-a/nested/two.png')]);
+   return ['folder-a/one.png','folder-a/nested/two.png'];
+  });
+  await page.evaluate(()=>{window.photoBridgeQueue={pickPrintItems:window.testWindowsSelection}});
+  await button.click();
   await page.waitForFunction(()=>__print.rows[0].files.length===8);
-  const names=await page.evaluate(()=>__print.rows[0].files.map(f=>f.relativePath));
-  for(const name of ['mobile/A/first.png','mobile/B/second.png','from-gallery.png'])assert(names.includes(name));
-  assert(!names.includes('mobile/B/skip.png'));
+  assert.deepEqual(await page.evaluate(()=>__print.rows[0].files.slice(-2).map(f=>f.relativePath)),['folder-a/one.png','folder-a/nested/two.png']);
   assert.deepEqual(errors,[]);
-  console.log('R2361 Chromium: ordinary + folder + multiple dropped roots append to same size; other size untouched; existing cards do not drag-select.');
+  console.log('R2361 Chromium: direct desktop/mobile selection + Windows handoff + multiple dropped roots append to same size; other size untouched; existing cards do not drag-select.');
   await context.close();
  }finally{await browser.close()}
 })().finally(()=>fs.rmSync(temp,{recursive:true,force:true})).catch(error=>{console.error(error);process.exitCode=1});

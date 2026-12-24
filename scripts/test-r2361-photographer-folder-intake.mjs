@@ -37,10 +37,10 @@ test('real compiled web bundle: scoped picker, original multiple files and verif
  const bytes=fs.readFileSync(file),source=bytes.toString(),a=source.indexOf('function ej('),b=source.indexOf('function vh(',a),part=source.slice(a,b);
  assert.equal(patchBundle(source),source,'patch is idempotent');
  assert(part.includes('type:"file",multiple:!0,accept:"image/*,.psd,.tif,.tiff"'));
- assert(part.includes('webkitdirectory:""'));
+ assert(!part.includes('webkitdirectory:""'));
  assert(part.includes('pb2361FolderZone(ue.id)'));
  assert(part.includes('await _(id,files)'));
- assert(!part.includes('pb2361Mode')&&part.includes('pb2367Browse')&&part.includes('pb2366SetProgress'));
+ assert(!part.includes('pb2361Mode')&&part.includes('pickPrintItems')&&part.includes('pb2366SetProgress'));
  assert(part.includes('pb2366Indices=new Map()')&&part.includes('pb2366Prepared.get(key)'));
  assert(source.includes('function pb2366PrintPreview('));
  assert(part.includes('context!==PB1854context.current'));

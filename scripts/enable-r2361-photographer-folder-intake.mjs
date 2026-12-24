@@ -52,10 +52,19 @@ export function patchBundle(source){
  part=once(part,'const ot=T.reduce(',String.raw`
  const pb2361FolderBusy=x.useRef(false),[pb2366Progress,pb2366SetProgress]=x.useState(null);
  const pb2361Locked=W||ie||c||!!PB1854snapshot?.orderId||!PB1854ready;
- const pb2361OpenFolder=async id=>{
+ const [pb2372Folder,setFolder2372]=x.useState(false);
+ const pb2372Mobile=!window.photoBridgeQueue?.pickPrintItems&&typeof matchMedia==="function"&&matchMedia("(pointer:coarse), (max-width:820px)").matches&&"webkitdirectory" in document.createElement("input");
+ const pb2361OpenFolder=async (id,folder=pb2372Folder)=>{
   if(!id||pb2361Locked||pb2361FolderBusy.current)return;
   const input=m.current,bridge=window.photoBridgeQueue,context=PB1854context.current;
-  if(!bridge?.pickPrintItems){input?.click();return}
+  if(!bridge?.pickPrintItems){
+   if(!folder||!pb2372Mobile){input?.click();return}
+   setFolder2372(false);
+   const picker=document.createElement("input");
+   picker.type="file";picker.multiple=true;picker.webkitdirectory=true;
+   picker.onchange=()=>{if(context===PB1854context.current&&picker.files?.length)void pb2361AddFolder(id,()=>Array.from(picker.files))};
+   picker.click();return
+  }
   pb2361FolderBusy.current=true;
   const token=crypto.randomUUID();
   input.dataset.pbPrintTarget=token;
@@ -89,12 +98,13 @@ export function patchBundle(source){
   
   onDragOver:event=>{if(Array.from(event.dataTransfer.types||[]).includes("Files")){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect=pb2361Locked?"none":"copy"}},
   onDrop:event=>{if(!Array.from(event.dataTransfer.types||[]).includes("Files"))return;event.preventDefault();event.stopPropagation();if(!pb2361Locked)void pb2361AddFolder(id,()=>pb2361ReadDrop(event.dataTransfer,pb2361FolderPaths))},
-  children:[e.jsx("small",{children:"عکس‌ها یا چند پوشه را هم‌زمان اینجا رها کنید."})]
+  children:[pb2372Mobile?e.jsx("button",{type:"button",className:"pb2372Pick",disabled:pb2361Locked,onClick:ev=>{ev.stopPropagation();pb2361OpenFolder(id,true)},children:"افزودن پوشه"}):e.jsx("small",{children:"عکس‌ها یا چند پوشه را هم‌زمان اینجا رها کنید."})]
  });
- const pb2361Choice=window.photoBridgeQueue?.pickPrintItems?e.jsx("p",{className:"pb2367Help",children:"برای افزودن پوشه آن را انتخاب کنید. برای انتخاب عکس‌های داخلش، روی پوشه دابل‌کلیک کنید."}):null;
+ const pb2361Choice=window.photoBridgeQueue?.pickPrintItems?e.jsx("p",{className:"pb2367Help",children:"برای افزودن پوشه آن را انتخاب کنید. برای انتخاب عکس‌های داخلش، روی پوشه دابل‌کلیک کنید."}):pb2372Mobile?e.jsx("button",{type:"button",className:"pb2372Pick","aria-pressed":pb2372Folder,onClick:()=>setFolder2372(!pb2372Folder),children:pb2372Folder?"✓ پس از انتخاب سایز، پوشه را انتخاب کنید":"انتخاب پوشه به‌جای عکس"}):null;
  const ot=T.reduce(`);
  // Keep size selection and explain the shared browser.
  part=once(part,'options:z,value:C,onClose:()=>M(!1),onChoose:Pe','options:z,value:C,onClose:()=>M(!1),onChoose:Pe,pb2361Extra:pb2361Choice');
+ part=once(part,'Be.thumbUrl?e.jsx("img",{src:Be.thumbUrl,alt:""})','Be.pb2372Lazy?e.jsx(PB2372Thumb,{file:Be.file},Be.id):Be.thumbUrl?e.jsx("img",{src:Be.thumbUrl,alt:""})');
  const rangeStart=part.indexOf('Pe=ue=>{'),rangeEnd=part.indexOf('d=pb1602PreparePhotos',rangeStart);
  if(rangeStart<0||rangeEnd<=rangeStart||!part.slice(rangeStart,rangeEnd).includes('je=ue=>{'))throw Error('R2367 picker handlers missing');
  part=part.slice(0,rangeStart)+'Pe=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;w(ue);if(ue==="__custom__"){L(!0);return}const id=_e(ue);if(id)pb2361OpenFolder(id)},je=ue=>{if(pb2361Locked||pb2361FolderBusy.current)return;const id=_e("__custom__",ue);if(id){w("__custom__");pb2361OpenFolder(id)}},'+part.slice(rangeEnd);
@@ -141,10 +151,10 @@ export function run(){
  const htmlFile=root+'index.html',html=fs.readFileSync(htmlFile,'utf8');
  let count=0;
  const updated=html.replace(/(index-UIRefine-v655-r84\.js)(\?[^"'<>\s]*)?/g,(all,name,query)=>{
-  count++;return all.includes('folderIntake=r2369')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2369'):name+(query?query+'&':'?')+'folderIntake=r2369';
+  count++;return all.includes('folderIntake=r2372')?all:all.includes('folderIntake=r2361')?all.replace('folderIntake=r2361','folderIntake=r2372'):name+(query?query+'&':'?')+'folderIntake=r2372';
  });
  if(!count)throw Error('R2361 web bundle cache key missing');
- const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2369'));fs.writeFileSync(htmlFile,htmlBytes);
+ const htmlBytes=Buffer.from(updated.replace('photobridge-r1602-photographer-orders.css?v=r1602','photobridge-r1602-photographer-orders.css?v=r2372'));fs.writeFileSync(htmlFile,htmlBytes);
  for(const [suffix,compress] of [['.gz',gzipSync],['.br',brotliCompressSync]])if(fs.existsSync(htmlFile+suffix))fs.writeFileSync(htmlFile+suffix,compress(htmlBytes));
  console.log('[R2361] photographer folder intake ready for web and frozen native shell');
 }

@@ -14,3 +14,5 @@ html body #root main.photographerMain .ordersWorkspace.liveCustomerOrders .liveO
 
 
 .pb2367Help,.pb2361FolderZone{margin:8px 14px;color:#475467;font-size:13px;line-height:1.9}
+
+.pb2372Pick{margin:6px 12px;padding:8px 14px;border:1px solid #bfd0ef;border-radius:10px;background:#eff5ff;color:#214989;font:inherit}.pb2372Pick[aria-pressed=true]{background:#214989;color:white}

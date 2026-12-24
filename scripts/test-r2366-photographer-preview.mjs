@@ -41,3 +41,10 @@ test('preview processing keeps at most two workers, order and final count',async
  const result=await ctx.pb1602PreparePhotos(files,p=>counts.push(p.done));
  assert.equal(peak,2);assert.equal(result.length,files.length);result.forEach((p,i)=>assert.equal(p.file,files[i]));assert.equal(counts.at(-1),12);
 });
+
+test('493 JPEGs retain originals and metadata without eager bitmap work',async()=>{
+ const {ctx,bitmapCalls}=harness({IntersectionObserver:class {}});
+ const file=jpeg(),out=await ctx.pb1602PreparePhotos(Array(493).fill(file));
+ assert.equal(out.length,493);assert.equal(bitmapCalls.length,0);
+ assert(out.every(p=>p.pb2372Lazy&&p.file===file&&p.width===4000&&p.height===3000&&p.dpi===300));
+});

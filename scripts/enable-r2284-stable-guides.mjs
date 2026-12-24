@@ -469,7 +469,7 @@ function addBrand(shadow,bottom,viewport) {
       #pb1838Usertag,#pb1838UserdotO,#pb1838UserdotI{animation-duration:.62s;animation-delay:.94s}
       #pb1838Usershine{animation:pb1838Shine 1.15s cubic-bezier(.4,0,.2,1) 1.15s infinite both}
       .brand::before{animation:pb2290WarmLight 2.3s ease-in-out infinite}
-      @keyframes pb1838Letter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+      @keyframes pb1838Letter{from{opacity:0;transform:translateY(0)}to{opacity:1;transform:translateY(0)}}
       @keyframes pb1838Shine{0%{opacity:0;transform:translateX(0) skewX(-18deg)}20%{opacity:.42}78%{opacity:.42}100%{opacity:0;transform:translateX(1150px) skewX(-18deg)}}
       @keyframes pb2290WarmLight{0%,100%{opacity:.55}50%{opacity:.9}}
     }
@@ -495,6 +495,8 @@ function addBrand(shadow,bottom,viewport) {
   if (typeof navigator!=='undefined' && /PhotoBridgePhotographerDesktop\//.test(navigator.userAgent)) {
     stage.style.cssText='position:fixed;inset:auto;left:50%;top:50%;width:max-content;height:max-content;transform:translate(-50%,-50%);display:grid;place-items:center;direction:ltr;pointer-events:none';
     brand.style.width='min(208px,35vw,32vh)';
+    // Keep desktop artwork still across the lab handoff. Preserve the light sweep.
+    style.textContent+=' .brand :is(#pb1838UsertowL,#pb1838UsertowR,#pb1838Userword,path[id^="pb1838Userblade"]){transform:none!important;animation:pb2372Fade .4s ease both}@keyframes pb2372Fade{from{opacity:0}to{opacity:1}}';
   }
 
   brand.innerHTML = brandMarkup;

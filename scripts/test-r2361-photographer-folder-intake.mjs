@@ -40,7 +40,7 @@ test('real compiled web bundle: scoped picker, original multiple files and verif
  assert(part.includes('webkitdirectory:""'));
  assert(part.includes('pb2361FolderZone(ue.id)'));
  assert(part.includes('await _(id,files)'));
- assert(part.includes('pb2366IntakeButton')&&part.includes('pb2366SetProgress'));
+ assert(!part.includes('pb2361Mode')&&part.includes('pb2367Browse')&&part.includes('pb2366SetProgress'));
  assert(part.includes('pb2366Indices=new Map()')&&part.includes('pb2366Prepared.get(key)'));
  assert(source.includes('function pb2366PrintPreview('));
  assert(part.includes('context!==PB1854context.current'));

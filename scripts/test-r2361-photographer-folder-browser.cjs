@@ -31,16 +31,19 @@ const normal=make('ordinary.png');make('folder-a/one.png');make('folder-a/nested
   await page.evaluate(()=>__print.choose('s1'));
   const picker=page.locator('input[type=file][multiple]:not([webkitdirectory])').first();
   await picker.setInputFiles(normal);await page.waitForFunction(()=>__print.rows[0]?.files.length===1);
-  const group=page.locator('.simplePrintSizeCard').first(),button=group.locator('.pb2361PickFolder');
+  const group=page.locator('.simplePrintSizeCard').first(),button=group.locator('.simplePrintPhotoAddCard').first();
   const [dialog]=await Promise.all([page.waitForEvent('filechooser'),button.click()]);
   assert(await dialog.element().getAttribute('webkitdirectory')!==null);
-  await dialog.setFiles(path.join(temp,'folder-a'));await page.waitForFunction(()=>__print.rows[0].files.length===3);
-  make('folder-other/other-size.png');
+  await dialog.setFiles(path.join(temp,'folder-a'));
+  const browserBox=page.locator('.pb2367Browser');
+  await browserBox.locator('section input').first().check();await browserBox.locator('footer button').last().click();await page.waitForFunction(()=>__print.rows[0].files.length===3);
+  make('folder-other/other-size.png');make('folder-other/skip.png');
   await page.locator('.simplePrintPilotPrimaryAdd').first().click();
-  const folderMode=page.locator('.uploadChoiceModal').getByRole('button',{name:'انتخاب پوشه',exact:true});await folderMode.click();await page.waitForFunction(()=>document.querySelector('.uploadChoiceModal button[aria-pressed=true]')?.textContent==='انتخاب پوشه');
+  assert.equal(await page.locator('.pb2366Choice').count(),0);
   const [secondDialog]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.uploadChoiceGrid button').nth(1).click()]);
   assert(await secondDialog.element().getAttribute('webkitdirectory')!==null);
-  await secondDialog.setFiles(path.join(temp,'folder-other'));await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
+  await secondDialog.setFiles(path.join(temp,'folder-other'));
+  await browserBox.locator('section button').first().click();await browserBox.getByRole('checkbox',{name:'other-size.png',exact:true}).check();await browserBox.locator('footer button').last().click();await page.waitForFunction(()=>__print.rows[1]?.files.length===1);
   await group.locator('.pb2361FolderZone').evaluate((node,raw)=>{
    const bytes=new Uint8Array(raw),makePhoto=name=>new File([bytes],name,{type:'image/png',lastModified:1234}),
     file=(name,fullPath)=>({isFile:true,fullPath,file:resolve=>resolve(makePhoto(name))}),

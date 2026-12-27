@@ -49,7 +49,7 @@ export async function handleLabAutomation({req,res,url,labId,deviceId,pool,bodyJ
   if(!settingsRoute&&!invoiceRoute)return false;
   const reply=(code,data)=>{res.setHeader?.('Cache-Control','private, no-store');sendJson(res,code,data);return true;};
   if(settingsRoute){
-    if(req.method==='GET')return reply(200,{settings:await readLabAutomation(pool,labId)});
+    if(req.method==='GET')return reply(200,{settings:await readLabAutomation(pool,labId),serverNow:Date.now()});
     if(req.method!=='PUT')return reply(405,{error:'method_not_allowed'});
     const body=await bodyJson(req);
     if(!validateAutomation(body))return reply(400,{error:'invalid_lab_automation_settings'});

@@ -47,7 +47,7 @@ async function pb1568ProcessOrder(lab,order,settings){
  let task=pb1568State(lab,id);
  if(task?.phase==='complete')return;
  if(task?.retryAt&&Date.now()<task.retryAt)return;
- if(!task&&!settings.autoDownloadEnabled)return;
+ if((!task||task.phase==='pending_download')&&!settings.autoDownloadEnabled)return;
  let token,timer,lost=false;
  const renew=async()=>{
    if(lost||!(await pbLabJob('renew',{orderId:id,token})).ok)throw Error('download_lease_lost');
@@ -126,26 +126,36 @@ async function pb1568AutoTick(){
  try{
    const me=await Me('/api/auth/me'),lab=me?.lab?.id;if(!lab)return;
    pb1568Work.labId=lab;
-   const settings=(await Me('/api/lab/automation')).settings;
+   const {settings,serverNow}=await Me('/api/lab/automation');
    pb1568Work.autoDownloadEnabled=settings?.autoDownloadEnabled===true;
-   if(settings.autoPrintInvoice||settings.autoPrintMissingPriceTicket){
-     try{await pbCollectPrint()}catch(err){pb1568Work.lastError=pb1568Problem(err);console.warn('[PhotoBridge print]',err)}
+   if(typeof pbCollectPrint==='function'&&!pb1568Work.printing&&(settings.autoPrintInvoice||settings.autoPrintMissingPriceTicket)){
+     pb1568Work.printing=true;
+     void pbCollectPrint().catch(err=>{pb1568Work.lastError=pb1568Problem(err);console.warn('[PhotoBridge print]',err)}).finally(()=>{pb1568Work.printing=false});
    }
-   if(!settings?.autoDownloadEnabled&&!settings?.autoPrintInvoice)return;
+   if(!settings?.autoDownloadEnabled&&!settings?.autoPrintInvoice){
+     localStorage.removeItem('pb1568:downloadEnabledAt:'+lab);
+     localStorage.removeItem('pb1568:printEnabledAt:'+lab);
+     return;
+   }
    // PB2074: use the same online cache bypass as the native queue (R1936).
    const rows=(await Me('/api/lab/orders?pbNativeLiveStatus='+Date.now()+'&pb2074AutoScan=1')).orders||[];
    const downloadGate='pb1568:downloadEnabledAt:'+lab,printGate='pb1568:printEnabledAt:'+lab;
    if(!settings.autoDownloadEnabled)localStorage.removeItem(downloadGate);
    if(!settings.autoPrintInvoice)localStorage.removeItem(printGate);
-   const downloadEnabledAt=Number(localStorage.getItem(downloadGate))||Date.now(),printEnabledAt=Number(localStorage.getItem(printGate))||Date.now();
-   if(settings.autoDownloadEnabled&&!localStorage.getItem(downloadGate))localStorage.setItem(downloadGate,String(downloadEnabledAt));
+   // Recover recent waiting uploads on first scan and correct future local timestamps.
+   const now=Number(serverNow)||Date.now();
+   const prior=Number(localStorage.getItem(downloadGate));
+   const downloadEnabledAt=Math.min(prior>0?prior:now,now-3600000),printEnabledAt=Number(localStorage.getItem(printGate))||Date.now();
+   if(settings.autoDownloadEnabled&&prior!==downloadEnabledAt)localStorage.setItem(downloadGate,String(downloadEnabledAt));
    if(settings.autoPrintInvoice&&!localStorage.getItem(printGate))localStorage.setItem(printGate,String(printEnabledAt));
    for(const order of rows){
      if(!window.pbNativeStorage)break;
+     try{
      const previous=pb1568State(lab,order.id);
      if(previous&&previous.phase!=='complete'||settings.autoDownloadEnabled&&!order.downloaded_at&&Date.parse(order.created_at||0)>=downloadEnabledAt&&['sent','received'].includes(String(order.status||''))){
        await pb1568ProcessOrder(lab,order,settings);
      }
+     }catch(error){pb1568Work.lastError=pb1568Problem(error);console.warn('[PhotoBridge download]',order.id,pb1568Work.lastError)}
      // After-print policy: an existing finalized invoice is sent only once.
      if(settings.invoiceTiming==='after_print'&&settings.autoPrintInvoice&&Date.parse(order.invoice_issued_at||0)>=printEnabledAt&&order.invoice_id&&order.invoice_pdf_ready&&['ready','completed'].includes(order.status)){
        try{await pb1568Thermal('invoice',order.id,order.invoice_id);}
@@ -160,4 +170,6 @@ if(typeof window!=='undefined'&&window.pbNativeStorage){
  setTimeout(()=>void pb1568AutoTick(),12000);
  setInterval(()=>void pb1568AutoTick(),45000);
  window.pb1568AutomationStatus=()=>({...pb1568Work});
+}else if(typeof window!=='undefined'){
+ setInterval(()=>{if(window.pbNativeStorage)void pb1568AutoTick()},15000);
 }

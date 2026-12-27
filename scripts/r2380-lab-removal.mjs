@@ -73,14 +73,22 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  if(fn<0||stmt-fn>3000||assign<0||assign-stmt>1200)throw Error('statement function '+w.slice(stmt-230,stmt+200))
  w=w.slice(0,assign)+'if(t==="lab"&&(pb2381Request!==pb2381Seq.current||pb2381Latest.current.z!==At))return null;'+w.slice(assign)
  w=w.slice(0,fn)+'const pb2381Request=++pb2381Seq.current;'+w.slice(fn)
+ const me=/async function Me\s*\(/g
+ if((w.match(me)||[]).length!==1)throw Error('Me signature '+w.slice(w.indexOf('function Me(')-20,w.indexOf('function Me(')+120))
+ w=w.replace(me,'async function Me(...args){const result=await pb2382Request.apply(this,args);pb2382Notify(args[0],args[1]);return result}async function pb2382Request(')
  w+='\n;'+fs.readFileSync('scripts/r2381-ui.txt','utf8')
  write(file,w)
+ if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
- write(html,fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2381'))
+ let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382')
+ if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
+ write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }
 import {createHash} from 'node:crypto'
 const root='dist/web/lab-desktop-ui/',manifest=root+'manifest.json',m=JSON.parse(fs.readFileSync(manifest))
 const sha=b=>createHash('sha256').update(b).digest('hex')
+const local='assets/pb2382-local.js'
+m.files.push({name:local,url:'/lab-desktop-ui/'+local,sha256:sha(fs.readFileSync(root+local))})
 for(const row of m.files)if(['assets/index-UIRefine-v655-r84.js','index.html'].includes(row.name)){
  const bytes=fs.readFileSync(root+row.name)
  row.sha256=sha(bytes)
@@ -93,4 +101,14 @@ const visible=new Function('pool',s.slice(s.lastIndexOf('async function visibleL
 }})
 for(const [rows,byId] of [[[ {id:'hidden'},{id:'shown'} ],true],[[{customer_id:'hidden'},{customer_id:'shown'}],false],[[{entries:[{customer_id:'hidden'}]},{entries:[]}],false]]){
  if((await visible('lab1',rows,byId))[0]!==rows[1]||(await visible('lab2',rows,byId)).length!==2)throw Error('financial row isolation')
+}
+
+console.log('R2382 action markup',safelyShow())
+function safelyShow(){
+ const source=fs.readFileSync(root+'assets/index-UIRefine-v655-r84.js','utf8'),i=source.indexOf('e.jsx(PB2381Actions')
+ return source.slice(i-320,i+100)
+}
+for(const file of fs.readdirSync(root).filter(n=>/\.(js|html)$/.test(n)).concat(['assets/pb2382-local.js'])){
+ const source=fs.readFileSync(root+file,'utf8'),i=source.indexOf('بارگذاری کامل نشده')
+ if(i>=0)console.log('R2382 startup message',file,source.slice(i-250,i+260))
 }

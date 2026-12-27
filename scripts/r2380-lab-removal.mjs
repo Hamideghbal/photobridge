@@ -14,10 +14,9 @@ const start=s.indexOf("if (cm && req.method === 'DELETE') {")
 if(start<0)throw Error('missing lab removal')
 const commit=s.indexOf("await c.query('COMMIT');",start)
 if(commit<0||!s.slice(start,commit).includes('DELETE FROM lab_memberships'))throw Error('missing membership transaction')
-s=s.slice(0,commit)+`const hideHistory=url.searchParams.get('hideHistory')==='1';
+s=s.slice(0,commit)+`const hideHistory=true;
                 const key='removed_customer:'+labId+':'+customerId;
-                if(hideHistory)await c.query("INSERT INTO platform_settings(key,value,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()",[key,JSON.stringify({hidden:true})]);
-                else await c.query("DELETE FROM platform_settings WHERE key=$1",[key]);
+                await c.query("INSERT INTO platform_settings(key,value,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()",[key,JSON.stringify({hidden:true})]);
                 `+s.slice(commit)
 s=one(s,'previousRefs: Boolean(refs.rows[0]?.keep_user), membershipOnly: true });','previousRefs: Boolean(refs.rows[0]?.keep_user), membershipOnly: true, hideHistory });')
 s+=`
@@ -51,6 +50,11 @@ for(const [path,key,rows] of [['invoices','invoices','marked'],['finance/summary
  }
  if(!found)throw Error('missing history response '+path)
 }
+const cmStart=s.lastIndexOf('const cm =',start)
+if(cmStart<0||start-cmStart>9000)throw Error('lab routes')
+s=s.slice(0,cmStart)+fs.readFileSync('scripts/r2381-routes.txt','utf8')+s.slice(cmStart)
+const union='SELECT i.customer_id id FROM invoices i WHERE i.lab_id=$1'
+s=one(s,union,union+" UNION SELECT u.id FROM users u JOIN platform_settings p ON p.key='removed_customer:'||$1::text||':'||u.id::text WHERE p.value->>'hidden'='false' AND NOT EXISTS(SELECT 1 FROM lab_memberships m WHERE m.lab_id=$1 AND m.user_id=u.id AND m.role='customer')")
 write(api,s)
 for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  const file=root+'assets/index-UIRefine-v655-r84.js'
@@ -58,18 +62,31 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  const anchor="children:customer.active?'تعلیق':'فعال'})"
  const index=w.indexOf(anchor)
  if(index<0||!w.slice(index-350,index).includes("'/api/lab/customers/'+customer.id"))throw Error('missing R1586 customer action '+root)
- const renderer=w.slice(index-750,index).match(/([\w$]+\.jsx)\(['"]button['"]/g)?.at(-1)?.split('(')[0]||'e.jsx'
- const j=index+anchor.length
- w=w.slice(0,j)+`,${renderer}("button",{type:"button",className:"secondary",style:{width:"auto",whiteSpace:"nowrap"},onClick:async()=>{
- const choice=prompt("حذف "+customer.name+" از این لابراتوار\\n۱ — حذف از فهرست عکاس‌ها\\n۲ — حذف و پنهان کردن از فهرست‌های مالی تا عضویت دوباره\\nاسناد و مجموع مبالغ حفظ می‌شوند. برای انصراف لغو را بزنید.","1")
- if(!["1","2","۱","۲"].includes(choice))return
- const hide=["2","۲"].includes(choice)
- if(!confirm("حذف "+customer.name+(hide?" و پنهان کردن از فهرست‌های مالی":" از فهرست لابراتوار")+"؟"))return
- try{await Me("/api/lab/customers/"+customer.id+(hide?"?hideHistory=1":""),{method:"DELETE"});await onSaved()}catch{alert("حذف یا به‌روزرسانی فهرست انجام نشد. صفحه را بررسی کنید.")}
- },children:"حذف از لیست"})`+w.slice(j)
+ const button=w.lastIndexOf("e.jsx('button'",index)
+ if(button<0||index-button>1200)throw Error('customer buttons')
+ w=w.slice(0,button)+"e.jsx(PB2381Actions,{customer,onSaved})"+w.slice(index+anchor.length)
+ w=one(w,'function PB1585PhotographersTable(','function PB2381Current(')
+ const marker='const pb1572FinanceFirstLoad='
+ w=one(w,marker,fs.readFileSync('scripts/r2381-hook.txt','utf8')+';'+marker)
+ const stmt=w.indexOf('/api/lab/finance/customer-statement')
+ const fn=w.lastIndexOf('const At=z;',stmt),assign=w.indexOf('A(dn)',stmt)
+ if(fn<0||stmt-fn>3000||assign<0||assign-stmt>1200)throw Error('statement function '+w.slice(stmt-230,stmt+200))
+ w=w.slice(0,assign)+'if(t==="lab"&&(pb2381Request!==pb2381Seq.current||pb2381Latest.current.z!==At))return null;'+w.slice(assign)
+ w=w.slice(0,fn)+'const pb2381Request=++pb2381Seq.current;'+w.slice(fn)
+ w+='\n;'+fs.readFileSync('scripts/r2381-ui.txt','utf8')
  write(file,w)
+ const html=root+'index.html'
+ write(html,fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2381'))
 }
-
+import {createHash} from 'node:crypto'
+const root='dist/web/lab-desktop-ui/',manifest=root+'manifest.json',m=JSON.parse(fs.readFileSync(manifest))
+const sha=b=>createHash('sha256').update(b).digest('hex')
+for(const row of m.files)if(['assets/index-UIRefine-v655-r84.js','index.html'].includes(row.name)){
+ const bytes=fs.readFileSync(root+row.name)
+ row.sha256=sha(bytes)
+ if('size' in row)row.size=bytes.length
+}
+m.build=sha(JSON.stringify(m.files));m.generatedAt=new Date().toISOString();write(manifest,JSON.stringify(m))
 const visible=new Function('pool',s.slice(s.lastIndexOf('async function visibleLabHistory('),s.lastIndexOf('async function sendVisibleHistory('))+';return visibleLabHistory')({query:async(sql,[id])=>{
  if(!sql.includes('m.lab_id=$1')||!sql.includes('m.user_id::text'))throw Error('missing scope')
  return {rows:id==='lab1'?[{id:'hidden'}]:[]}

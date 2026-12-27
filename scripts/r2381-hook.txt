@@ -1,0 +1,22 @@
+const pb2381Latest=x.useRef(null),pb2381Seq=x.useRef(0);
+pb2381Latest.current={w,z,refresh:()=>ce(),read:()=>b(void 0,true)}
+x.useEffect(()=>{
+ if(t!=="lab")return
+ let timer,alive=true
+ const sync=()=>{
+  clearTimeout(timer)
+  timer=setTimeout(async()=>{
+   try{
+    await pb2381Latest.current.refresh()
+    const active=pb2381Latest.current
+    if(alive&&active.w==="statement"&&active.z)await active.read()
+   }catch(err){console.warn("lab finance refresh",err)}
+  },110)
+ }
+ const storage=event=>{if(event.key==='pb2381-finance')sync()}
+ window.addEventListener('pb2381-finance',sync)
+ window.addEventListener('storage',storage)
+ window.addEventListener('focus',sync)
+ return ()=>{alive=false;clearTimeout(timer);window.removeEventListener('pb2381-finance',sync);window.removeEventListener('storage',storage);window.removeEventListener('focus',sync)}
+},[t])
+x.useEffect(()=>{if(t==='lab'&&w==='statement'&&z&&_)void b(void 0,true)},[w,z])

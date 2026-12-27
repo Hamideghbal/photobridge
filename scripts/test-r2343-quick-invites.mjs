@@ -29,7 +29,10 @@ async function submit(kind,{body={},invite={},identity=null,stored=named,binding
   if(sql.includes('FROM lab_memberships'))return {rowCount:0,rows:[]};
   throw Error('Unexpected query '+sql);
  }};
- const deps={req,res,pool,registerInvite:['','token-1'],url:{pathname:'/api/public/photographer-signup'},
+ const deps={req,res,pool,
+  credentialRows:async(db,m,lock,invite)=>{assert.equal(m,number);assert.equal(invite,true);return identity?[identity]:[]},
+  invitePasswordRequired:rows=>!rows.some(r=>r.mobile_verified_at),
+  signupSmsIdentity:(rows,id)=>{assert.equal(id,identity.id);return identity},registerInvite:['','token-1'],url:{pathname:'/api/public/photographer-signup'},
   bodyJson:async()=>({inviteCode:def.code,mobile:number,password:pass,...body}),
   sendJson:(_res,status,data)=>({status,...data}),normalizeMobile,normalizeDigits:String,
   normalizePhotographerInviteCode:String,photographerInviteByCode:async()=>missing?null:inv,
@@ -120,4 +123,15 @@ test('deleted photographer uses quick lab flow for code and SMS while keeping re
   assert.equal(x.challenge.payload.rejoinAfterAdminDeletion,true)
  }
  assert.ok(!w.includes('==="lab"&&!E?.rejoiningAccount?.required'))
+})
+
+test('verified shared identity can request OTP with empty password after photographer removal',async()=>{
+ const identity={id:'shared',active:true,mobile_verified_at:'2026-01-01',existingPhotographer:false,adminDeletedPhotographer:{userId:'shared',name:'previous'}}
+ for(const body of [{password:''},{password:'',mobileBinding:'sms-binding'}]){
+  const x=await submit('code',{identity,body})
+  assert.equal(x.reply.status,202)
+  assert.equal(x.reply.verificationRequired,true)
+  assert.equal(x.challenge.payload.rejoinUserId,'shared')
+  assert.equal(x.challenge.password,'')
+ }
 })

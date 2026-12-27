@@ -54,7 +54,7 @@ s=one(s,"const requestedLabId = String(url.searchParams.get('_lab')",`if(req.hea
             return sendJson(res,403,{error:'queue_owner_changed'});
         const requestedLabId = String(url.searchParams.get('_lab')`)
 s=section(s,"url.pathname === '/api/public/photographer-signup')","let challenge = null, lastChallengeError",part=>{
- part=one(part,"if (!existingPhotographer) {\n            if (!name)",`const quickLab = inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer && !adminDeletedPhotographer;
+ part=one(part,"if (!existingPhotographer) {\n            if (!name)",`const quickLab = inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer;
         if(quickLab && !existing && password.length<8) return sendJson(res,400,{error:'password_too_short'});
         if (!existingPhotographer && !quickLab) {
             if (!name)`)
@@ -63,7 +63,7 @@ s=section(s,"url.pathname === '/api/public/photographer-signup')","let challenge
  ...(quickLab?{quickLab:true,name:await pb2343LabInviteName(pool,inv,mobile,existing),province:'',city:'',locationLat:null,locationLng:null,locationAddress:'',birthJalali:''}:{}),`)
 })
 s=section(s,'async function completePublicPhotographerSignupVerification','const officePreregistration =',part=>{
- part=one(part,'const rawLat = Number(p.locationLat), rawLng = Number(p.locationLng)',`const quickLab = p.quickLab===true && inv.issuer_type==='lab' && !!inv.issuer_lab_id && !adminDeletedPhotographer && !existingPhotographer;
+ part=one(part,'const rawLat = Number(p.locationLat), rawLng = Number(p.locationLng)',`const quickLab = p.quickLab===true && inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer;
         const rawLat = p.locationLat==null?NaN:Number(p.locationLat), rawLng = p.locationLng==null?NaN:Number(p.locationLng)`)
  part=one(part,'else if (!name || !isValidIranLocation(province, city) || lat === null || lng === null)','else if (!name || (!quickLab && (!isValidIranLocation(province, city) || lat === null || lng === null)))')
  return one(part,'if(!existingPhotographer&&!/^(13|14)','if(!quickLab&&!existingPhotographer&&!/^(13|14)')
@@ -84,7 +84,7 @@ s=one(s,"    if (req.method === 'PUT' && url.pathname === '/api/photographer/pro
         return sendJson(res,q.rowCount?200:404,{ok:!!q.rowCount});
     }
     if (req.method === 'PUT' && url.pathname === '/api/photographer/profile/avatar')`)
-w=one(w,'J=(E==null?void 0:E.existingAccount)||null,me=',`quickLab=(T?.issuerType||E?.invite?.issuerType)==="lab"&&!E?.rejoiningAccount?.required,J=(E==null?void 0:E.existingAccount)||null,me=`)
+w=one(w,'J=(E==null?void 0:E.existingAccount)||null,me=',`quickLab=(T?.issuerType||E?.invite?.issuerType)==="lab",J=(E==null?void 0:E.existingAccount)||null,me=`)
 w=one(w,'e.jsxs("label",{children:["کد دعوت",e.jsx("input",{value:l.inviteCode','!(quickLab&&o)&&e.jsxs("label",{children:["کد دعوت",e.jsx("input",{value:l.inviteCode')
 w=one(w,'"دعوتنامه و اطلاعات عکاسی"','quickLab||!(T||E?.invite)?"عضویت سریع عکاس":"دعوتنامه و اطلاعات عکاسی"')
 w=one(w,'inviteCode:l.inviteCode,name:J?"":l.name','inviteCode:l.inviteCode,name:J||quickLab?"":l.name')

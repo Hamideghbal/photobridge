@@ -108,3 +108,15 @@ test('new lab UI has only password/mobile fields; deferred profile is available 
  const html=fs.readFileSync('dist/web/index.html','utf8');
  assert.equal((html.match(/labInvite=r2343/g)||[]).length,3);
 });
+
+test('deleted photographer uses quick lab flow for code and SMS while keeping rejoin binding',async()=>{
+ const identity={id:'returning',active:true,existingPhotographer:false,adminDeletedPhotographer:{userId:'returning',name:'previous'}}
+ for(const body of [{},{mobileBinding:'sms-binding'}]){
+  const x=await submit('code',{identity,body})
+  assert.equal(x.reply.status,202)
+  assert.equal(x.challenge.payload.quickLab,true)
+  assert.equal(x.challenge.payload.rejoinUserId,identity.id)
+  assert.equal(x.challenge.payload.rejoinAfterAdminDeletion,true)
+ }
+ assert.ok(!w.includes('==="lab"&&!E?.rejoiningAccount?.required'))
+})

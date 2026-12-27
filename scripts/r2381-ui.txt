@@ -9,7 +9,7 @@ function PB2381Actions({customer,onSaved}){
    await onSaved()
   }catch{setError('تغییر وضعیت یا دریافت فهرست انجام نشد. دوباره بررسی کنید.')}finally{setBusy(false)}
  }
- return e.jsxs('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',justifyContent:'center',gridColumn:'1 / -1'},children:[
+ return e.jsxs('div',{className:'pb2382Actions',children:[
  e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton '+(customer.active?'warning':'success'),disabled:busy||!!customer.registrationPending,onClick:()=>change(false),children:customer.active?'تعلیق':'فعال‌سازی'}),
  e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton danger',style:{color:'#b42318',background:'#fff1ef',borderColor:'#fecaca'},title:'قطع همکاری با این لابراتوار',disabled:busy,onClick:()=>change(true),children:'حذف'}),
  error&&e.jsx('span',{role:'alert',children:error})]})
@@ -39,21 +39,15 @@ function PB1585PhotographersTable(props){
  e.jsx('tbody',{children:rows.map(c=>e.jsxs('tr',{children:[e.jsx('td',{children:c.name}),e.jsx('td',{dir:'ltr',children:c.mobile}),e.jsx('td',{children:'حذف‌شده'}),e.jsx('td',{children:e.jsx('button',{type:'button',role:'switch','aria-checked':!c.hidden,'aria-label':'نمایش در امور مالی '+c.name,disabled:busy,className:'pbActionButton compact '+(c.hidden?'secondary':'success'),onClick:()=>toggle(c),children:c.hidden?'خاموش':'روشن'})})]},c.id))})]})]}):e.jsx(PB2381Current,props)]})
 }
 
-function pb2381Install(){
- if(window.__pb2381Live)return
- window.__pb2381Live=true
- const original=window.fetch
- window.fetch=async function(input,options){
-  const result=await original.apply(this,arguments)
-  const method=String(options?.method||input?.method||'GET').toUpperCase()
-  if(result.ok&&['POST','PUT','PATCH','DELETE'].includes(method)){
-   const path=String(input?.url||input).split('?')[0]
-   if(/\/api\/(?:lab\/)?(?:[^/]*(?:invoice|finance|order|customer|payment|receipt)[^/]*|removed-photographers)(?:\/|$)/i.test(path)&&!/\/(?:preview|download|presign|heartbeat|progress|pdf-upload|download-check)$/.test(path)){
-    window.dispatchEvent(new Event('pb2381-finance'))
-    try{localStorage.setItem('pb2381-finance',String(Date.now()))}catch{}
-   }
-  }
-  return result
+
+function pb2382Notify(input,options){
+ try{
+ const method=String(options?.method||input?.method||'GET').toUpperCase()
+ if(!['POST','PUT','PATCH','DELETE'].includes(method))return
+ const path=String(input?.url||input).split('?')[0]
+ if(/\/api\/(?:lab\/)?(?:[^/]*(?:invoice|finance|order|customer|payment|receipt)[^/]*|removed-photographers)(?:\/|$)/i.test(path)&&!/\/(?:preview|download|presign|heartbeat|progress|pdf-upload|download-check)$/.test(path)){
+ window.dispatchEvent(new Event('pb2381-finance'))
+ try{localStorage.setItem('pb2381-finance',String(Date.now()))}catch{}
  }
+ }catch{}
 }
-pb2381Install()

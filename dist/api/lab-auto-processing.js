@@ -1,3 +1,4 @@
+import {noPrintOrderSql} from './no-print-workflow.js';
 import {labJob} from './lab-jobs.js';
 // R1568: Lab-scoped unattended processing policy and guarded early invoice.
 // This endpoint is called *inside* the authenticated /api/lab/ section in server.js.
@@ -49,7 +50,23 @@ export async function handleLabAutomation({req,res,url,labId,deviceId,pool,bodyJ
   if(!settingsRoute&&!invoiceRoute)return false;
   const reply=(code,data)=>{res.setHeader?.('Cache-Control','private, no-store');sendJson(res,code,data);return true;};
   if(settingsRoute){
-    if(req.method==='GET')return reply(200,{settings:await readLabAutomation(pool,labId),serverNow:Date.now()});
+    if(req.method==='GET'){
+      const settings=await readLabAutomation(pool,labId);
+      const data={settings,serverNow:Date.now()};
+      if(url.searchParams?.get('pb2385')==='1'&&settings.autoDownloadEnabled){
+        data.labId=labId;
+        data.hasDevice=!!deviceId;
+        const pending=await pool.query(`SELECT o.id,o.lab_id,o.number,o.status,o.mode,o.created_at,o.downloaded_at,
+          o.settlement_mode,o.payment_status,
+          (SELECT count(*)::int FROM order_files f WHERE f.order_id=o.id AND f.lab_id=o.lab_id) file_count
+          FROM orders o WHERE o.lab_id=$1 AND o.status IN ('sent','received') AND o.downloaded_at IS NULL
+          AND o.created_at>=now()-interval '24 hours' AND COALESCE(o.source,'')<>'manual_invoice'
+          AND NOT ${noPrintOrderSql('o')}
+          ORDER BY o.created_at DESC LIMIT 50`,[labId]);
+        data.pending=pending.rows;
+      }
+      return reply(200,data);
+    }
     if(req.method!=='PUT')return reply(405,{error:'method_not_allowed'});
     const body=await bodyJson(req);
     if(!validateAutomation(body))return reply(400,{error:'invalid_lab_automation_settings'});

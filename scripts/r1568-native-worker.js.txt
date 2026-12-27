@@ -7,6 +7,7 @@ function pb1568State(lab,id){try{return JSON.parse(localStorage.getItem(pb1568St
 function pb1568Save(lab,id,data){localStorage.setItem(pb1568StoreKey(lab,id),JSON.stringify({...data,updatedAt:new Date().toISOString()}));}
 function pb1568Problem(error){return String(error?.data?.error||error?.code||error?.message||'automation_failed')}
 function pbLabJob(action,data={}){
+ if(typeof Uc==='function')Uc();
  return Me('/api/lab/automation/jobs/download',{method:'POST',body:JSON.stringify({action,...data})});
 }
 async function pb1568Thermal(kind,orderId,invoiceId){
@@ -55,11 +56,13 @@ async function pb1568ProcessOrder(lab,order,settings){
  try{
  if(!task||task.phase==='pending_download'){
    const grant=await pbLabJob('acquire',{orderId:id});
-   if(!grant.ok){
+   if(!grant?.ok||!grant.token){
+     pb1568Work.downloadNote=grant?.queued||grant?.operationId?'درخواست دانلود در صف محلی مانده است':'سرور مجوز دانلود این سفارش را به این سیستم نداد';
      if(order.downloaded_at&&task?.phase==='pending_download')localStorage.removeItem(pb1568StoreKey(lab,id));
      return;
    }
    token=grant.token;
+   pb1568Work.downloadNote='در حال دریافت فایل‌های سفارش';
    timer=setInterval(()=>renew().catch(()=>{lost=true}),25000);
  }
  // A fresh order may be downloaded here; an already-downloaded *manual* order is never commandeered.
@@ -83,6 +86,7 @@ async function pb1568ProcessOrder(lab,order,settings){
        if(current.mode==='album')await Me('/api/lab/orders/'+id+'/album-download-complete',{method:'POST',body:JSON.stringify({expectedRevision:current.document_revision,expectedUpdatedAt:current.updated_at})});
        else await Me('/api/lab/orders/'+id,{method:'PATCH',body:JSON.stringify({status:'downloaded',expectedRevision:current.document_revision,expectedUpdatedAt:current.updated_at})});
      }
+     pb1568Work.downloadNote='دانلود و تأیید فایل‌ها انجام شد';
      task={phase:'downloaded',attempts:0};pb1568Save(lab,id,task);
    }
    if(settings.invoiceTiming==='after_verified_download'){
@@ -112,6 +116,7 @@ async function pb1568ProcessOrder(lab,order,settings){
    const readinessRace=current.phase==='pending_download'&&message==='download_manifest_incomplete'&&attempts<=3;
    const retryDelay=readinessRace?[2000,5000,10000][attempts-1]:Math.min(600000,30000*2**Math.min(attempts,4));
    pb1568Save(lab,id,{...current,attempts,error:message,retryAt:Date.now()+retryDelay});
+   if(current.phase==='pending_download')pb1568Work.downloadNote='خطا در دریافت یا تأیید فایل‌ها';
    pb1568Work.lastError=message;
    console.warn('[PhotoBridge auto processing]',id,message);
  }
@@ -124,10 +129,19 @@ async function pb1568AutoTick(){
  if(!window.pbNativeStorage||pb1568Work.running||document.visibilityState==='prerender')return;
  pb1568Work.running=true;
  try{
-   const me=await Me('/api/auth/me'),lab=me?.lab?.id;if(!lab)return;
+   pb1568Work.downloadNote='در حال بررسی تنظیمات';
+   if(typeof Uc==='function')Uc();
+   let data;
+   try{data=await Me('/api/lab/automation?pb2385=1&t='+Date.now())}
+   catch(error){if([401,403].includes(error?.status))throw error}
+   if(!data?.settings)data=await Me('/api/lab/automation');
+   const {settings,serverNow}=data;
+   const lab=data.labId||(await Me('/api/auth/me'))?.lab?.id;
+   if(!lab){pb1568Work.downloadNote='شناسه لابراتوار دریافت نشد';return;}
    pb1568Work.labId=lab;
-   const {settings,serverNow}=await Me('/api/lab/automation');
    pb1568Work.autoDownloadEnabled=settings?.autoDownloadEnabled===true;
+   const local=localStorage.getItem('pb:noAutoDownload:'+lab)!=='1';
+   pb1568Work.downloadNote=!settings.autoDownloadEnabled?'دانلود خودکار لابراتوار خاموش است':!local?'دانلود روی این سیستم خاموش است':'در حال بررسی سفارش‌ها';
    if(typeof pbCollectPrint==='function'&&!pb1568Work.printing&&(settings.autoPrintInvoice||settings.autoPrintMissingPriceTicket)){
      pb1568Work.printing=true;
      void pbCollectPrint().catch(err=>{pb1568Work.lastError=pb1568Problem(err);console.warn('[PhotoBridge print]',err)}).finally(()=>{pb1568Work.printing=false});
@@ -138,7 +152,21 @@ async function pb1568AutoTick(){
      return;
    }
    // PB2074: use the same online cache bypass as the native queue (R1936).
-   const rows=(await Me('/api/lab/orders?pbNativeLiveStatus='+Date.now()+'&pb2074AutoScan=1')).orders||[];
+   const enabled=settings.autoDownloadEnabled&&local;
+   const live=enabled&&Array.isArray(data.pending)?data.pending.filter(row=>row.lab_id===lab&&row.file_count>0&&
+     (row.settlement_mode!=='prepaid'||row.payment_status==='paid')):[];
+   const rows=[...live];
+   // Give a newly arrived server order priority over a slow local history read.
+   if(!live.some(row=>!pb1568State(lab,row.id))||pb1568Work.deferHistory){
+     pb1568Work.deferHistory=false;
+     const known=new Set(rows.map(o=>o.id));
+     try{
+       for(const row of (await Me('/api/lab/orders?pbNativeLiveStatus='+Date.now()+'&pb2074AutoScan=1')).orders||[]){
+         if(!known.has(row.id))rows.push(row);
+       }
+     }catch(error){if(!rows.length||[401,403].includes(error?.status))throw error}
+   }else pb1568Work.deferHistory=true;
+   if(enabled)pb1568Work.downloadNote=data.hasDevice===false?'شناسه سیستم به سرور نرسیده است':Array.isArray(data.pending)?'سفارش‌های در انتظار روی سرور '+data.pending.length:'بررسی از فهرست محلی';
    const downloadGate='pb1568:downloadEnabledAt:'+lab,printGate='pb1568:printEnabledAt:'+lab;
    if(!settings.autoDownloadEnabled)localStorage.removeItem(downloadGate);
    if(!settings.autoPrintInvoice)localStorage.removeItem(printGate);
@@ -153,9 +181,10 @@ async function pb1568AutoTick(){
      try{
      const previous=pb1568State(lab,order.id);
      if(previous&&previous.phase!=='complete'||settings.autoDownloadEnabled&&!order.downloaded_at&&Date.parse(order.created_at||0)>=downloadEnabledAt&&['sent','received'].includes(String(order.status||''))){
+       if(enabled&&previous?.retryAt>Date.now())pb1568Work.downloadNote='در انتظار تلاش مجدد برای دانلود';
        await pb1568ProcessOrder(lab,order,settings);
      }
-     }catch(error){pb1568Work.lastError=pb1568Problem(error);console.warn('[PhotoBridge download]',order.id,pb1568Work.lastError)}
+     }catch(error){pb1568Work.lastError=pb1568Problem(error);pb1568Work.downloadNote='خطای درخواست دانلود '+(error?.status||'');console.warn('[PhotoBridge download]',order.id,pb1568Work.lastError)}
      // After-print policy: an existing finalized invoice is sent only once.
      if(settings.invoiceTiming==='after_print'&&settings.autoPrintInvoice&&Date.parse(order.invoice_issued_at||0)>=printEnabledAt&&order.invoice_id&&order.invoice_pdf_ready&&['ready','completed'].includes(order.status)){
        try{await pb1568Thermal('invoice',order.id,order.invoice_id);}
@@ -163,7 +192,7 @@ async function pb1568AutoTick(){
      }
    }
    pb1568Work.checkedAt=Date.now();
- }catch(error){pb1568Work.lastError=pb1568Problem(error)}
+ }catch(error){pb1568Work.lastError=pb1568Problem(error);pb1568Work.downloadNote='خطا در بررسی صف '+(error?.status||'')}
  finally{pb1568Work.running=false}
 }
 if(typeof window!=='undefined'&&window.pbNativeStorage){
@@ -171,5 +200,6 @@ if(typeof window!=='undefined'&&window.pbNativeStorage){
  setInterval(()=>void pb1568AutoTick(),45000);
  window.pb1568AutomationStatus=()=>({...pb1568Work});
 }else if(typeof window!=='undefined'){
+ window.pb1568AutomationStatus=()=>({...pb1568Work});
  setInterval(()=>{if(window.pbNativeStorage)void pb1568AutoTick()},15000);
 }

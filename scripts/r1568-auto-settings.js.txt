@@ -4,6 +4,17 @@ function PB1568AutomationSettings(){
  const [settings,setSettings]=x.useState(null),[printer,setPrinter]=x.useState(null),[printers,setPrinters]=x.useState([]),[status,setStatus]=x.useState(""),[busy,setBusy]=x.useState(false);
  const [jobLab,setJobLab]=x.useState(null);
  const native=Boolean(window.pbNativeStorage);
+ const [scan,setScan]=x.useState('');
+ x.useEffect(()=>{
+   if(!native)return;
+   const refresh=()=>{
+     const state=window.pb1568AutomationStatus?.();
+     setScan(!state?'بررسی خودکار راه‌اندازی نشده است':state.labId&&state.labId!==jobLab?'در انتظار بررسی لابراتوار':state.downloadNote||'در انتظار اولین بررسی');
+   };
+   refresh();
+   const timer=setInterval(refresh,1500);
+   return ()=>clearInterval(timer);
+ },[native,jobLab]);
  const load=async()=>{try{
    setJobLab((await Me('/api/auth/me')).lab.id);const r=await Me('/api/lab/automation');setSettings(r.settings);
    if(native){const p=await fetch('/desktop/thermal/status',{cache:'no-store'});if(p.ok){const result=await p.json();setPrinter(result.config||null);setPrinters(result.printers||[]);}}
@@ -38,6 +49,7 @@ function PB1568AutomationSettings(){
        e.jsx('input',{type:'checkbox',defaultChecked:localStorage.getItem('pb:noAutoDownload:'+jobLab)!=='1',
        onChange:event=>{localStorage.setItem('pb:noAutoDownload:'+jobLab,event.target.checked?'0':'1');if(event.target.checked&&typeof pb1586WakeDownloads==='function')pb1586WakeDownloads()}}),
        'اجازه دانلود خودکار روی این سیستم (ذخیره فوری)']}),
+     e.jsx('p',{role:'status',children:'وضعیت دانلود خودکار (R2385) — '+scan}),
      e.jsx('h3',{children:'پرینتر این سیستم'}),
      printer?e.jsxs('label',{className:'pb1568Select',children:[e.jsx('strong',{children:'انتخاب پرینتر حرارتی نصب‌شده'}),
        e.jsxs('select',{value:printer.deviceName||'',onChange:event=>setPrinter(v=>({...v,deviceName:event.target.value})),children:[

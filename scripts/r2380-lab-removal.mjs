@@ -76,7 +76,7 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  w+='\n;'+fs.readFileSync('scripts/r2381-ui.txt','utf8')
  write(file,w)
  const html=root+'index.html'
- write(html,fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?/g,'index-UIRefine-v655-r84.js?liveFinance=r2381&'))
+ write(html,fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2381'))
 }
 import {createHash} from 'node:crypto'
 const root='dist/web/lab-desktop-ui/',manifest=root+'manifest.json',m=JSON.parse(fs.readFileSync(manifest))

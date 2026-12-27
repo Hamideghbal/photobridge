@@ -55,19 +55,18 @@ write(api,s)
 for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  const file=root+'assets/index-UIRefine-v655-r84.js'
  let w=fs.readFileSync(file,'utf8')
- const anchor=w.indexOf('active:!h.active',w.indexOf('/api/lab/customers/${h.id}'))
- const j=w.lastIndexOf('e.jsx("button"',anchor)
- if(j<0||anchor-j>1400||!w.slice(j,anchor).includes('/api/lab/customers/'))throw Error('R2380 suspend action '+root+' '+w.slice(w.indexOf('تعلیق حساب')-130,w.indexOf('تعلیق حساب')+350))
- const k=j
- const old=w.indexOf('e.jsx("button",{className:"customerDeleteIcon"',j)
- if(old>j&&old-j<1600)w=w.slice(0,old)+'false&&'+w.slice(old)
- w=w.slice(0,j)+`e.jsx("button",{type:"button",className:"secondary",style:{width:"auto",whiteSpace:"nowrap"},onClick:async()=>{
- const choice=prompt("حذف "+h.name+" از این لابراتوار\\n۱ — حذف از فهرست عکاس‌ها\\n۲ — حذف و پنهان کردن از فهرست‌های مالی تا عضویت دوباره\\nاسناد و مجموع مبالغ حفظ می‌شوند. برای انصراف لغو را بزنید.","1")
+ const anchor="children:customer.active?'تعلیق':'فعال'})"
+ const index=w.indexOf(anchor)
+ if(index<0||!w.slice(index-350,index).includes("'/api/lab/customers/'+customer.id"))throw Error('missing R1586 customer action '+root)
+ const renderer=w.slice(index-750,index).match(/([\w$]+\.jsx)\(['"]button['"]/g)?.at(-1)?.split('(')[0]||'e.jsx'
+ const j=index+anchor.length
+ w=w.slice(0,j)+`,${renderer}("button",{type:"button",className:"secondary",style:{width:"auto",whiteSpace:"nowrap"},onClick:async()=>{
+ const choice=prompt("حذف "+customer.name+" از این لابراتوار\\n۱ — حذف از فهرست عکاس‌ها\\n۲ — حذف و پنهان کردن از فهرست‌های مالی تا عضویت دوباره\\nاسناد و مجموع مبالغ حفظ می‌شوند. برای انصراف لغو را بزنید.","1")
  if(!["1","2","۱","۲"].includes(choice))return
  const hide=["2","۲"].includes(choice)
- if(!confirm("حذف "+h.name+(hide?" و پنهان کردن از فهرست‌های مالی":" از فهرست لابراتوار")+"؟"))return
- try{await Me("/api/lab/customers/"+h.id+(hide?"?hideHistory=1":""),{method:"DELETE"});await o()}catch{alert("حذف یا به‌روزرسانی فهرست انجام نشد. صفحه را بررسی کنید.")}
- },children:"حذف از لیست"}),`+w.slice(k)
+ if(!confirm("حذف "+customer.name+(hide?" و پنهان کردن از فهرست‌های مالی":" از فهرست لابراتوار")+"؟"))return
+ try{await Me("/api/lab/customers/"+customer.id+(hide?"?hideHistory=1":""),{method:"DELETE"});await onSaved()}catch{alert("حذف یا به‌روزرسانی فهرست انجام نشد. صفحه را بررسی کنید.")}
+ },children:"حذف از لیست"})`+w.slice(j)
  write(file,w)
 }
 

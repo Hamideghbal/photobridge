@@ -2023,6 +2023,8 @@ runR1314(process.execPath,['--test','scripts/test-r2362-unique-print-names.mjs',
 // R2378: admin-configured signup test mobiles, after shared admin asset writers.
 runR1314(process.execPath,['scripts/enable-r2378-signup-test.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2378-signup-test.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['scripts/r2380-lab-removal.mjs'],{stdio:'inherit'});
+for(const file of ['dist/api/server.js','dist/web/assets/index-UIRefine-v655-r84.js','dist/web/lab-desktop-ui/assets/index-UIRefine-v655-r84.js'])runR1314(process.execPath,['--check',file],{stdio:'inherit'});
 
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});

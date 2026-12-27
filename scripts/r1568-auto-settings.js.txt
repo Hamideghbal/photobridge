@@ -13,6 +13,7 @@ function PB1568AutomationSettings(){
  const save=async()=>{setBusy(true);setStatus('');try{
    const result=await Me('/api/lab/automation',{method:'PUT',body:JSON.stringify(settings)});
    setSettings(result.settings);
+   if(native&&typeof pb1586WakeDownloads==='function')pb1586WakeDownloads();
    if(native&&printer){const r=await fetch('/desktop/thermal/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(printer)});const data=await r.json();if(!r.ok)throw Error(data.error||'printer_config_error');}
    setStatus('تنظیمات ذخیره شد.');
  }catch(error){setStatus('ذخیره انجام نشد: '+(error?.message||'خطا'))}finally{setBusy(false)}};
@@ -35,7 +36,7 @@ function PB1568AutomationSettings(){
    native?e.jsxs('div',{className:'pb1568Printer',children:[
      e.jsxs('label',{className:'pb1568Row',children:[
        e.jsx('input',{type:'checkbox',defaultChecked:localStorage.getItem('pb:noAutoDownload:'+jobLab)!=='1',
-       onChange:event=>localStorage.setItem('pb:noAutoDownload:'+jobLab,event.target.checked?'0':'1')}),
+       onChange:event=>{localStorage.setItem('pb:noAutoDownload:'+jobLab,event.target.checked?'0':'1');if(event.target.checked&&typeof pb1586WakeDownloads==='function')pb1586WakeDownloads()}}),
        'اجازه دانلود خودکار روی این سیستم (ذخیره فوری)']}),
      e.jsx('h3',{children:'پرینتر این سیستم'}),
      printer?e.jsxs('label',{className:'pb1568Select',children:[e.jsx('strong',{children:'انتخاب پرینتر حرارتی نصب‌شده'}),

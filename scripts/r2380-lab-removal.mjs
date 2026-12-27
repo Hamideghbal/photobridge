@@ -53,3 +53,11 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  },children:"حذف از لیست"})`+w.slice(k)
  write(file,w)
 }
+
+const visible=new Function('pool',s.slice(s.lastIndexOf('async function visibleLabHistory('))+';return visibleLabHistory')({query:async(sql,[id])=>{
+ if(!sql.includes('m.lab_id=$1')||!sql.includes('m.user_id::text'))throw Error('missing scope')
+ return {rows:id==='lab1'?[{id:'hidden'}]:[]}
+}})
+for(const [rows,byId] of [[[ {id:'hidden'},{id:'shown'} ],true],[[{customer_id:'hidden'},{customer_id:'shown'}],false],[[{entries:[{customer_id:'hidden'}]},{entries:[]}],false]]){
+ if((await visible('lab1',rows,byId))[0]!==rows[1]||(await visible('lab2',rows,byId)).length!==2)throw Error('financial row isolation')
+}

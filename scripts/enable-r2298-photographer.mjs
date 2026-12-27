@@ -55,7 +55,7 @@ s=one(s,"const requestedLabId = String(url.searchParams.get('_lab')",`if(req.hea
         const requestedLabId = String(url.searchParams.get('_lab')`)
 s=section(s,"url.pathname === '/api/public/photographer-signup')","let challenge = null, lastChallengeError",part=>{
  part=one(part,"if (!existingPhotographer) {\n            if (!name)",`const quickLab = inv.issuer_type==='lab' && !!inv.issuer_lab_id && !existingPhotographer;
-        if(quickLab && !existing && password.length<8) return sendJson(res,400,{error:'password_too_short'});
+        if(quickLab && (!existing || adminDeletedPhotographer) && password.length<8) return sendJson(res,400,{error:'password_too_short'});
         if (!existingPhotographer && !quickLab) {
             if (!name)`)
  return one(part,'{ inviteCode, name, province, city, locationLat: location.lat, locationLng: location.lng, locationAddress, ...profilePayload,',

@@ -111,6 +111,7 @@ test('new lab UI has only password/mobile fields; deferred profile is available 
 
 test('deleted photographer uses quick lab flow for code and SMS while keeping rejoin binding',async()=>{
  const identity={id:'returning',active:true,existingPhotographer:false,adminDeletedPhotographer:{userId:'returning',name:'previous'}}
+ assert.equal((await submit('code',{identity,body:{password:'short'}})).reply.error,'password_too_short')
  for(const body of [{},{mobileBinding:'sms-binding'}]){
   const x=await submit('code',{identity,body})
   assert.equal(x.reply.status,202)

@@ -13,7 +13,7 @@ export function downloadFilesMatch(rows,files) {
   }
   return true;
 }
-export async function acknowledgeLabDownload({pool,labId,deviceId,orderId,files}) {
+export async function acknowledgeLabDownload({pool,labId,deviceId,orderId,files,leaseToken}) {
   const c=await pool.connect();
   try{
     await c.query('BEGIN');
@@ -21,6 +21,13 @@ export async function acknowledgeLabDownload({pool,labId,deviceId,orderId,files}
     if(!lab||!storageDeviceAllowed(lab,deviceId))throw fail('not_primary_download_device',403);
     const order=(await c.query('SELECT * FROM orders WHERE id=$1 AND lab_id=$2 FOR UPDATE',[orderId,labId])).rows[0];
     if(!order)throw fail('not_found',404);
+    // Fence a suspended auto worker even if it resumes between renewal and receipt.
+    if(typeof leaseToken!=='undefined'){
+      const lease=await c.query(`SELECT 1 FROM platform_settings WHERE key=$1 AND value->>'device'=$2
+        AND value->>'token'=$3 AND (value->>'until')::timestamptz>clock_timestamp() FOR UPDATE`,
+        ['lab_download:'+labId+':'+orderId.toLowerCase(),deviceId,leaseToken]);
+      if(!lease.rows.length)throw fail('download_lease_lost',409);
+    }
     if(['cancelled','uploading'].includes(order.status))throw fail('order_not_downloadable');
     if(order.settlement_mode==='prepaid'&&order.payment_status!=='paid')throw fail('payment_required');
     const rows=(await c.query("SELECT id,original_name,print_name,bytes,print_bytes FROM order_files WHERE order_id=$1 AND lab_id=$2 AND original_state<>'deleted'",[orderId,labId])).rows;

@@ -2,9 +2,10 @@
    Cloud policy is lab-scoped. The printer itself is bound locally to one Windows device. */
 function PB1568AutomationSettings(){
  const [settings,setSettings]=x.useState(null),[printer,setPrinter]=x.useState(null),[printers,setPrinters]=x.useState([]),[status,setStatus]=x.useState(""),[busy,setBusy]=x.useState(false);
+ const [jobLab,setJobLab]=x.useState(null);
  const native=Boolean(window.pbNativeStorage);
  const load=async()=>{try{
-   const r=await Me('/api/lab/automation');setSettings(r.settings);
+   setJobLab((await Me('/api/auth/me')).lab.id);const r=await Me('/api/lab/automation');setSettings(r.settings);
    if(native){const p=await fetch('/desktop/thermal/status',{cache:'no-store'});if(p.ok){const result=await p.json();setPrinter(result.config||null);setPrinters(result.printers||[]);}}
  }catch(error){setStatus('دریافت تنظیمات انجام نشد: '+(error?.message||'خطا'))}};
  x.useEffect(()=>{void load()},[]);
@@ -32,6 +33,10 @@ function PB1568AutomationSettings(){
      e.jsx('option',{value:58,children:'۵۸ میلی‌متر'}),e.jsx('option',{value:80,children:'۸۰ میلی‌متر'})
    ]})]}),
    native?e.jsxs('div',{className:'pb1568Printer',children:[
+     e.jsxs('label',{className:'pb1568Row',children:[
+       e.jsx('input',{type:'checkbox',defaultChecked:localStorage.getItem('pb:noAutoDownload:'+jobLab)!=='1',
+       onChange:event=>localStorage.setItem('pb:noAutoDownload:'+jobLab,event.target.checked?'0':'1')}),
+       'اجازه دانلود خودکار روی این سیستم (ذخیره فوری)']}),
      e.jsx('h3',{children:'پرینتر این سیستم'}),
      printer?e.jsxs('label',{className:'pb1568Select',children:[e.jsx('strong',{children:'انتخاب پرینتر حرارتی نصب‌شده'}),
        e.jsxs('select',{value:printer.deviceName||'',onChange:event=>setPrinter(v=>({...v,deviceName:event.target.value})),children:[
@@ -56,7 +61,7 @@ async function pb1568AfterManualDownload(orderId){
   const code=String(error?.data?.error||error?.message||'');
   if(code==='invoice_pricing_required'){
    if(window.pbNativeStorage&&settings.autoPrintMissingPriceTicket){
-    const response=await fetch('/desktop/thermal/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'ticket',orderId})});
+    const response=await Me('/api/lab/automation/jobs/download',{method:'POST',body:JSON.stringify({action:'queue',kind:'ticket',orderId})});
     if(!response.ok)console.warn('[PB1568] operator price ticket could not spool',response.status);
    }
    pb1547Notice('این سفارش تعرفه ناقص دارد. دانلود تأیید شد، اما فاکتور مالی تا تعیین قیمت توسط اپراتور صادر نمی‌شود.','warning');
@@ -69,7 +74,7 @@ async function pb1568AfterManualDownload(orderId){
  // the generated PDF. It does not issue a second invoice.
  await pb1547CompletePdf(result.invoice,orderId,ai());
  if(window.pbNativeStorage&&settings.autoPrintInvoice){
-  const response=await fetch('/desktop/thermal/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'invoice',orderId,invoiceId:result.invoice.id})});
+  const response=await Me('/api/lab/automation/jobs/download',{method:'POST',body:JSON.stringify({action:'queue',kind:'invoice',orderId,invoiceId:result.invoice.id})});
   if(!response.ok)pb1547Notice('فاکتور صادر شده، اما پرینت حرارتی نیازمند بررسی است.','warning');
  }
 }

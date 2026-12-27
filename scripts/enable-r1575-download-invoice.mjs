@@ -5,7 +5,7 @@ const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('R1575 anchor changed:
 write('dist/api/verified-download-invoice.js',read('scripts/r1575-download-invoice.js.txt'));
 let p='dist/api/lab-download-receipt.js',s=read(p);
 if(!s.includes('R1575 invoice at verified receipt')){
- s=once(s,'orderId,files})','orderId,files,afterVerifiedDownload})');
+ s=once(s,'orderId,files,leaseToken})','orderId,files,leaseToken,afterVerifiedDownload})');
  s=once(s,"    await c.query('COMMIT');\n    return {order:updated.rows[0],verifiedFiles:rows.length};", "    /* R1575 invoice at verified receipt */\n    const billing=afterVerifiedDownload?await afterVerifiedDownload(c,updated.rows[0]):{};\n    await c.query('COMMIT');\n    return {order:updated.rows[0],verifiedFiles:rows.length,...billing};");write(p,s);
 }
 p='dist/api/server.js';s=read(p);
@@ -13,7 +13,7 @@ if(!s.includes('/* R1575 receipt invoice policy */')){
  s="import {invoiceAfterVerifiedDownload} from './verified-download-invoice.js';\n/* R1575 receipt invoice policy */\n"+s;
  s=once(s,'        i.id IS NOT NULL\n        OR o.status',"        (i.id IS NOT NULL AND (o.printed_at IS NOT NULL OR o.status NOT IN ('sent','received','downloaded','printing','reviewing','needs_fix')))\n        OR o.status");
  s=once(s,'{fileCount:result.verifiedFiles}', '{fileCount:result.verifiedFiles,invoiceId:result.invoice?.id||null,invoiceError:result.invoiceError||null}');
- s=once(s,'orderId:labDownloadReceipt[1],files:body.files}', 'orderId:labDownloadReceipt[1],files:body.files,afterVerifiedDownload:(c,order)=>invoiceAfterVerifiedDownload(c,labId,order,createOrGetInvoice)}');
+ s=once(s,'orderId:labDownloadReceipt[1],files:body.files}', 'orderId:labDownloadReceipt[1],files:body.files,leaseToken:body.leaseToken,afterVerifiedDownload:(c,order)=>invoiceAfterVerifiedDownload(c,labId,order,createOrGetInvoice)}');
  // Status changes retrieve an existing invoice but never issue one or inspect disk files.
  for(const [startLabel,endLabel,target] of [["if (labOrder && req.method === 'PATCH')",'const labAlbumStage', 'labOrder[1]'],["const labAlbumStage",'// R', 'order.id']]){
   const start=s.indexOf(startLabel);if(start<0)throw Error('R1575 stage route missing '+startLabel);

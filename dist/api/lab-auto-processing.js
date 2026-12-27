@@ -1,3 +1,4 @@
+import {labJob} from './lab-jobs.js';
 // R1568: Lab-scoped unattended processing policy and guarded early invoice.
 // This endpoint is called *inside* the authenticated /api/lab/ section in server.js.
 import {downloadManifestFingerprint, verifiedDownloadKey} from './lab-download-receipt.js';
@@ -37,6 +38,12 @@ export function verifiedReceiptMatches(proof,files,deviceId){
     &&typeof proof.verifiedAt==='string'&&Number.isFinite(Date.parse(proof.verifiedAt)));
 }
 export async function handleLabAutomation({req,res,url,labId,deviceId,pool,bodyJson,sendJson,issueInvoice,invoiceRequirements,storageConfigured,storagePresign,audit,actorId}){
+  if(url.pathname==='/api/lab/automation/jobs/download'){
+    res.setHeader?.('Cache-Control','private, no-store');
+    if(req.method!=='POST')sendJson(res,405,{error:'method_not_allowed'});
+    else sendJson(res,200,await labJob(pool,labId,deviceId,await readLabAutomation(pool,labId),await bodyJson(req)));
+    return true;
+  }
   const settingsRoute=url.pathname==='/api/lab/automation';
   const invoiceRoute=url.pathname.match(/^\/api\/lab\/orders\/([0-9a-f-]{36})\/automation-invoice$/i);
   if(!settingsRoute&&!invoiceRoute)return false;

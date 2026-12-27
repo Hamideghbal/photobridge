@@ -283,3 +283,29 @@ test('R2271 picker rejection warns before returning a selected path; cancellatio
  selected={canceled:true,filePaths:[]};await choose();assert.equal(saved,'C:\\Old');assert.equal(warnings.length,1);
  selected={canceled:false,filePaths:['D:\\Photos']};await choose();assert.equal(saved,'D:\\Photos');
 });
+
+for(const choose of [true,false]){
+ test('R2383 native '+(choose?'manual':'automatic')+' download with legacy device reply verifies the live locked path without picker',async()=>{
+  const f=downloadFixture(true);
+  f.ctx.window.pbNativeStorage={};
+  f.ctx.Hu=async()=>({registered:true,isThisDevice:true});
+  assert.equal(await f.ctx.pb1450Root(choose),f.root);
+  assert.equal(f.calls.nativeReads,1);
+  assert.equal(f.calls.browserReads+f.calls.picker+f.calls.registration,0);
+  f.state.target={...pair,isThisDevice:false};
+  await assert.rejects(f.ctx.pb1450Root(choose),/not_primary_download_device/);
+  f.state.target={...pair,folderId:other};
+  await assert.rejects(f.ctx.pb1450Root(choose),/paired_folder_mismatch/);
+  f.state.target=pair;
+  f.clearSaved();
+  await assert.rejects(f.ctx.pb1450Root(choose),/paired_folder_unavailable/);
+  assert.equal(f.calls.picker,0)
+ })
+}
+
+test('R2383 Windows download bundle validates native root before browser fallback',()=>{
+ const src=fs.readFileSync('dist/web/lab-desktop-ui/assets/index-UIRefine-v655-r84.js','utf8');
+ assert.ok(src.includes('async function pb2383Device('));
+ assert.ok(src.includes('if (!root && choose && !native) root = await no();'));
+ for(const match of src.matchAll(/await no\(\)|await window\.showDirectoryPicker\(/g))console.log('R2383 picker audit',src.slice(match.index-110,match.index+40).replace(/\s+/g,' '));
+})

@@ -15,22 +15,33 @@ async function pb1450FileInfo(handle) {
 }
 async function pb1450ReadDevice() {
   try {
-    return await Hu();
+    return await pb2383Device(await Hu());
   } catch (error) {
     const code = pb1450Code(error);
     if (![502,503,504].includes(error?.status) && error?.name !== 'TimeoutError' &&
         !['registration_offline','Failed to fetch','fetch failed','ETIMEDOUT','ECONNRESET'].includes(code)) throw error;
     await new Promise(resolve => setTimeout(resolve, 300));
-    return Hu();
+    return pb2383Device(await Hu());
   }
+}
+
+async function pb2383Device(current){
+  if(!current || current.paired || !globalThis.window?.pbNativeFolder?.root || !window.pbNativeStorage)return current;
+  if(current.registered&&!current.isThisDevice)return current;
+  const live=await pb2132LiveTarget();
+  if(!live.paired)return current;
+  if(!live.isThisDevice||!live.folderId)throw Error('not_primary_download_device');
+  return {...live,registered:true};
 }
 async function pb1450Root(choose = false, knownDevice) {
   if (!ai()) throw Error('folder_picker_unsupported');
-  const device = knownDevice || await pb1450ReadDevice();
+  const device = knownDevice ? await pb2383Device(knownDevice) : await pb1450ReadDevice();
   if (device.registered && !device.isThisDevice) throw Error('not_primary_download_device');
   if (device.paired) return pb2132RequireDownloadRoot(device);
-  let root = await qs();
-  if (!root && choose) root = await no();
+  const native=!!globalThis.window?.pbNativeStorage;
+  if(native&&!window.pbNativeFolder?.root)throw Error('folder_not_selected');
+  let root = native ? await pb2132StoredRoot() : await qs();
+  if (!root && choose && !native) root = await no();
   if (!root) throw Error('folder_not_selected');
   if (!await Vs(root)) throw Error('folder_permission_denied');
   if (!device.registered) {

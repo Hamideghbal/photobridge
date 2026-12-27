@@ -20,6 +20,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
   re.lastIndex=0;
   html=html.replace(re,url=>url.includes('labGuides=r2179')?url:url+(url.includes('?')?'&':'?')+'labGuides=r2179');
  }
+ html=html.replace(/photobridge-workflow-guides-v572[.]js\?[^"' <>\s]*/g,url=>url.includes('availableGuides=r2377')?url:url+'&availableGuides=r2377');
  write('index.html',html);
  if(root.endsWith('/lab-desktop-ui')){
   const path=root+'/manifest.json',m=JSON.parse(read(path));

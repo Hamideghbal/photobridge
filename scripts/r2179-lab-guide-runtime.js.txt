@@ -15,10 +15,10 @@
   function pb2179MountLabGuides(){
     const root=document.querySelector('.labRoleWorkspace');
     const targets=root&&/^\/lab(?:\/|$)/.test(location.pathname)?pb2179GuideTargets(location.pathname,root):[];
-    document.querySelectorAll('.pb2179LabGuide').forEach(button=>{if(!targets.some(([kind,row])=>button.dataset.pb2179Guide===kind&&button.parentElement===row))button.remove()});
+    document.querySelectorAll('.pb2179LabGuide').forEach(button=>{if(!targets.some(([kind,row])=>availableGuide(kind)&&button.dataset.pb2179Guide===kind&&button.parentElement===row))button.remove()});
     const names={'lab-cooperation':'عکاسان و همکاری','lab-tariffs':'مالی و تعرفه‌ها','lab-album-settings':'تنظیمات آلبوم'};
     for(const [kind,row] of targets){
-      if(row.querySelector('[data-pb2179-guide="'+kind+'"]'))continue;
+      if(!availableGuide(kind)||row.querySelector('[data-pb2179-guide="'+kind+'"]'))continue;
       const button=document.createElement('button');button.type='button';button.className='pb2179LabGuide';button.dataset.pb2179Guide=kind;
       button.title='آموزش ویدیویی '+names[kind];button.setAttribute('aria-label',button.title);
       button.textContent='▶ آموزش';row.append(button);
@@ -36,6 +36,6 @@
     const kind=button.dataset.pb2179Guide;if(!['lab-cooperation','lab-tariffs','lab-album-settings'].includes(kind))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(button.dataset.pbGuideOpening==='1')return;button.dataset.pbGuideOpening='1';
-    publicCache={at:0,guides:[]};
+    publicCache.at=0;
     void openContextGuide(kind,button).finally(()=>{delete button.dataset.pbGuideOpening});
   },true);

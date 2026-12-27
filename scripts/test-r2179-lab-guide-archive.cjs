@@ -25,3 +25,39 @@ test('R2179 final web and Windows bundles retain guide slots and original photo 
   assert(guide.includes('ذخیره لینک'));assert(guide.includes('lab-album-settings'));assert(ui.includes('pb2179CompactCard'));assert(ui.includes('copies.oninput=update'));assert(html.includes('labGuides=r2179'));
  }
 });
+
+
+test('R2377 contextual guide availability matches exact device and published source, including failure and deletion',async()=>{
+ const source=fs.readFileSync('dist/web/photobridge-workflow-guides-v572.js','utf8');
+ // Exercise the real slot matching, CSS and asynchronous API cache without a browser.
+ const slots=source.slice(source.indexOf('  const slots=['),source.indexOf('  let publicCache='));
+ const slotFor=source.slice(source.indexOf('  function slotFor('),source.indexOf('  // Match exact category'));
+ const logic=source.slice(source.indexOf('  // Match exact category'),source.indexOf('  function closeGuideModal'));
+ const attrs=new Map(),styles=[];
+ const doc={documentElement:{getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)},getElementById:()=>null,createElement:()=>({}),head:{append:s=>styles.push(s)}};
+ let mobile=false,requests=0,reply=[];
+ const request=async()=>{requests++;if(reply instanceof Error)throw reply;return {guides:reply}};
+ const api=new Function('document','isMobile','request','queueSync','location',slots+'let publicCache={at:0,guides:[]},publicPending=null;'+slotFor+logic+';return {availableGuide,loadPublicGuides,syncGuideAvailability};')(doc,()=>mobile,request,()=>{},{pathname:'/photographer/orders'});
+ const token=()=>attrs.get('data-pb-guide-ready-kinds');
+ api.syncGuideAvailability();assert.equal(token(),'');
+ assert.match(styles[0].textContent,/button\[data-pb-guide="print"\]/);
+ const desktop={category:'راهنمای چاپ عکس · دسکتاپ',src:'/videos/print.mp4'};
+ const phone={category:'راهنمای سفارش آلبوم · موبایل',src:'/videos/album.mp4'};
+ reply=[desktop,phone,{category:'راهنمای مالی · دسکتاپ',src:'  '},{category:'راهنمای آرشیو · دسکتاپ',src:'/archive.mp4',active:false}];
+ await Promise.all([api.loadPublicGuides(true),api.loadPublicGuides(true)]);
+ assert.equal(requests,1);assert.equal(api.availableGuide('print'),desktop);assert.equal(token(),'print');
+ mobile=true;api.syncGuideAvailability();assert.equal(token(),'album');assert.equal(api.availableGuide('album'),phone);
+ mobile=false;reply=[];await api.loadPublicGuides(true);assert.equal(token(),'');
+ reply=new Error('offline');await assert.rejects(api.loadPublicGuides(true));assert.equal(token(),'');
+});
+
+test('R2377 Lab guide runtime checks availability before adding or preserving a button',()=>{
+ const source=fs.readFileSync('scripts/r2179-lab-guide-runtime.js.txt','utf8');
+ assert.match(source,/targets\.some\(\(\[kind,row\]\)=>availableGuide\(kind\)/);
+ assert.match(source,/if\(!availableGuide\(kind\)\|\|row\.querySelector/);
+ const main=fs.readFileSync('dist/web/photobridge-workflow-guides-v572.js','utf8');
+ assert.match(main,/if\(!availableGuide\(kind\)\)\{button\?\.remove\(\);return null\}/);
+ assert.match(main,/if\(!target\|\|!availableGuide\(kind\)\)/);
+ assert.match(main,/button\[data-pb2070-guide=/);
+ assert.match(main,/button\[data-pb2179-guide=/);
+});

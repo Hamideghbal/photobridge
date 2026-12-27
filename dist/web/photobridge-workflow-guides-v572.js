@@ -18,6 +18,7 @@
     {key:'finance-desktop',kind:'finance',device:'desktop',title:'راهنمای مالی (دسکتاپ)',category:'راهنمای مالی · دسکتاپ',description:'آموزش فاکتورها، پرداخت‌ها و حساب معین در ویندوز و دسکتاپ',sortOrder:980}
   ];
   let publicCache={at:0,guides:[]};
+  let publicPending=null;
   let adminLoading=false;
   let observerQueued=false;
 
@@ -47,10 +48,53 @@
   const isMobile=()=>window.matchMedia?.(MOBILE_QUERY)?.matches??innerWidth<=820;
   function slotFor(kind){return slots.find(s=>s.kind===kind&&s.device===(isMobile()?'mobile':'desktop'))}
 
+  // Match exact category/device; an empty slot or failed request never exposes a guide.
+  function availableGuide(kind,guides=publicCache.guides){
+    const slot=slotFor(kind);
+    return slot&&guides.find(g=>g&&g.active!==false&&String(g.category||'').trim()===slot.category&&typeof g.src==='string'&&g.src.trim());
+  }
+  function syncGuideAvailability(){
+    const root=document.documentElement;
+    const available=[...new Set(slots.map(s=>s.kind))].filter(kind=>availableGuide(kind)).join(' ');
+    if(root.getAttribute('data-pb-guide-ready-kinds')!==available)root.setAttribute('data-pb-guide-ready-kinds',available);
+  }
+  // Also cover mobile proxies and React-owned order entry buttons before the API resolves.
+  function installGuideAvailabilityStyle(){
+    if(document.getElementById('pb2377GuideAvailability'))return;
+    const style=document.createElement('style');style.id='pb2377GuideAvailability';
+    const kinds=[...new Set(slots.map(s=>s.kind))];
+    const priority=':not(#pb2377Unused):not(#pb2377Unused):not(#pb2377Unused):not(#pb2377Unused)';
+    style.textContent=kinds.map(kind=>{
+      const root='html:not([data-pb-guide-ready-kinds~="'+kind+'"]) body ';
+      const selectors=['button[data-pb-guide="'+kind+'"]','button[data-pb2070-guide="'+kind+'"]','button[data-pb2179-guide="'+kind+'"]'];
+      return selectors.map(sel=>root+sel+priority).join(',')+'{display:none!important}'+
+        root+'span.pb2078EntryDivider'+priority+':has(+button[data-pb2070-guide="'+kind+'"]){display:none!important}';
+    }).join('\n');
+    document.head.append(style);
+  }
+  installGuideAvailabilityStyle();
   async function loadPublicGuides(force=false){
+    if(publicPending)return publicPending;
     if(!force&&Date.now()-publicCache.at<60000)return publicCache.guides;
-    const d=await request('/api/public/video-guides?raw=1');
-    publicCache={at:Date.now(),guides:Array.isArray(d.guides)?d.guides:[]};return publicCache.guides;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    publicPending=(async()=>{
+      try{
+        const d=await request('/api/public/video-guides?raw=1',{signal:controller.signal});
+        publicCache={at:Date.now(),guides:Array.isArray(d.guides)?d.guides:[]};
+        return publicCache.guides;
+      }catch(error){
+        publicCache={at:Date.now(),guides:[]};throw error;
+      }finally{
+        clearTimeout(timeout);publicPending=null;syncGuideAvailability();queueSync();
+      }
+    })();
+    return publicPending;
+  }
+  function refreshGuideAvailability(){
+    syncGuideAvailability();
+    if(/^(?:\/photographer|\/lab)(?:\/|$)/.test(location.pathname)&&!publicPending&&Date.now()-publicCache.at>=60000)
+      void loadPublicGuides().catch(()=>{});
   }
   function closeGuideModal(){
     document.querySelectorAll('.pb567GuideBackdrop video').forEach(video=>{try{video.pause();video.removeAttribute('src');video.load()}catch{}});
@@ -106,7 +150,7 @@
     back.append(dialog);back.addEventListener('mousedown',e=>{if(e.target===back)closeGuideModal()});document.body.append(back);document.documentElement.classList.add('pb567GuideOpen');
   }
   async function openContextGuide(kind,button){
-    const slot=slotFor(kind);if(!slot)return;
+    const slot=slotFor(kind);if(!slot||!availableGuide(kind)){queueSync();return;}
     const old=button?.innerHTML;if(button){button.disabled=true;button.classList.add('loading')}
     // Open synchronously on the first click. API latency must not look like a dead button.
     showGuideModal(null,slot,true);
@@ -114,10 +158,10 @@
     try{
       const guides=await loadPublicGuides();
       if(document.querySelector('.pb567GuideBackdrop')!==pendingBackdrop)return;
-      const guide=guides.find(g=>String(g.category||'').trim()===slot.category);
-      showGuideModal(guide||null,slot);
+      const guide=availableGuide(kind,guides);
+      if(guide)showGuideModal(guide,slot);else closeGuideModal();
     }catch{
-      if(document.querySelector('.pb567GuideBackdrop')===pendingBackdrop)showGuideModal(null,slot);
+      if(document.querySelector('.pb567GuideBackdrop')===pendingBackdrop)closeGuideModal();
     }finally{if(button){button.disabled=false;button.classList.remove('loading');if(old!=null)button.innerHTML=old}}
   }
   // R1984: Desktop chrome rebuilds its secondary row by cloneNode(true), which
@@ -296,6 +340,7 @@
     function mount(kind,target){
       const selector=':scope > .pb1978VideoGuideButton.'+kind;
       let button=nav.querySelector(selector);
+      if(!availableGuide(kind)){button?.remove();return null}
       if(button?.tagName!=='BUTTON'){button?.remove();button=null;}
       if(!button)button=guideButton(kind);
       if(!button.querySelector('.pb569GuideArrow')||!button.querySelector('.pb569GuideLabel')||
@@ -341,7 +386,7 @@
     for(const kind of ['archive','finance']){
       const target=nav.querySelector('button.'+kind+':not(.pb2005UtilityGuide)');
       const copies=[...nav.querySelectorAll('button.pb2005UtilityGuide[data-pb-guide="'+kind+'"]')];
-      if(!target){copies.forEach(el=>el.remove());continue}
+      if(!target||!availableGuide(kind)){copies.forEach(el=>el.remove());continue}
       const button=copies.shift()||guideButton(kind);
       copies.forEach(el=>el.remove());
       if(button.previousElementSibling!==target||button.parentElement!==nav)target.insertAdjacentElement('afterend',button);
@@ -506,7 +551,7 @@
     const manager=document.createElement('section');manager.className='pb567WorkflowGuideManager';manager.dataset.version=VERSION;manager.innerHTML='<div class="pb567GuideManagerLoading">در حال دریافت ویدیوهای اختصاصی…</div>';
     const head=panel.querySelector('.adminGuideHead');head.insertAdjacentElement('afterend',manager);renderAdminManager(manager);
   }
-  function sync(){if(location.pathname==='/guide')return;installR1978GuideStyle();if(document.querySelector('.pb567GuideBackdrop'))ensureVisiblePlayerStyle();cleanupHeaderButtons();syncLabSemantics();mountHeaderButtons();mountUtilityGuides();mountAlbumQuoteLab();mountAdminManager()}
+  function sync(){if(location.pathname==='/guide')return;refreshGuideAvailability();installR1978GuideStyle();if(document.querySelector('.pb567GuideBackdrop'))ensureVisiblePlayerStyle();cleanupHeaderButtons();syncLabSemantics();mountHeaderButtons();mountUtilityGuides();mountAlbumQuoteLab();mountAdminManager()}
   function queueSync(){if(observerQueued)return;observerQueued=true;requestAnimationFrame(()=>{observerQueued=false;sync()})}
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeGuideModal()});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync,{once:true});else sync();
@@ -514,5 +559,7 @@
   // Observe those transitions too, so guide buttons are reattached immediately.
   new MutationObserver(queueSync).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueSync()});
+  setInterval(()=>{if(!document.hidden)refreshGuideAvailability()},60000);
+  window.addEventListener('online',()=>{publicCache.at=0;queueSync()});
   window.addEventListener('popstate',queueSync);window.addEventListener('resize',queueSync,{passive:true});
 })();

@@ -1,0 +1,14 @@
+        if(url.pathname==='/api/lab/removed-photographers' && ['GET','PUT'].includes(req.method)){
+            const listSql=`SELECT u.id,u.name,u.mobile,COALESCE(p.value->>'hidden','false')='true' hidden
+            FROM users u LEFT JOIN platform_settings p ON p.key='removed_customer:'||$1::text||':'||u.id::text
+            WHERE (p.key IS NOT NULL OR EXISTS (SELECT 1 FROM audit_log al WHERE al.lab_id=$1::uuid AND al.action='customer.remove' AND al.entity_type='user' AND al.entity_id::text=u.id::text))
+            AND NOT EXISTS (SELECT 1 FROM lab_memberships m WHERE m.lab_id=$1::uuid AND m.user_id=u.id AND m.role='customer')`;
+            if(req.method==='GET')return sendJson(res,200,{customers:(await pool.query(listSql+' ORDER BY u.name',[labId])).rows});
+            const input=await bodyJson(req);
+            if(typeof input.hidden!=='boolean'||!/^[a-f0-9-]{36}$/i.test(input.id||''))return sendJson(res,400,{error:'invalid_customer'});
+            const saved=await pool.query(`INSERT INTO platform_settings(key,value,updated_at)
+             SELECT 'removed_customer:'||$1::text||':'||r.id::text,jsonb_build_object('hidden',$3::boolean),now()
+             FROM (${listSql}) r WHERE r.id::text=$2
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`,[labId,input.id,input.hidden]);
+            return sendJson(res,saved.rowCount?200:404,{ok:!!saved.rowCount});
+        }

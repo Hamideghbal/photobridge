@@ -1,0 +1,59 @@
+function PB2381Actions({customer,onSaved}){
+ const [busy,setBusy]=x.useState(false),[error,setError]=x.useState('')
+ async function change(remove){
+  if(busy)return
+  setBusy(true);setError('')
+  try{
+   await Me('/api/lab/customers/'+customer.id,remove?{method:'DELETE'}:{method:'PATCH',body:JSON.stringify({active:!customer.active})})
+   window.dispatchEvent(new Event('pb2381-directory'))
+   await onSaved()
+  }catch{setError('تغییر وضعیت یا دریافت فهرست انجام نشد. دوباره بررسی کنید.')}finally{setBusy(false)}
+ }
+ return e.jsxs('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',justifyContent:'center',gridColumn:'1 / -1'},children:[
+ e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton '+(customer.active?'warning':'success'),disabled:busy||!!customer.registrationPending,onClick:()=>change(false),children:customer.active?'تعلیق':'فعال‌سازی'}),
+ e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton danger',style:{color:'#b42318',background:'#fff1ef',borderColor:'#fecaca'},title:'قطع همکاری با این لابراتوار',disabled:busy,onClick:()=>change(true),children:'حذف'}),
+ error&&e.jsx('span',{role:'alert',children:error})]})
+}
+function PB1585PhotographersTable(props){
+ const [open,show]=x.useState(false),[rows,set]=x.useState(null),[busy,lock]=x.useState(false),[error,fail]=x.useState('')
+ const endpoint='/api/lab/removed-photographers'
+ x.useEffect(()=>{
+  if(!open)return
+  let alive=true
+  set(null);fail('')
+  Me(endpoint+'?_ts='+Date.now()).then(d=>{if(alive)set(d.customers)}).catch(()=>{if(alive)fail('دریافت حذف‌شده‌ها انجام نشد.')})
+  return ()=>{alive=false}
+ },[open])
+ async function toggle(c){
+  lock(true);fail('')
+  try{await Me(endpoint,{method:'PUT',body:JSON.stringify({id:c.id,hidden:!c.hidden})})
+   set(old=>old.map(r=>r.id===c.id?{...r,hidden:!c.hidden}:r))
+  }catch{fail('تنظیم نمایش مالی ذخیره نشد.')}finally{lock(false)}
+ }
+ return e.jsxs(e.Fragment,{children:[
+ e.jsx('div',{style:{display:'flex',gap:8,marginBlock:10},children:['عکاس‌ها','حذف‌شده‌ها'].map((label,i)=>e.jsx('button',{type:'button',disabled:busy,className:'pbActionButton compact '+(open===!!i?'primary':'secondary'),'aria-pressed':open===!!i,onClick:()=>show(!!i),children:label},i))}),
+ open?e.jsxs('div',{className:'labPhotographerList pb1585PhotographerScroll',children:[
+ error&&e.jsx('p',{role:'alert',children:error}),
+ !rows?(!error&&'در حال دریافت…'):!rows.length?'عکاس حذف‌شده‌ای وجود ندارد.':e.jsxs('table',{className:'pb1585PhotographersTable',children:[
+ e.jsx('thead',{children:e.jsx('tr',{children:['عکاسی','شماره تماس','وضعیت','نمایش در امور مالی'].map(v=>e.jsx('th',{children:v},v))})}),
+ e.jsx('tbody',{children:rows.map(c=>e.jsxs('tr',{children:[e.jsx('td',{children:c.name}),e.jsx('td',{dir:'ltr',children:c.mobile}),e.jsx('td',{children:'حذف‌شده'}),e.jsx('td',{children:e.jsx('button',{type:'button',role:'switch','aria-checked':!c.hidden,'aria-label':'نمایش در امور مالی '+c.name,disabled:busy,className:'pbActionButton compact '+(c.hidden?'secondary':'success'),onClick:()=>toggle(c),children:c.hidden?'خاموش':'روشن'})})]},c.id))})]})]}):e.jsx(PB2381Current,props)]})
+}
+
+function pb2381Install(){
+ if(window.__pb2381Live)return
+ window.__pb2381Live=true
+ const original=window.fetch
+ window.fetch=async function(input,options){
+  const result=await original.apply(this,arguments)
+  const method=String(options?.method||input?.method||'GET').toUpperCase()
+  if(result.ok&&['POST','PUT','PATCH','DELETE'].includes(method)){
+   const path=String(input?.url||input).split('?')[0]
+   if(/\/api\/(?:lab\/)?(?:[^/]*(?:invoice|finance|order|customer|payment|receipt)[^/]*|removed-photographers)(?:\/|$)/i.test(path)&&!/\/(?:preview|download|presign|heartbeat|progress|pdf-upload|download-check)$/.test(path)){
+    window.dispatchEvent(new Event('pb2381-finance'))
+    try{localStorage.setItem('pb2381-finance',String(Date.now()))}catch{}
+   }
+  }
+  return result
+ }
+}
+pb2381Install()

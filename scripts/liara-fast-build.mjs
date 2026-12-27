@@ -2020,6 +2020,10 @@ runR1314(process.execPath,['--test','scripts/test-r2361-photographer-folder-inta
 runR1314(process.execPath,['scripts/enable-r2362-unique-print-names.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2362-unique-print-names.mjs','scripts/test-r1796-print-submit-terms.cjs'],{stdio:'inherit'});
 
+// R2378: admin-configured signup test mobiles, after shared admin asset writers.
+runR1314(process.execPath,['scripts/enable-r2378-signup-test.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2378-signup-test.mjs'],{stdio:'inherit'});
+
 // R2344 last writer: freeze the complete public photographer UI after all previous patches.
 runR1314(process.execPath,['scripts/enable-r2344-photographer-shell.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2344-photographer-shell.mjs'],{stdio:'inherit'});

@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {patchServer,patchAdmin} from './enable-r2378-signup-test.mjs';
+test('R2378 list is admin-owned and test reset only occurs for configured numbers',async()=>{
+ const server=patchServer(fs.readFileSync('dist/api/server.js','utf8'));
+ assert.equal(patchServer(server),server);
+ const start=server.indexOf("const SIGNUP_TEST_PHONES_SETTING="),end=server.indexOf("/* PB2378 signup test reset */",start);
+ const normalizeMobile=v=>String(v||'').replace(/\D/g,'').replace(/^98(?=9)/,'0');
+ const {cleanSignupTestPhones,signupTestPhones,resetSignupTestState}=new Function('normalizeMobile',server.slice(start,end)+';return {cleanSignupTestPhones,signupTestPhones,resetSignupTestState}')(normalizeMobile);
+ assert.deepEqual(cleanSignupTestPhones(['09120000000','+989120000000','09370000000']),['09120000000','09370000000']);
+ assert.throws(()=>cleanSignupTestPhones(['123']),/invalid_test_phones/);
+ const calls=[],db={query:async(sql,values)=>{calls.push({sql,values});return {rows:[{value:{numbers:['09120000000','09370000000']}}]}}};
+ assert.deepEqual(await signupTestPhones(db),['09120000000','09370000000']);
+ await resetSignupTestState(db,'test-id','09120000000');
+ assert.equal(calls.length,6);
+ assert.deepEqual(calls[1].values,['test-id']);
+ for(const c of calls.slice(2))assert.deepEqual(c.values,['9120000000']);
+ assert(calls.slice(1).every(c=>/UPDATE/.test(c.sql)&&!/DELETE|invoice|accounting|redemption/.test(c.sql)));
+ const route=server.slice(server.indexOf("if(url.pathname==='/api/admin/photographers/signup-test-numbers'"),server.indexOf("const adminPhotographerAccount ="));
+ assert.match(route,/requireRole\(a,'platform_admin'\)/);
+ assert.match(route,/platform_settings/);
+ const del=server.slice(server.indexOf("if (adminPhotographerAccount && req.method === 'DELETE')"),server.indexOf("if (req.method === 'GET' && url.pathname === '/api/admin/album-cover-presets')"));
+ assert.match(del,/signupTestReset=\(await signupTestPhones\(c\)\)\.includes\(normalizeMobile\(row\.mobile/);
+ assert.match(del,/if\(signupTestReset\)await resetSignupTestState/);
+ assert(del.indexOf('resetSignupTestState')<del.indexOf('INSERT INTO audit_log'));
+ assert.match(server,/previousName:adminDeletedPhotographer\.signupTestReset\?null:adminDeletedPhotographer\.name/);
+});
+test('R2378 admin photographer settings exposes the private list and is idempotent',()=>{
+ const ui=patchAdmin(fs.readFileSync('dist/web/assets/index-UIRefine-v655-r84.js','utf8'));
+ assert.equal(patchAdmin(ui),ui);
+ assert.match(ui,/شماره‌های تست دعوت‌نامه/);
+ assert.match(ui,/method:"PUT",body:JSON\.stringify\(\{numbers\}\)/);
+});

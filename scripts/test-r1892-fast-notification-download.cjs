@@ -92,7 +92,7 @@ test('R2074 manifest readiness retry stays short, other errors retain normal bac
  let error='download_manifest_incomplete';
  const ctx={window:{},document:{visibilityState:'visible'},Date,Map,
   localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},
-  Me:async url=>{requests.push(url);if(url==='/api/auth/me')return {lab:{id:'lab'}};if(url==='/api/lab/automation')return {settings:{autoDownloadEnabled:true}};if(url.startsWith('/api/lab/orders?'))return {orders:[]};if(url.startsWith('/api/lab/orders/'))throw Error(error);throw Error('unexpected '+url)},
+  clearInterval(){},Me:async url=>{requests.push(url);if(url==='/api/lab/automation/jobs/download')return {ok:true,token:'test'};if(url==='/api/auth/me')return {lab:{id:'lab'}};if(url==='/api/lab/automation')return {settings:{autoDownloadEnabled:true}};if(url.startsWith('/api/lab/orders?'))return {orders:[]};if(url.startsWith('/api/lab/orders/'))throw Error(error);throw Error('unexpected '+url)},
   fetch:async()=>({ok:true,json:async()=>({supported:true})}),
   console:{warn(){}},setTimeout(){},setInterval(){}
  };

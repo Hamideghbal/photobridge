@@ -120,7 +120,6 @@ async function pb1568ProcessOrder(lab,order,settings){
    if(token)await pbLabJob('release',{orderId:id,token}).catch(()=>{});
  }
 }
-let pb2384Printing=false;
 async function pb1568AutoTick(){
  if(!window.pbNativeStorage||pb1568Work.running||document.visibilityState==='prerender')return;
  pb1568Work.running=true;
@@ -129,9 +128,9 @@ async function pb1568AutoTick(){
    pb1568Work.labId=lab;
    const {settings,serverNow}=await Me('/api/lab/automation');
    pb1568Work.autoDownloadEnabled=settings?.autoDownloadEnabled===true;
-   if(!pb2384Printing&&(settings.autoPrintInvoice||settings.autoPrintMissingPriceTicket)){
-     pb2384Printing=true;
-     void pbCollectPrint().catch(err=>{pb1568Work.lastError=pb1568Problem(err);console.warn('[PhotoBridge print]',err)}).finally(()=>{pb2384Printing=false});
+   if(typeof pbCollectPrint==='function'&&!pb1568Work.printing&&(settings.autoPrintInvoice||settings.autoPrintMissingPriceTicket)){
+     pb1568Work.printing=true;
+     void pbCollectPrint().catch(err=>{pb1568Work.lastError=pb1568Problem(err);console.warn('[PhotoBridge print]',err)}).finally(()=>{pb1568Work.printing=false});
    }
    if(!settings?.autoDownloadEnabled&&!settings?.autoPrintInvoice){
      localStorage.removeItem('pb1568:downloadEnabledAt:'+lab);
@@ -166,8 +165,10 @@ async function pb1568AutoTick(){
  }catch(error){pb1568Work.lastError=pb1568Problem(error)}
  finally{pb1568Work.running=false}
 }
-if(typeof window!=='undefined'){
+if(typeof window!=='undefined'&&window.pbNativeStorage){
  setTimeout(()=>void pb1568AutoTick(),12000);
  setInterval(()=>void pb1568AutoTick(),45000);
  window.pb1568AutomationStatus=()=>({...pb1568Work});
+}else if(typeof window!=='undefined'){
+ setInterval(()=>{if(window.pbNativeStorage)void pb1568AutoTick()},15000);
 }

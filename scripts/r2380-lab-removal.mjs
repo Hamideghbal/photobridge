@@ -29,12 +29,27 @@ async function visibleLabHistory(labId,rows,byId=false){
  return rows.filter(r=>!hidden.has(String(byId?r.id:r.customer_id))&&!(Array.isArray(r.entries)&&r.entries.some(e=>hidden.has(String(e.customer_id)))))
 }
 `
+s+=`
+async function sendVisibleHistory(labId,key,res,status,data){
+ if(status===200 && Array.isArray(data?.[key]))data={...data,[key]:await visibleLabHistory(labId,data[key],key==='customers')}
+ return sendJson(res,status,data)
+}
+`
 for(const [path,key,rows] of [['invoices','invoices','marked'],['finance/summary','customers','customers.rows'],['finance/payments','payments','q.rows'],['finance/ledger','transactions','q.rows']]){
- const i=s.indexOf("GET' && url.pathname === '/api/lab/"+path+"'")
- const a=key+': '+rows+' });'
- const j=s.indexOf(a,i)
- if(i<0||j<i||j-i>24000)throw Error(path)
- s=s.slice(0,j)+key+': await visibleLabHistory(labId,'+rows+','+(key==='customers')+') });'+s.slice(j+a.length)
+ const route="'/api/lab/"+path+"'"
+ let found=false
+ for(let i=s.indexOf(route);i>=0;i=s.indexOf(route,i+route.length)){
+  if(!s.slice(i-130,i).includes("'GET'"))continue
+  const stop=s.indexOf("\n        }",i+route.length)
+  const part=s.slice(i,stop)
+  if(stop<0||part.length>30000||!part.includes(key))continue
+  const next=part.replace(/return\s+sendJson\(res,\s*200\s*,/g,()=> "return sendVisibleHistory(labId,'"+key+"',res,200,")
+  if(part===next)continue
+  s=s.slice(0,i)+next+s.slice(stop)
+  found=true
+  break
+ }
+ if(!found)throw Error('missing history response '+path)
 }
 write(api,s)
 for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
@@ -54,7 +69,7 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  write(file,w)
 }
 
-const visible=new Function('pool',s.slice(s.lastIndexOf('async function visibleLabHistory('))+';return visibleLabHistory')({query:async(sql,[id])=>{
+const visible=new Function('pool',s.slice(s.lastIndexOf('async function visibleLabHistory('),s.lastIndexOf('async function sendVisibleHistory('))+';return visibleLabHistory')({query:async(sql,[id])=>{
  if(!sql.includes('m.lab_id=$1')||!sql.includes('m.user_id::text'))throw Error('missing scope')
  return {rows:id==='lab1'?[{id:'hidden'}]:[]}
 }})

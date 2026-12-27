@@ -150,11 +150,12 @@ async function pb1568AutoTick(){
    if(settings.autoPrintInvoice&&!localStorage.getItem(printGate))localStorage.setItem(printGate,String(printEnabledAt));
    for(const order of rows){
      if(!window.pbNativeStorage)break;
+     try{
      const previous=pb1568State(lab,order.id);
      if(previous&&previous.phase!=='complete'||settings.autoDownloadEnabled&&!order.downloaded_at&&Date.parse(order.created_at||0)>=downloadEnabledAt&&['sent','received'].includes(String(order.status||''))){
-       try{await pb1568ProcessOrder(lab,order,settings)}
-       catch(error){pb1568Work.lastError=pb1568Problem(error);console.warn('[PhotoBridge download]',order.id,pb1568Work.lastError)}
+       await pb1568ProcessOrder(lab,order,settings);
      }
+     }catch(error){pb1568Work.lastError=pb1568Problem(error);console.warn('[PhotoBridge download]',order.id,pb1568Work.lastError)}
      // After-print policy: an existing finalized invoice is sent only once.
      if(settings.invoiceTiming==='after_print'&&settings.autoPrintInvoice&&Date.parse(order.invoice_issued_at||0)>=printEnabledAt&&order.invoice_id&&order.invoice_pdf_ready&&['ready','completed'].includes(order.status)){
        try{await pb1568Thermal('invoice',order.id,order.invoice_id);}

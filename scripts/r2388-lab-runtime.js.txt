@@ -1,0 +1,56 @@
+function pb2388Print(html){
+ const dialog=document.createElement('dialog');
+ dialog.dir='rtl';dialog.setAttribute('aria-label','پیش‌نمایش چاپ تعرفه');
+ dialog.style.cssText='width:min(1100px,94vw);height:89vh;border:1px solid #d5deed;border-radius:16px;padding:12px;background:#fff';
+ const bar=document.createElement('div'),page=document.createElement('iframe');
+ bar.style.cssText='display:flex;align-items:center;gap:12px;padding:0 6px 12px';
+ page.title='برگه تعرفه';page.style.cssText='width:100%;height:calc(100% - 60px);border:1px solid #d5deed';
+ page.setAttribute('sandbox','allow-same-origin allow-modals');
+ const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.className='pbActionButton secondary';b.textContent=label;b.onclick=action;bar.append(b);return b};
+ const info=document.createElement('span');info.textContent='پیش‌نمایش چاپ تعرفه';
+ const print=()=>{try{page.contentWindow.focus();page.contentWindow.print()}catch{info.textContent='چاپ انجام نشد. چاپگر ویندوز را بررسی کنید و دوباره چاپ را بزنید.'}};
+ const start=button('چاپ',print);start.disabled=true;
+ button('بستن',()=>dialog.close());bar.append(info);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ page.onload=()=>{if(!dialog.open||!page.contentDocument?.querySelector('table'))return;start.disabled=false;print()};
+ page.srcdoc=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+ dialog.append(bar,page);document.body.append(dialog);dialog.showModal();
+}
+function pb2388Message(text){
+ const note=document.createElement('div');note.dir='rtl';note.role='status';note.textContent=String(text);
+ note.style.cssText='position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;color:white;background:#203253;border-radius:12px;padding:12px 20px';
+ document.body.append(note);setTimeout(()=>note.remove(),5000);
+}
+function pb2388FocusForms(){
+ if(!window.pbNativeStorage)return;
+ const dialogs='.globalModalLayer [role="dialog"],dialog.pb1543CatalogDialog,dialog.pb1584Markup';
+ const fields='input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not(:disabled):not([readonly]),textarea:not(:disabled):not([readonly])';
+ const focus=el=>{if(!el?.isConnected||!el.getClientRects().length)return;if(!document.hasFocus())window.focus();el.focus({preventScroll:true})};
+ const open=box=>{
+   if(!box)return;
+   requestAnimationFrame(()=>{
+    if(!box.isConnected||!box.getClientRects().length)return;
+    const active=document.activeElement;
+    if(box.contains(active)&&active.matches(fields)&&document.hasFocus())return;
+    focus(box.querySelector(fields));
+   });
+ };
+ const observer=new MutationObserver(records=>{
+   for(const record of records)for(const node of record.addedNodes){
+     if(node.nodeType!==1)continue;
+     open(node.matches(dialogs)?node:node.querySelector(dialogs));
+   }
+ });
+ observer.observe(document.body,{childList:true});
+ const pointer=event=>{
+   const field=event.target;
+   if(field.matches?.(fields)&&field.closest(dialogs))focus(field);
+ };
+ document.addEventListener('pointerdown',pointer,true);
+ const keys=event=>{
+   if(event.key!=='Escape'&&event.target.matches?.(fields)&&event.target.closest(dialogs)&&!event.ctrlKey&&!event.altKey&&!event.metaKey)event.stopPropagation();
+ };
+ // Keep keystrokes inside the form; React receives them before the window shortcuts.
+ document.addEventListener('keydown',keys);
+ return ()=>{observer.disconnect();document.removeEventListener('pointerdown',pointer,true);document.removeEventListener('keydown',keys)};
+}

@@ -76,7 +76,8 @@ async function listLabOrdersPage(pool,labId,url){
  const total=totals[stage];
  const pages=Math.max(1,Math.ceil(total/limit));
  const selectedPage=Math.min(page,pages);
- const sql=listSQL.replace("o.status NOT IN ('ready','completed')",stageFilter(stage));
+ const {noPrintOrderSql}=await import('./no-print-workflow.js');
+ const sql=listSQL.replace('SELECT o.*,','SELECT o.*,'+noPrintOrderSql('o')+' AS no_print_order,').replace("o.status NOT IN ('ready','completed')",stageFilter(stage));
  const items=await pool.query(sql,[...values,limit,(selectedPage-1)*limit]);
  return {orders:items.rows,counts:totals,total,page:selectedPage,pageSize:limit,pages,stage,mode,query:search};
 }

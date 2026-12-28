@@ -70,7 +70,7 @@ async function pb2386SaveLocal(orderId,filename,pdf){
  if(detail.order?.id!==orderId)throw Error('order_storage_identity_missing');
  const root=await pb1550Root(detail,false);
  const saved=await pb1550Db(detail);
- // Use the parent of the pinned photo-size directory, including old layouts.
+ // Pinned layout ends in day/customer/size, with an optional storage bucket.
  const target=detail.files.map(file=>saved?.targets?.[String(file.id)]?.dir).find(Boolean);
  const local=target?null:detail.files.map(file=>pb1550LocalFile(detail,file)).find(Boolean);
  const base=root.parts,parts=target?target.parts:local?.parts?.slice(0,-1);
@@ -78,7 +78,7 @@ async function pb2386SaveLocal(orderId,filename,pdf){
     !Array.isArray(base)||!Array.isArray(parts)||parts.length<base.length+3||
     !base.every((v,i)=>parts[i]===v)||!parts.every(pb1936SafePart))throw Error('order_storage_path_invalid');
  let dir=root;
- for(const part of parts.slice(base.length,-1))dir=await dir.getDirectoryHandle(part,{create:false});
+ for(const part of parts.slice(base.length,-2))dir=await dir.getDirectoryHandle(part,{create:false});
  await jc(dir,filename,pdf);
  const info=await pb1450FileInfo(await dir.getFileHandle(Ya(filename,"invoice.pdf"),{create:false}));
  if(!pdf.size||Number(info.size)!==pdf.size)throw Error('pdf_size_mismatch');

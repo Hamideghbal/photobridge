@@ -1,12 +1,23 @@
 /* R1581: native notification progress and invoice preview use the existing verified download pipeline. */
 const pb1581Transfers=new Map(),pb1581Invoices=[],pb1581Shown=new Set();
+function pb2387Issued(order,invoice){
+ if(!order?.id||!order.lab_id||!invoice?.id||invoice.order_id&&invoice.order_id!==order.id||
+    invoice.lab_id&&invoice.lab_id!==order.lab_id)return;
+ const date=invoice.issued_at||invoice.invoice_issued_at;
+ if(!(typeof date==='string'&&Number.isFinite(Date.parse(date)))&&invoice.pdf_ready!==true)return;
+ pb1581Report(order,{phase:'invoice_issued',stage:'invoice',invoiceId:invoice.id,invoiceIssued:true,
+   downloadVerified:true,networkError:false,queued:false,orderCreatedAt:order.created_at});
+}
 function pb1581Report(order,value){
  const reason=value.phase==='failed'?pb1582Explain(order,value.error,value.explain):'';if(value.phase==='verified'){for(const key of pb1582Problems.keys())if(key.startsWith((order?.lab_id||'')+':'))pb1582Problems.delete(key);}
  if(!window.pbNativeStorage||typeof window.pbDesktopEvents?.orderProgress!=='function'||!order?.id||!order.lab_id)return;
  const key=order.lab_id+':'+order.id,old=pb1581Transfers.get(key)||{last:0},phase=value.phase==='failed'?'failed':value.phase==='verified'?'verified':value.phase==='downloading'?'downloading':'checking';
- old.value={...old.value,...value,labId:order.lab_id,orderId:order.id,number:order.number,phase,reason};
+ old.value={...old.value,...value,labId:order.lab_id,orderId:order.id,number:order.number??old.value?.number,phase,reason};
+ if(old.value.invoiceIssued&&(phase==='verified'||value.phase==='invoice_issued')){
+   old.value.phase='invoice_issued';old.value.stage='invoice';
+ }
  const send=()=>{old.timer=null;old.last=Date.now();void window.pbDesktopEvents.orderProgress(old.value).catch(()=>{})};
- clearTimeout(old.timer);if(phase==='verified'||phase==='failed'||Date.now()-old.last>=250)send();else old.timer=setTimeout(send,250-(Date.now()-old.last));
+ clearTimeout(old.timer);if(value.phase==='invoice_issued'||phase==='verified'||phase==='failed'||Date.now()-old.last>=250)send();else old.timer=setTimeout(send,250-(Date.now()-old.last));
  pb1581Transfers.set(key,old);if(pb1581Transfers.size>50){const first=pb1581Transfers.keys().next().value;clearTimeout(pb1581Transfers.get(first).timer);pb1581Transfers.delete(first)}
 }
 function pb1581OpenInvoice(invoice,orderId,labId){

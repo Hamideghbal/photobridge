@@ -36,9 +36,16 @@ async function pbCollectPrint(){
  }
 }
 async function pb1568PersistPdf(invoice,orderId){
- if(invoice?.pdf_ready)return;
  if(!invoice?.id)throw Error('invoice_missing');
+ if(invoice.pdf_ready&&!window.pbNativeStorage)return;
  const pdf=await Wu(invoice);
+ if(window.pbNativeStorage&&typeof pb2386SaveLocal==='function'){
+   const save=()=>pb2386SaveLocal(orderId,'invoice-'+invoice.number+'.pdf',pdf);
+   try{await save()}catch(error){
+     pb1547Notice('فاکتور #'+invoice.number+' صادر شده، اما '+pb2386PdfWarning(error),'warning',save);
+   }
+ }
+ if(invoice.pdf_ready)return;
  const b64=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result||''));f.onerror=()=>reject(f.error||Error('invoice_pdf_read_failed'));f.readAsDataURL(pdf)});
  await Me('/api/lab/invoices/'+encodeURIComponent(invoice.id)+'/pdf-upload',{method:'POST',body:JSON.stringify({pdfBase64:b64})});
 }
@@ -99,6 +106,7 @@ async function pb1568ProcessOrder(lab,order,settings){
        return;
      }
      if(!data?.invoice?.id)throw Error('issued_invoice_missing');
+     if(typeof pb2387Issued==='function')pb2387Issued({...order,lab_id:lab},data.invoice);
      pb1568Save(lab,id,{phase:'invoice_issued',invoiceId:data.invoice.id,attempts:0});
      await pb1568PersistPdf(data.invoice,id);
      if(settings.autoPrintInvoice)await pb1568Thermal('invoice',id,data.invoice.id);

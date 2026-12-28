@@ -8,9 +8,9 @@ function pb2389Directory(data){
   const removed=e=>{const c=customers.find(row=>row.id===e.detail.id);if(c)exclude(c)}
   window.addEventListener('pb2389-removed',removed)
   // Reconcile cached Windows dashboards against actual disconnected memberships.
-  if(customers.length)Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'}).then(d=>{
-   if(!active||!Array.isArray(d?.customers))return
-   const ids=new Set(d.customers.map(c=>c.id))
+  if(window.pbNativeStorage&&customers.length)Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'}).then(d=>{
+   if(!active||!Array.isArray(d?.customers)||d.queued||d.operationId)return
+   const ids=new Set(d.customers.filter(c=>typeof c.hidden==='boolean').map(c=>c.id))
    setHidden(prev=>{
     const next=new Map(prev)
     for(const c of customers)if(ids.has(c.id))next.set(c.id,{lab,created:c.created_at})

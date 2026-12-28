@@ -1,6 +1,6 @@
 'use strict';
 function once(s,a,b){if(s.split(a).length!==2)throw Error('R2179 anchor '+a.slice(0,120));return s.replace(a,()=>b)}
-const titles={'lab-cooperation':'عکاسان و همکاری','lab-tariffs':'مالی و تعرفه‌ها','lab-album-settings':'تنظیمات آلبوم'};
+const titles={'lab-cooperation':'عکاسان و همکاری','lab-tariffs':'مالی و تعرفه‌ها','lab-album-settings':'تنظیمات آلبوم',"lab-general":"عمومی و اعلان‌ها","lab-hours":"ساعت کاری","lab-site":"سایت اختصاصی","lab-sms":"پیامک مشتریان","lab-alert":"هشدار ویندوز","lab-send":"اسنپ و ارسال","lab-backup":"پشتیبان اطلاعات سایت","lab-invites":"دعوت‌نامه عکاس‌ها","lab-lab-invites":"دعوت‌نامه لابراتوارها","lab-requests":"درخواست همکاری","lab-walkin":"مشتری آزاد","lab-walkin-prices":"تعرفه مشتری آزاد","lab-bank":"اطلاعات بانکی","lab-wallet":"کیف پول خدمات","lab-plan":"اشتراک PhotoBridge"};
 function safeGuideUrl(value){try{const u=new URL(String(value||'').trim());return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=2048?u.href:null}catch{return null}}
 function patchServer(s){
  if(s.includes('/* PB2179 video links */'))return s;

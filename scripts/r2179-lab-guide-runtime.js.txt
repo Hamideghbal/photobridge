@@ -1,27 +1,41 @@
+  function pb2390Kind(label){
+    const name=String(label||'').replace(/[\s\u200cـ]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
+    const rules=[
+      [/^تعرفهمشتریآزاد/,'walkin-prices'],[/^تعرفهچاپ/,'tariffs'],[/^آلبوم/,'album-settings'],
+      [/^اطلاعاتبانکی/,'bank'],[/^کیفپول/,'wallet'],[/^اشتراک/,'plan'],
+      [/^دعوت.*لابراتوار/,'lab-invites'],[/^دعوت.*عکاس/,'invites'],[/^درخواست.*همکاری/,'requests'],
+      [/^عکاس/,'cooperation'],[/^مشتریآزاد/,'walkin'],[/^عمومی|^تنظیماتعمومی/,'general'],
+      [/^ساعت|^ساعات/,'hours'],[/^سایت|^وبسایت/,'site'],[/^پیامک/,'sms'],[/ویندوز/,'alert'],
+      [/^اسنپ|^ارسال/,'send'],[/^پشتیبان/,'backup']
+    ];
+    const hit=rules.find(([re])=>re.test(name));
+    return hit?'lab-'+hit[1]:null;
+  }
   function pb2179GuideTargets(path,root){
-    const visible=n=>!!(n&&n.getClientRects().length&&getComputedStyle(n).display!=='none'&&getComputedStyle(n).visibility!=='hidden'&&n.getBoundingClientRect().height>0);
-    const second=[...root.querySelectorAll('.pb1148SecondaryHeader')].find(visible);
-    const third=[...root.querySelectorAll('.pb1372ThirdHeader')].find(visible);
-    const targets=[];
-    if(/^\/lab\/settings\/(?:customers|walkin)(?:\/|$)/.test(path)){
-      const row=third?._kind==='customers'?third:second;if(row)targets.push(['lab-cooperation',row]);
-    }
-    if(/^\/lab\/settings\/(?:prices|walkin-prices|album|payment|wallet|subscription)(?:\/|$)/.test(path)||path==='/lab/wallet'){
-      if(second)targets.push(['lab-tariffs',second]);
-      if(/^\/lab\/settings\/album(?:\/|$)/.test(path)&&third?._kind==='album')targets.push(['lab-album-settings',third]);
-    }
-    return targets;
+    if(!/^\/lab\/(?:settings(?:\/|$)|wallet\/?$)/.test(path)||/^\/lab\/settings\/local(?:\/|$)/.test(path))return [];
+    const row=[...root.querySelectorAll('.pb1372ThirdHeader,.pb1148SecondaryHeader')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');
+    const customers=row.find(n=>n._kind==='customers');
+    const second=row.find(n=>n.classList.contains('pb1148SecondaryHeader'));
+    const target=customers&&/^\/lab\/settings\/customers/.test(path)?customers:second;
+    if(!target)return [];
+    return [...target.querySelectorAll(':scope>button[data-pb1173-index],:scope>button[data-index]')].map(tab=>[pb2390Kind(tab.dataset.label||tab.textContent),target,tab]);
   }
   function pb2179MountLabGuides(){
     const root=document.querySelector('.labRoleWorkspace');
-    const targets=root&&/^\/lab(?:\/|$)/.test(location.pathname)?pb2179GuideTargets(location.pathname,root):[];
-    document.querySelectorAll('.pb2179LabGuide').forEach(button=>{if(!targets.some(([kind,row])=>availableGuide(kind)&&button.dataset.pb2179Guide===kind&&button.parentElement===row))button.remove()});
-    const names={'lab-cooperation':'عکاسان و همکاری','lab-tariffs':'مالی و تعرفه‌ها','lab-album-settings':'تنظیمات آلبوم'};
-    for(const [kind,row] of targets){
-      if(!availableGuide(kind)||row.querySelector('[data-pb2179-guide="'+kind+'"]'))continue;
+    const targets=root?pb2179GuideTargets(location.pathname,root):[];
+    document.querySelectorAll('.pb2390Tabs').forEach(row=>{if(!targets.some(t=>t[1]===row))row.classList.remove('pb2390Tabs')});
+    document.querySelectorAll('.pb2390Paired').forEach(tab=>{if(!targets.some(([kind,row,t])=>t===tab&&kind&&availableGuide(kind)))tab.classList.remove('pb2390Paired')});
+    document.querySelectorAll('.pb2179LabGuide').forEach(button=>{
+      if(!targets.some(([kind,row,tab])=>kind&&availableGuide(kind)&&button.dataset.pb2179Guide===kind&&button.previousElementSibling===tab))button.remove();
+    });
+    for(const [kind,row,tab] of targets){
+      if(!row.classList.contains('pb2390Tabs'))row.classList.add('pb2390Tabs');
+      if(!kind||!availableGuide(kind))continue;
+      if(!tab.classList.contains('pb2390Paired'))tab.classList.add('pb2390Paired');
+      if(tab.nextElementSibling?.dataset.pb2179Guide===kind)continue;
       const button=document.createElement('button');button.type='button';button.className='pb2179LabGuide';button.dataset.pb2179Guide=kind;
-      button.title='آموزش ویدیویی '+names[kind];button.setAttribute('aria-label',button.title);
-      button.textContent='▶ آموزش';row.append(button);
+      button.title='آموزش ویدیویی '+(tab.dataset.label||tab.textContent);button.setAttribute('aria-label',button.title);
+      button.innerHTML='<span aria-hidden="true">▶</span><em>راهنما</em>';tab.after(button);
     }
   }
   function pb2179LinkEditor(slot,guide,status,actions,refresh){
@@ -33,7 +47,7 @@
   window.addEventListener('click',event=>{
     const button=event.target?.closest?.('button[data-pb2179-guide]');
     if(!button||!button.isConnected||!/^\/lab(?:\/|$)/.test(location.pathname))return;
-    const kind=button.dataset.pb2179Guide;if(!['lab-cooperation','lab-tariffs','lab-album-settings'].includes(kind))return;
+    const kind=button.dataset.pb2179Guide;if(!kind?.startsWith('lab-')||!availableGuide(kind))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(button.dataset.pbGuideOpening==='1')return;button.dataset.pbGuideOpening='1';
     publicCache.at=0;

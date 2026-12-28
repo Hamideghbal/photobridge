@@ -5,16 +5,16 @@ test('R2179 URL input requires valid HTTPS and excludes credentials and script U
  assert.equal(safeGuideUrl('https://example.com/watch?v=1'),'https://example.com/watch?v=1');
  for(const url of ['javascript:alert(1)','http://example.com','https://user:pass@example.com','//example.com',''])assert.equal(safeGuideUrl(url),null);
 });
-test('R2179 guide routing selects promoted customer row, finance second and album third',()=>{
+test('R2390 selects guide slots independently on each Lab settings row',()=>{
  const source=fs.readFileSync('scripts/r2179-lab-guide-runtime.js.txt','utf8');
- const fn=source.slice(source.indexOf('function pb2179GuideTargets'),source.indexOf('  function pb2179MountLabGuides'));
- const select=new Function('getComputedStyle',fn+';return pb2179GuideTargets')(()=>({display:'flex',visibility:'visible'}));
- const row=kind=>({_kind:kind,getClientRects:()=>[1],getBoundingClientRect:()=>({height:44})}),second=row('settings'),customer=row('customers'),album=row('album');
- const root=third=>({querySelectorAll:s=>s.includes('Secondary')?[second]:[third]});
- assert.deepEqual(select('/lab/settings/customers/invites',root(customer)),[['lab-cooperation',customer]]);
- assert.deepEqual(select('/lab/settings/prices',root(row('pricing'))),[['lab-tariffs',second]]);
- assert.deepEqual(select('/lab/settings/album',root(album)),[['lab-tariffs',second],['lab-album-settings',album]]);
- assert.deepEqual(select('/lab/archive',root(album)),[]);
+ const fn=source.slice(0,source.indexOf('  function pb2179MountLabGuides'));
+ const select=new Function('getComputedStyle',fn+';return pb2179GuideTargets')(()=>({visibility:'visible'}));
+ const row=(_kind,...labels)=>({_kind,classList:{contains:()=>_kind==='settings'},getClientRects:()=>[1],querySelectorAll:()=>labels.map(label=>({dataset:{label}}))});
+ const ids=(path,...rows)=>select('/lab/'+path,{querySelectorAll:()=>rows}).map(t=>t[0]);
+ assert.deepEqual(ids('settings/customers/invites',row('settings','عمومی'),row('customers','عکاس‌ها','دعوت‌نامه عکاس‌ها','دعوت‌نامه لابراتوارها','درخواست همکاری','مشتری آزاد')),['lab-cooperation','lab-invites','lab-lab-invites','lab-requests','lab-walkin']);
+ assert.deepEqual(ids('settings/album',row('settings','تعرفه چاپ و صحافی','تعرفه مشتری آزاد','آلبوم‌ها','اطلاعات بانکی','کیف پول خدمات','اشتراک PhotoBridge'),row('album','نوع جلد')),['lab-tariffs','lab-walkin-prices','lab-album-settings','lab-bank','lab-wallet','lab-plan']);
+ assert.deepEqual(ids('settings',row('settings','عمومی و اعلان‌ها','ساعت کاری','سایت اختصاصی','پیامک مشتریان','ناشناخته')),['lab-general','lab-hours','lab-site','lab-sms',null]);
+ assert.deepEqual(ids('archive',row('settings','عمومی')),[]);
 });
 test('R2179 final web and Windows bundles retain guide slots and original photo selection',()=>{
  const runtime=fs.readFileSync('scripts/r2179-lab-guide-runtime.js.txt','utf8');
@@ -53,8 +53,8 @@ test('R2377 contextual guide availability matches exact device and published sou
 
 test('R2377 Lab guide runtime checks availability before adding or preserving a button',()=>{
  const source=fs.readFileSync('scripts/r2179-lab-guide-runtime.js.txt','utf8');
- assert.match(source,/targets\.some\(\(\[kind,row\]\)=>availableGuide\(kind\)/);
- assert.match(source,/if\(!availableGuide\(kind\)\|\|row\.querySelector/);
+ assert.match(source,/button\.previousElementSibling===tab/);
+ assert.match(source,/if\(!kind\|\|!availableGuide\(kind\)\)continue/);
  const main=fs.readFileSync('dist/web/photobridge-workflow-guides-v572.js','utf8');
  assert.match(main,/if\(!availableGuide\(kind\)\)\{button\?\.remove\(\);return null\}/);
  assert.match(main,/if\(!target\|\|!availableGuide\(kind\)\)/);

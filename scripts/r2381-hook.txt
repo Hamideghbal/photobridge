@@ -1,3 +1,15 @@
+const pb2389Hidden=pb2389UseFinance(t);
+x.useLayoutEffect(()=>{
+ if(t!=='lab'||!window.pbNativeStorage||!pb2389Hidden.size)return
+ const filter=(rows,set,customers=false)=>{
+  if(pb2389Visible(rows,pb2389Hidden,customers)!==rows)set(current=>pb2389Visible(current,pb2389Hidden,customers))
+ }
+ filter(E,C,true);filter(r,o);filter(h,S);filter(T,k)
+ if(z&&pb2389Hidden.has(String(z))){
+  ++pb2381Seq.current
+  q('');A(null);_setPbCustomerSearch('')
+ }
+});
 const pb2381Latest=x.useRef(null),pb2381Seq=x.useRef(0);
 pb2381Latest.current={w,z,refresh:()=>ce(),read:()=>b(void 0,true)}
 x.useEffect(()=>{

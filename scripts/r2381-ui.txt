@@ -25,6 +25,7 @@ async function pb2389Disconnect(id){
  const result=await Me('/api/lab/customers/'+encodeURIComponent(id),{method:'DELETE'})
  if(result?.queued||result?.operationId||result?.ok!==true||result.membershipOnly!==true)throw Error('removal_unconfirmed')
  window.dispatchEvent(new CustomEvent('pb2389-removed',{detail:{id}}))
+ window.dispatchEvent(new CustomEvent('pb2389-visibility',{detail:{id,hidden:true}}))
 }
 function PB2381Actions({customer,onSaved}){
  const [busy,setBusy]=x.useState(false),[error,setError]=x.useState(''),[confirming,ask]=x.useState(false)
@@ -43,7 +44,7 @@ function PB2381Actions({customer,onSaved}){
  return e.jsxs('div',{className:'pb2382Actions',children:[
  e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton '+(customer.active?'warning':'success'),disabled:busy||!!customer.registrationPending,onClick:()=>change(false),children:customer.active?'تعلیق':'فعال‌سازی'}),
  e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton danger',style:{color:'#b42318',background:'#fff1ef',borderColor:'#fecaca'},title:'قطع همکاری با این لابراتوار',disabled:busy,onClick:()=>{setError('');ask(true)},children:'حذف'}),
- confirming&&e.jsx(On,{title:'حذف عکاسی از لابراتوار',onClose:()=>{if(!pending.current){ask(false);setError('')}},children:e.jsxs('div',{dir:'rtl',children:[
+ confirming&&e.jsx(On,{title:customer.registrationPending?'حذف عکاسی پیش‌ثبت‌نام‌شده':'حذف عکاسی از لابراتوار',onClose:()=>{if(!pending.current){ask(false);setError('')}},children:e.jsxs('div',{dir:'rtl',children:[
  e.jsxs('p',{children:['همکاری با عکاسی «',customer.name,'»',customer.mobile?' ('+customer.mobile+')':'',' در این لابراتوار قطع شود؟']}),
  e.jsx('p',{children:'نام عکاسی به «حذف‌شده‌ها» منتقل می‌شود. سوابق مالی محفوظ می‌ماند و نمایش آن‌ها از همان بخش قابل تنظیم است.'}),
  error&&e.jsx('p',{role:'alert',children:error}),
@@ -64,7 +65,9 @@ function PB1585PhotographersTable(props){
  },[open])
  async function toggle(c){
   lock(true);fail('')
-  try{await Me(endpoint,{method:'PUT',body:JSON.stringify({id:c.id,hidden:!c.hidden})})
+  try{const response=await Me(endpoint,{method:'PUT',body:JSON.stringify({id:c.id,hidden:!c.hidden})})
+   if(!response?.ok||response.queued||response.operationId)throw Error('visibility_unconfirmed')
+   window.dispatchEvent(new CustomEvent('pb2389-visibility',{detail:{id:c.id,hidden:!c.hidden}}))
    set(old=>old.map(r=>r.id===c.id?{...r,hidden:!c.hidden}:r))
   }catch{fail('تنظیم نمایش مالی ذخیره نشد.')}finally{lock(false)}
  }
@@ -88,4 +91,38 @@ function pb2382Notify(input,options){
  try{localStorage.setItem('pb2381-finance',String(Date.now()))}catch{}
  }
  }catch{}
+}
+
+function pb2389Visible(rows,hidden,customers=false){
+ if(!hidden.size||!Array.isArray(rows))return rows
+ const visible=rows.filter(row=>!hidden.has(String(customers?row.id:row.customer_id))&&
+   !(Array.isArray(row.entries)&&row.entries.some(entry=>hidden.has(String(entry.customer_id)))))
+ return visible.length===rows.length?rows:visible
+}
+function pb2389UseFinance(role){
+ const [ids,set]=x.useState(()=>new Set())
+ x.useEffect(()=>{
+  if(role!=='lab'||!window.pbNativeStorage)return
+  let seq=0,live=true
+  const read=async()=>{
+   const request=++seq
+   try{
+    const data=await Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'})
+    if(live&&request===seq&&Array.isArray(data?.customers)){
+     set(new Set(data.customers.filter(c=>c.hidden===true).map(c=>String(c.id))))
+    }
+   }catch{}
+  }
+  const update=event=>{
+   ++seq
+   const {id,hidden}=event.detail
+   set(old=>{const next=new Set(old);if(hidden)next.add(String(id));else next.delete(String(id));return next})
+  }
+  const reset=()=>{++seq;set(new Set());void read()}
+  const listeners=[['pb2389-visibility',update],['photobridge-auth-session-changed',reset],['focus',read],['online',read],['pb2381-directory',read],['photobridge-lab-finance-changed',read]]
+  for(const [key,fn] of listeners)window.addEventListener(key,fn)
+  void read()
+  return ()=>{live=false;for(const [key,fn] of listeners)window.removeEventListener(key,fn)}
+ },[role])
+ return ids
 }

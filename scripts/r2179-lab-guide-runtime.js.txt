@@ -5,7 +5,7 @@
       [/^اطلاعاتبانکی/,'bank'],[/^کیفپول/,'wallet'],[/^اشتراک/,'plan'],
       [/^دعوت.*لابراتوار/,'lab-invites'],[/^دعوت.*عکاس/,'invites'],[/^درخواست.*همکاری/,'requests'],
       [/^عکاس/,'cooperation'],[/^مشتریآزاد/,'walkin'],[/^عمومی|^تنظیماتعمومی/,'general'],
-      [/^ساعت|^ساعات/,'hours'],[/^سایت|^وبسایت/,'site'],[/^پیامک/,'sms'],[/ویندوز/,'alert'],
+      [/^ساعت|^ساعات/,'hours'],[/^سایت|^وبسایت/,'site'],[/^پیامک/,'sms'],[/دانلود.*چاپ|چاپخودکار/,'automation'],[/ویندوز/,'alert'],
       [/^اسنپ|^ارسال/,'send'],[/^پشتیبان/,'backup']
     ];
     const hit=rules.find(([re])=>re.test(name));
@@ -18,7 +18,7 @@
     const second=row.find(n=>n.classList.contains('pb1148SecondaryHeader'));
     const target=customers&&/^\/lab\/settings\/customers/.test(path)?customers:second;
     if(!target)return [];
-    return [...target.querySelectorAll(':scope>button[data-pb1173-index],:scope>button[data-index]')].map(tab=>[pb2390Kind(tab.dataset.label||tab.textContent),target,tab]);
+    return [...target.querySelectorAll(':scope>button[data-pb1173-index],:scope>button[data-index],:scope>#pb1576NativeBackup:not([hidden])')].map(tab=>[pb2390Kind(tab.dataset.label||tab.textContent),target,tab]);
   }
   function pb2179MountLabGuides(){
     const root=document.querySelector('.labRoleWorkspace');

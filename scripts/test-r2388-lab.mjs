@@ -50,3 +50,21 @@ test('native tariff dialogs regain focus and both print actions work without pop
  }
  assert.equal(ctx.count,2);
 });
+test('confirms removal, waits for committed membership change, keeps suspended and queued records',async()=>{
+ const source=fs.readFileSync('scripts/r2381-ui.txt','utf8');
+ const calls=[],events=[],state=[];
+ let cursor=0,result={ok:true,queued:true};
+ const node=(type,props)=>({type,...props});
+ const ctx={e:{jsxs:node,jsx:node},On:'dialog',x:{
+  useState:init=>{const index=cursor++;if(!(index in state))state[index]=init;return [state[index],v=>state[index]=v]},
+  useRef:()=>({current:false})},Me:async(url,opt)=>{calls.push([url,opt.method]);return result},
+  window:{dispatchEvent:event=>events.push(event.type)},Event,CustomEvent};
+ vm.runInNewContext(source,ctx);
+ const render=()=>{cursor=0;return ctx.PB2381Actions({customer:{id:'demo',name:'test'},onSaved:async()=>{}}).children};
+ const buttons=()=>render()[2].children.children.at(-1).children;
+ render()[1].onClick();assert.equal(calls.length,0);
+ buttons()[0].onClick();assert.equal(calls.length,0);
+ render()[1].onClick();await buttons()[1].onClick();assert.deepEqual(events,[]);
+ result={ok:true,membershipOnly:true};await buttons()[1].onClick();
+ assert.equal(events[0],'pb2389-removed');assert.deepEqual(calls.at(-1),['/api/lab/customers/demo','DELETE']);
+});

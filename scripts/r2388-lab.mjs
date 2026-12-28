@@ -22,7 +22,7 @@ function editor(s){
  c=once(c,'className:"imageEditorOverlay"','className:t.pbLabFit?"imageEditorOverlay pb2388Lab":"imageEditorOverlay"');
  c=once(c,'e.jsxs("div",{className:"pbR1711FrameRotate"',`t.pbLabFit?e.jsxs("div",{className:"pb2388Frame",role:"group","aria-label":"جهت قاب چاپ",children:[
   e.jsx("b",{children:me===1?"قاب مربع":"جهت قاب چاپ"}),
-  me!==1&&[true,false].map(horizontal=>e.jsxs("button",{type:"button","aria-pressed":G===horizontal,onClick:()=>{if(G!==horizontal){Q(horizontal);S(.5);I(.5)}},children:[e.jsx("i",{"aria-hidden":true}),horizontal?"افقی":"عمودی"]},String(horizontal)))
+  me!==1&&[true,false].map(horizontal=>e.jsxs("button",{type:"button","aria-pressed":G===horizontal,onClick:()=>{if(G!==horizontal){Q(horizontal);f(1);S(.5);I(.5)}},children:[e.jsx("i",{"aria-hidden":true}),horizontal?"افقی":"عمودی"]},String(horizontal)))
  ]}):e.jsxs("div",{className:"pbR1711FrameRotate"`);
  c=once(c,'className:"editorHint",children:J?', 'className:"editorHint",children:t.pbLabFit?"در ۱۰۰٪ کل عکس دیده می‌شود. حاشیه‌های سفید در چاپ باقی می‌مانند.":J?');
  return c;
@@ -44,10 +44,15 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  s=region(s,'function Qj(','function Zj(',b=>tariff(b,'I',native));
  s=region(s,'function tw(','function Na(',b=>tariff(b,'k',native));
  s=once(s,'function PB2177TariffActions({children}){','function PB2177TariffActions({children}){x.useEffect(pb2388FocusForms,[]);');
- write(file,s+'\n'+read('scripts/r2388-lab-runtime.js.txt')+'\n');
+ s=region(s,'function pb2167TariffColumns(','function pb2167IsExtraTariff(',b=>once(b,"['design', 'طراحی']",''));
+ s=region(s,'function Kj(','function wb(',b=>once(b,'onSaved:o}){','onSaved:o}){t=pb2389Directory(t);'));
+ const style=JSON.stringify(read('scripts/r2388-lab.css'));
+ // Some clients use a combined stylesheet instead of the original CSS entry.
+ write(file,s+'\n'+read('scripts/r2388-lab-runtime.js.txt')+'\n'+
+   'if(typeof document!=="undefined"&&!document.getElementById("pb2389Editor")){const style=document.createElement("style");style.id="pb2389Editor";style.textContent='+style+';document.head.append(style)}\n');
  execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
  write(root+'/'+css,read(root+'/'+css)+'\n'+read('scripts/r2388-lab.css'));
- write(root+'/index.html',read(root+'/index.html').replace(/index-UIRefine-v(?:655-r84\.js|586\.css)\?[^"'\s]*/g,v=>v+'&lab=r2388'));
+ write(root+'/index.html',read(root+'/index.html').replace(/index-UIRefine-v(?:655-r84\.js|586\.css)\?[^"'\s]*/g,v=>v+'&lab=r2389'));
  if(native){
    const path=root+'/manifest.json',m=JSON.parse(read(path)),hash=b=>createHash('sha256').update(b).digest('hex');
    for(const name of [asset,css,'index.html'])m.files.find(f=>f.name===name).sha256=hash(fs.readFileSync(root+'/'+name));

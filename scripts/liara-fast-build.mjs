@@ -2039,11 +2039,13 @@ runR1314(process.execPath,['--test','scripts/test-r2353-legacy-stability.mjs'],{
 runR1314(process.execPath,['scripts/enable-r2347-photographer-ui-release.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2347-photographer-ui-release.mjs','apps/photographer-desktop/checks/test-r2347-ui-update.cjs'],{stdio:'inherit'});
 
+// All Lab edits must precede browser fingerprinting.
+runR1314(process.execPath,['scripts/r2388-lab.mjs'],{stdio:'inherit'});
 // R2350: final Lab general service, in-app model naming and verified first storage selection.
 runR1314(process.execPath,['scripts/enable-r2350-lab-settings.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2350-lab-settings.mjs'],{stdio:'inherit'});
 
-runR1314(process.execPath,['scripts/r2388-lab.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['scripts/r2389-delivery.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2388-lab.mjs'],{stdio:'inherit'});
 // R2354: rebuild Store hot-update payload after every late asset writer.
 const finalStorePayloadScript='scripts/prepare-store-desktop-ui.mjs';

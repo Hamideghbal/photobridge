@@ -1,18 +1,56 @@
+function pb2389Directory(data){
+ const customers=data.customers||[],lab=data.lab?.id
+ const [hidden,setHidden]=x.useState(new Map())
+ const version=JSON.stringify(customers.map(c=>[c.id,c.created_at]))
+ x.useEffect(()=>{
+  let active=true
+  const exclude=c=>setHidden(prev=>new Map(prev).set(c.id,{lab,created:c.created_at}))
+  const removed=e=>{const c=customers.find(row=>row.id===e.detail.id);if(c)exclude(c)}
+  window.addEventListener('pb2389-removed',removed)
+  // Reconcile cached Windows dashboards against actual disconnected memberships.
+  if(customers.length)Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'}).then(d=>{
+   if(!active||!Array.isArray(d?.customers))return
+   const ids=new Set(d.customers.map(c=>c.id))
+   setHidden(prev=>{
+    const next=new Map(prev)
+    for(const c of customers)if(ids.has(c.id))next.set(c.id,{lab,created:c.created_at})
+    return next
+   })
+  }).catch(()=>{})
+  return ()=>{active=false;window.removeEventListener('pb2389-removed',removed)}
+ },[lab,version])
+ return {...data,customers:customers.filter(c=>{const old=hidden.get(c.id);return !old||old.lab!==lab||old.created!==c.created_at})}
+}
+async function pb2389Disconnect(id){
+ const result=await Me('/api/lab/customers/'+encodeURIComponent(id),{method:'DELETE'})
+ if(result?.queued||result?.operationId||result?.ok!==true||result.membershipOnly!==true)throw Error('removal_unconfirmed')
+ window.dispatchEvent(new CustomEvent('pb2389-removed',{detail:{id}}))
+}
 function PB2381Actions({customer,onSaved}){
- const [busy,setBusy]=x.useState(false),[error,setError]=x.useState('')
+ const [busy,setBusy]=x.useState(false),[error,setError]=x.useState(''),[confirming,ask]=x.useState(false)
+ const pending=x.useRef(false)
  async function change(remove){
-  if(busy)return
-  setBusy(true);setError('')
+  if(pending.current||remove&&!confirming)return
+  pending.current=true;setBusy(true);setError('')
   try{
-   await Me('/api/lab/customers/'+customer.id,remove?{method:'DELETE'}:{method:'PATCH',body:JSON.stringify({active:!customer.active})})
+   if(remove)await pb2389Disconnect(customer.id)
+   else await Me('/api/lab/customers/'+customer.id,{method:'PATCH',body:JSON.stringify({active:!customer.active})})
+   ask(false)
    window.dispatchEvent(new Event('pb2381-directory'))
    await onSaved()
-  }catch{setError('تغییر وضعیت یا دریافت فهرست انجام نشد. دوباره بررسی کنید.')}finally{setBusy(false)}
+  }catch{setError(remove?'تأیید حذف از سرور دریافت نشد. اتصال و فهرست حذف‌شده‌ها را بررسی کنید.':'تغییر وضعیت یا دریافت فهرست انجام نشد.')}finally{pending.current=false;setBusy(false)}
  }
  return e.jsxs('div',{className:'pb2382Actions',children:[
  e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton '+(customer.active?'warning':'success'),disabled:busy||!!customer.registrationPending,onClick:()=>change(false),children:customer.active?'تعلیق':'فعال‌سازی'}),
- e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton danger',style:{color:'#b42318',background:'#fff1ef',borderColor:'#fecaca'},title:'قطع همکاری با این لابراتوار',disabled:busy,onClick:()=>change(true),children:'حذف'}),
- error&&e.jsx('span',{role:'alert',children:error})]})
+ e.jsx('button',{type:'button',className:'pbActionButton compact customerActionButton danger',style:{color:'#b42318',background:'#fff1ef',borderColor:'#fecaca'},title:'قطع همکاری با این لابراتوار',disabled:busy,onClick:()=>{setError('');ask(true)},children:'حذف'}),
+ confirming&&e.jsx(On,{title:'حذف عکاسی از لابراتوار',onClose:()=>{if(!pending.current){ask(false);setError('')}},children:e.jsxs('div',{dir:'rtl',children:[
+ e.jsxs('p',{children:['همکاری با عکاسی «',customer.name,'»',customer.mobile?' ('+customer.mobile+')':'',' در این لابراتوار قطع شود؟']}),
+ e.jsx('p',{children:'نام عکاسی به «حذف‌شده‌ها» منتقل می‌شود. سوابق مالی محفوظ می‌ماند و نمایش آن‌ها از همان بخش قابل تنظیم است.'}),
+ error&&e.jsx('p',{role:'alert',children:error}),
+ e.jsxs('div',{style:{display:'flex',gap:10,justifyContent:'flex-end'},children:[
+ e.jsx('button',{type:'button',autoFocus:true,className:'pbActionButton secondary',disabled:busy,onClick:()=>{ask(false);setError('')},children:'انصراف'}),
+ e.jsx('button',{type:'button',disabled:busy,className:'pbActionButton danger',style:{background:'#b42318',color:'white'},onClick:()=>change(true),children:busy?'در حال حذف…':'تأیید حذف'})]})]})}),
+ !confirming&&error&&e.jsx('span',{role:'alert',children:error})]})
 }
 function PB1585PhotographersTable(props){
  const [open,show]=x.useState(false),[rows,set]=x.useState(null),[busy,lock]=x.useState(false),[error,fail]=x.useState('')

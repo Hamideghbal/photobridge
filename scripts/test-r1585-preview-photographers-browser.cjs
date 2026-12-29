@@ -19,12 +19,21 @@ for(const native of [false,true]){const page=await browser.newPage({viewport:{wi
 {
 let p=await browser.newPage();p.on('pageerror',console.log);await p.route('http://localhost/**',r=>r.fulfill({contentType:'text/html',body:'<body dir="rtl">'+fs.readFileSync('scripts/r2382-layout.txt')+'</body>'}));await p.goto('http://localhost/lab/finance')
 await p.addScriptTag({content:fs.readFileSync('scripts/r2392-quotes.txt','utf8')})
-await p.evaluate(()=>{window.calls=[];let quotes=[];window.Me=async(url,opt)=>{calls.push(url);if(!opt.body)return {quotes};let q=JSON.parse(opt.body);let quote={...q,total_toman:150000,customer_name:q.customer,valid_days:q.days,created_at:Date.now(),valid_until:Date.now()+86400000};quotes.push(quote);return {quote}};pb2392Quotes([])})
+await p.evaluate(()=>{window.calls=[];let quotes=[];window.Me=async(url,opt)=>{calls.push(url);if(opt.method==='DELETE'){const deleted=quotes[0].id;quotes=[];return {deleted}}if(!opt.body)return {quotes};let q=JSON.parse(opt.body);let quote={...q,lab_name:"لابراتوار تست",total_toman:q.items[0].price*q.items[0].qty,customer_name:q.customer,valid_days:q.days,created_at:Date.now(),valid_until:Date.now()+86400000};quotes.push(quote);return {quote}};pb2392Quotes([])})
 p.setDefaultTimeout(10000);let click=s=>p.getByText(s,{exact:true}).click();await click('＋ پیش‌فاکتور جدید')
 for(let [i,v] of ['آزمایش','۷','چاپ','۳','۵۰٬۰۰۰','توضیح'].entries())await p.locator('input').nth(i).fill(v)
+assert.equal(await p.locator('input').nth(4).inputValue(),'50٬000')
 await click('ثبت پیش‌فاکتور');await click('بازگشت به فهرست');await click('مشاهده');
 assert.match(await p.locator('dialog').innerText(),/آزمایش/);
 assert.match(await p.locator('dialog').innerText(),/۱۵۰٬۰۰۰/);
+const preview=p.frameLocator('dialog iframe')
+assert.equal(await preview.locator('h1').innerText(),'لابراتوار تست')
+assert.match(await preview.locator('tbody').innerText(),/۵۰٬۰۰۰/)
+await p.evaluate(()=>{document.querySelector('dialog iframe').contentWindow.print=()=>window.printed=true})
+await click('چاپ پیش‌فاکتور')
+assert.ok(await p.evaluate(()=>window.printed))
+await click('حذف پیش‌فاکتور');await click('انصراف');await click('حذف پیش‌فاکتور');await click('تأیید حذف')
+await p.getByText('پیش‌فاکتوری در این صفحه نیست.').waitFor()
 assert.ok(await p.evaluate(()=>calls.every(url=>url.startsWith('/api/lab/proformas'))))
 await p.close();
 console.log('PASS isolated Persian quote create, list, detail')

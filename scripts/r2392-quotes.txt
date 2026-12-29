@@ -17,13 +17,62 @@ function pb2392Quotes(customers){
  const reset=()=>{seq++;box.replaceChildren();return add(box,'div',null,'qbar')}
  const grid=headers=>{const t=add(add(box,'div',null,'qscroll'),'table'),r=add(add(t,'thead'),'tr');headers.forEach(h=>add(r,'th',h));return add(t,'tbody')}
  const row=(t,values)=>{const r=add(t,'tr');values.forEach(v=>add(r,'td',v));return r}
+ function removeQuote(q,back){
+   const b=reset();add(b,'strong','حذف پیش‌فاکتور')
+   add(box,'p','پیش‌فاکتور '+q.customer_name+' به مبلغ '+fmt(q.total_toman)+' تومان، صادرشده در '+date(q.created_at)+' حذف شود؟ این کار قابل بازگشت نیست.')
+   const msg=add(box,'p');msg.setAttribute('role','alert')
+   const actions=add(box,'div',null,'qbar')
+   const cancel=btn(actions,'انصراف',back)
+   const confirm=btn(actions,'تأیید حذف',async()=>{
+    if(busy)return
+    busy=close.disabled=cancel.disabled=confirm.disabled=true
+    try{
+     const d=await Me('/api/lab/proformas?id='+encodeURIComponent(q.id),{method:'DELETE'})
+     if(d?.deleted!==q.id)throw Error()
+     await list()
+    }catch{msg.textContent='حذف تأیید نشد. فهرست را دوباره بررسی کنید.'}
+    finally{busy=close.disabled=cancel.disabled=confirm.disabled=false}
+   },'danger')
+   cancel.focus()
+ }
  function detail(q){
    const b=reset();add(b,'strong',q.customer_name);btn(b,'بازگشت به فهرست',list)
-   add(box,'p','تاریخ صدور '+date(q.created_at)+'  ·  اعتبار '+fmt(q.valid_days)+' روز، تا '+date(q.valid_until))
-   const t=grid(['شرح','تعداد','فی (تومان)','جمع (تومان)'])
-   for(const l of q.items)row(t,[l.title,fmt(l.qty),fmt(l.price),fmt(l.qty*l.price)])
-   add(box,'strong','جمع کل '+fmt(q.total_toman)+' تومان')
-   if(q.note)add(box,'p',q.note)
+   btn(b,'حذف پیش‌فاکتور',()=>removeQuote(q,()=>detail(q)),'danger')
+   const print=btn(b,'چاپ پیش‌فاکتور',()=>{
+    try{frame.contentWindow.focus();frame.contentWindow.print()}
+    catch{status.textContent='چاپ انجام نشد. اتصال چاپگر را بررسی کنید.'}
+   },'primary')
+   const status=add(box,'p','جمع کل '+fmt(q.total_toman)+' تومان')
+   const frame=add(box,'iframe');frame.title='پیش‌نمایش چاپ پیش‌فاکتور'
+   frame.style.cssText='width:100%;height:55vh;border:1px solid #ccd9eb;border-radius:10px;background:white'
+   const doc=frame.contentDocument
+   doc.documentElement.dir='rtl';doc.documentElement.lang='fa';doc.title='پیش‌فاکتور'
+   add(doc.head,'style',`
+    @page{size:A4 portrait;margin:14mm}
+    *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:820px;color:#162946;font:14px/1.9 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}
+    header,footer,section{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    header{border-bottom:3px solid #244e87;padding-bottom:12px}h1,h2{margin:0;font-size:21px}h2{font-size:18px;color:#295585}
+    section{margin:16px 0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+    th,td{border:1px solid #bccbdb;padding:8px 4px;text-align:center}th{background:#edf3fa}th:first-child{width:7%}th:nth-child(2){width:34%}td:nth-child(2){text-align:right}th:nth-child(3){width:11%}
+    tr,footer,section{break-inside:avoid}thead{display:table-header-group}p{white-space:pre-wrap}footer{margin-top:24px;border-top:1px solid #9aacc2;padding:14px 0 60px}
+    @media print{body{padding:0;max-width:none;color:#111}th,td{border-color:#777}}
+   `)
+   const h=add(doc.body,'header')
+   add(h,'h1',q.lab_name||'لابراتوار');add(h,'h2','پیش‌فاکتور')
+   const meta=add(doc.body,'section')
+   add(meta,'strong','مشتری: '+q.customer_name)
+   add(meta,'bdi','شناسه: '+q.id.slice(0,8).toUpperCase())
+   add(meta,'span','صدور: '+date(q.created_at))
+   add(meta,'span','اعتبار: '+fmt(q.valid_days)+' روز، تا '+date(q.valid_until))
+   const t=add(doc.body,'table'),head=add(add(t,'thead'),'tr')
+   for(const label of ['ردیف','شرح خدمات','تعداد','فی (تومان)','مبلغ (تومان)'])add(head,'th',label)
+   const body=add(t,'tbody')
+   q.items.forEach((l,i)=>row(body,[fmt(i+1),l.title,fmt(l.qty),fmt(l.price),fmt(l.qty*l.price)]))
+   const sum=add(doc.body,'section')
+   add(sum,'strong','جمع کل');add(sum,'h2',fmt(q.total_toman)+' تومان')
+   if(q.note)add(doc.body,'p','توضیحات: '+q.note)
+   add(doc.body,'small','این پیش‌فاکتور تا تاریخ درج‌شده معتبر است و رسید پرداخت محسوب نمی‌شود.')
+   const foot=add(doc.body,'footer');add(foot,'span','مهر و امضای صادرکننده');add(foot,'span','امضای مشتری')
  }
  async function list(){
    const b=reset(),token=seq;btn(b,'＋ پیش‌فاکتور جدید',create,'primary')
@@ -32,11 +81,12 @@ function pb2392Quotes(customers){
     const d=await Me('/api/lab/proformas?page='+page+'&pbNativeLiveStatus='+Date.now(),{cache:'no-store'})
     if(token!==seq)return
     if(!Array.isArray(d?.quotes))throw Error()
+    if(!d.quotes.length&&page>1){page--;return list()}
     status.textContent=d.quotes.length?'':'پیش‌فاکتوری در این صفحه نیست.'
     const t=grid(['صدور','مشتری','مبلغ (تومان)','پایان اعتبار','وضعیت','جزئیات'])
     for(const q of d.quotes){
      const r=row(t,[date(q.created_at),q.customer_name,fmt(q.total_toman),date(q.valid_until),Date.parse(q.valid_until)>Date.now()?'معتبر':'منقضی'])
-     btn(add(r,'td'),'مشاهده',()=>detail(q))
+     const actions=add(r,'td');btn(actions,'مشاهده',()=>detail(q));btn(actions,'حذف',()=>removeQuote(q,list),'danger')
     }
     const nav=add(box,'div',null,'qbar')
     if(page>1)btn(nav,'قبلی',()=>{page--;list()})
@@ -46,9 +96,23 @@ function pb2392Quotes(customers){
  function create(){
    const b=reset();add(b,'strong','پیش‌فاکتور جدید');const cancel=btn(b,'انصراف',list)
    const f=add(box,'form'),top=add(f,'div',null,'qmeta')
+   const digits=s=>s.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).replace(/[,٬]/g,'')
+   const money=r=>Number(digits(r.price.value))
    function field(p,label,max,num=false){
     const el=add(add(p,'label',label),'input');el.required=true;el.maxLength=max
-    if(num){el.inputMode='numeric';el.oninput=()=>{el.value=el.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).replace(/[,٬]/g,'');sum()};el.pattern='[0-9]+'}
+    if(num==='money'){
+     el.inputMode='numeric';el.dir='ltr';el.maxLength=19
+     el.oninput=()=>{
+      const count=digits(el.value.slice(0,el.selectionStart)).length,v=digits(el.value)
+      if(/^[0-9]{1,15}$/.test(v)){
+       el.value=v.replace(/\B(?=(\d{3})+(?!\d))/g,'٬')
+       let i=0,n=0;while(i<el.value.length&&n<count)if(el.value[i++]!=='٬')n++
+       el.setSelectionRange(i,i)
+      }
+      el.setCustomValidity(/^[0-9]{1,15}$/.test(v)?'':'مبلغ را با حداکثر ۱۵ رقم وارد کنید')
+      sum()
+     }
+    }else if(num){el.inputMode='numeric';el.oninput=()=>{el.value=el.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).replace(/[,٬]/g,'');sum()};el.pattern='[0-9]+'}
     return el
    }
    const name=field(top,'نام مشتری یا عکاسی',160),days=field(top,'مدت اعتبار (روز)',4,true)
@@ -59,10 +123,10 @@ function pb2392Quotes(customers){
    const note=field(f,'توضیحات (اختیاری)',1000);note.required=false
    const foot=add(f,'div',null,'qbar'),total=add(foot,'strong'),save=add(foot,'button','ثبت پیش‌فاکتور','primary')
    const msg=add(f,'p');msg.setAttribute('role','alert')
-   function sum(){total.textContent='جمع کل '+fmt(entries.reduce((v,r)=>v+Number(r.qty.value)*Number(r.price.value),0))+' تومان'}
+   function sum(){total.textContent='جمع کل '+fmt(entries.reduce((v,r)=>v+Number(r.qty.value)*money(r),0))+' تومان'}
    function line(){
     if(entries.length>=100)return
-    const l=add(lines,'div',null,'qline'),r={title:field(l,'شرح',200),qty:field(l,'تعداد',8,true),price:field(l,'فی (تومان)',15,true)}
+    const l=add(lines,'div',null,'qline'),r={title:field(l,'شرح',200),qty:field(l,'تعداد',8,true),price:field(l,'فی (تومان)',15,'money')}
     r.qty.value='1';entries.push(r)
     btn(l,'حذف',()=>{if(entries.length>1){entries.splice(entries.indexOf(r),1);l.remove();sum()}})
     sum()
@@ -71,7 +135,7 @@ function pb2392Quotes(customers){
    let id=crypto.randomUUID()
    f.onsubmit=async ev=>{
     ev.preventDefault();if(busy)return
-    const items=entries.map(r=>({title:r.title.value.trim(),qty:Number(r.qty.value),price:Number(r.price.value)}))
+    const items=entries.map(r=>({title:r.title.value.trim(),qty:Number(r.qty.value),price:money(r)}))
     if(!name.value.trim()||Number(days.value)<1||Number(days.value)>3650||items.some(r=>!r.title||r.qty<1)||!Number.isSafeInteger(items.reduce((v,r)=>v+r.qty*r.price,0))){msg.textContent='نام، اعتبار (۱ تا ۳۶۵۰ روز)، شرح، تعداد و مبالغ را بررسی کنید.';return}
     const body=JSON.stringify({id,customer:name.value.trim(),days:Number(days.value),note:note.value,items})
     busy=cancel.disabled=close.disabled=save.disabled=true;f.inert=true;msg.textContent='در حال ثبت…'

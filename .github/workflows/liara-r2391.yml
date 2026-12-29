@@ -1,0 +1,30 @@
+name: Package Liara R2391
+on:
+  push:
+    branches: [package/r2391-liara-zip]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bb3d45a4b2d9c1677ddedc2e0d0e41cac0693b6d
+          persist-credentials: false
+      - run: |
+          set -eu
+          mkdir stage
+          git archive HEAD Dockerfile .dockerignore .npmrc package.json liara.json DEPLOY_REVISION.txt dist migrations scripts features/customer-crm apps/web/public apps/store-desktop apps/lab-desktop apps/photographer-desktop/ui-shell.cjs apps/photographer-desktop/ui-update.cjs apps/photographer-desktop/checks/test-r2347-ui-update.cjs test/r1969-walkin-poster.test.cjs test/r1973-walkin-poster-site.test.cjs | tar -xf - -C stage
+          cd stage
+          rm -rf dist/web/desktop-ui dist/web/lab-desktop-ui dist/web/vendor-jsqr-1.4.0.js
+          test -s Dockerfile && test -s scripts/liara-fast-build.mjs && test -s dist/api/server.js
+          grep r2391 DEPLOY_REVISION.txt
+          du -sh .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-R2391-Liara
+          path: stage/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2

@@ -1,11 +1,12 @@
 name: Package Liara R2391
 on:
-  push:
-    branches: [package/r2391-liara-zip]
+  pull_request:
+    branches: [aaa-liara-release]
 permissions:
   contents: read
 jobs:
   package:
+    if: github.head_ref == 'package/r2391-liara-zip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

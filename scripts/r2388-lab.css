@@ -25,3 +25,18 @@
 @media(max-width:820px){.imageEditorOverlay.pb2388Lab>.imageEditorModal{min-height:0!important;height:100dvh!important;max-height:100dvh!important}.imageEditorOverlay.pb2388Lab{padding:0!important}.pb2388Lab .imageEditorControls .editorQuick{grid-column:auto!important}}
 .pb2388Lab .imageEditorControls .editorQuick{font-size:11px!important;direction:rtl}
 .pb2388Lab .imageEditorStage canvas{object-fit:contain}
+
+/* R2391 Shared tariff geometry; leave each panel's scroll and sticky header intact. */
+@media(min-width:821px){
+html body #root#root .labRoleWorkspace .labPrintPricingCard .priceScroller .inventoryPriceGrid{grid-template-columns:148px repeat(var(--pb1539-columns,8),minmax(0,1fr))!important;width:max(100%,calc(148px + var(--pb1539-columns,8)*96px))!important;min-width:calc(148px + var(--pb1539-columns,8)*96px)!important}
+html body #root#root .labRoleWorkspace .walkinPricingCard .pb1797TariffTable{table-layout:fixed!important;width:max(100%,calc(148px + var(--pb1797-columns)*96px))!important;min-width:100%!important;border-collapse:separate!important;border-spacing:0!important}
+html body #root#root .labRoleWorkspace .walkinPricingCard .pb1797TariffTable col:first-child{width:148px!important}
+html body #root#root .labRoleWorkspace .walkinPricingCard .pb1797TariffTable col:not(:first-child){width:auto!important}
+html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid,.pb1797TariffTable),html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid,.pb1797TariffTable) :is(input,th,td,b,small,button,.pb1541TariffTitle){font-family:inherit!important;font-variant-numeric:tabular-nums}
+html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid.head>b,.pb1797TariffTable thead th){font-size:12px!important;font-weight:700!important;line-height:22px!important;padding:10px 6px 8px!important;vertical-align:top!important;height:87px!important;box-sizing:border-box!important}
+html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid.head>b:first-child,.pb1797TariffTable thead th:first-child){text-align:right!important;padding-inline-start:12px!important}
+html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid:not(.head)>*,.pb1797TariffTable tbody :is(th,td)){padding:10px 6px!important;box-sizing:border-box!important;font-size:13px!important;font-weight:400!important;line-height:22px!important}
+html body #root#root .labRoleWorkspace :is(.inventoryPriceGrid,.pb1797TariffTable) input{box-sizing:border-box!important;width:100%!important;min-width:0!important;height:48px!important;padding:7px 5px!important;text-align:center!important;font-size:13px!important;font-weight:400!important;line-height:22px!important}
+html body #root#root .labRoleWorkspace :is(.priceSizeIdentity,.pb1797TariffTable tbody th) small{font-size:11px!important;font-weight:400!important}
+html body #root#root .labRoleWorkspace :is(.priceSizeIdentity,.pb1797TariffTable tbody th) button{font-size:12px!important;font-weight:600!important}
+}

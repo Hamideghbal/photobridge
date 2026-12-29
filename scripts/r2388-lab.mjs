@@ -41,6 +41,10 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
  let s=read(file);
  if(s.includes('function pb2388Print('))continue;
  s=editor(s);
+ if(native){
+   s=once(s,'root:qs,permission:Vs,request:Me','root:pb2391IntakeRoot,permission:Vs,request:Me');
+   s+='\nasync function pb2391IntakeRoot(){if(!window.pbNativeStorage)return qs();return pb1550DefaultRoot(false)}\n';
+ }
  s=region(s,'function Qj(','function Zj(',b=>tariff(b,'I',native));
  s=region(s,'function tw(','function Na(',b=>tariff(b,'k',native));
  s=once(s,'function PB2177TariffActions({children}){','function PB2177TariffActions({children}){x.useEffect(pb2388FocusForms,[]);');
@@ -52,7 +56,7 @@ for(const root of ['dist/web','dist/web/lab-desktop-ui']){
    'if(typeof document!=="undefined"&&!document.getElementById("pb2389Editor")){const style=document.createElement("style");style.id="pb2389Editor";style.textContent='+style+';document.head.append(style)}\n');
  execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
  write(root+'/'+css,read(root+'/'+css)+'\n'+read('scripts/r2388-lab.css'));
- write(root+'/index.html',read(root+'/index.html').replace(/index-UIRefine-v(?:655-r84\.js|586\.css)\?[^"'\s]*/g,v=>v+'&lab=r2389'));
+ write(root+'/index.html',read(root+'/index.html').replace(/index-UIRefine-v(?:655-r84\.js|586\.css)\?[^"'\s]*/g,v=>v+'&lab=r2389&intake=r2391'));
  if(native){
    const path=root+'/manifest.json',m=JSON.parse(read(path)),hash=b=>createHash('sha256').update(b).digest('hex');
    for(const name of [asset,css,'index.html'])m.files.find(f=>f.name===name).sha256=hash(fs.readFileSync(root+'/'+name));

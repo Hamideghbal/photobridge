@@ -16,7 +16,7 @@
     const row=[...root.querySelectorAll('.pb1372ThirdHeader,.pb1148SecondaryHeader')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');
     const customers=row.find(n=>n._kind==='customers');
     const second=row.find(n=>n.classList.contains('pb1148SecondaryHeader'));
-    const target=customers&&/^\/lab\/settings\/customers/.test(path)?customers:second;
+    const target=customers&&/^\/lab\/settings\/(?:customers|walkin)(?:\/|$)/.test(path)?customers:second;
     if(!target)return [];
     return [...target.querySelectorAll(':scope>button[data-pb1173-index],:scope>button[data-index],:scope>#pb1576NativeBackup:not([hidden])')].map(tab=>[pb2390Kind(tab.dataset.label||tab.textContent),target,tab]);
   }
@@ -53,3 +53,8 @@
     publicCache.at=0;
     void openContextGuide(kind,button).finally(()=>{delete button.dataset.pbGuideOpening});
   },true);
+
+  function pb2391Media(url){
+    if(!(window.pbNativeStorage||['localhost','127.0.0.1'].includes(location.hostname)))return url;
+    return /^\/api\/public-download\/[\w-]+$/.test(url)?'https://photobridge.ir'+url:url;
+  }

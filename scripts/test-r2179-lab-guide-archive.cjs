@@ -14,6 +14,7 @@ test('R2390 selects guide slots independently on each Lab settings row',()=>{
  assert.deepEqual(ids('settings/customers/invites',row('settings','عمومی'),row('customers','عکاس‌ها','دعوت‌نامه عکاس‌ها','دعوت‌نامه لابراتوارها','درخواست همکاری','مشتری آزاد')),['lab-cooperation','lab-invites','lab-lab-invites','lab-requests','lab-walkin']);
  assert.deepEqual(ids('settings/album',row('settings','تعرفه چاپ و صحافی','تعرفه مشتری آزاد','آلبوم‌ها','اطلاعات بانکی','کیف پول خدمات','اشتراک PhotoBridge'),row('album','نوع جلد')),['lab-tariffs','lab-walkin-prices','lab-album-settings','lab-bank','lab-wallet','lab-plan']);
  assert.deepEqual(ids('settings',row('settings','عمومی و اعلان‌ها','ساعت کاری','سایت اختصاصی','پیامک مشتریان','ناشناخته')),['lab-general','lab-hours','lab-site','lab-sms',null]);
+ assert.deepEqual(ids('settings/walkin',row('settings','عمومی'),row('customers','عکاس‌ها','مشتری آزاد')),['lab-cooperation','lab-walkin']);
  assert.deepEqual(ids('archive',row('settings','عمومی')),[]);
 });
 test('R2179 final web and Windows bundles retain guide slots and original photo selection',()=>{
@@ -60,4 +61,15 @@ test('R2377 Lab guide runtime checks availability before adding or preserving a 
  assert.match(main,/if\(!target\|\|!availableGuide\(kind\)\)/);
  assert.match(main,/button\[data-pb2070-guide=/);
  assert.match(main,/button\[data-pb2179-guide=/);
+});
+
+test('R2391 native guide playback resolves only public media against the production host',()=>{
+ const source=fs.readFileSync('scripts/r2179-lab-guide-runtime.js.txt','utf8');
+ const resolve=new Function('window','location',source.slice(source.indexOf('function pb2391Media'))+';return pb2391Media');
+ const path='/api/public-download/mock_token-123';
+ const win=resolve({pbNativeStorage:{}},{hostname:'localhost'});
+ assert.equal(win(path),'https://photobridge.ir'+path);
+ assert.equal(win('/api/private'),'/api/private');
+ assert.equal(resolve({},{hostname:'lab.example'})(path),path);
+ assert.ok(fs.readFileSync('dist/web/lab-desktop-ui/photobridge-workflow-guides-v572.js','utf8').includes('source.src=pb2391Media(guide.src)'));
 });

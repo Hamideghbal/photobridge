@@ -1,25 +1,37 @@
+function pb2391Removed(lab){
+ if(!lab)return new Set()
+ try{return new Set(JSON.parse(localStorage.getItem('pb2391.removed.'+lab)||'[]').map(String))}catch{return new Set()}
+}
+function pb2391Save(lab,ids){
+ if(lab)try{localStorage.setItem('pb2391.removed.'+lab,JSON.stringify([...ids]))}catch{}
+}
 function pb2389Directory(data){
- const customers=data.customers||[],lab=data.lab?.id
- const [hidden,setHidden]=x.useState(new Map())
- const version=JSON.stringify(customers.map(c=>[c.id,c.created_at]))
- x.useEffect(()=>{
-  let active=true
-  const exclude=c=>setHidden(prev=>new Map(prev).set(c.id,{lab,created:c.created_at}))
-  const removed=e=>{const c=customers.find(row=>row.id===e.detail.id);if(c)exclude(c)}
-  window.addEventListener('pb2389-removed',removed)
-  // Reconcile cached Windows dashboards against actual disconnected memberships.
-  if(window.pbNativeStorage&&customers.length)Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'}).then(d=>{
-   if(!active||!Array.isArray(d?.customers)||d.queued||d.operationId)return
-   const ids=new Set(d.customers.filter(c=>typeof c.hidden==='boolean').map(c=>c.id))
-   setHidden(prev=>{
-    const next=new Map(prev)
-    for(const c of customers)if(ids.has(c.id))next.set(c.id,{lab,created:c.created_at})
-    return next
-   })
-  }).catch(()=>{})
-  return ()=>{active=false;window.removeEventListener('pb2389-removed',removed)}
+ const customers=data.customers||[],lab=data.lab?.id||data.labId
+ const [state,set]=x.useState(()=>({lab,ids:pb2391Removed(lab)}))
+ const version=JSON.stringify(customers.map(c=>[c.id,c.created_at,c.registrationPending]))
+ x.useLayoutEffect(()=>{
+  let active=true,seq=0
+  let ids=pb2391Removed(lab)
+  const publish=next=>{ids=next;pb2391Save(lab,next);set({lab,ids:next})}
+  const removed=e=>{
+    ++seq
+    publish(new Set(ids).add(String(e.detail.id)))
+  }
+  async function refresh(){
+   const request=++seq
+   try{
+    const d=await Me('/api/lab/removed-photographers?pbNativeLiveStatus='+Date.now(),{cache:'no-store'})
+    if(!active||request!==seq||!Array.isArray(d?.customers)||d.queued||d.operationId||d.lab||d.customers.some(c=>typeof c?.hidden!=='boolean'||!c.id))return
+    publish(new Set(d.customers.map(c=>String(c.id))))
+   }catch{}
+  }
+  const listeners=[['pb2389-removed',removed],['focus',refresh],['online',refresh],['pb2381-directory',refresh]]
+  for(const [key,fn] of listeners)window.addEventListener(key,fn)
+  if(customers.length||ids.size)void refresh()
+  return ()=>{active=false;for(const [key,fn] of listeners)window.removeEventListener(key,fn)}
  },[lab,version])
- return {...data,customers:customers.filter(c=>{const old=hidden.get(c.id);return !old||old.lab!==lab||old.created!==c.created_at})}
+ const ids=state.lab===lab?state.ids:pb2391Removed(lab)
+ return {...data,customers:customers.filter(c=>!ids.has(String(c.id)))}
 }
 async function pb2389Disconnect(id){
  const result=await Me('/api/lab/customers/'+encodeURIComponent(id),{method:'DELETE'})
@@ -60,7 +72,7 @@ function PB1585PhotographersTable(props){
   if(!open)return
   let alive=true
   set(null);fail('')
-  Me(endpoint+'?_ts='+Date.now()).then(d=>{if(alive)set(d.customers)}).catch(()=>{if(alive)fail('دریافت حذف‌شده‌ها انجام نشد.')})
+  Me(endpoint+'?pbNativeLiveStatus='+Date.now()).then(d=>{if(alive)set(d.customers)}).catch(()=>{if(alive)fail('دریافت حذف‌شده‌ها انجام نشد.')})
   return ()=>{alive=false}
  },[open])
  async function toggle(c){
@@ -107,7 +119,7 @@ function pb2389UseFinance(role){
   const read=async()=>{
    const request=++seq
    try{
-    const data=await Me('/api/lab/removed-photographers?_ts='+Date.now(),{cache:'no-store'})
+    const data=await Me('/api/lab/removed-photographers?pbNativeLiveStatus='+Date.now(),{cache:'no-store'})
     if(live&&request===seq&&Array.isArray(data?.customers)){
      set(new Set(data.customers.filter(c=>c.hidden===true).map(c=>String(c.id))))
     }

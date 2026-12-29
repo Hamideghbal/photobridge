@@ -80,3 +80,25 @@ test('native finance hides only hidden memberships after a stale reload',()=>{
  const src=fs.readFileSync('dist/web/lab-desktop-ui/assets/index-UIRefine-v655-r84.js','utf8');
  for(const mark of ['[E,C]=x.useState','[r,o]=x.useState','[T,k]=x.useState','[h,S]=x.useState','_setPbCustomerSearch','pb2389UseFinance(t)'])assert.ok(src.includes(mark),mark)
 });
+test('R2391 walk-in uses the current native download root without picking another folder',async()=>{
+ const src=fs.readFileSync('dist/web/lab-desktop-ui/assets/index-UIRefine-v655-r84.js','utf8');
+ assert.ok(src.includes('root:pb2391IntakeRoot,permission:Vs'));
+ const root={rootId:'selected'},ctx={window:{pbNativeStorage:{}},pb1550DefaultRoot:async choose=>{assert.equal(choose,false);return root},qs:()=>null};
+ vm.runInNewContext(src.match(/async function pb2391IntakeRoot\(\)\{[^\n]+?\}/)[0],ctx);
+ assert.equal(await ctx.pb2391IntakeRoot(),root);
+ ctx.pb1550DefaultRoot=async()=>{throw Error('not_primary_download_device')};
+ await assert.rejects(ctx.pb2391IntakeRoot(),/not_primary_download_device/);
+});
+test('R2391 stale pending rows stay removed on remount but a real rejoin restores them',async()=>{
+ const store=new Map(),events={},source=fs.readFileSync('scripts/r2381-ui.txt','utf8');
+ let state,reply,cleanup;
+ const ctx={localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},window:{addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]},
+ Me:async()=>reply,x:{useState:init=>[state??=init(),v=>state=v],useLayoutEffect:f=>{cleanup=f()}}};
+ vm.runInNewContext(source,ctx);
+ const list=(id,created_at)=>ctx.pb2389Directory({lab:{id},customers:[{id:'p',registrationPending:true,created_at}]}).customers;
+ assert.equal(list('a',1).length,1);events['pb2389-removed']({detail:{id:'p'}});cleanup();state=null;
+ assert.equal(list('a',2).length,0);cleanup();state=null;
+ assert.equal(list('b',2).length,1);cleanup();state=null;
+ reply={customers:[{id:'p',hidden:false}]};assert.equal(list('a',3).length,0);await events.focus();
+ reply={customers:[]};await events.online();assert.equal(list('a',4).length,1);
+});

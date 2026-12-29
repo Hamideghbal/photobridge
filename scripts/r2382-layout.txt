@@ -5,4 +5,24 @@ html body #root .labRoleWorkspace table.pb1585PhotographersTable tr td .pb2382Ac
 html body #root .labRoleWorkspace table.pb1585PhotographersTable tr td .pb2382Actions button{width:auto!important;min-width:58px!important;padding-inline:9px!important;white-space:nowrap!important;flex:none!important;margin:0!important}
 html body #root .labRoleWorkspace table.pb1585PhotographersTable tr td .pb2382Actions button.danger{background:#fff1ef!important;color:#b42318!important;border-color:#fecaca!important}
 .pb2382Actions [role=alert]{position:absolute;top:100%;font-size:11px;color:#b42318}
+dialog.pb2392{width:min(920px,94vw);max-height:88vh;overflow:auto;box-sizing:border-box;padding:22px;border:1px solid #dfe6f5;border-radius:20px;box-shadow:0 20px 70px #11284c30;color:#183459;background:white;font:14px/1.9 Vazirmatn,Tahoma,sans-serif}
+.pb2392::backdrop{background:#152d5080;backdrop-filter:blur(3px)}
+.pb2392 .qbar,.pb2392 .qmeta,.pb2392 .qline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}
+.pb2392 .qmeta,.pb2392 .qline{align-items:flex-end;flex-wrap:wrap}
+.pb2392 label{display:grid;flex:1;min-width:105px;color:#455f80;font-size:12px}
+.pb2392 label:first-child{flex:2}
+.pb2392 input,.pb2392 button,.pb2392Open{font:inherit;border:1px solid #ccd9eb;background:white;color:#20467b;border-radius:10px;padding:6px 12px;box-sizing:border-box}
+.pb2392 input{min-width:0;width:100%;height:40px;font-size:14px}
+.pb2392 button,.pb2392Open{cursor:pointer;white-space:nowrap;font-size:13px;font-weight:700}
+.pb2392 button:hover,.pb2392Open:hover{background:#edf3ff}
+.pb2392 .primary{background:#315efb;color:white}
+.pb2392 .primary:hover{background:#204aca}
+.pb2392 .qscroll{overflow:auto;margin:16px 0}
+.pb2392 table{width:100%;border-collapse:collapse;font:inherit;font-size:13px}
+.pb2392 th,.pb2392 td{padding:10px;text-align:right;border-bottom:1px solid #e8eef8;min-width:75px;overflow-wrap:anywhere}
+.pb2392 th{background:#f4f7ff;color:#425f8c}
+.pb2392 p{font-size:13px;color:#506989;overflow-wrap:anywhere}
+.pb2392 [role=alert]{color:#a53c20}
+html body #root .labRoleWorkspace .invoiceListToolbar>.pb2392Open{display:inline-flex!important;align-items:center;order:99;flex:0 0 auto;height:34px;color:#254db6;background:#eef4ff}
+html body #root .labRoleWorkspace .invoiceListToolbar:has(.pb2392Open){flex-wrap:wrap!important;height:auto!important}
 </style>

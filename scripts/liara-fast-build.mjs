@@ -2046,7 +2046,7 @@ runR1314(process.execPath,['scripts/enable-r2350-lab-settings.mjs'],{stdio:'inhe
 runR1314(process.execPath,['--test','scripts/test-r2350-lab-settings.mjs'],{stdio:'inherit'});
 
 runR1314(process.execPath,['scripts/r2389-delivery.mjs'],{stdio:'inherit'});
-runR1314(process.execPath,['--test','scripts/test-r2388-lab.mjs'],{stdio:'inherit'});
+runR1314(process.execPath,['--test','scripts/test-r2388-lab.mjs','scripts/test-r2392-lab.mjs'],{stdio:'inherit'});
 // R2354: rebuild Store hot-update payload after every late asset writer.
 const finalStorePayloadScript='scripts/prepare-store-desktop-ui.mjs';
 runR1314(process.execPath,[finalStorePayloadScript],{stdio:'inherit'});

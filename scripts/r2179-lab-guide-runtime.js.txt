@@ -54,6 +54,12 @@
     void openContextGuide(kind,button).finally(()=>{delete button.dataset.pbGuideOpening});
   },true);
 
+  function pb2392Refresh(){
+    if(!window.pb2392LabGuides||!location.pathname.startsWith('/lab/'))return;
+    if(publicPending)return;
+    void loadPublicGuides(true).catch(()=>{});
+  }
+  for(const name of ['pb2392-guides-ready','photobridge-auth-session-changed','online','focus'])window.addEventListener(name,pb2392Refresh);
   function pb2391Media(url){
     if(!(window.pbNativeStorage||['localhost','127.0.0.1'].includes(location.hostname)))return url;
     return /^\/api\/public-download\/[\w-]+$/.test(url)?'https://photobridge.ir'+url:url;

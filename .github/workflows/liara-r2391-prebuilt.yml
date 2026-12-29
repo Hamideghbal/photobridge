@@ -1,0 +1,40 @@
+name: Export prebuilt R2391
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.head_ref == 'package/r2391-prebuilt-liara'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bb3d45a4b2d9c1677ddedc2e0d0e41cac0693b6d
+          persist-credentials: false
+      - name: Build and verify runtime
+        run: |
+          set -eu
+          docker build --build-arg PB_NODE_IMAGE=node:22-bookworm-slim --build-arg PB_NPM_REGISTRY=https://registry.npmjs.org/ -t pb:release .
+          mkdir output
+          docker run --rm pb:release sh -ec 'node --check dist/api/server.js; node --check scripts/migrate.mjs; node -e "require(\"onnxruntime-node\");require(\"pg\")"; du -sh /app'
+          docker run --rm pb:release tar -czf - -C /app . > output/runtime.tar.gz
+          cp liara.json DEPLOY_REVISION.txt output/
+          cd output
+          sha256sum runtime.tar.gz
+          cat > Dockerfile <<'EOF'
+          FROM docker-mirror.liara.ir/node:22-bookworm-slim
+          WORKDIR /app
+          ENV NODE_ENV=production PORT=3000 ONNXRUNTIME_NODE_INSTALL=skip
+          ADD runtime.tar.gz /app/
+          RUN node --check dist/api/server.js && node --check scripts/migrate.mjs && node -e "require('onnxruntime-node');require('pg')"
+          EXPOSE 3000
+          STOPSIGNAL SIGTERM
+          CMD ["sh", "-c", "node scripts/migrate.mjs && exec node --expose-gc dist/api/server.js"]
+          EOF
+          sed 's@docker-mirror.liara.ir/node:@node:@' Dockerfile | docker build -f - -t pb:manual .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-R2391-Prebuilt
+          path: output/
+          compression-level: 0
+          retention-days: 2

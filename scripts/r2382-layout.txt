@@ -49,4 +49,7 @@ html body #root#root#root#root#root .labRoleWorkspace .financeWorkspace :is(.sta
 html body #root#root#root#root#root .labRoleWorkspace .financeWorkspace :is(.statementToolbar,.pb1176PaymentActions,.pb1423InvoiceToolbar):has(.pb2060Common) .pb2060Common .pbSelectSearchInput{font-size:11px!important;height:30px!important;min-height:0!important;text-align:right!important;padding:0 8px!important}
 @media(max-width:1150px){.labRoleWorkspace .financeWorkspace{--qpick:160px;--qdate:96px}}
 }
+html body button.pb2179LabGuide.pb2395Help{display:inline-flex!important;align-items:center!important;justify-content:center!important;vertical-align:middle!important;flex:0 0 26px!important;width:26px!important;min-width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;margin-inline:3px!important;border-radius:50%!important;color:#285acf!important;background:#edf3ff!important;border:1px solid #cedcff!important;font-size:11px!important;cursor:pointer!important}
+html body button.pb2395Help em{display:none!important}
+html body #root#root#root#root .labRoleWorkspace .financeWorkspace .invoiceListToolbar>button.pb2395Help{display:inline-flex!important;order:101!important}
 </style>

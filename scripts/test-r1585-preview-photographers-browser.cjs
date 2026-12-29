@@ -63,6 +63,14 @@ await win.locator('button[data-pb2179-guide="lab-tariffs"]').waitFor({timeout:80
 assert.equal(await win.locator('button[data-pb2179-guide]').count(),1)
 await win.evaluate(()=>{window.pb2392LabGuides=async()=>({guides:[]});window.dispatchEvent(new Event('pb2392-guides-ready'))})
 await win.locator('button[data-pb2179-guide]').waitFor({state:'detached',timeout:8000})
+await win.evaluate(()=>{
+ history.pushState(null,'','/lab/finance/invoices')
+ document.querySelector('main').innerHTML='<button>پیش‌فاکتور</button><button>حذف</button><button>چاپ</button>'
+ window.pb2392LabGuides=async()=>({guides:[{src:'/api/public-download/test',category:'دکمه لابراتوار · finance · پیش فاکتور',title:'تست'},{src:'/api/public-download/test',category:'دکمه لابراتوار · orders · حذف'},{src:'',category:'دکمه لابراتوار · * · چاپ'}]})
+ window.dispatchEvent(new Event('pb2392-guides-ready'))
+})
+await win.locator('main>button:first-child + .pb2395Help').waitFor({timeout:8000})
+assert.equal(await win.locator('[data-pb2179-guide]').count(),1)
 await win.close()
 console.log('PASS native tariff guide present only for available video')
 }

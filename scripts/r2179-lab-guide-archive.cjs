@@ -28,6 +28,7 @@ function patchGuide(s,runtime){
         }
         if(!Array.isArray(d?.guides)||d.queued||d.operationId)d=await request('/api/public/video-guides?raw=1',{signal:controller.signal});`);
  s=once(s,"clearTimeout(timeout);publicPending=null;syncGuideAvailability();queueSync();","clearTimeout(timeout);publicPending=null;syncGuideAvailability();if(globalThis.window?.pb2392LabGuides&&location.pathname.startsWith('/lab/'))pb2179MountLabGuides();queueSync();");
+ s=once(s,'for(const s of slots){const g=(data.guides||[])','pb95Admin(head,grid,data,refresh);for(const s of slots){const g=(data.guides||[])');
  const slots=Object.entries(titles).map(([kind,title],i)=>'    {key:'+JSON.stringify(kind+'-desktop')+',kind:'+JSON.stringify(kind)+',device:"desktop",title:'+JSON.stringify('آموزش لابراتوار · '+title)+',category:'+JSON.stringify('راهنمای لابراتوار · '+title)+',description:'+JSON.stringify('آموزش '+title+' در پنل لابراتوار')+',sortOrder:'+(1010+i*10)+'}');
  const end=s.indexOf('\n  ];',s.indexOf('const slots=['));if(end<0)throw Error('R2179 slots');
  s=s.slice(0,end)+',\n'+slots.join(',\n')+s.slice(end);

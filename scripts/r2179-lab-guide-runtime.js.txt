@@ -1,3 +1,50 @@
+  const pb95Prefix='دکمه لابراتوار · ';
+  const pb95Sections={'*':'همه بخش‌ها',orders:'سفارش‌ها',archive:'آرشیو',finance:'مالی',settings:'تنظیمات',wallet:'کیف پول','site-editor':'طراحی سایت',ai:'هوش مصنوعی'};
+  const pb95Norm=t=>String(t||'').replace(/[\s\u200c\u200e\u200fـٔ+＋]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
+  function pb95Slot(category){
+    if(!category?.startsWith(pb95Prefix))return;
+    const [scope,...parts]=category.slice(pb95Prefix.length).split(' · '),label=parts.join(' · ').trim();
+    if(!Object.hasOwn(pb95Sections,scope)||!pb95Norm(label))return;
+    const old=slots.find(s=>s.category===category);if(old)return old;
+    const kind='lab-action-'+scope+'-'+Array.from(label,c=>c.codePointAt(0).toString(16)).join('-');
+    const title=pb95Sections[scope]+' / '+label;
+    const slot={kind,key:kind+'-desktop',device:'desktop',category,title,description:'آموزش دکمه '+title,sortOrder:1600,scope,label};
+    slots.push(slot);return slot;
+  }
+  function pb95Admin(head,grid,data,refresh){
+    for(const g of data.guides||[])pb95Slot(g.category);
+    const form=document.createElement('div'),select=document.createElement('select'),name=document.createElement('input'),add=document.createElement('button');
+    form.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+    select.setAttribute('aria-label','بخش لابراتوار');
+    for(const [key,text] of Object.entries(pb95Sections))select.add(new Option(text,key));
+    name.placeholder='متن دقیق دکمه یا عنوان آیکون';name.maxLength=80;name.setAttribute('aria-label',name.placeholder);
+    add.type='button';add.textContent='افزودن آموزش دکمه لابراتوار';
+    form.append(select,name,add);head.append(form);
+    add.onclick=()=>{
+      const label=name.value.trim();if(!pb95Norm(label)){name.focus();return}
+      const slot=slots.find(s=>s.scope===select.value&&pb95Norm(s.label)===pb95Norm(label))||pb95Slot(pb95Prefix+select.value+' · '+label);
+      let card=[...grid.children].find(n=>n.dataset.slot===slot.key);
+      if(!card){card=adminCard(slot,null,Boolean(data.storageAvailable),refresh);grid.prepend(card)}
+      card.scrollIntoView({block:'center'});card.querySelector('input[type=url]')?.focus({preventScroll:true});
+    };
+  }
+  function pb95Targets(targets){
+    if(!/^\/lab(?:\/|$)/.test(location.pathname))return;
+    const scope=location.pathname.split('/')[2],map=new Map();
+    for(const g of publicCache.guides||[]){
+      if(g.active===false||!g.src?.trim())continue;
+      const slot=pb95Slot(g.category);if(!slot||slot.scope!==scope&&slot.scope!=='*')continue;
+      const key=pb95Norm(slot.label);if(!map.has(key)||slot.scope===scope)map.set(key,slot.kind);
+    }
+    if(!map.size)return;
+    for(const el of document.querySelectorAll('button,a[href],[role="button"],[role="tab"],input[type="submit"],input[type="button"]')){
+      if(el.closest('[data-pb2179-guide],.pb567GuideBackdrop,.pb567GuideManager,[hidden],button button')||!el.getClientRects().length)continue;
+      const kind=[el.dataset.label,el.innerText,el.title,el.getAttribute('aria-label'),el.tagName==='INPUT'?el.value:''].map(v=>map.get(pb95Norm(v))).find(Boolean);
+      if(!kind)continue;
+      const old=targets.find(t=>t[2]===el);
+      if(old)old[0]=kind;else targets.push([kind,el.parentElement,el,true]);
+    }
+  }
   function pb2390Kind(label){
     const name=String(label||'').replace(/[\s\u200cـ]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
     const rules=[
@@ -23,19 +70,21 @@
   function pb2179MountLabGuides(){
     const root=document.querySelector('.labRoleWorkspace');
     const targets=root?pb2179GuideTargets(location.pathname,root):[];
+    pb95Targets(targets);
     document.querySelectorAll('.pb2390Tabs').forEach(row=>{if(!targets.some(t=>t[1]===row))row.classList.remove('pb2390Tabs')});
     document.querySelectorAll('.pb2390Paired').forEach(tab=>{if(!targets.some(([kind,row,t])=>t===tab&&kind&&availableGuide(kind)))tab.classList.remove('pb2390Paired')});
     document.querySelectorAll('.pb2179LabGuide').forEach(button=>{
       if(!targets.some(([kind,row,tab])=>kind&&availableGuide(kind)&&button.dataset.pb2179Guide===kind&&button.previousElementSibling===tab))button.remove();
     });
-    for(const [kind,row,tab] of targets){
-      if(!row.classList.contains('pb2390Tabs'))row.classList.add('pb2390Tabs');
+    for(const [kind,row,tab,extra] of targets){
+      if(!extra&&!row.classList.contains('pb2390Tabs'))row.classList.add('pb2390Tabs');
       if(!kind||!availableGuide(kind))continue;
-      if(!tab.classList.contains('pb2390Paired'))tab.classList.add('pb2390Paired');
+      if(!extra&&!tab.classList.contains('pb2390Paired'))tab.classList.add('pb2390Paired');
       if(tab.nextElementSibling?.dataset.pb2179Guide===kind)continue;
       const button=document.createElement('button');button.type='button';button.className='pb2179LabGuide';button.dataset.pb2179Guide=kind;
       button.title='آموزش ویدیویی '+(tab.dataset.label||tab.textContent);button.setAttribute('aria-label',button.title);
-      button.innerHTML='<span aria-hidden="true">▶</span><em>راهنما</em>';tab.after(button);
+      button.innerHTML='<span aria-hidden="true">▶</span><em>راهنما</em>';if(extra){button.classList.add('pb2395Help');if(tab.matches('.pb2392Open,.pb1176ManualOpen'))button.style.setProperty('order',getComputedStyle(tab).order,'important');button.querySelector('em').hidden=true}
+      tab.after(button);
     }
   }
   function pb2179LinkEditor(slot,guide,status,actions,refresh){

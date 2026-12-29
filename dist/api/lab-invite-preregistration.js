@@ -1,5 +1,5 @@
 // A pending lab relationship never grants photographer login or activates membership.
-export async function ensureLabInviteCustomer(deps,{labId,mobile,previousDebt=null,actorId,temporaryName=null}){
+export async function ensureLabInviteCustomer(deps,{labId,mobile,previousDebt=null,actorId,temporaryName=null,repair=false}){
  const {pool,crypto,passwordHash,ensureFinanceAccounts,postBalancedFinanceTransaction}=deps;
  const c=await pool.connect();
  try{
@@ -14,6 +14,12 @@ export async function ensureLabInviteCustomer(deps,{labId,mobile,previousDebt=nu
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[labId,String(customer.id)]);
   const mq=await c.query('SELECT role,active FROM lab_memberships WHERE lab_id=$1 AND user_id=$2 FOR UPDATE',[labId,customer.id]);
   if(mq.rowCount&&mq.rows[0].role!=='customer')throw Error('mobile_is_lab_admin');
+  // A dashboard refresh is never an invitation. Recheck under the user lock
+  // in case a removal or an explicit invite completed after the initial scan.
+  if(repair&&(mq.rowCount||(await c.query(`SELECT 1 FROM platform_settings WHERE key='removed_customer:'||$1::text||':'||$2::text
+    UNION ALL SELECT 1 FROM audit_log WHERE lab_id=$1::uuid AND action='customer.remove' AND entity_type='user' AND entity_id::text=$2::text LIMIT 1`,[labId,customer.id])).rowCount)){
+   await c.query('COMMIT');return null;
+  }
   const fresh=!mq.rowCount;
   if(fresh)await c.query("INSERT INTO lab_memberships(lab_id,user_id,role,active) VALUES($1,$2,'customer',false)",[labId,customer.id]);
   if(!mq.rows[0]?.active){
@@ -44,6 +50,7 @@ export async function reconcileLabInviteCustomers(deps,{labId,actorId}){
    UNION ALL SELECT target_mobile,accounting_opening_balance,sms_sent_at,created_at FROM invitations WHERE lab_id=$1 AND sms_status='sent' AND target_mobile IS NOT NULL
   ) link WHERE NOT EXISTS(SELECT 1 FROM users u JOIN lab_memberships m ON m.user_id=u.id
    WHERE m.lab_id=$1 AND m.role='customer' AND u.mobile=link.mobile)
+  AND NOT EXISTS(SELECT 1 FROM users u JOIN platform_settings p ON p.key='removed_customer:'||$1::text||':'||u.id::text WHERE u.mobile=link.mobile)
   ORDER BY link.mobile,link.last_sent_at DESC NULLS LAST,link.created_at DESC`,[labId]);
- for(const row of q.rows)await ensureLabInviteCustomer(deps,{labId,actorId,mobile:row.mobile,previousDebt:row.previous_debt==null?null:Number(row.previous_debt)});
+ for(const row of q.rows)await ensureLabInviteCustomer(deps,{labId,actorId,repair:true,mobile:row.mobile,previousDebt:row.previous_debt==null?null:Number(row.previous_debt)});
 }

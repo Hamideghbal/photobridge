@@ -21,7 +21,12 @@ function patchGuide(s,runtime){
  s=once(s,'video.poster=guide.poster;','video.poster=pb2391Media(guide.poster);');
  s=once(s,'link.href=guide.src;','link.href=pb2391Media(guide.src);');
  s=once(s,"video.addEventListener('error',showVideoError);","source.addEventListener('error',showVideoError);video.addEventListener('error',showVideoError);");
- s=once(s,"request('/api/public/video-guides?raw=1',", "request('/api/public/video-guides?raw=1'+(globalThis.window?.pbNativeStorage?'&pbNativeLiveStatus='+Date.now():''),");
+ s=once(s,"const d=await request('/api/public/video-guides?raw=1',{signal:controller.signal});",`const native=globalThis.window?.pb2392LabGuides;
+        let d;
+        if(native&&location.pathname.startsWith('/lab/')){
+          try{d=await native(controller.signal)}catch{}
+        }
+        if(!Array.isArray(d?.guides)||d.queued||d.operationId)d=await request('/api/public/video-guides?raw=1',{signal:controller.signal});`);
  const slots=Object.entries(titles).map(([kind,title],i)=>'    {key:'+JSON.stringify(kind+'-desktop')+',kind:'+JSON.stringify(kind)+',device:"desktop",title:'+JSON.stringify('آموزش لابراتوار · '+title)+',category:'+JSON.stringify('راهنمای لابراتوار · '+title)+',description:'+JSON.stringify('آموزش '+title+' در پنل لابراتوار')+',sortOrder:'+(1010+i*10)+'}');
  const end=s.indexOf('\n  ];',s.indexOf('const slots=['));if(end<0)throw Error('R2179 slots');
  s=s.slice(0,end)+',\n'+slots.join(',\n')+s.slice(end);

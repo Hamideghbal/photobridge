@@ -52,7 +52,7 @@ for(const [path,key,rows] of [['invoices','invoices','marked'],['finance/summary
 }
 const cmStart=s.lastIndexOf('const cm =',start)
 if(cmStart<0||start-cmStart>9000)throw Error('lab routes')
-s=s.slice(0,cmStart)+fs.readFileSync('scripts/r2381-routes.txt','utf8')+s.slice(cmStart)
+s=s.slice(0,cmStart)+fs.readFileSync('scripts/r2392-routes.txt','utf8')+fs.readFileSync('scripts/r2381-routes.txt','utf8')+s.slice(cmStart)
 const union='SELECT i.customer_id id FROM invoices i WHERE i.lab_id=$1'
 s=one(s,union,union+" UNION SELECT u.id FROM users u JOIN platform_settings p ON p.key='removed_customer:'||$1::text||':'||u.id::text WHERE p.value->>'hidden'='false' AND NOT EXISTS(SELECT 1 FROM lab_memberships m WHERE m.lab_id=$1 AND m.user_id=u.id AND m.role='customer')")
 write(api,s)
@@ -77,6 +77,10 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  if((w.match(me)||[]).length!==1)throw Error('Me signature '+w.slice(w.indexOf('function Me(')-20,w.indexOf('function Me(')+120))
  w=w.replace(me,'async function Me(...args){const result=await pb2382Request.apply(this,args);pb2382Notify(args[0],args[1]);return result}async function pb2382Request(')
  w+='\n;'+fs.readFileSync('scripts/r2381-ui.txt','utf8')
+ const manual='t==="lab"&&e.jsx("button",{type:"button",className:"pb1176ManualOpen"'
+ w=one(w,manual,'t==="lab"&&e.jsx("button",{type:"button",className:"pb2392Open",onClick:()=>pb2392Quotes(E),children:"پیش‌فاکتور"}),'+manual)
+ w+='\n;'+fs.readFileSync('scripts/r2392-quotes.txt','utf8')
+ if(root.includes('lab-desktop-ui'))w+="\n;if(typeof window!=='undefined'){window.pb2392LabGuides=signal=>Me('/api/lab/training-videos?pbNativeLiveStatus='+Date.now(),{cache:'no-store',signal});window.dispatchEvent(new Event('pb2392-guides-ready'))}\n"
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'

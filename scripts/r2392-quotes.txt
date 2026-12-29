@@ -1,0 +1,88 @@
+function pb2392Quotes(customers){
+ const modal=document.createElement('dialog')
+ modal.className='pb2392';modal.dir='rtl';modal.setAttribute('aria-label','پیش‌فاکتورها')
+ document.body.append(modal)
+ const add=(parent,tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
+ const btn=(p,label,fn,cls)=>{const n=add(p,'button',label,cls);n.type='button';n.onclick=fn;return n}
+ const fmt=v=>Number(v).toLocaleString('fa-IR')
+ const date=v=>new Date(v).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})
+ let seq=0,page=1,busy=false
+ const bar=add(modal,'div',null,'qbar')
+ add(bar,'strong','پیش‌فاکتورها')
+ const close=btn(bar,'بستن',()=>modal.close())
+ modal.oncancel=e=>{if(busy)e.preventDefault()}
+ modal.onclose=()=>{seq++;modal.remove()}
+ add(modal,'p','پیش‌فاکتور در گردش مالی و مانده‌حساب مشتری اثری ندارد.')
+ const box=add(modal,'div')
+ const reset=()=>{seq++;box.replaceChildren();return add(box,'div',null,'qbar')}
+ const grid=headers=>{const t=add(add(box,'div',null,'qscroll'),'table'),r=add(add(t,'thead'),'tr');headers.forEach(h=>add(r,'th',h));return add(t,'tbody')}
+ const row=(t,values)=>{const r=add(t,'tr');values.forEach(v=>add(r,'td',v));return r}
+ function detail(q){
+   const b=reset();add(b,'strong',q.customer_name);btn(b,'بازگشت به فهرست',list)
+   add(box,'p','تاریخ صدور '+date(q.created_at)+'  ·  اعتبار '+fmt(q.valid_days)+' روز، تا '+date(q.valid_until))
+   const t=grid(['شرح','تعداد','فی (تومان)','جمع (تومان)'])
+   for(const l of q.items)row(t,[l.title,fmt(l.qty),fmt(l.price),fmt(l.qty*l.price)])
+   add(box,'strong','جمع کل '+fmt(q.total_toman)+' تومان')
+   if(q.note)add(box,'p',q.note)
+ }
+ async function list(){
+   const b=reset(),token=seq;btn(b,'＋ پیش‌فاکتور جدید',create,'primary')
+   const status=add(box,'p','در حال دریافت…')
+   try{
+    const d=await Me('/api/lab/proformas?page='+page+'&pbNativeLiveStatus='+Date.now(),{cache:'no-store'})
+    if(token!==seq)return
+    if(!Array.isArray(d?.quotes))throw Error()
+    status.textContent=d.quotes.length?'':'پیش‌فاکتوری در این صفحه نیست.'
+    const t=grid(['صدور','مشتری','مبلغ (تومان)','پایان اعتبار','وضعیت','جزئیات'])
+    for(const q of d.quotes){
+     const r=row(t,[date(q.created_at),q.customer_name,fmt(q.total_toman),date(q.valid_until),Date.parse(q.valid_until)>Date.now()?'معتبر':'منقضی'])
+     btn(add(r,'td'),'مشاهده',()=>detail(q))
+    }
+    const nav=add(box,'div',null,'qbar')
+    if(page>1)btn(nav,'قبلی',()=>{page--;list()})
+    if(d.more)btn(nav,'بعدی',()=>{page++;list()})
+   }catch{if(token===seq){status.textContent='دریافت پیش‌فاکتورها انجام نشد.';btn(box,'تلاش دوباره',list)}}
+ }
+ function create(){
+   const b=reset();add(b,'strong','پیش‌فاکتور جدید');const cancel=btn(b,'انصراف',list)
+   const f=add(box,'form'),top=add(f,'div',null,'qmeta')
+   function field(p,label,max,num=false){
+    const el=add(add(p,'label',label),'input');el.required=true;el.maxLength=max
+    if(num){el.inputMode='numeric';el.oninput=()=>{el.value=el.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).replace(/[,٬]/g,'');sum()};el.pattern='[0-9]+'}
+    return el
+   }
+   const name=field(top,'نام مشتری یا عکاسی',160),days=field(top,'مدت اعتبار (روز)',4,true)
+   const options=add(f,'datalist');options.id='pb2392Names';name.setAttribute('list',options.id)
+   for(const c of customers||[])if(c.name)add(options,'option').value=c.name
+   const lines=add(f,'div'),entries=[]
+   const more=btn(f,'＋ ردیف',line)
+   const note=field(f,'توضیحات (اختیاری)',1000);note.required=false
+   const foot=add(f,'div',null,'qbar'),total=add(foot,'strong'),save=add(foot,'button','ثبت پیش‌فاکتور','primary')
+   const msg=add(f,'p');msg.setAttribute('role','alert')
+   function sum(){total.textContent='جمع کل '+fmt(entries.reduce((v,r)=>v+Number(r.qty.value)*Number(r.price.value),0))+' تومان'}
+   function line(){
+    if(entries.length>=100)return
+    const l=add(lines,'div',null,'qline'),r={title:field(l,'شرح',200),qty:field(l,'تعداد',8,true),price:field(l,'فی (تومان)',15,true)}
+    r.qty.value='1';entries.push(r)
+    btn(l,'حذف',()=>{if(entries.length>1){entries.splice(entries.indexOf(r),1);l.remove();sum()}})
+    sum()
+   }
+   line()
+   let id=crypto.randomUUID()
+   f.onsubmit=async ev=>{
+    ev.preventDefault();if(busy)return
+    const items=entries.map(r=>({title:r.title.value.trim(),qty:Number(r.qty.value),price:Number(r.price.value)}))
+    if(!name.value.trim()||Number(days.value)<1||Number(days.value)>3650||items.some(r=>!r.title||r.qty<1)||!Number.isSafeInteger(items.reduce((v,r)=>v+r.qty*r.price,0))){msg.textContent='نام، اعتبار (۱ تا ۳۶۵۰ روز)، شرح، تعداد و مبالغ را بررسی کنید.';return}
+    const body=JSON.stringify({id,customer:name.value.trim(),days:Number(days.value),note:note.value,items})
+    busy=cancel.disabled=close.disabled=save.disabled=true;f.inert=true;msg.textContent='در حال ثبت…'
+    try{
+     const d=await Me('/api/lab/proformas',{method:'POST',body})
+     if(d?.queued||d?.operationId||d?.quote?.id!==id)throw Error()
+     page=1;detail(d.quote)
+    }catch{msg.textContent='ثبت تأیید نشد. پیش از ساخت دوباره، فهرست را بررسی کنید.'}
+    finally{busy=cancel.disabled=close.disabled=save.disabled=false;f.inert=false}
+   }
+   name.focus()
+ }
+ modal.showModal();list()
+}

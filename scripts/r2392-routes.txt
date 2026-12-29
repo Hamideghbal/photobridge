@@ -1,0 +1,29 @@
+        if(req.method==='GET' && url.pathname==='/api/lab/training-videos'){
+            const cfg=await videoGuideSettings();
+            return sendJson(res,200,{guides:cfg.guides.filter(g=>g.active!==false).map(videoGuidePublicView).filter(g=>g.src)});
+        }
+        if(url.pathname==='/api/lab/proformas'){
+            const fields="id,customer_name,items,note,total_toman,created_at,valid_days,created_at+valid_days*interval '24 hours' AS valid_until";
+            if(req.method==='GET'){
+                const page=Number(url.searchParams.get('page')||1);
+                if(!Number.isInteger(page)||page<1||page>100000)return sendJson(res,400,{error:'invalid_page'});
+                const {rows}=await pool.query('SELECT '+fields+' FROM lab_proformas WHERE lab_id=$1 ORDER BY created_at DESC,id LIMIT 51 OFFSET $2',[labId,(page-1)*50]);
+                return sendJson(res,200,{quotes:rows.slice(0,50),more:rows.length>50});
+            }
+            if(req.method!=='POST')return sendJson(res,405,{error:'method_not_allowed'});
+            const b=await bodyJson(req),bad=()=>sendJson(res,400,{error:'invalid_proforma'});
+            if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(b?.id||'')||
+               typeof b.customer!=='string'||!b.customer.trim()||b.customer.length>160||typeof b.note!=='string'||b.note.length>1000||
+               !Number.isInteger(b.days)||b.days<1||b.days>3650||!Array.isArray(b.items)||!b.items.length||b.items.length>100)return bad();
+            const items=[];let total=0;
+            for(const line of b.items){
+                if(typeof line?.title!=='string'||!line.title.trim()||line.title.length>200||
+                  !Number.isSafeInteger(line.qty)||line.qty<1||!Number.isSafeInteger(line.price)||line.price<0)return bad();
+                total+=line.qty*line.price;if(!Number.isSafeInteger(total))return bad();
+                items.push({title:line.title.trim(),qty:line.qty,price:line.price});
+            }
+            const args=[labId,b.id,b.customer.trim(),b.days,JSON.stringify(items),total,b.note.trim()];
+            const saved=await pool.query('INSERT INTO lab_proformas(lab_id,id,customer_name,valid_days,items,total_toman,note) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7) ON CONFLICT(lab_id,id) DO NOTHING RETURNING '+fields,args);
+            const quote=saved.rows[0]||(await pool.query('SELECT '+fields+' FROM lab_proformas WHERE lab_id=$1 AND id=$2 AND customer_name=$3 AND valid_days=$4 AND items=$5::jsonb AND total_toman=$6 AND note=$7',args)).rows[0];
+            return quote?sendJson(res,200,{quote}):sendJson(res,409,{error:'proforma_conflict'});
+        }

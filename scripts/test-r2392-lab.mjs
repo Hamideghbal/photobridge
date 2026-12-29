@@ -20,13 +20,17 @@ test('quote route scopes queries by lab and never writes an invoice, finance or 
  const run=new Function('pool','labId','url','req','bodyJson','sendJson','res','return (async()=>{'+src+'})()')
  const calls=[],pool={async query(sql,params){calls.push([sql,params]);assert.match(sql,/lab_proformas/);assert.doesNotMatch(sql,/invoice|ledger|payment|UPDATE|users/i);return {rows:[{id:params[1]}]}}}
  const body={id:'12345678-1234-4234-8234-123456789012',customer:'نام',note:'',days:7,items:[{title:'چاپ',qty:3,price:2000}],total:1,labId:'other'}
- const request=(data,method='POST')=>run(pool,'lab',new URL('https://local/api/lab/proformas'),{method},async()=>data,(_,status)=>status,{})
+ const request=(data,method='POST')=>run(pool,'lab',new URL('https://local/api/lab/proformas'+(method==='DELETE'?'?id='+data.id:'')),{method},async()=>data,(_,status)=>status,{})
  for(const days of [0,null,1.5,undefined,3651])assert.equal(await request({...body,days}),400)
  assert.equal(await request({...body,items:[]}),400)
  assert.equal(calls.length,0)
  assert.equal(await request(body),200)
  assert.equal(calls[0][1][5],6000)
  assert.equal(await request(null,'GET'),200)
+ assert.equal(await request({id:'invalid'},'DELETE'),400)
+ assert.equal(await request(body,'DELETE'),200)
+ assert.match(calls.at(-1)[0],/DELETE FROM lab_proformas WHERE lab_id=\$1 AND id=\$2/)
+ assert.deepEqual(calls.at(-1)[1],['lab',body.id])
  assert.ok(calls.every(([,args])=>args[0]==='lab'))
 })
 test('both invoice toolbars use the isolated quote dialog',()=>{

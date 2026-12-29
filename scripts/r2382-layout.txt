@@ -33,4 +33,6 @@ html body #root .labRoleWorkspace.pb1372HasThird .labRolePageScrollArea .finance
 html body #root#root#root .labRoleWorkspace .financeWorkspace .pb1423InvoiceToolbar:has(.pb2060Common)>.invoiceListToolbar>button.pb2392Open,
 html body #root#root#root .labRoleWorkspace .financeWorkspace .invoiceListToolbar:has(>.pb2060Common)>button.pb2392Open{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;margin-inline-start:auto!important}
 html body #root#root#root .labRoleWorkspace .financeWorkspace .invoiceListToolbar>.pb2392Open+.pb1176ManualOpen{margin-inline-start:0!important}
+.pb2392 button.danger{color:#ae2929;border-color:#efbaba;background:#fff5f5;margin-inline:4px}
+.pb2392 .qbar{flex-wrap:wrap}
 </style>

@@ -3,12 +3,18 @@
             return sendJson(res,200,{guides:cfg.guides.filter(g=>g.active!==false).map(videoGuidePublicView).filter(g=>g.src)});
         }
         if(url.pathname==='/api/lab/proformas'){
-            const fields="id,customer_name,items,note,total_toman,created_at,valid_days,created_at+valid_days*interval '24 hours' AS valid_until";
+            const fields="(SELECT name FROM labs WHERE labs.id=lab_proformas.lab_id) AS lab_name,id,customer_name,items,note,total_toman,created_at,valid_days,created_at+valid_days*interval '24 hours' AS valid_until";
             if(req.method==='GET'){
                 const page=Number(url.searchParams.get('page')||1);
                 if(!Number.isInteger(page)||page<1||page>100000)return sendJson(res,400,{error:'invalid_page'});
                 const {rows}=await pool.query('SELECT '+fields+' FROM lab_proformas WHERE lab_id=$1 ORDER BY created_at DESC,id LIMIT 51 OFFSET $2',[labId,(page-1)*50]);
                 return sendJson(res,200,{quotes:rows.slice(0,50),more:rows.length>50});
+            }
+            if(req.method==='DELETE'){
+                const id=url.searchParams.get('id');
+                if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id||''))return sendJson(res,400,{error:'invalid_id'});
+                const removed=await pool.query('DELETE FROM lab_proformas WHERE lab_id=$1 AND id=$2 RETURNING id',[labId,id]);
+                return removed.rows.length?sendJson(res,200,{deleted:removed.rows[0].id}):sendJson(res,404,{error:'proforma_not_found'});
             }
             if(req.method!=='POST')return sendJson(res,405,{error:'method_not_allowed'});
             const b=await bodyJson(req),bad=()=>sendJson(res,400,{error:'invalid_proforma'});

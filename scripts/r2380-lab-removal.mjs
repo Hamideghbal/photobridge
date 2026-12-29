@@ -81,10 +81,17 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  w=one(w,manual,'t==="lab"&&e.jsx("button",{type:"button",className:"pb2392Open",onClick:()=>pb2392Quotes(E),children:"پیش‌فاکتور"}),'+manual)
  w+='\n;'+fs.readFileSync('scripts/r2392-quotes.txt','utf8')
  if(root.includes('lab-desktop-ui'))w+="\n;if(typeof window!=='undefined'){window.pb2392LabGuides=signal=>Me('/api/lab/training-videos?pbNativeLiveStatus='+Date.now(),{cache:'no-store',signal});window.dispatchEvent(new Event('pb2392-guides-ready'))}\n"
+ // R2395 Shared cover, bag and box menus: keep tab order identical to visual order.
+ const startAdd=w.indexOf('e.jsxs("div",{className:"pb1381ModelMenuAdd pb2243MenuAdd"')
+ const startRows=w.indexOf('...options.map(option=>',startAdd)
+ const endRows=w.indexOf(']},option.row?.id||"all")),footer',startRows)
+ if(startAdd<0||startRows<0||endRows<0||endRows-startAdd>2000)throw Error('Missing cover menu')
+ const after=endRows+']},option.row?.id||"all")),footer'.length
+ w=w.slice(0,startAdd)+w.slice(startRows,after)+',\n            '+w.slice(startAdd,startRows).trim().replace(/,$/,'')+w.slice(after)
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
- let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394')
+ let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }

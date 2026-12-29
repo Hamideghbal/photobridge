@@ -1,0 +1,54 @@
+name: Compact R2391
+on: pull_request
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compact:
+    if: github.head_ref == 'package/r2391-compact'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52525259934
+          github-token: ${{ github.token }}
+          name: PhotoBridge-R2391-Prebuilt
+          path: input
+      - run: |
+          set -eu
+          mkdir output rt
+          echo '16e53fff76a0fa6fd7b0a02ddf3ff7d1b690ce36b98c487ff4a6f347090ea6c5  input/runtime.tar.gz' | sha256sum -c -
+          tar xzf input/runtime.tar.gz -C rt
+          cp input/{liara.json,DEPLOY_REVISION.txt} output/
+          cd rt/dist/web/downloads/store-desktop
+          sha256sum -c SHA256SUMS.txt
+          rm PhotoBridge-Store-R1089-Setup-1.0.3-x64.exe
+          cd ../../../..
+          python3 - <<'PY'
+          import os,hashlib
+          seen={}
+          for root,dirs,files in os.walk('rt/dist/web'):
+           for f in files:
+            p=os.path.join(root,f)
+            if os.path.islink(p) or os.stat(p).st_size<16384:continue
+            k=(os.stat(p).st_mode,hashlib.sha256(open(p,'rb').read()).digest())
+            if k in seen:
+             os.unlink(p);os.link(seen[k],p)
+            else:seen[k]=p
+          PY
+          tar --sort=name -C rt -cf - . | xz -T2 -6 > output/runtime.tar.xz
+          python3 - <<'PY'
+          s=open('input/Dockerfile').read().replace('ADD runtime.tar.gz /app/',"""ADD runtime.tar.xz /app/
+          RUN cd dist/web/downloads/store-desktop && node -e "const f=require('fs'),p='PhotoBridge-Store-R1089-Setup-1.0.3-x64',s=f.createReadStream(p+'.zip',{start:73,end:128339038});require('stream').pipeline(s,f.createWriteStream(p+'.exe'),e=>{if(e)throw e})" && sha256sum -c SHA256SUMS.txt""")
+          open('output/Dockerfile','w').write(s)
+          PY
+          ls -lh output
+          cd output
+          sed 's@docker-mirror.liara.ir/node:@node:@' Dockerfile | docker build -f - -t pb:compact .
+          docker run --rm pb:compact sh -ec 'cd dist/web/downloads/store-desktop; sha256sum -c SHA256SUMS.txt'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-R2391-Compact
+          path: output/
+          compression-level: 0
+          retention-days: 7

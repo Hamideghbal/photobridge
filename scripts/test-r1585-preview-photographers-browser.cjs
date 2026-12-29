@@ -14,6 +14,23 @@ for(const native of [false,true]){
  }catch(err){console.log('toolbar diagnostic',page.url(),fixture.errors.slice(-3),await page.locator('body').innerText().then(s=>s.slice(0,250)));throw err}
  await page.close()
 }
+for(const native of [false,true]){
+ const page=await browser.newPage({viewport:{width:1440,height:950}})
+ await setup(page,{native})
+ const metrics=[]
+ for(const route of ['invoices','payments','statement']){
+  await page.goto('http://localhost:49020/lab/finance/'+route)
+  const controls=page.locator('.financeWorkspace .pb2060Common :is(.pb2051PickerFrame,.persianDateTrigger)')
+  await controls.first().waitFor({timeout:10000})
+  const boxes=await controls.evaluateAll(nodes=>nodes.map(el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height].map(Math.round)}))
+  console.log('R2395',native,route,JSON.stringify(boxes))
+  assert.equal(boxes.length,3)
+  assert.equal(await controls.first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px')
+  metrics.push(boxes)
+ }
+ assert.deepEqual(metrics[1],metrics[0]);assert.deepEqual(metrics[2],metrics[0])
+ await page.close()
+}
 const p=await browser.newPage();await p.goto('about:blank');await p.addScriptTag({content:fs.readFileSync('scripts/r1584-price-increase.js.txt','utf8')});await p.evaluate(()=>{window.rows=Array.from({length:102},(_,i)=>({id:String(i),label:'size '+i,luster:1000,chassis_stock:7}));pb1584OpenPriceIncrease({title:'test',getRows:()=>rows,groups:[{label:'چاپ',fields:['luster']}],onApply:r=>window.applied=r})});const d=p.locator('dialog');await d.getByRole('checkbox').check();await d.getByLabel('درصد افزایش',{exact:true}).fill('10');await d.getByRole('button',{name:'پیش‌نمایش قیمت‌ها'}).click();const edit=d.getByRole('textbox',{name:'قیمت جدید size 0 / چاپ',exact:true}),apply=d.getByRole('button',{name:'انتقال قیمت‌ها به جدول'});await edit.fill('999');assert(await apply.isDisabled());await edit.fill('1085');await edit.press('Enter');assert.equal(await edit.inputValue(),'۱٬۰۸۵');await d.getByRole('button',{name:'صفحهٔ بعد'}).click();await d.getByRole('textbox',{name:'قیمت جدید size 100 / چاپ',exact:true}).fill('1125');await d.getByRole('button',{name:'صفحهٔ قبل'}).click();assert.equal(await edit.inputValue(),'۱٬۰۸۵');await apply.click();assert.deepEqual(await p.evaluate(()=>[applied[0].luster,applied[100].luster,applied[0].chassis_stock,rows[0].luster]),[1085,1125,7,1000]);await p.close();console.log('PASS manual preview edits, invalid floor, Enter, pagination, immutable draft');
 for(const native of [false,true]){const page=await browser.newPage({viewport:{width:native?1000:1440,height:1000}}),fixture=await setup(page,{native}),customers=[{id:'c1',name:'عکاسی نمونه',mobile:'09120000001',active:true,location_lat:35.7,location_lng:51.4,finance_discount_percent:12.5,finance_discount_enabled:true,finance_discount_configured:true,finance_discount_every_invoices:5},{id:'c2',name:'عکاسی دوم',mobile:'09120000002',active:false,registrationPending:true,location_lat:null,location_lng:null,finance_discount_percent:10,finance_discount_enabled:false,finance_discount_configured:true},{id:'c3',name:'عکاسی سوم',active:true}];await page.route('**/api/lab/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/lab/write-access'?{allowed:true,activeUntil:'2030-01-01T00:00:00Z',serverNow:new Date().toISOString()}:{lab:{id:'10000000-0000-4000-8000-000000000001',name:'لابراتوار تست',active:true},customers,prices:[],sizes:[],printSizes:[],albums:[],papers:[],status:{},walletBalance:0,notifications:[],orders:[],invoices:[],payments:[],expenses:[],transactions:[],hours:[],days:[],items:[],rows:[],settings:{},features:{paidSubscription:true},orderStats:{},summary:{},openingBalance:0}}));await page.goto('http://localhost:49020/lab/settings/customers/photographers');const table=page.locator('.pb1585PhotographersTable');await table.waitFor({timeout:6000});await page.waitForTimeout(800);assert.equal(await table.locator('thead th').count(),6);await table.locator('tbody tr').first().waitFor({timeout:6000});assert.equal(await table.locator('tbody tr').count(),3);assert.equal(await table.getByRole('button',{name:'نقشه',exact:true}).count(),3);assert.equal(await table.getByText('ارسال مجدد دعوتنامه',{exact:true}).count(),0);assert((await table.innerText()).includes('۱۲٫۵٪'));assert((await table.innerText()).includes('هر ۵ فاکتور'));assert((await table.innerText()).includes('پیش‌ثبت‌نام'));assert((await table.innerText()).includes('هنوز دریافت نشده'));const aligned=await table.evaluate(t=>{const headers=[...t.tHead.rows[0].cells].map(c=>c.getBoundingClientRect());return [...t.tBodies[0].rows].every(r=>[...r.cells].every((c,i)=>{const b=c.getBoundingClientRect();return Math.abs(b.x-headers[i].x)<1&&Math.abs(b.width-headers[i].width)<1}))});assert(aligned,'headers must align with every cell');if(native)assert(await page.locator('.pb1585PhotographerScroll').evaluate(n=>n.scrollWidth>n.clientWidth));await page.screenshot({path:'/tmp/PhotoBridge-photographers-r1585-'+(native?'native':'web')+'.png'});await table.locator('[data-customer-id=c1]').getByRole('button',{name:'نقشه',exact:true}).click();await page.locator('.pb1438MapDialog').waitFor();assert.equal(await page.locator('.pb1438MapDialog').getByRole('button',{name:'کپی مختصات'}).count(),1);assert.deepEqual(fixture.errors,[]);console.log('PASS '+(native?'native narrow':'web')+' photographer table, alignment, map, discounts and actions');await page.close();}
 {
@@ -46,6 +63,14 @@ await win.locator('button[data-pb2179-guide="lab-tariffs"]').waitFor({timeout:80
 assert.equal(await win.locator('button[data-pb2179-guide]').count(),1)
 await win.evaluate(()=>{window.pb2392LabGuides=async()=>({guides:[]});window.dispatchEvent(new Event('pb2392-guides-ready'))})
 await win.locator('button[data-pb2179-guide]').waitFor({state:'detached',timeout:8000})
+await win.evaluate(()=>{
+ history.pushState(null,'','/lab/finance/invoices')
+ document.querySelector('main').innerHTML='<button>پیش‌فاکتور</button><button>حذف</button><button>چاپ</button>'
+ window.pb2392LabGuides=async()=>({guides:[{src:'/api/public-download/test',category:'دکمه لابراتوار · finance · پیش فاکتور',title:'تست'},{src:'/api/public-download/test',category:'دکمه لابراتوار · orders · حذف'},{src:'',category:'دکمه لابراتوار · * · چاپ'}]})
+ window.dispatchEvent(new Event('pb2392-guides-ready'))
+})
+await win.locator('main>button:first-child + .pb2395Help').waitFor({timeout:8000})
+assert.equal(await win.locator('[data-pb2179-guide]').count(),1)
 await win.close()
 console.log('PASS native tariff guide present only for available video')
 }

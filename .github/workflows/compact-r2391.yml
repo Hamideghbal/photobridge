@@ -23,7 +23,7 @@ jobs:
           cd rt/dist/web/downloads/store-desktop
           sha256sum -c SHA256SUMS.txt
           rm PhotoBridge-Store-R1089-Setup-1.0.3-x64.exe
-          cd ../../../..
+          cd ../../../../..
           python3 - <<'PY'
           import os,hashlib
           seen={}

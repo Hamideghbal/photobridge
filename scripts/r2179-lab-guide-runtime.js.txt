@@ -56,7 +56,7 @@
 
   function pb2392Refresh(){
     if(!window.pb2392LabGuides||!location.pathname.startsWith('/lab/'))return;
-    if(publicPending){publicPending.then(pb2392Refresh,pb2392Refresh);return}
+    if(publicPending)return;
     void loadPublicGuides(true).catch(()=>{});
   }
   for(const name of ['pb2392-guides-ready','photobridge-auth-session-changed','online','focus'])window.addEventListener(name,pb2392Refresh);

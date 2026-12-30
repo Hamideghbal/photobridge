@@ -88,10 +88,20 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  if(startAdd<0||startRows<0||endRows<0||endRows-startAdd>2000)throw Error('Missing cover menu')
  const after=endRows+']},option.row?.id||"all")),footer'.length
  w=w.slice(0,startAdd)+w.slice(startRows,after)+',\n            '+w.slice(startAdd,startRows).trim().replace(/,$/,'')+w.slice(after)
+ const sheetStart=w.indexOf('e.jsxs("article",{className:"invoicePaper",ref:g',w.indexOf('function Oc('))
+ const sheetEnd=w.indexOf('})]})}),document.body)}function tj(',sheetStart)
+ if(sheetStart<0||sheetEnd<sheetStart||sheetEnd-sheetStart>12000)throw Error('R2396 missing invoice sheet')
+ const paper=w.slice(sheetStart,sheetEnd)
+ w=one(w,'e.jsx(db,{role:t,invoice:Je})','e.jsx(db,{role:t,invoice:Je,labList:t==="lab"})')
+ w=one(w,'function db({role:t,invoice:a})','function db({role:t,invoice:a,labList=false})')
+ const view='e.jsx("button",{disabled:loading,onClick:openInvoice,children:loading?"در حال دریافت…":"مشاهده"})'
+ w=one(w,view,'labList?e.jsx(PB2396Action,{invoice:a,disabled:loading,onClick:openInvoice,children:loading?"در حال دریافت…":"مشاهده"}):'+view+',labList&&a.order_id&&e.jsx(PB2396Action,{invoice:a,files:true,children:"فایل‌ها"})')
+ w=one(w,'e.jsx("button",{className:"primaryInvoiceAction",onClick:()=>Qn(y.invoice.id','e.jsx(PB2396Action,{invoice:{...y.invoice,order_id:y.order.id,customer_name:y.order.customer_name,order_number:y.order.number,lab_name:t.name},className:"primaryInvoiceAction",onClick:()=>Qn(y.invoice.id')
+ w+='\n;'+fs.readFileSync('scripts/r2396-preview.txt','utf8').replace('__PAPER__',()=>paper)
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
- let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395')
+ let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2396')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }

@@ -1,0 +1,48 @@
+function PB2396Thumb({file,detail}){
+ const [url,set]=x.useState('')
+ x.useEffect(()=>{
+  if(file.local_only||pb2169ProductImages(file).length)return
+  const ctrl=new AbortController()
+  Me('/api/lab/order-files/'+encodeURIComponent(file.id)+'/preview',{signal:ctrl.signal}).then(d=>{if(!ctrl.signal.aborted&&d?.url)set(d.url)}).catch(()=>{})
+  return ()=>ctrl.abort()
+ },[file.id])
+ if(file.local_only||pb2169ProductImages(file).length)return e.jsx(qu,{file,detail})
+ return url?e.jsx('img',{src:url,alt:file.original_name||'عکس',style:{width:'100%',height:'100%',objectFit:'contain'}}):e.jsx('span',{children:'فایل'})
+}
+function PB2396Paper({invoice:a}){
+ const t="lab",r=vh(a),o=Number(a.paid_total||0),l=Math.max(0,Number(a.balance??Number(a.total||0)-o)),c=Math.max(0,Number(a.customer_total_debt??a.account_balance_at_issue??l)),g=x.useRef(null),[p,zoom]=x.useState(.7)
+ x.useLayoutEffect(()=>{const n=g.current;if(!n)return;zoom(Math.min(1,(n.parentNode.clientWidth-4)/Math.max(n.scrollWidth,1),(innerHeight*.8-40)/Math.max(n.scrollHeight,1)))},[a])
+ return __PAPER__
+}
+function PB2396Action({invoice,files=false,enabled=true,...props}){
+ const [view,setView]=x.useState(null),[fixed,setFixed]=x.useState(false),pending=x.useRef(null)
+ const stop=()=>{pending.current?.();pending.current=null;setView(null)}
+ x.useEffect(()=>()=>{pending.current?.();pending.current=null},[invoice.id,files])
+ function enter(event){
+  if(!enabled||event.pointerType!=="mouse"||event.buttons||props.disabled)return
+  stop()
+  const anchor=event.currentTarget,ctrl=new AbortController(),signal=ctrl.signal
+  const w=Math.min(files?490:590,innerWidth-24),px=event.clientX,py=event.clientY
+  const style={position:"fixed",zIndex:2147483600,pointerEvents:"none",width:w,maxHeight:"87vh",overflow:"hidden",boxSizing:"border-box",background:"white",border:"1px solid #cdd9ee",borderRadius:15,boxShadow:"0 12px 50px #10295238",padding:12,color:"#203654",left:Math.max(8,Math.min(innerWidth-w-8,px+w+20<innerWidth?px+16:px-w-16)),top:10}
+  const place=node=>{if(!node)return;node.style.transform="none";node.style.top=Math.max(8,Math.min(innerHeight-node.offsetHeight-10,py-node.offsetHeight*.35))+"px"}
+  const show=children=>{if(!signal.aborted&&anchor.isConnected)setView(ra.createPortal(e.jsxs("aside",{className:"pb2396Preview labInvoicePreview",dir:"rtl",role:"tooltip",style,ref:place,children:[children,e.jsx("small",{style:{display:"block",textAlign:"center",paddingTop:5},children:"برای باز کردن پنجره کلیک کنید"})]}),document.body))}
+  const id=setTimeout(async()=>{
+   show("در حال دریافت پیش‌نمایش…")
+   try{
+    if(!files){
+     const full=await archiveInvoiceRows("lab",invoice,(url)=>Me(url,{signal}),vh)
+     show(e.jsx(PB2396Paper,{invoice:full}))
+    }else{
+     const detail=await Me("/api/lab/orders/"+encodeURIComponent(invoice.order_id),{signal})
+     if(detail.order?.id!==invoice.order_id||!Array.isArray(detail.files))throw Error()
+     const list=detail.files
+     show(e.jsxs("div",{children:[e.jsx("strong",{children:list.length?V(list.length)+" فایل سفارش "+V(invoice.order_number||detail.order.number):"فایلی برای این سفارش ثبت نشده است."}),e.jsx("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:8},children:list.slice(0,6).map(file=>e.jsxs("div",{style:{minWidth:0},children:[e.jsx("div",{className:"invoiceOrderFileThumb",style:{height:"min(128px,24vh)",display:"grid",overflow:"hidden",placeItems:"center"},children:e.jsx(PB2396Thumb,{file,detail})}),e.jsx("small",{style:{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},children:file.original_name||"فایل"})]},file.id))})]}))
+    }
+   }catch{show("پیش‌نمایش در دسترس نیست. برای مشاهده کلیک کنید.")}
+  },280)
+  pending.current=()=>{clearTimeout(id);ctrl.abort()}
+  for(const name of ["scroll","resize","blur"])window.addEventListener(name,stop,{capture:true,signal})
+  window.addEventListener("keydown",ev=>{if(ev.key==="Escape")stop()},{signal})
+ }
+ return e.jsxs(e.Fragment,{children:[e.jsx("button",{...props,type:"button",onPointerEnter:enter,onPointerLeave:stop,onPointerCancel:stop,onClick:ev=>{stop();if(files)setFixed(true);else props.onClick(ev)}}),view,fixed&&e.jsx(rj,{invoice,onClose:()=>setFixed(false)})]})
+}

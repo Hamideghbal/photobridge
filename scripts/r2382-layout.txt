@@ -52,4 +52,17 @@ html body #root#root#root#root#root .labRoleWorkspace .financeWorkspace :is(.sta
 html body button.pb2179LabGuide.pb2395Help{display:inline-flex!important;align-items:center!important;justify-content:center!important;vertical-align:middle!important;flex:0 0 26px!important;width:26px!important;min-width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;margin-inline:3px!important;border-radius:50%!important;color:#285acf!important;background:#edf3ff!important;border:1px solid #cedcff!important;font-size:11px!important;cursor:pointer!important}
 html body button.pb2395Help em{display:none!important}
 html body #root#root#root#root .labRoleWorkspace .financeWorkspace .invoiceListToolbar>button.pb2395Help{display:inline-flex!important;order:101!important}
+html body aside.pb2396Preview.labInvoicePreview>.invoicePaper{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important;margin:0 auto!important;padding:14px!important;box-shadow:none!important}
+html body aside.pb2396Preview .invoicePaper :is(.invoicePaperTable,.invoicePaperItems,.invoicePaperTotals){min-height:0!important;height:auto!important;flex-grow:0!important;margin-top:8px!important}
+html body aside.pb2396Preview .invoicePaper :is(.invoicePaperRow,.invoicePaperTableHead,.invoicePaperInfo,.invoicePaperTotals) :is(span,b,small){font-size:14px!important;line-height:1.55!important}
+html body aside.pb2396Preview .invoicePaper .invoicePaperNote{display:none!important}
+html body .pb2397Groups .pb1180SizeStats{display:flex!important;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+html body .pb2397Groups .pb1180Stat{padding:3px 8px;background:#eef4ff;color:#21478f;border-radius:8px;font-size:12px}
+html body .pb2397Groups .pb1139Group{border:1px solid #dce5f2;border-radius:10px;margin-bottom:6px;overflow:hidden}
+html body .pb2397Groups .pb1139GroupHead{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#f1f5fc;color:#243f71;font-size:13px}
+html body aside.pb2396Preview .pb2397Groups .pb1180GroupPhotos{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px;padding:5px}
+html body aside.pb2396Preview .pb2397Groups figure.pb1180Photo{margin:0!important;min-width:0;width:100%!important}
+html body aside.pb2396Preview .pb2397Groups .pb1180Thumb{display:grid;place-items:center;overflow:hidden;width:100%!important;height:clamp(54px,calc(26vh - 85px),150px)!important;background:#f4f6fb;border-radius:7px}
+html body aside.pb2396Preview .pb2397Groups img{width:100%!important;height:100%!important;object-fit:contain!important;min-height:0}
+.pb2397Groups figcaption{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 </style>

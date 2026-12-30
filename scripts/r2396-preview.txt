@@ -10,8 +10,8 @@ function PB2396Thumb({file,detail}){
  return url?e.jsx('img',{src:url,alt:file.original_name||'عکس',style:{width:'100%',height:'100%',objectFit:'contain'}}):e.jsx('span',{children:'فایل'})
 }
 function PB2396Paper({invoice:a}){
- const t="lab",r=vh(a),o=Number(a.paid_total||0),l=Math.max(0,Number(a.balance??Number(a.total||0)-o)),c=Math.max(0,Number(a.customer_total_debt??a.account_balance_at_issue??l)),g=x.useRef(null),[p,zoom]=x.useState(.7)
- x.useLayoutEffect(()=>{const n=g.current;if(!n)return;zoom(Math.min(1,(n.parentNode.clientWidth-4)/Math.max(n.scrollWidth,1),(innerHeight*.8-40)/Math.max(n.scrollHeight,1)))},[a])
+ const t="lab",r=vh(a),o=Number(a.paid_total||0),l=Math.max(0,Number(a.balance??Number(a.total||0)-o)),c=Math.max(0,Number(a.customer_total_debt??a.account_balance_at_issue??l)),g=x.useRef(null),[p,zoom]=x.useState(1)
+ x.useLayoutEffect(()=>{const n=g.current;if(!n)return;n.style.zoom="1";zoom(Math.min(1,(innerHeight*.85-58)/Math.max(n.scrollHeight,1)))},[a])
  return __PAPER__
 }
 function PB2396Action({invoice,files=false,enabled=true,...props}){
@@ -22,7 +22,7 @@ function PB2396Action({invoice,files=false,enabled=true,...props}){
   if(!enabled||event.pointerType!=="mouse"||event.buttons||props.disabled)return
   stop()
   const anchor=event.currentTarget,ctrl=new AbortController(),signal=ctrl.signal
-  const w=Math.min(files?490:590,innerWidth-24),px=event.clientX,py=event.clientY
+  const w=Math.min(files?640:760,innerWidth-24),px=event.clientX,py=event.clientY
   const style={position:"fixed",zIndex:2147483600,pointerEvents:"none",width:w,maxHeight:"87vh",overflow:"hidden",boxSizing:"border-box",background:"white",border:"1px solid #cdd9ee",borderRadius:15,boxShadow:"0 12px 50px #10295238",padding:12,color:"#203654",left:Math.max(8,Math.min(innerWidth-w-8,px+w+20<innerWidth?px+16:px-w-16)),top:10}
   const place=node=>{if(!node)return;node.style.transform="none";node.style.top=Math.max(8,Math.min(innerHeight-node.offsetHeight-10,py-node.offsetHeight*.35))+"px"}
   const show=children=>{if(!signal.aborted&&anchor.isConnected)setView(ra.createPortal(e.jsxs("aside",{className:"pb2396Preview labInvoicePreview",dir:"rtl",role:"tooltip",style,ref:place,children:[children,e.jsx("small",{style:{display:"block",textAlign:"center",paddingTop:5},children:"برای باز کردن پنجره کلیک کنید"})]}),document.body))}
@@ -35,8 +35,7 @@ function PB2396Action({invoice,files=false,enabled=true,...props}){
     }else{
      const detail=await Me("/api/lab/orders/"+encodeURIComponent(invoice.order_id),{signal})
      if(detail.order?.id!==invoice.order_id||!Array.isArray(detail.files))throw Error()
-     const list=detail.files
-     show(e.jsxs("div",{children:[e.jsx("strong",{children:list.length?V(list.length)+" فایل سفارش "+V(invoice.order_number||detail.order.number):"فایلی برای این سفارش ثبت نشده است."}),e.jsx("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:8},children:list.slice(0,6).map(file=>e.jsxs("div",{style:{minWidth:0},children:[e.jsx("div",{className:"invoiceOrderFileThumb",style:{height:"min(128px,24vh)",display:"grid",overflow:"hidden",placeItems:"center"},children:e.jsx(PB2396Thumb,{file,detail})}),e.jsx("small",{style:{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},children:file.original_name||"فایل"})]},file.id))})]}))
+     show(e.jsx(PB2397Groups,{detail}))
     }
    }catch{show("پیش‌نمایش در دسترس نیست. برای مشاهده کلیک کنید.")}
   },280)
@@ -45,4 +44,33 @@ function PB2396Action({invoice,files=false,enabled=true,...props}){
   window.addEventListener("keydown",ev=>{if(ev.key==="Escape")stop()},{signal})
  }
  return e.jsxs(e.Fragment,{children:[e.jsx("button",{...props,type:"button",onPointerEnter:enter,onPointerLeave:stop,onPointerCancel:stop,onClick:ev=>{stop();if(files)setFixed(true);else props.onClick(ev)}}),view,fixed&&e.jsx(rj,{invoice,onClose:()=>setFixed(false)})]})
+}
+
+function PB2397Groups({detail,renderCard}){
+ const all=detail.files||[],groups=new Map()
+ all.forEach((file,k)=>{
+  const label=file.size_label||file.print_size_label||"سایز نامشخص",key=String(file.print_size_id||label)
+  if(!groups.has(key))groups.set(key,{label,key,items:[],copies:0})
+  const group=groups.get(key);group.items.push({file,k});group.copies+=Math.max(1,Number(file.print_copies)||1)
+ })
+ const rows=[...groups.values()],preview=!renderCard
+ if(!all.length)return e.jsx("div",{children:"فایلی برای این سفارش ثبت نشده است."})
+ const limit=innerHeight<680?2:3
+ const visible=preview?rows.slice(0,limit):rows
+ let remaining=6
+ const cards=visible.map((group,i)=>{
+  const take=preview?Math.min(group.items.length,Math.ceil(remaining/(visible.length-i))):group.items.length
+  remaining-=take
+  return e.jsxs("section",{className:"pb1139Group pb1180DetailGroup",children:[
+   e.jsxs("div",{className:"pb1139GroupHead",children:[e.jsx("b",{children:group.label}),e.jsx("span",{children:V(group.items.length)+" عکس · "+V(group.copies)+" چاپ"})]}),
+   e.jsx("div",{className:preview?"pb1139GroupPhotos pb1180GroupPhotos":"invoiceOrderFilesGrid",children:group.items.slice(0,take).map(({file,k})=>renderCard?renderCard(file,k):e.jsxs("figure",{className:"pb1180Photo",children:[
+    e.jsx("div",{className:"pb1180Thumb pb1181PhotoFrame",children:e.jsx(PB2396Thumb,{file,detail})}),
+    e.jsx("figcaption",{children:file.original_name||"فایل"})
+   ]},file.id))})
+  ]},group.key)
+ })
+ return e.jsxs("div",{className:"pb2397Groups pb1180DetailGroups pb1603DetailsReadonly",children:[
+  e.jsxs("div",{className:"pb1180SizeStats",children:[...rows.slice(0,preview?8:rows.length).map(g=>e.jsxs("span",{className:"pb1180Stat",children:[e.jsx("b",{children:g.label})," · "+V(g.items.length)+" عکس"]},g.key)),preview&&rows.length>8&&e.jsx("span",{children:V(rows.length-8)+" سایز دیگر"})]}),
+  cards,preview&&all.length>6-remaining&&e.jsx("small",{children:"برای دیدن "+V(all.length-6+remaining)+" فایل دیگر کلیک کنید"})
+ ]})
 }

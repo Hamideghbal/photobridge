@@ -110,11 +110,55 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  const discEnd=w.indexOf('ذخیره تنظیم تخفیف"})]})',discStart)
  if(discStart<0||discEnd<discStart||discEnd-discStart>3000)throw Error('R2398 statement discount')
  w=w.slice(0,discStart)+'null'+w.slice(discEnd+'ذخیره تنظیم تخفیف"})]})'.length)
+ if(root.includes('lab-desktop-ui')){
+  const birthday='e.jsx("button",{type:"button",className:"pb1201BirthdaySettingsButton"'
+  w=one(w,birthday,`e.jsxs("div",{className:"pb2399NativeTools",children:[e.jsxs("div",{className:"pb2399Backup",children:[e.jsx("strong",{children:"پشتیبان اطلاعات برنامه"}),e.jsx("a",{href:"/desktop/backups",onClick:ev=>{ev.preventDefault();location.assign("/desktop/backups")},children:"پشتیبان‌گیری و بازیابی"})]}),e.jsx("div",{className:"settingRows pb2399Marketing"})]}),`+birthday)
+  const nav=root+'lab-marketers-nav-r2221.js'
+  let controller=fs.readFileSync(nav,'utf8')
+  controller=one(controller,'const native = !!(window.pbNativeStorage || window.__PB_LAB_DESKTOP_OVERLAY__);','if(window.pb2399Controller)return;window.pb2399Controller=true;const native=true;')
+  controller=one(controller,'const liveWrite = native && enabled !== undefined;',`if(enabled===undefined&&window.pb2399ReadAccess){
+    const data=await window.pb2399ReadAccess()
+    if(typeof data?.enabled!=='boolean'||typeof data?.manageable!=='boolean')throw Error('marketer_status')
+    return data
+  }
+  const liveWrite = native && enabled !== undefined;`)
+  const start=controller.indexOf('const panel = workspace.querySelector(\'.settingsBody > section .settingRows\');')
+  const end=controller.indexOf('settingRow(panel);',start)
+  if(start<0||end<start)throw Error('R2399 marketer settings mount')
+  controller=controller.slice(0,start)+`const panel=workspace.querySelector('.pb2399Marketing')
+        if(panel){
+          if(access && access!=='loading'){
+            panel.querySelector('.pb2399Pending')?.remove()
+            settingRow(panel)
+          }else{
+            let info=panel.querySelector('.pb2399Pending')
+            if(!info){
+              info=document.createElement('div');info.className='pb2399Pending'
+              const title=document.createElement('b');title.textContent='بازاریاب'
+              const retry=document.createElement('button');retry.type='button'
+              retry.onclick=()=>{if(access===null)reset()}
+              info.append(title,retry);panel.append(info)
+            }
+            const retry=info.querySelector('button'),loading=access==='loading'
+            const label=loading?'در حال بررسی وضعیت…':'دریافت وضعیت انجام نشد · تلاش دوباره'
+            if(retry.textContent!==label)retry.textContent=label
+            retry.disabled=loading
+          }
+        }`+controller.slice(end+'settingRow(panel);'.length)
+  controller=one(controller,'    schedule();\n})();',`    addEventListener('pb2399-access-ready',reset);
+    addEventListener('online',()=>{if(access===null)reset()});
+    schedule();
+})();`)
+  write(nav,controller)
+  w+="\n;window.pb2399ReadAccess=()=>Me('/api/lab/marketers/access?pbNativeLiveStatus='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)});window.dispatchEvent(new Event('pb2399-access-ready'));\n"
+  w+=';'+controller.replaceAll('document.currentScript.src',"new URL('/lab-marketers-nav-r2221.js',location.href).href")
+ }
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
  let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2397&summary=r2398')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
+ if(root.includes('lab-desktop-ui'))markup=markup.replace('lab-marketers-nav-r2221.js?v=r2228','lab-marketers-nav-r2221.js?v=r2399').replace('summary=r2398','summary=r2398&tools=r2399').replace('</head>','<style>.pb2399NativeTools{display:grid;gap:8px;margin:10px 0}.pb2399NativeTools .pb2399Backup,.pb2399NativeTools .pb2399Marketing>div{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f7faff;border:1px solid #dfe7f4;padding:10px 14px;border-radius:12px;color:#213b60;font-size:13px}.pb2399NativeTools :is(a,button){border:1px solid #c8d8ff;border-radius:9px;color:#234fb8;background:#edf3ff;text-decoration:none;padding:7px 12px;font:inherit;cursor:pointer}.pb2399Marketing small{display:block;color:#546782;margin-top:3px}</style></head>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }
 import {createHash} from 'node:crypto'
@@ -122,7 +166,7 @@ const root='dist/web/lab-desktop-ui/',manifest=root+'manifest.json',m=JSON.parse
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const local='assets/pb2382-local.js'
 m.files.push({name:local,url:'/lab-desktop-ui/'+local,sha256:sha(fs.readFileSync(root+local))})
-for(const row of m.files)if(['assets/index-UIRefine-v655-r84.js','index.html'].includes(row.name)){
+for(const row of m.files)if(['assets/index-UIRefine-v655-r84.js','index.html','lab-marketers-nav-r2221.js'].includes(row.name)){
  const bytes=fs.readFileSync(root+row.name)
  row.sha256=sha(bytes)
  if('size' in row)row.size=bytes.length

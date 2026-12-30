@@ -109,6 +109,7 @@ console.log('[PhotoBridge Docker build] OK deployment revision compatibility tes
 
 
 
+await deployStep("./enable-r2401-guide-upload.mjs");
 await deployStep("./enable-r1094-windows-print-handovers.mjs");
 await deployStep("./enable-r1087-commitment-autoprint.mjs");
 await deployStep("./remove-r1092-legacy-windows-alert-panel.mjs");

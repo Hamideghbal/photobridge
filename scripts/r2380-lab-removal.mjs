@@ -111,6 +111,23 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  if(discStart<0||discEnd<discStart||discEnd-discStart>3000)throw Error('R2398 statement discount')
  w=w.slice(0,discStart)+'null'+w.slice(discEnd+'ذخیره تنظیم تخفیف"})]})'.length)
  if(root.includes('lab-desktop-ui')){
+  const generalTab='["general","عمومی و اعلان‌ها"]'
+  w=one(w,generalTab,generalTab+',["pb2400Backup","پشتیبان‌گیری"],["pb2400Marketer","بازاریاب"]')
+  w=one(w,'B=ae=>{p(ae),Dn(py(ae))}',`B=ae=>{
+   if(ae==="pb2400Backup"){location.assign("/desktop/backups");return}
+   if(ae==="pb2400Marketer"){
+    p("general");if(location.pathname!=="/lab/settings")Dn(py("general"))
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     const target=document.querySelector(".pb2399Marketing")
+     if(!target)return
+     target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"})
+     target.animate?.([{backgroundColor:"#dceaff"},{backgroundColor:"transparent"}],{duration:900})
+    }))
+    return
+   }
+   p(ae),Dn(py(ae))
+  }`)
+  w=one(w,"const host=document.querySelector('.labRoleWorkspace .pb1148SecondaryHeader')||document.querySelector('.labRoleWorkspace .settingsBody');","if(document.querySelector('.labRoleWorkspace .labSettingsSectionTabs')){button?.remove();return}const host=document.querySelector('.labRoleWorkspace .pb1148SecondaryHeader')||document.querySelector('.labRoleWorkspace .settingsBody');")
   const birthday='e.jsx("button",{type:"button",className:"pb1201BirthdaySettingsButton"'
   w=one(w,birthday,`e.jsxs("div",{className:"pb2399NativeTools",children:[e.jsxs("div",{className:"pb2399Backup",children:[e.jsx("strong",{children:"پشتیبان اطلاعات برنامه"}),e.jsx("a",{href:"/desktop/backups",onClick:ev=>{ev.preventDefault();location.assign("/desktop/backups")},children:"پشتیبان‌گیری و بازیابی"})]}),e.jsx("div",{className:"settingRows pb2399Marketing"})]}),`+birthday)
   const nav=root+'lab-marketers-nav-r2221.js'
@@ -158,7 +175,7 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  const html=root+'index.html'
  let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2397&summary=r2398')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
- if(root.includes('lab-desktop-ui'))markup=markup.replace('lab-marketers-nav-r2221.js?v=r2228','lab-marketers-nav-r2221.js?v=r2399').replace('summary=r2398','summary=r2398&tools=r2399').replace('</head>','<style>.pb2399NativeTools{display:grid;gap:8px;margin:10px 0}.pb2399NativeTools .pb2399Backup,.pb2399NativeTools .pb2399Marketing>div{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f7faff;border:1px solid #dfe7f4;padding:10px 14px;border-radius:12px;color:#213b60;font-size:13px}.pb2399NativeTools :is(a,button){border:1px solid #c8d8ff;border-radius:9px;color:#234fb8;background:#edf3ff;text-decoration:none;padding:7px 12px;font:inherit;cursor:pointer}.pb2399Marketing small{display:block;color:#546782;margin-top:3px}</style></head>')
+ if(root.includes('lab-desktop-ui'))markup=markup.replace('lab-marketers-nav-r2221.js?v=r2228','lab-marketers-nav-r2221.js?v=r2399').replace('summary=r2398','summary=r2398&tools=r2400').replace('</head>','<style>.pb2399NativeTools{display:grid;gap:8px;margin:10px 0}.pb2399NativeTools .pb2399Backup,.pb2399NativeTools .pb2399Marketing>div{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f7faff;border:1px solid #dfe7f4;padding:10px 14px;border-radius:12px;color:#213b60;font-size:13px}.pb2399NativeTools :is(a,button){border:1px solid #c8d8ff;border-radius:9px;color:#234fb8;background:#edf3ff;text-decoration:none;padding:7px 12px;font:inherit;cursor:pointer}.pb2399Marketing small{display:block;color:#546782;margin-top:3px}</style></head>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }
 import {createHash} from 'node:crypto'

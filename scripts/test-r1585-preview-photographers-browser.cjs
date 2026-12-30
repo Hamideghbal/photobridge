@@ -69,8 +69,11 @@ for(const native of [false,true]){
  await page.route('**/api/lab/finance/summary**',r=>r.fulfill({json:{summary:{},customers:[{id:'c1',name:'آتلیه آزمایشی'}]}}))
  await page.route('**/api/lab/finance/customer-statement**',r=>r.fulfill({json:{customer:{id:'c1',name:'آتلیه آزمایشی'},opening:0,closing:50000,rows:[{id:'row1',txn_date:invoice.issued_at,reference_type:'invoice',reference_id:invoice.id,invoice_number:531,debit:50000,credit:0,balance:50000,description:'فاکتور تست'},{id:'row2',txn_date:invoice.issued_at,reference_type:'payment',reference_id:'p1',debit:0,credit:1,balance:49999,description:'پرداخت تست'}]}}))
  await page.goto('http://localhost:49020/lab/finance/statement')
+ if(native)await page.locator('.pb2051PickerFrame select').first().selectOption('c1')
+ else{
  await page.locator('.pb2051PickerFrame input').first().click()
  await page.getByText('آتلیه آزمایشی',{exact:true}).filter({visible:true}).first().click()
+ }
  await page.locator('tr.pb2398Row').hover()
  await page.locator('.pb2396Preview .invoicePaper').waitFor()
  await page.getByText('پرداخت تست',{exact:true}).hover()

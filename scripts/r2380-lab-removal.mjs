@@ -112,9 +112,8 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  w=w.slice(0,discStart)+'null'+w.slice(discEnd+'ذخیره تنظیم تخفیف"})]})'.length)
  if(root.includes('lab-desktop-ui')){
   const generalTab='["general","عمومی و اعلان‌ها"]'
-  w=one(w,generalTab,generalTab+',["pb2400Backup","پشتیبان‌گیری"],["pb2400Marketer","بازاریاب"]')
+  w=one(w,generalTab,generalTab+',["pb2400Marketer","بازاریاب"]')
   w=one(w,'B=ae=>{p(ae),Dn(py(ae))}',`B=ae=>{
-   if(ae==="pb2400Backup"){location.assign("/desktop/backups");return}
    if(ae==="pb2400Marketer"){
     p("general");if(location.pathname!=="/lab/settings")Dn(py("general"))
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -127,7 +126,7 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
    }
    p(ae),Dn(py(ae))
   }`)
-  w=one(w,"const host=document.querySelector('.labRoleWorkspace .pb1148SecondaryHeader')||document.querySelector('.labRoleWorkspace .settingsBody');","if(document.querySelector('.labRoleWorkspace .labSettingsSectionTabs')){button?.remove();return}const host=document.querySelector('.labRoleWorkspace .pb1148SecondaryHeader')||document.querySelector('.labRoleWorkspace .settingsBody');")
+  w=one(w,"button.hidden=false;if(button.parentElement!==host)host.append(button)","button.hidden=false;const tab=host.querySelectorAll(':scope>button[data-pb1173-index]')[1];if(tab){if(button.parentElement!==host||!button.compareDocumentPosition(tab)||!(button.compareDocumentPosition(tab)&4))host.insertBefore(button,tab)}else if(button.parentElement!==host)host.append(button)")
   const birthday='e.jsx("button",{type:"button",className:"pb1201BirthdaySettingsButton"'
   w=one(w,birthday,`e.jsxs("div",{className:"pb2399NativeTools",children:[e.jsxs("div",{className:"pb2399Backup",children:[e.jsx("strong",{children:"پشتیبان اطلاعات برنامه"}),e.jsx("a",{href:"/desktop/backups",onClick:ev=>{ev.preventDefault();location.assign("/desktop/backups")},children:"پشتیبان‌گیری و بازیابی"})]}),e.jsx("div",{className:"settingRows pb2399Marketing"})]}),`+birthday)
   const nav=root+'lab-marketers-nav-r2221.js'

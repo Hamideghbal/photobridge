@@ -106,7 +106,7 @@ for(const native of [false,true]){
  assert.equal(await toggle.isChecked(),false)
  assert.ok(await tools.getByText('بازاریاب',{exact:true}).isVisible())
  const tabs=page.locator('.labRoleWorkspace .pb1148SecondaryHeader')
- const backup=tabs.getByText('پشتیبان‌گیری',{exact:true})
+ const backup=tabs.locator('#pb1576NativeBackup')
  const marketer=tabs.getByText('بازاریاب',{exact:true})
  await backup.waitFor()
  await marketer.waitFor()

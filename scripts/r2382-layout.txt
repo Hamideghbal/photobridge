@@ -65,4 +65,13 @@ html body aside.pb2396Preview .pb2397Groups figure.pb1180Photo{margin:0!importan
 html body aside.pb2396Preview .pb2397Groups .pb1180Thumb{display:grid;place-items:center;overflow:hidden;width:100%!important;height:clamp(54px,calc(26vh - 85px),150px)!important;background:#f4f6fb;border-radius:7px}
 html body aside.pb2396Preview .pb2397Groups img{width:100%!important;height:100%!important;object-fit:contain!important;min-height:0}
 .pb2397Groups figcaption{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+html body .modal.pb1439CorrectionForm:has(.pb2398Summary){width:min(600px,calc(100vw - 28px))!important}
+.pb2398Summary{margin:8px 0 12px;border:1px solid #dce5f2;border-radius:12px;background:#f5f8ff;color:#203a61;font-size:12px;min-width:0}
+.pb2398Summary>div:not(.pb2398Lines){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:7px 10px}
+.pb2398Lines{max-height:min(24vh,195px);overflow:auto;background:white}
+.pb2398Lines table{width:100%;border-spacing:0;font:inherit}
+.pb2398Lines :is(th,td){text-align:center;white-space:nowrap;padding:5px 7px;border-bottom:1px solid #e6ecf5}
+.pb2398Lines :is(th,td):first-child{text-align:right;white-space:normal;overflow-wrap:anywhere;min-width:90px}
+.pb2398Lines th{position:sticky;top:0;background:#eaf0fb}
+.pb2398Row:hover>td{background:#edf4ff!important}
 </style>

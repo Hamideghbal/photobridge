@@ -103,10 +103,17 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  w=one(w,view,'labList?e.jsx(PB2396Action,{invoice:a,disabled:loading,onClick:openInvoice,children:loading?"در حال دریافت…":"مشاهده"}):'+view+',labList&&a.order_id&&e.jsx(PB2396Action,{invoice:a,files:true,children:"فایل‌ها"})')
  w=one(w,'e.jsx("button",{className:"primaryInvoiceAction",onClick:()=>Qn(y.invoice.id','e.jsx(PB2396Action,{invoice:{...y.invoice,order_id:y.order.id,customer_name:y.order.customer_name,order_number:y.order.number,lab_name:t.name},className:"primaryInvoiceAction",onClick:()=>Qn(y.invoice.id')
  w+='\n;'+fs.readFileSync('scripts/r2396-preview.txt','utf8').replace('__PAPER__',()=>paper)
+ const correctionGrid='e.jsxs("div",{className:"financeFormGrid",children:[K.targetType==="invoice"?'
+ w=one(w,correctionGrid,'t==="lab"&&K.targetType==="invoice"&&e.jsx(PB2398Summary,{invoice:K.target},K.target.id),'+correctionGrid)
+ w=one(w,'Pt.flatMap((Je,Ot)=>[e.jsxs("tr",{children:', 'Pt.flatMap((Je,Ot)=>[e.jsxs(t==="lab"&&Je.reference_type==="invoice"&&Je.reference_id?PB2398Row:"tr",{...(t==="lab"&&Je.reference_type==="invoice"&&Je.reference_id?{row:Je,invoices:r}:{}),children:')
+ const discStart=w.indexOf('t==="lab"&&e.jsxs("section",{className:"card customerDiscountSettings"')
+ const discEnd=w.indexOf('ذخیره تنظیم تخفیف"})]})',discStart)
+ if(discStart<0||discEnd<discStart||discEnd-discStart>3000)throw Error('R2398 statement discount')
+ w=w.slice(0,discStart)+'null'+w.slice(discEnd+'ذخیره تنظیم تخفیف"})]})'.length)
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
- let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2397')
+ let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2397&summary=r2398')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }

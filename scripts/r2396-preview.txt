@@ -14,7 +14,7 @@ function PB2396Paper({invoice:a}){
  x.useLayoutEffect(()=>{const n=g.current;if(!n)return;n.style.zoom="1";zoom(Math.min(1,(innerHeight*.85-58)/Math.max(n.scrollHeight,1)))},[a])
  return __PAPER__
 }
-function PB2396Action({invoice,files=false,enabled=true,...props}){
+function PB2396Action({invoice,files=false,statement=false,enabled=true,...props}){
  const [view,setView]=x.useState(null),[fixed,setFixed]=x.useState(false),pending=x.useRef(null)
  const stop=()=>{pending.current?.();pending.current=null;setView(null)}
  x.useEffect(()=>()=>{pending.current?.();pending.current=null},[invoice.id,files])
@@ -25,7 +25,7 @@ function PB2396Action({invoice,files=false,enabled=true,...props}){
   const w=Math.min(files?640:760,innerWidth-24),px=event.clientX,py=event.clientY
   const style={position:"fixed",zIndex:2147483600,pointerEvents:"none",width:w,maxHeight:"87vh",overflow:"hidden",boxSizing:"border-box",background:"white",border:"1px solid #cdd9ee",borderRadius:15,boxShadow:"0 12px 50px #10295238",padding:12,color:"#203654",left:Math.max(8,Math.min(innerWidth-w-8,px+w+20<innerWidth?px+16:px-w-16)),top:10}
   const place=node=>{if(!node)return;node.style.transform="none";node.style.top=Math.max(8,Math.min(innerHeight-node.offsetHeight-10,py-node.offsetHeight*.35))+"px"}
-  const show=children=>{if(!signal.aborted&&anchor.isConnected)setView(ra.createPortal(e.jsxs("aside",{className:"pb2396Preview labInvoicePreview",dir:"rtl",role:"tooltip",style,ref:place,children:[children,e.jsx("small",{style:{display:"block",textAlign:"center",paddingTop:5},children:"برای باز کردن پنجره کلیک کنید"})]}),document.body))}
+  const show=children=>{if(!signal.aborted&&anchor.isConnected)setView(ra.createPortal(e.jsxs("aside",{className:"pb2396Preview labInvoicePreview",dir:"rtl",role:"tooltip",style,ref:place,children:[children,e.jsx("small",{style:{display:"block",textAlign:"center",paddingTop:5},children:statement?"":"برای باز کردن پنجره کلیک کنید"})]}),document.body))}
   const id=setTimeout(async()=>{
    show("در حال دریافت پیش‌نمایش…")
    try{
@@ -43,7 +43,7 @@ function PB2396Action({invoice,files=false,enabled=true,...props}){
   for(const name of ["scroll","resize","blur"])window.addEventListener(name,stop,{capture:true,signal})
   window.addEventListener("keydown",ev=>{if(ev.key==="Escape")stop()},{signal})
  }
- return e.jsxs(e.Fragment,{children:[e.jsx("button",{...props,type:"button",onPointerEnter:enter,onPointerLeave:stop,onPointerCancel:stop,onClick:ev=>{stop();if(files)setFixed(true);else props.onClick(ev)}}),view,fixed&&e.jsx(rj,{invoice,onClose:()=>setFixed(false)})]})
+ return e.jsxs(e.Fragment,{children:[e.jsx(statement?"tr":"button",{...props,...(statement?{className:"pb2398Row"}:{type:"button"}),onPointerEnter:enter,onPointerLeave:stop,onPointerCancel:stop,onClick:statement?undefined:ev=>{stop();if(files)setFixed(true);else props.onClick(ev)}}),view,fixed&&e.jsx(rj,{invoice,onClose:()=>setFixed(false)})]})
 }
 
 function PB2397Groups({detail,renderCard}){
@@ -72,5 +72,33 @@ function PB2397Groups({detail,renderCard}){
  return e.jsxs("div",{className:"pb2397Groups pb1180DetailGroups pb1603DetailsReadonly",children:[
   e.jsxs("div",{className:"pb1180SizeStats",children:[...rows.slice(0,preview?8:rows.length).map(g=>e.jsxs("span",{className:"pb1180Stat",children:[e.jsx("b",{children:g.label})," · "+V(g.items.length)+" عکس"]},g.key)),preview&&rows.length>8&&e.jsx("span",{children:V(rows.length-8)+" سایز دیگر"})]}),
   cards,preview&&all.length>6-remaining&&e.jsx("small",{children:"برای دیدن "+V(all.length-6+remaining)+" فایل دیگر کلیک کنید"})
+ ]})
+}
+
+function PB2398Row({row,invoices,children}){
+ const source=PB1437StatementInvoice(row,invoices)
+ const invoice={...source,id:row.reference_id,items:source.id&&vh(source).length?source.items:[]}
+ return e.jsx(PB2396Action,{invoice,statement:true,children},String(row.reference_id))
+}
+function PB2398Summary({invoice}){
+ const [saved,setSaved]=x.useState(invoice),[error,fail]=x.useState(false),[retry,reload]=x.useState(0)
+ x.useEffect(()=>{
+  if(vh(invoice).length)return
+  const ctrl=new AbortController()
+  fail(false)
+  archiveInvoiceRows("lab",invoice,url=>Me(url,{signal:ctrl.signal}),vh).then(data=>{
+   if(!ctrl.signal.aborted)setSaved(data)
+  }).catch(()=>{if(!ctrl.signal.aborted)fail(true)})
+  return ()=>ctrl.abort()
+ },[invoice.id,retry])
+ const items=vh(saved),cell=(tag,value,i)=>e.jsx(tag,{children:value},i)
+ const money=value=>value==null?"—":V(value)
+ return e.jsxs("section",{className:"pb2398Summary",dir:"rtl","aria-label":"خلاصه فاکتور اصلی",children:[
+  e.jsxs("div",{children:[e.jsx("strong",{children:saved.customer_name||"فاکتور اصلی"}),saved.issued_at&&e.jsx("span",{children:vn(saved.issued_at)})]}),
+  items.length?e.jsx("div",{className:"pb2398Lines",children:e.jsxs("table",{children:[
+   e.jsx("thead",{children:e.jsx("tr",{children:["شرح / سایز","تعداد","فی (تومان)","مبلغ (تومان)"].map((v,i)=>cell("th",v,i))})}),
+   e.jsx("tbody",{children:items.map((it,k)=>e.jsx("tr",{children:[ph({...it,description:it.description||it.title,sizeLabel:it.sizeLabel||it.size_label}),V(it.quantity??it.copies??1),money(it.unitPrice??it.unit_price),money(it.lineTotal??it.line_total??it.total)].map((v,i)=>cell("td",v,i))},k))})
+  ]})}):error?e.jsxs("div",{children:["ریز اقلام در دسترس نیست.",e.jsx("button",{type:"button",onClick:()=>reload(retry+1),children:"تلاش دوباره"})]}):"در حال دریافت ریز اقلام…",
+  e.jsxs("div",{children:[e.jsx("span",{children:Number(saved.discount)>0?"تخفیف "+V(saved.discount)+" تومان":""}),e.jsx("strong",{children:"مبلغ فاکتور "+money(saved.total)+" تومان"})]})
  ]})
 }

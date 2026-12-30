@@ -35,7 +35,9 @@ function saveFile(data){
  const content=JSON.stringify(data,null,2);
  const blob=new Blob([content],{type:'application/json;charset=utf-8'});
  const link=document.createElement('a'),url=URL.createObjectURL(blob);
- const timestamp=new Date().toISOString().replace(/[:.]/g,'-');
+ const now=new Date();
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
+ const timestamp=[parts.year,parts.month,parts.day].join('-')+'_'+[parts.hour,parts.minute,parts.second,String(now.getMilliseconds()).padStart(3,'0')].join('-');
  link.href=url;link.download='PhotoBridge-Lab-Web-Backup-'+timestamp+'.json';link.hidden=true;
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  return blob.size;

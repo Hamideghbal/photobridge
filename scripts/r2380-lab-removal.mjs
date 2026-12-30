@@ -88,6 +88,11 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  if(startAdd<0||startRows<0||endRows<0||endRows-startAdd>2000)throw Error('Missing cover menu')
  const after=endRows+']},option.row?.id||"all")),footer'.length
  w=w.slice(0,startAdd)+w.slice(startRows,after)+',\n            '+w.slice(startAdd,startRows).trim().replace(/,$/,'')+w.slice(after)
+ const gridStart=w.indexOf('e.jsx("div",{className:"invoiceOrderFilesGrid",children:h.map((T,k)=>')
+ const cardStart=w.indexOf('e.jsxs("article",{className:"invoiceOrderFileCard"',gridStart)
+ const cardEnd=w.indexOf('},T.id))})',cardStart)
+ if(gridStart<0||cardStart<gridStart||cardEnd<cardStart||cardEnd-gridStart>3500)throw Error('R2397 file card')
+ w=w.slice(0,gridStart)+'e.jsx(PB2397Groups,{detail:s,renderCard:(T,k)=>'+w.slice(cardStart,cardEnd+7)+'})'+w.slice(cardEnd+10)
  const sheetStart=w.indexOf('e.jsxs("article",{className:"invoicePaper",ref:g',w.indexOf('function Oc('))
  const sheetEnd=w.indexOf('})]})}),document.body)}function tj(',sheetStart)
  if(sheetStart<0||sheetEnd<sheetStart||sheetEnd-sheetStart>12000)throw Error('R2396 missing invoice sheet')
@@ -101,7 +106,7 @@ for(const root of ['dist/web/','dist/web/lab-desktop-ui/']){
  write(file,w)
  if(root.includes('lab-desktop-ui'))write(root+'assets/pb2382-local.js',w)
  const html=root+'index.html'
- let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2396')
+ let markup=fs.readFileSync(html,'utf8').replace(/index-UIRefine-v655-r84\.js\?[^"' <>]*/g,url=>url+'&liveFinance=r2382&proformas=r2394&filters=r2395&hover=r2397')
  if(root.includes('lab-desktop-ui'))markup=markup.replace('<head>',()=>'<head><script>'+fs.readFileSync('scripts/r2382-boot.txt','utf8')+'</script>')
  write(html,markup.replace('</head>',()=>fs.readFileSync('scripts/r2382-layout.txt','utf8')+'</head>'))
 }

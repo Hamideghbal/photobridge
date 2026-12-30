@@ -1,1 +1,1 @@
-2026-12-30-r2396-lab-invoice-hover
+2026-12-30-r2397-invoice-fit-size-groups

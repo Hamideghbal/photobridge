@@ -2039,6 +2039,7 @@ runR1314(process.execPath,['--test','scripts/test-r2353-legacy-stability.mjs'],{
 runR1314(process.execPath,['scripts/enable-r2347-photographer-ui-release.mjs'],{stdio:'inherit'});
 runR1314(process.execPath,['--test','scripts/test-r2347-photographer-ui-release.mjs','apps/photographer-desktop/checks/test-r2347-ui-update.cjs'],{stdio:'inherit'});
 
+runR1314(process.execPath,['scripts/r2402-desktop-chat.mjs'],{stdio:'inherit'});
 // All Lab edits must precede browser fingerprinting.
 runR1314(process.execPath,['scripts/r2388-lab.mjs'],{stdio:'inherit'});
 // R2350: final Lab general service, in-app model naming and verified first storage selection.

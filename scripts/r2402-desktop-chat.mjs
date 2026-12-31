@@ -106,8 +106,10 @@ if(!s.includes('/* PB2402 */')){
 if(!b.includes('function pb2402ChatNotice(')){
  const post='[labId, a.userId, labChat[1], message]);';
  b=edit(b,post,post+'\n            await pb2402ChatNotice(labId,labChat[1],q.rows[0]);');
+ const incoming='[labId, a.userId, message]);\n            notifyLabManagerSms';
+ b=edit(b,incoming,incoming.replace('notifyLabManagerSms','await pb2405CustomerChatNotice(labId,a.userId,q.rows[0]);\n            notifyLabManagerSms'));
  const voice='store:pb1402StoreVoice,remove:pb1402RemoveVoice});return sendJson(res,201,{message})';
- b=edit(b,voice,voice.replace('return sendJson','if(senderId!==customerId)await pb2402ChatNotice(labId,customerId,message);return sendJson'));
+ b=edit(b,voice,voice.replace('return sendJson','if(req.url.split("?")[0]==="/api/customer/chat/voice")await pb2405CustomerChatNotice(labId,customerId,message);else await pb2402ChatNotice(labId,customerId,message);return sendJson'));
  const query='WHERE cm.lab_id=$1 AND cm.customer_id=$2 ORDER BY cm.created_at ASC LIMIT 500`' + ', [labId, a.userId]);';
  if(b.includes(query)){
    const start=b.indexOf(query),end=b.indexOf('\n        }',start);
@@ -115,8 +117,15 @@ if(!b.includes('function pb2402ChatNotice(')){
    b=edit(b,block,block.replace('ASC LIMIT','DESC LIMIT').replace('voiceRows(q.rows,','voiceRows(q.rows.reverse(),'));
  }
  b+=`
+async function pb2405CustomerChatNotice(labId,customerId,row){
+ if(!row?.id||!customerId||row.sender_id!==customerId)return;
+ try{
+  await pool.query("INSERT INTO system_notifications(recipient_lab_id,event_key,title,message,metadata) SELECT $1,'customer_chat_message','پیام از '||COALESCE(u.name,'عکاس'),$2,$3::jsonb FROM users u WHERE u.id=$4",
+  [labId,String(row.message||'پیام صوتی').slice(0,4000),JSON.stringify({labId,customerId,chatId:row.id,chat:true}),customerId]);
+ }catch(e){console.error('Customer chat notice storage failed',e.code)}
+}
 async function pb2402ChatNotice(labId,customerId,row){
- if(!row?.id||!customerId||customerId===row.sender_id)return;
+ if(!row?.id||!customerId)return;
  try{
   await pool.query("INSERT INTO system_notifications(recipient_user_id,event_key,title,message,metadata) SELECT $1,'lab_chat_message','پیام از '||COALESCE(l.name,'لابراتوار'),$2,$3::jsonb FROM labs l WHERE l.id=$4",
   [customerId,String(row.message||'پیام صوتی').slice(0,4000),JSON.stringify({labId,chatId:row.id,chat:true}),labId]);
@@ -125,3 +134,4 @@ async function pb2402ChatNotice(labId,customerId,row){
 `;
  fs.writeFileSync(api,b)
 }
+

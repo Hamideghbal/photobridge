@@ -18,7 +18,9 @@
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
       x.open('PUT', url);
-      if (file.type) x.setRequestHeader('content-type', file.type);
+      x.setRequestHeader('content-type', 'application/octet-stream');
+      x.timeout = 1800000;
+      x.onabort = x.ontimeout = () => reject(new Error('ارتباط آپلود قطع شد. دوباره تلاش کنید.'));
       x.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(Math.round(e.loaded / e.total * 100)); };
       x.onload = () => x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('upload_failed'));
       x.onerror = () => reject(new Error('upload_failed'));
@@ -45,6 +47,7 @@
     const panel = $('.adminGuidePanel');
     if (!panel || !$('.adminGuideHead', panel)) return;
     let box = $('.pbR72LabDesktop', panel);
+    if (box && box.dataset.pbMounted) return;
     if (!box) {
       installStyle();
       box = document.createElement('section');
@@ -52,6 +55,7 @@
       const store = $('.pbR62DesktopRelease', panel);
       (store || $('.adminGuideHead', panel)).insertAdjacentElement('afterend', box);
     }
+    box.dataset.pbMounted = '1';
     try {
       const d = await api('/api/admin/lab-desktop-release');
       const r = d.release || null;
@@ -59,7 +63,7 @@
       const file = $('[data-file]', box), ver = $('[data-version]', box), btn = $('[data-upload]', box), prog = $('.pbR72LabProgress', box), bar = $('i', prog);
       file?.addEventListener('change', () => {
         const m = /([0-9]+\.[0-9]+\.[0-9]+)/.exec(file.files?.[0]?.name || '');
-        if (m && (!ver.value || ver.value === '1.0.0')) ver.value = m[1];
+        if (m) ver.value = m[1];
       });
       btn?.addEventListener('click', async () => {
         const f = file.files?.[0], v = String(ver.value || '').trim();
@@ -68,12 +72,16 @@
         if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9._-]+)?$/.test(v)) return setMessage(box, 'نسخه را مثل 1.0.0 وارد کن.', 'err');
         btn.disabled = file.disabled = ver.disabled = true;
         prog.classList.add('on');
+        bar.style.width = '0%';
+        setMessage(box, 'در حال دریافت نشانی آپلود…');
         try {
-          const start = await api('/api/admin/lab-desktop-release/upload', { method: 'POST', body: JSON.stringify({ name: f.name, version: v, contentType: f.type || 'application/octet-stream', bytes: f.size }) });
+          const start = await api('/api/admin/lab-desktop-release/upload', { method: 'POST', body: JSON.stringify({ name: f.name, version: v, contentType: 'application/octet-stream', bytes: f.size }) });
+          setMessage(box, 'در حال شروع انتقال…');
           await upload(start.uploadUrl, f, n => { bar.style.width = `${n}%`; setMessage(box, `در حال آپلود · ${fa(n)}٪`); });
+          setMessage(box, 'در حال بررسی و ثبت نسخه…');
           await api('/api/admin/lab-desktop-release/upload/complete', { method: 'POST', body: JSON.stringify({ uploadId: start.uploadId }) });
           setMessage(box, 'نسخه جدید برنامه لابراتوار فعال شد.', 'ok');
-          setTimeout(render, 600);
+          setTimeout(() => { if (box.isConnected) { box.remove(); render(); } }, 600);
         } catch (e) {
           setMessage(box, e?.data?.error || e.message || 'آپلود انجام نشد.', 'err');
           btn.disabled = file.disabled = ver.disabled = false;
@@ -81,6 +89,9 @@
       });
     } catch (e) {
       box.innerHTML = `<div class="pbR72LabMsg err">بارگذاری مدیریت برنامه لابراتوار انجام نشد: ${e.message}</div>`;
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.textContent = 'تلاش دوباره';
+      retry.onclick = () => { box.remove(); render(); }; box.append(retry);
     }
   }
   let timer = null;

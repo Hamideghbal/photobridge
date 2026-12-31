@@ -101,7 +101,7 @@ for(let src of dirs){
  const target=path.join(stage,'resources');fs.mkdirSync(target)
  const result=patch(path.join(src,'resources','app.asar'),path.join(target,'app.asar'))
  const {pkg,photo}=result
- assert.equal(exe,pkg.productName+'.exe')
+ assert.equal(exe,photo?'PhotoBridge Photographer Legacy.exe':'PhotoBridge Lab.exe')
  const copy=rel=>fs.cpSync(path.join(src,rel),path.join(stage,rel),{recursive:true,filter:f=>{if(fs.lstatSync(f).isSymbolicLink())throw Error('Link not supported');return true}})
  copy(exe);copy('locales')
  for(const file of fs.readdirSync(src))if(/^(chrome_(100|200)_percent\.pak|d3dcompiler_47\.dll|ffmpeg\.dll|icudtl\.dat|libEGL\.dll|libGLESv2\.dll|LICENSE(\.electron\.txt|S\.chromium\.html)?|resources\.pak|snapshot_blob\.bin|v8_context_snapshot\.bin|vk_swiftshader\.dll|vk_swiftshader_icd\.json|vulkan-1\.dll|dxcompiler\.dll|dxil\.dll)$/i.test(file))copy(file)

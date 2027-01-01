@@ -1,0 +1,111 @@
+name: Export compact branch
+on: pull_request
+permissions:
+  actions: read
+  contents: write
+jobs:
+  export:
+    if: github.head_ref == 'package/publish-r2405-compact' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ebc92ce7d40a9648b55140f74503a74e74cd08bc
+      - name: Build and verify runtime
+        run: |
+          set -eu
+          docker build --build-arg PB_NODE_IMAGE=node:22-bookworm-slim --build-arg PB_NPM_REGISTRY=https://registry.npmjs.org/ -t pb:release .
+          git archive HEAD | wc -c
+          mkdir input
+          docker run --rm pb:release sh -ec 'node --check dist/api/server.js; node --check scripts/migrate.mjs; node -e "require(\"onnxruntime-node\");require(\"pg\")"; du -sh /app'
+          docker run --rm pb:release tar -czf - -C /app . > input/runtime.tar.gz
+          cp liara.json DEPLOY_REVISION.txt input/
+          cd input
+          sha256sum runtime.tar.gz
+          cat > Dockerfile <<'EOF'
+          FROM docker-mirror.liara.ir/node:22-bookworm-slim
+          WORKDIR /app
+          ENV NODE_ENV=production PORT=3000 ONNXRUNTIME_NODE_INSTALL=skip
+          ADD runtime.tar.gz /app/
+          RUN node --check dist/api/server.js && node --check scripts/migrate.mjs && node -e "require('onnxruntime-node');require('pg')"
+          EXPOSE 3000
+          STOPSIGNAL SIGTERM
+          CMD ["sh", "-c", "node scripts/migrate.mjs && exec node --expose-gc dist/api/server.js"]
+          EOF
+          cd ..
+          mkdir output rt
+          tar xzf input/runtime.tar.gz -C rt
+          cp input/{liara.json,DEPLOY_REVISION.txt} output/
+          cd rt/dist/web/downloads/store-desktop
+          sha256sum -c SHA256SUMS.txt
+          rm PhotoBridge-Store-R1089-Setup-1.0.3-x64.exe
+          cd ../../../../..
+          python3 - <<'PY'
+          import os,hashlib
+          seen={}
+          for root,dirs,files in os.walk('rt/dist/web'):
+           for f in files:
+            p=os.path.join(root,f)
+            if os.path.islink(p) or os.stat(p).st_size<16384:continue
+            k=(os.stat(p).st_mode,hashlib.sha256(open(p,'rb').read()).digest())
+            if k in seen:
+             os.unlink(p);os.link(seen[k],p)
+            else:seen[k]=p
+          PY
+          tar --sort=name -C rt -cf - . | xz -T2 -6 > output/runtime.tar.xz
+          python3 - <<'PY'
+          s=open('input/Dockerfile').read().replace('ADD runtime.tar.gz /app/',"""ADD runtime.tar.xz /app/
+          RUN cd dist/web/downloads/store-desktop && node -e "const f=require('fs'),p='PhotoBridge-Store-R1089-Setup-1.0.3-x64',s=f.createReadStream(p+'.zip',{start:73,end:128339038});require('stream').pipeline(s,f.createWriteStream(p+'.exe'),e=>{if(e)throw e})" && sha256sum -c SHA256SUMS.txt""")
+          open('output/Dockerfile','w').write(s)
+          PY
+          grep -q 'چاپ پیش‌فاکتور' rt/dist/web/assets/index-UIRefine-v655-r84.js
+          grep -q 'DELETE FROM lab_proformas' rt/dist/api/server.js
+          for asset in index-UIRefine-v655-r84.js pb2382-local.js; do
+            grep -q 'pb2400Marketer' "rt/dist/web/lab-desktop-ui/assets/$asset"
+            grep -q '/desktop/backups' "rt/dist/web/lab-desktop-ui/assets/$asset"
+          done
+          test -f rt/migrations/2392_lab_proformas.sql
+          grep -q 'api/lab/proformas' rt/dist/api/server.js
+          grep -q 'pb2392Quotes' rt/dist/web/lab-desktop-ui/assets/index-UIRefine-v655-r84.js
+          grep -q 'pb2405CustomerChatNotice' rt/dist/api/server.js
+          grep -q 'lab_chat_message' rt/dist/api/server.js
+          grep -q 'pb2402ShowChat' rt/dist/web/assets/index-UIRefine-v655-r84.js
+          du -sb output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoBridge-R2405-Compact
+          path: output/
+          compression-level: 0
+          retention-days: 7
+      - name: Prepare and test only the runtime
+        run: |
+          set -eu
+          mkdir stage runtime
+          tar xJf output/runtime.tar.xz -C runtime
+          split -b 64M runtime/dist/web/downloads/store-desktop/PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip stage/store.part-
+          rm runtime/dist/web/downloads/store-desktop/PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip
+          tar -C runtime -cf - . | xz -T2 -6 > stage/runtime.tar.xz
+          cp output/liara.json stage/
+          echo 2026-12-31-r2405-compact-git > stage/DEPLOY_REVISION.txt
+          cd stage
+          {
+            echo 'FROM docker-mirror.liara.ir/node:22-bookworm-slim AS installer'
+            echo 'WORKDIR /parts'
+            echo 'COPY store.part-* ./'
+            echo 'RUN cat store.part-aa store.part-ab > /store.zip'
+            sed '/^ADD runtime.tar.xz/a COPY --from=installer /store.zip /app/dist/web/downloads/store-desktop/PhotoBridge-Store-R1089-Setup-1.0.3-x64.zip' ../output/Dockerfile
+          } > Dockerfile
+          sha256sum Dockerfile runtime.tar.xz store.part-* liara.json DEPLOY_REVISION.txt > SHA256SUMS
+          sed 's@docker-mirror.liara.ir/node:@node:@g' Dockerfile | docker build -f - -t pb:liara .
+          docker run --rm pb:liara sh -ec 'cd dist/web/downloads/store-desktop; sha256sum -c SHA256SUMS.txt'
+      - name: Create new deployment branch without modifying source history
+        run: |
+          set -eu
+          cd stage
+          export GIT_INDEX_FILE="$RUNNER_TEMP/compact.index"
+          git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$PWD" read-tree --empty
+          git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$PWD" add -f -- Dockerfile DEPLOY_REVISION.txt liara.json SHA256SUMS runtime.tar.xz store.part-aa store.part-ab
+          tree=$(git write-tree)
+          commit=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m 'R2405 compact prebuilt deployment only')
+          git ls-tree -l "$commit"
+          git push origin "$commit:refs/heads/000-r2405"
